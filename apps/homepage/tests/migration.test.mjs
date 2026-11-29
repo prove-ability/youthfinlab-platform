@@ -3,6 +3,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 
+const hashRecord = (post) =>
+  createHash("sha256").update(JSON.stringify(post)).digest("hex");
+
+function assertOriginalPostsPreserved(posts, originalRecords) {
+  const records = new Map(posts.map((post) => [post.id, hashRecord(post)]));
+  assert.equal(records.size, posts.length, "duplicate archive IDs");
+  for (const [id, hash] of Object.entries(originalRecords)) {
+    assert.equal(records.get(id), hash, `original archive post ${id}`);
+  }
+}
+
 test("migration preserves original assets, archive, APIs and SEO identity", async () => {
   const manifest = JSON.parse(
     await fs.readFile(
@@ -21,6 +32,10 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
   assert.ok(files.length > 20);
   for (const file of files) {
     let bytes = await fs.readFile(new URL("../" + file, import.meta.url));
+    if (file === "data/blog-posts.json") {
+      assertOriginalPostsPreserved(JSON.parse(bytes), manifest.archiveRecords);
+      continue;
+    }
     if (/\.(tsx?|m?js|json|css|txt|svg|webmanifest)$/.test(file))
       bytes = Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"));
     assert.equal(
@@ -29,4 +44,25 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
       file
     );
   }
+});
+
+test("migration archive guard permits additions but rejects removal, edits and duplicates", () => {
+  const original = { id: "original", slug: "original-url", title: "Original" };
+  const baseline = { original: hashRecord(original) };
+  assert.doesNotThrow(() =>
+    assertOriginalPostsPreserved(
+      [{ id: "new", slug: "new-url", title: "New" }, original],
+      baseline
+    )
+  );
+  assert.throws(() => assertOriginalPostsPreserved([], baseline));
+  assert.throws(() =>
+    assertOriginalPostsPreserved([{ ...original, slug: "renamed" }], baseline)
+  );
+  assert.throws(() =>
+    assertOriginalPostsPreserved([{ ...original, title: "Edited" }], baseline)
+  );
+  assert.throws(() =>
+    assertOriginalPostsPreserved([original, original], baseline)
+  );
 });
