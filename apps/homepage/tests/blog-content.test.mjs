@@ -91,3 +91,20 @@ test("image-strip captions and table text survive extraction in source order", (
   assert.equal(body.blocks[3].rows[0][0].text, "첫째 줄\n둘째 줄");
   assert.equal(body.blocks[3].rows[0][0].colSpan, 2);
 });
+test("image buttons retain explicit destinations, while ordinary images remain image links", () => {
+  const linked =
+    '<div class="se-component se-image"><a href="#" data-linkdata=\'{"linkUse":"true","link":"https://www.youthfinlab.com/"}\'><img class="se-image-resource" src="https://postfiles.pstatic.net/banner.png"></a></div>';
+  const body = parsePostBody(wrap(text + linked));
+  assert.equal(body.blocks[1].href, "https://www.youthfinlab.com/");
+  const unsafe = parsePostBody(
+    wrap(
+      text +
+        linked.replace("https://www.youthfinlab.com/", "javascript:alert(1)")
+    )
+  );
+  assert.equal(unsafe.blocks[1].href, undefined);
+  const ordinary = parsePostBody(
+    wrap(text + linked.replace('"true"', '"false"'))
+  );
+  assert.equal(ordinary.blocks[1].href, undefined);
+});

@@ -77,11 +77,19 @@ export function parsePostBody(html) {
           )
         )
           throw new Error("Unexpected image source");
+        const anchor = img.closest("a");
+        const rawLinkData = anchor.attr("data-linkdata");
+        const linkData = rawLinkData ? JSON.parse(rawLinkData) : {};
+        const href =
+          linkData.linkUse === "true" || linkData.linkUse === true
+            ? safeLink(linkData.link)
+            : safeLink(anchor.attr("href"));
         const width = Number(img.attr("data-width"));
         const height = Number(img.attr("data-height"));
         blocks.push({
           type: "image",
           src,
+          ...(href ? { href } : {}),
           alt: clean(img.attr("alt") || "본문 이미지"),
           ...(width > 0 && height > 0 ? { width, height } : {}),
         });

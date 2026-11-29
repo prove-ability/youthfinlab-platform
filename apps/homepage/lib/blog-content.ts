@@ -6,6 +6,7 @@ export type ContentBlock =
   | {
       type: "image";
       src: string;
+      href?: string;
       alt: string;
       width?: number;
       height?: number;

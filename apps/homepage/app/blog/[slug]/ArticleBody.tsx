@@ -42,10 +42,14 @@ export function ArticleBody({ content }: { content: ArticleContent }) {
             return (
               <figure key={i}>
                 <a
-                  href={block.src}
+                  href={block.href || block.src}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={block.alt + " 원본 보기 (새 창)"}
+                  aria-label={
+                    block.href
+                      ? "이미지에 연결된 페이지로 이동 (새 창)"
+                      : block.alt + " 원본 보기 (새 창)"
+                  }
                 >
                   {/* Preserve the original remote image without adding a runtime proxy. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
