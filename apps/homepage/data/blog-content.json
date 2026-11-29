@@ -269,7 +269,9 @@
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNjA5MDhfMTU3/MDAxNzg4ODQ3NDc2ODg3.zx1_VKfZgH7_lkjzExnkHYGuPG6_2jaau898vjK_Ulsg.8UJ2pefQlr9qivRwVCapNZU2KB2FswOA2_S2OXIWyG4g.PNG/banner-A-%ED%8F%B0%EB%AA%A9%EC%97%85_1.png?type=w773",
         "href": "https://www.youthfinlab.com/",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 773,
+        "height": 272
       },
       {
         "type": "paragraph",
@@ -613,7 +615,9 @@
       {
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNTA3MTVfMjMg/MDAxNzUyNTQ0NTIwOTkx.0N5gmtB1bb7kJXYyb_FgtdJHa5P4kYA0pIun1yo9cPAg.VQdASJ7ofF3YgYrgYD467jTkM5iToMyfl5q_cbuFH_sg.PNG/SE-32cc5b87-9197-46cc-919a-45999085071e.png?type=w3840",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 1440,
+        "height": 1081
       },
       {
         "type": "image",
@@ -627,7 +631,9 @@
               "fontSize": 13
             }
           ]
-        ]
+        ],
+        "width": 1400,
+        "height": 1050
       },
       {
         "type": "paragraph",
@@ -747,7 +753,9 @@
       {
         "type": "image",
         "src": "https://img.seoul.co.kr/img/upload/2026/09/16/SSC_20260916140307_O2.jpg",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 500,
+        "height": 871
       },
       {
         "type": "paragraph",
@@ -3069,7 +3077,9 @@
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNjA5MDhfMTU3/MDAxNzg4ODQ3NDc2ODg3.zx1_VKfZgH7_lkjzExnkHYGuPG6_2jaau898vjK_Ulsg.8UJ2pefQlr9qivRwVCapNZU2KB2FswOA2_S2OXIWyG4g.PNG/banner-A-%ED%8F%B0%EB%AA%A9%EC%97%85_1.png?type=w773",
         "href": "https://www.youthfinlab.com/",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 773,
+        "height": 272
       },
       {
         "type": "paragraph",
@@ -3608,7 +3618,9 @@
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNjA5MDhfMTU3/MDAxNzg4ODQ3NDc2ODg3.zx1_VKfZgH7_lkjzExnkHYGuPG6_2jaau898vjK_Ulsg.8UJ2pefQlr9qivRwVCapNZU2KB2FswOA2_S2OXIWyG4g.PNG/banner-A-%ED%8F%B0%EB%AA%A9%EC%97%85_1.png?type=w773",
         "href": "https://www.youthfinlab.com/",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 773,
+        "height": 272
       },
       {
         "type": "paragraph",
@@ -13160,7 +13172,9 @@
               "fontSize": 13
             }
           ]
-        ]
+        ],
+        "width": 1264,
+        "height": 1339
       },
       {
         "type": "paragraph",
@@ -13307,7 +13321,9 @@
       {
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNTA3MjZfMjIy/MDAxNzUzNTM5Mjc0ODMw.LxQsJeXEC9mkbPHeU1HzQpYfZtJEgQjrG6t6w9KjHqMg._OnclnReSVKaMrq_XMevu2t0cs2mJC1fb8bYOHACa_Yg.PNG/image.png?type=w773",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 773,
+        "height": 435
       },
       {
         "type": "paragraph",
@@ -13754,7 +13770,9 @@
       {
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNTA3MTVfMjM2/MDAxNzUyNTQ0NTE5NTY0.yGurdxzxPFYVNZdXnVN_M9cUjF9xfJ_n1en7P39ttpwg.Rl95luODvXOyabhKGkDGNqp-h0yd-enuGxxu5utci2Ig.PNG/SE-7734ee02-937b-4914-ba8f-d7b05a10d4ed.png?type=w3840",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 1400,
+        "height": 1050
       },
       {
         "type": "image",
@@ -13768,7 +13786,9 @@
               "fontSize": 13
             }
           ]
-        ]
+        ],
+        "width": 1400,
+        "height": 1050
       },
       {
         "type": "paragraph",
@@ -14612,7 +14632,9 @@
               "fontSize": 13
             }
           ]
-        ]
+        ],
+        "width": 1264,
+        "height": 1339
       },
       {
         "type": "paragraph",
@@ -16500,7 +16522,9 @@
       {
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNTEwMjFfMTM1/MDAxNzYxMDEyNjgzNjMw.bxIPyCLzzkWUI8k2ZPuI59d8zc0dDt3thCfso8aPyJ0g.FKH0U6tqwBd9b2qHlasCslslSfiHgvsFJkCkS6dEQoog.PNG/SE-79f37fc2-c708-4450-8bfd-5be4744a658e.png?type=w3840",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 1920,
+        "height": 1080
       },
       {
         "type": "image",
@@ -16514,7 +16538,9 @@
               "fontSize": 13
             }
           ]
-        ]
+        ],
+        "width": 1920,
+        "height": 1080
       },
       {
         "type": "paragraph",
@@ -17320,7 +17346,9 @@
               "fontSize": 13
             }
           ]
-        ]
+        ],
+        "width": 1920,
+        "height": 1080
       },
       {
         "type": "paragraph",
@@ -26142,7 +26170,9 @@
         "type": "image",
         "src": "https://dthumb-phinf.pstatic.net/?src=%22https%3A%2F%2Fblogthumb.pstatic.net%2FMjAyNTAxMTNfMjU5%2FMDAxNzM2Njk4NTYzNDUy.5tDzVPFxhMqWp3bbqBMETPWDMLwqIgCZDDaAEuHukfcg.puQYIy6wKde3i_gI04dLrvk4-li_gk8RkbSgrSaH2WAg.PNG%2Fimage.png%3Ftype%3Dw2%22&type=ff500_300",
         "href": "https://blog.naver.com/youthfinlab/223723863657",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 500,
+        "height": 300
       }
     ]
   },
@@ -29704,7 +29734,9 @@
         "type": "image",
         "src": "https://dthumb-phinf.pstatic.net/?src=%22https%3A%2F%2Fblogthumb.pstatic.net%2FMjAyNTAxMTNfMjU5%2FMDAxNzM2Njk4NTYzNDUy.5tDzVPFxhMqWp3bbqBMETPWDMLwqIgCZDDaAEuHukfcg.puQYIy6wKde3i_gI04dLrvk4-li_gk8RkbSgrSaH2WAg.PNG%2Fimage.png%3Ftype%3Dw2%22&type=ff500_300",
         "href": "https://blog.naver.com/youthfinlab/223723863657",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 500,
+        "height": 300
       }
     ]
   },
@@ -32032,7 +32064,9 @@
       {
         "type": "image",
         "src": "https://postfiles.pstatic.net/MjAyNTAxMDdfNjgg/MDAxNzM2MjM0MDc5OTM0.iPwEgNE7ltPe2UFs_FpE3GYalFH9cSFHvskivDiS4fsg.6ha_vE2ULCzEpn7PJtgO1qp-kRChKKRps7QTgmmAMB0g.PNG/%EC%9C%A0%EC%8A%A4%ED%95%80%EB%9E%A9_%EB%B0%B0%EB%84%8801.png?type=w773",
-        "alt": "본문 이미지"
+        "alt": "본문 이미지",
+        "width": 773,
+        "height": 422
       }
     ]
   },

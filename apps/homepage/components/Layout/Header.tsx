@@ -37,7 +37,7 @@ const Header = () => {
         <div className="flex">
           <Link
             className="flex shrink-0 items-center gap-2"
-            aria-label="유스핀랩 홈"
+            aria-label="youthfinlab 유스핀랩 홈"
             href="/"
           >
             <span

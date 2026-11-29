@@ -23,6 +23,7 @@
   "dependencies": {
     "@radix-ui/react-accordion": "1.2.20",
     "@radix-ui/react-slot": "1.3.3",
+    "@repo/brand": "workspace:*",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "0.469.0",
@@ -31,8 +32,7 @@
     "react-dom": "19.2.1",
     "tailwind-merge": "3.3.1",
     "tailwindcss-animate": "1.0.7",
-    "three": "0.185.1",
-    "@repo/brand": "workspace:*"
+    "three": "0.185.1"
   },
   "devDependencies": {
     "@channel.io/channel-web-sdk-loader": "2.0.2",
@@ -58,6 +58,7 @@
     "postcss": "8.5.25",
     "prettier": "3.9.6",
     "react-hook-form": "7.60.0",
+    "sharp": "0.34.5",
     "tailwindcss": "4.1.11",
     "typescript": "5.9.3",
     "xml2js": "0.6.2",
