@@ -70,6 +70,11 @@ export function ArticleBody({ content }: { content: ArticleContent }) {
                 alt={block.alt}
                 width={block.width}
                 height={block.height}
+                style={
+                  block.width && block.height
+                    ? { aspectRatio: `${block.width} / ${block.height}` }
+                    : undefined
+                }
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"

@@ -2,6 +2,7 @@ import { load } from "cheerio";
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { sourceFontSize } from "./blog-font-size.mjs";
+import { completeImageDimensions } from "./blog-image-dimensions.mjs";
 
 export function safeLink(value) {
   try {
@@ -100,8 +101,8 @@ export function parsePostBody(html) {
           linkData.linkUse === "true" || linkData.linkUse === true
             ? safeLink(linkData.link)
             : safeLink(anchor.attr("href"));
-        const width = Number(img.attr("data-width"));
-        const height = Number(img.attr("data-height"));
+        const width = Number(img.attr("data-width") || img.attr("width"));
+        const height = Number(img.attr("data-height") || img.attr("height"));
         blocks.push({
           type: "image",
           src,
@@ -170,11 +171,16 @@ export function parsePostBody(html) {
 
 export async function collectBodies(posts, existing, fetchHtml) {
   const next = { ...existing };
+  const dimensionsCache = new Map();
   // Preserve published snapshots; source edits need a separate reviewed refresh.
   for (const post of posts) {
     if (next[post.id]) continue;
     const html = await fetchHtml(post);
-    next[post.id] = parsePostBody(html);
+    next[post.id] = await completeImageDimensions(
+      parsePostBody(html),
+      undefined,
+      dimensionsCache
+    );
   }
   return next;
 }
