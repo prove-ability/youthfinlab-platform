@@ -1,16 +1,39 @@
 import type { ArticleContent, InlinePart } from "@/lib/blog-content";
 import styles from "./content.module.css";
+import { Fragment } from "react";
+
+function InlineParagraphs({ paragraphs }: { paragraphs: InlinePart[][] }) {
+  return paragraphs.map((parts, i) => (
+    <Fragment key={i}>
+      {i > 0 && "\n"}
+      <Inline parts={parts} />
+    </Fragment>
+  ));
+}
 
 function Inline({ parts }: { parts: InlinePart[] }) {
   return parts.map((part, i) => {
     const text = part.bold ? <strong>{part.text}</strong> : part.text;
+    // Match author sizes at the default root size while respecting browser text enlargement.
+    const style =
+      part.fontSize && part.fontSize >= 8 && part.fontSize <= 96
+        ? { fontSize: `${part.fontSize / 16}rem` }
+        : undefined;
     return part.href ? (
-      <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
+      <a
+        key={i}
+        style={style}
+        href={part.href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         {text}
         <span className="sr-only"> (새 창)</span>
       </a>
     ) : (
-      <span key={i}>{text}</span>
+      <span key={i} style={style}>
+        {text}
+      </span>
     );
   });
 }
@@ -66,7 +89,15 @@ export function ArticleBody({ content }: { content: ArticleContent }) {
                 ) : (
                   image
                 )}
-                {block.caption && <figcaption>{block.caption}</figcaption>}
+                {block.caption && (
+                  <figcaption>
+                    {block.captionParagraphs ? (
+                      <InlineParagraphs paragraphs={block.captionParagraphs} />
+                    ) : (
+                      block.caption
+                    )}
+                  </figcaption>
+                )}
               </figure>
             );
           }
@@ -117,7 +148,11 @@ export function ArticleBody({ content }: { content: ArticleContent }) {
                             colSpan={cell.colSpan}
                             rowSpan={cell.rowSpan}
                           >
-                            {cell.text}
+                            {cell.paragraphs ? (
+                              <InlineParagraphs paragraphs={cell.paragraphs} />
+                            ) : (
+                              cell.text
+                            )}
                           </td>
                         ))}
                       </tr>
