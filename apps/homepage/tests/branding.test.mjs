@@ -16,9 +16,10 @@ async function loadTs(file, rewrite = (s) => s) {
   );
 }
 const { BRAND, organization } = await loadTs("lib/brand.ts");
-test("sameAs identifies the approved official Instagram and crawlable brand logo", () => {
+test("sameAs identifies both official social profiles and crawlable brand logo", () => {
   assert.equal(BRAND.instagram, "https://www.instagram.com/youthfinlab/");
-  assert.deepEqual(organization.sameAs, [BRAND.instagram]);
+  assert.equal(BRAND.naverBlog, "https://blog.naver.com/youthfinlab");
+  assert.deepEqual(organization.sameAs, [BRAND.instagram, BRAND.naverBlog]);
   assert.equal(organization.logo, BRAND.url + "/android-chrome-512x512.png");
 });
 test("manifest has a real name, stable launch URL and opaque square icons", async () => {

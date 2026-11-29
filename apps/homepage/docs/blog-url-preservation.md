@@ -27,3 +27,13 @@ Deployment prerequisite for automatic PR creation: GitHub Actions must be enable
 - Build and HTTP/browser results are recorded in the PR. Unknown URL must return HTTP 404 with no redirect and noindex; each recovered URL must return 200 with its own canonical.
 - Self-review only; no independent reviewer or production deployment in this task.
 - After approved deployment, use GSC URL inspection and validate fixed 404s. Google recrawl/indexing is asynchronous and not guaranteed by this code change. Sitemap submission and GSC validation were not performed by this PR.
+
+## Full article reading (2026-11-29)
+
+The detail route now renders a reviewed snapshot of the public Naver article at the same existing slug. The original RSS/excerpt archive remains unchanged for listings, source identity and historical URL guards. A separate data/blog-content.json stores structured paragraphs, emphasis, links, quotes, image URLs/captions, tables and place information in source order. Naver scripts, event attributes, inline styling and embeds are not copied into the page; React renders text rather than raw source HTML.
+
+Initial backfill: all 59 public articles; 2,816 nonempty source paragraphs/captions compared without missing text, 295 original image references retained. Photos still load from their original public hosts (not downloaded or stored locally), so third-party image availability remains a dependency. Naver-specific typography/layout and interactive map widgets are not duplicated; place names/addresses link to Naver Map. The original Naver article link remains available.
+
+The existing daily sync now collects missing full bodies before writing archive files. A failed fetch, missing public article container or unsupported component stops the run before any files are written. Existing content snapshots and slugs are never silently refreshed/deleted; source corrections require reviewed updates. The workflow includes both JSON files in its review PR and still does not merge/deploy automatically. No schedule, credentials or automation permissions changed.
+
+Validation: homepage lint (two pre-existing configuration warnings), typecheck, 16 regression tests and production build passed. All 59 local article URLs returned 200 with server-rendered bodies; an unknown slug returned 404. Five representative articles (latest, table, place, caption, oldest) were checked at 320/390/1024/1440px in light/dark modes (40 combinations): no horizontal overflow, missing sample images or page execution errors. No real inquiry submissions; no production deployment. Mobile tests are Chromium emulation, not physical-device certification.

@@ -1,6 +1,7 @@
 export const BRAND = {
   name: "유스핀랩",
   url: "https://www.youthfinlab.com",
+  naverBlog: "https://blog.naver.com/youthfinlab",
   instagram: "https://www.instagram.com/youthfinlab/",
   title: "유스핀랩 | 금융교육 전문기업",
   description:
@@ -18,7 +19,7 @@ export const organization = {
   logo: BRAND.url + "/android-chrome-512x512.png",
   description: BRAND.description,
   email: "contact@youthfinlab.com",
-  sameAs: [BRAND.instagram],
+  sameAs: [BRAND.instagram, BRAND.naverBlog],
 };
 
 export const brandOpenGraph = {

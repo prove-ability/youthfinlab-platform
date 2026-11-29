@@ -38,6 +38,18 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
     }
     if (/\.(tsx?|m?js|json|css|txt|svg|webmanifest)$/.test(file))
       bytes = Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"));
+    // The approved Naver social link is additive; retain the original brand guard.
+    if (file === "lib/brand.ts") {
+      bytes = Buffer.from(
+        bytes
+          .toString("utf8")
+          .replace('  naverBlog: "https://blog.naver.com/youthfinlab",\n', "")
+          .replace(
+            "sameAs: [BRAND.instagram, BRAND.naverBlog]",
+            "sameAs: [BRAND.instagram]"
+          )
+      );
+    }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
       manifest.files[file],
