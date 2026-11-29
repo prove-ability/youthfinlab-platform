@@ -1,0 +1,15 @@
+{
+  "name": "@repo/brand",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./platform.css": "./src/platform.css",
+    "./homepage.css": "./src/homepage.css",
+    "./assets/sprout-felt.webp": "./assets/sprout-felt.webp"
+  }
+}

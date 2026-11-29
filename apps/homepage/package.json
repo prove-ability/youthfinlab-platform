@@ -31,7 +31,8 @@
     "react-dom": "19.2.1",
     "tailwind-merge": "3.3.1",
     "tailwindcss-animate": "1.0.7",
-    "three": "0.185.1"
+    "three": "0.185.1",
+    "@repo/brand": "workspace:*"
   },
   "devDependencies": {
     "@channel.io/channel-web-sdk-loader": "2.0.2",

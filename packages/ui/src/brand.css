@@ -1,15 +1,4 @@
-:root {
-  --yfl-ivory: #fff8e9;
-  --yfl-sage: #cdddab;
-  --yfl-sage-light: #ebeed7;
-  --yfl-forest: #19391f;
-  --yfl-emphasis: #354e2c;
-  --yfl-muted: #52604a;
-  --yfl-divider: #d5d5bb;
-  --yfl-gutter: clamp(1rem, 4vw, 2rem);
-  --yfl-inset: clamp(1.25rem, 5vw, 2rem);
-  --yfl-radius: 1.5rem;
-}
+@import "@repo/brand/platform.css";
 
 .yfl-entry {
   color-scheme: light;
@@ -55,7 +44,7 @@
 .yfl-sprout {
   width: 100%;
   aspect-ratio: 1;
-  background: url("./sprout-felt-web.webp") center / contain no-repeat;
+  background: url("@repo/brand/assets/sprout-felt.webp") center / contain no-repeat;
 }
 
 .yfl-entry-card {

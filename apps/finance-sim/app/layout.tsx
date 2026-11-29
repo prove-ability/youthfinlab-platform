@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { COMPANY } from "@repo/brand";
 import QueryProvider from "@/contexts/QueryProvider";
 import { ToastProvider } from "@/contexts/ToastContext";
 import "./globals.css";
@@ -21,8 +22,8 @@ export const metadata: Metadata = {
   ),
 
   title: {
-    default: `유스핀랩 | ${APP_NAME}`,
-    template: `%s | 유스핀랩 ${APP_NAME}`,
+    default: `${COMPANY.name} | ${APP_NAME}`,
+    template: `%s | ${COMPANY.name} ${APP_NAME}`,
   },
   description: APP_DESCRIPTION,
   keywords: [
@@ -32,11 +33,11 @@ export const metadata: Metadata = {
     "연금 시뮬레이션",
     "저축 vs 투자",
     "재무 교육",
-    "유스핀랩",
+    COMPANY.name,
   ],
-  authors: [{ name: "유스핀랩" }],
-  creator: "유스핀랩",
-  publisher: "유스핀랩",
+  authors: [{ name: COMPANY.name }],
+  creator: COMPANY.name,
+  publisher: COMPANY.name,
 
   // 검색 엔진 - 수업용 내부 서비스이므로 인덱싱 비허용
   robots: {
@@ -48,8 +49,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "ko_KR",
-    siteName: `유스핀랩 ${APP_NAME}`,
-    title: `유스핀랩 | ${APP_NAME}`,
+    siteName: `${COMPANY.name} ${APP_NAME}`,
+    title: `${COMPANY.name} | ${APP_NAME}`,
     description: APP_DESCRIPTION,
   },
 

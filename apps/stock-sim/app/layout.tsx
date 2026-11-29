@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { COMPANY } from "@repo/brand";
 import AppLayout from "@/components/AppLayout";
 import PWAInstaller from "@/components/PWAInstaller";
 import { ToastProvider } from "@/contexts/ToastContext";
@@ -15,12 +16,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "유스핀랩 | 모의 투자 게임",
+  title: `${COMPANY.name} | 모의 투자 게임`,
   description: "학생용 주식 투자 시뮬레이션 게임",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "유스핀랩 | 모의 투자 게임",
+    title: `${COMPANY.name} | 모의 투자 게임`,
   },
   icons: {
     icon: [

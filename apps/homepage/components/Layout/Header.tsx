@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
+import { COMPANY } from "@repo/brand";
 import { BRAND } from "@/lib/brand";
 import { Moon, Sun, Instagram, BookOpen } from "lucide-react";
 import Button from "@/components/ui/Button";
@@ -43,7 +44,7 @@ const Header = () => {
               className="font-bold"
               style={{ fontFamily: "RixYeoljeongdo_Regular" }}
             >
-              youthfinlab
+              {COMPANY.wordmark}
             </span>
           </Link>
         </div>
