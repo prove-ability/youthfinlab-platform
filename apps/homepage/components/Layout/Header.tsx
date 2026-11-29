@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { BRAND } from "@/lib/brand";
-import { Moon, Sun, Instagram } from "lucide-react";
+import { Moon, Sun, Instagram, BookOpen } from "lucide-react";
 import Button from "@/components/ui/Button";
 
 const Header = () => {
@@ -66,6 +66,15 @@ const Header = () => {
             className="flex h-10 w-10 items-center justify-center rounded-full border border-border-strong hover:bg-accent"
           >
             <Instagram className="h-5 w-5" />
+          </a>
+          <a
+            href={BRAND.naverBlog}
+            target="_blank"
+            rel="me noopener noreferrer"
+            aria-label="유스핀랩 네이버 블로그 (새 창)"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border-strong hover:bg-accent"
+          >
+            <BookOpen className="h-5 w-5" />
           </a>
           <Button
             variant="ghost"
@@ -171,15 +180,26 @@ const Header = () => {
           >
             교육문의
           </Link>
-          <a
-            href={BRAND.instagram}
-            target="_blank"
-            rel="me noopener noreferrer"
-            className="flex items-center gap-2 py-3 text-sm font-semibold"
-          >
-            <Instagram className="h-4 w-4" />
-            인스타그램<span className="sr-only"> (새 창)</span>
-          </a>
+          <div className="flex flex-wrap gap-x-6">
+            <a
+              href={BRAND.instagram}
+              target="_blank"
+              rel="me noopener noreferrer"
+              className="flex items-center gap-2 py-3 text-sm font-semibold"
+            >
+              <Instagram className="h-4 w-4" />
+              인스타그램<span className="sr-only"> (새 창)</span>
+            </a>
+            <a
+              href={BRAND.naverBlog}
+              target="_blank"
+              rel="me noopener noreferrer"
+              className="flex items-center gap-2 py-3 text-sm font-semibold"
+            >
+              <BookOpen className="h-4 w-4" />
+              네이버 블로그<span className="sr-only"> (새 창)</span>
+            </a>
+          </div>
         </nav>
       </div>
     </header>

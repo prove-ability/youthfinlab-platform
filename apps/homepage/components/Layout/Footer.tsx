@@ -2,13 +2,13 @@ import Link from "next/link";
 import { FC } from "react";
 import Image from "next/image";
 import { BRAND } from "@/lib/brand";
-import { BadgeCheck, Instagram, ArrowUpRight } from "lucide-react";
+import { BadgeCheck, Instagram, ArrowUpRight, BookOpen } from "lucide-react";
 
 const Footer: FC = () => {
   return (
     <footer className="bg-surface-inverse text-on-surface-inverse py-16">
       <div className="container mx-auto max-w-content px-6">
-        <div className="flex flex-col md:flex-row justify-between gap-8">
+        <div className="flex flex-col xl:flex-row justify-between gap-8">
           {/* 회사 정보 */}
           <div>
             <Link href="/" className="mb-5 inline-flex items-center gap-3">
@@ -48,22 +48,46 @@ const Footer: FC = () => {
           </div>
 
           <div className="flex flex-col gap-6">
-            <a
-              href={BRAND.instagram}
-              target="_blank"
-              rel="me noopener noreferrer"
-              className="flex items-center gap-3 rounded-2xl border border-white/20 px-5 py-4 text-sm font-semibold transition-colors hover:bg-white/10"
-            >
-              <Instagram className="h-5 w-5 text-[#5CC192]" />
-              <span>
-                인스타그램{" "}
-                <span className="block text-xs font-normal text-neutral-300">
-                  @youthfinlab
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <a
+                href={BRAND.instagram}
+                target="_blank"
+                rel="me noopener noreferrer"
+                className="flex items-center gap-3 rounded-2xl border border-white/20 px-5 py-4 text-sm font-semibold transition-colors hover:bg-white/10"
+              >
+                <Instagram className="h-5 w-5 text-[#5CC192]" />
+                <span>
+                  인스타그램{" "}
+                  <span className="block text-xs font-normal text-neutral-300">
+                    @youthfinlab
+                  </span>
                 </span>
-              </span>
-              <ArrowUpRight className="ml-4 h-4 w-4" />
-              <span className="sr-only">새 창에서 열기</span>
-            </a>
+                <ArrowUpRight className="ml-4 h-4 w-4" />
+                <span className="sr-only">새 창에서 열기</span>
+              </a>
+              <a
+                href={BRAND.naverBlog}
+                target="_blank"
+                rel="me noopener noreferrer"
+                className="flex items-center gap-3 rounded-2xl border border-white/20 px-5 py-4 text-sm font-semibold transition-colors hover:bg-white/10"
+              >
+                <BookOpen
+                  className="h-5 w-5 shrink-0 text-[#5CC192]"
+                  aria-hidden
+                />
+                <span>
+                  네이버 블로그
+                  <span className="block text-xs font-normal text-neutral-300">
+                    교육 이야기
+                  </span>
+                </span>
+                <ArrowUpRight
+                  className="ml-auto h-4 w-4 shrink-0"
+                  aria-hidden
+                />
+                <span className="sr-only">새 창에서 열기</span>
+              </a>
+            </div>
             {/* 메뉴 링크 */}
             <div className="flex flex-col md:flex-row gap-3">
               <Link

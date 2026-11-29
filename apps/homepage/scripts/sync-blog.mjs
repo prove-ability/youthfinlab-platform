@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { collectBodies, fetchPublicBody } from "./blog-content.mjs";
 import { parseStringPromise } from "xml2js";
 
 const archiveUrl = new URL("../data/blog-posts.json", import.meta.url);
@@ -78,6 +79,11 @@ async function main() {
   if (!response.ok) throw new Error(`RSS HTTP ${response.status}`);
   const incoming = await parseFeed(await response.text());
   const merged = mergePosts(existing, incoming);
+  const bodyUrl = new URL("../data/blog-content.json", import.meta.url);
+  const existingBodies = JSON.parse(await readFile(bodyUrl, "utf8"));
+  // Finish all remote reads before changing either archive. Failure keeps prior files.
+  const bodies = await collectBodies(merged, existingBodies, fetchPublicBody);
+  await writeFile(bodyUrl, JSON.stringify(bodies, null, 2) + "\n");
   await writeFile(archiveUrl, JSON.stringify(merged, null, 2) + "\n");
   console.log(
     `Archive: ${existing.length} → ${merged.length} posts. Review the diff before publishing.`
