@@ -38,34 +38,38 @@ export function ArticleBody({ content }: { content: ArticleContent }) {
             );
           case "divider":
             return <hr key={i} />;
-          case "image":
+          case "image": {
+            // Preserve the original remote image without adding a runtime proxy.
+            const image = (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={block.src}
+                alt={block.alt}
+                width={block.width}
+                height={block.height}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+            );
             return (
               <figure key={i}>
-                <a
-                  href={block.href || block.src}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={
-                    block.href
-                      ? "이미지에 연결된 페이지로 이동 (새 창)"
-                      : block.alt + " 원본 보기 (새 창)"
-                  }
-                >
-                  {/* Preserve the original remote image without adding a runtime proxy. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={block.src}
-                    alt={block.alt}
-                    width={block.width}
-                    height={block.height}
-                    loading="lazy"
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                  />
-                </a>
+                {block.href ? (
+                  <a
+                    href={block.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="이미지에 연결된 페이지로 이동 (새 창)"
+                  >
+                    {image}
+                  </a>
+                ) : (
+                  image
+                )}
                 {block.caption && <figcaption>{block.caption}</figcaption>}
               </figure>
             );
+          }
           case "link":
             return (
               <aside key={i} className={styles.related}>
