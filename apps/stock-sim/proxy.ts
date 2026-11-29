@@ -3,6 +3,15 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // 설치 메타데이터와 아이콘만 공개하고 게임 페이지의 인증 경계는 유지한다.
+  if (
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/apple-touch-icon.png" ||
+    /^\/icons\/[^/]+\.png$/.test(pathname)
+  ) {
+    return NextResponse.next();
+  }
+
   // 로그인 페이지와 QR 로그인 페이지는 항상 접근 가능
   if (pathname === "/login" || pathname === "/qr-login") {
     return NextResponse.next();

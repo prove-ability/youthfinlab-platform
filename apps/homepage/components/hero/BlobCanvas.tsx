@@ -299,7 +299,12 @@ export default function BlobCanvas({ className, noise = 0.32 }: Props) {
       io.observe(host);
 
       let raf = 0;
-      const clock = new THREE.Clock();
+      const timer = new THREE.Timer();
+      // 같은 경과 초를 사용해 회전 속도와 화면 밖 복귀 동작을 유지한다.
+      const elapsed = () => {
+        timer.update();
+        return timer.getElapsed();
+      };
 
       const draw = (t: number) => {
         current.x += (target.x - current.x) * 0.055;
@@ -323,7 +328,7 @@ export default function BlobCanvas({ className, noise = 0.32 }: Props) {
         cancelAnimationFrame(raf);
         const tick = () => {
           if (disposed || !visible || reduceMotion) return;
-          draw(clock.getElapsedTime());
+          draw(elapsed());
           raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
@@ -331,7 +336,7 @@ export default function BlobCanvas({ className, noise = 0.32 }: Props) {
 
       const redraw = () => {
         resize();
-        draw(reduceMotion ? 0 : clock.getElapsedTime());
+        draw(reduceMotion ? 0 : elapsed());
       };
       const ro = new ResizeObserver(redraw);
       ro.observe(host);
@@ -355,6 +360,7 @@ export default function BlobCanvas({ className, noise = 0.32 }: Props) {
         ro.disconnect();
         window.removeEventListener("pointermove", onPointerMove);
         host.removeEventListener("pointerleave", onPointerLeave);
+        timer.dispose();
         geometry.dispose();
         parts.forEach(({ material }) => material.dispose());
         renderer.dispose();
