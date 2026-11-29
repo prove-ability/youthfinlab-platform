@@ -44,7 +44,9 @@ export default function Hero() {
             </Link>
           </Button>
           <Button variant="outline" size="xl" className="max-md:w-full" asChild>
-            <Link href="/blog">자세히 보기</Link>
+            <Link href="/blog" prefetch={false}>
+              자세히 보기
+            </Link>
           </Button>
         </div>
       </div>

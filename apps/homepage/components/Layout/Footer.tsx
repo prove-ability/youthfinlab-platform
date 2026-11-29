@@ -97,6 +97,7 @@ const Footer: FC = () => {
             <div className="flex flex-col md:flex-row gap-3">
               <Link
                 href="/blog"
+                prefetch={false}
                 className="text-neutral-300 hover:text-on-surface-inverse transition-colors"
               >
                 블로그
