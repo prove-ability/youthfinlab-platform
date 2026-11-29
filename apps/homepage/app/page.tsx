@@ -66,7 +66,7 @@ export default function Home() {
             오늘부터 경험해보세요
           </Typography.H2>
 
-          <p className="mx-auto max-w-xl text-xl/[1.85] text-on-panel/75">
+          <p className="mx-auto max-w-xl text-xl/[1.85] text-on-panel/90">
             금융교육에만 전념하는 금융교육 전문 유스핀랩과 함께
             <br />
             건강한 금융생활을 시작하세요.

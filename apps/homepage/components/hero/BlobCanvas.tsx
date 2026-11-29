@@ -220,8 +220,8 @@ export default function BlobCanvas({ className, noise = 0.32 }: Props) {
       const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
       camera.position.z = 4.2;
 
-      // 덩어리가 둘로 늘었으니 세분화를 낮춰 정점 수를 맞춘다
-      const geometry = new THREE.IcosahedronGeometry(1, 48);
+      // 같은 변형 셰이더를 유지하며 두 배경 메시의 정점 계산량을 줄인다.
+      const geometry = new THREE.IcosahedronGeometry(1, 24);
 
       const parts = BLOBS.map((cfg) => {
         const uniforms = {

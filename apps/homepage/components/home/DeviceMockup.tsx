@@ -62,7 +62,7 @@ function TabBar({ active = 0 }: { active?: number }) {
                 "text-[10px]",
                 i === active
                   ? "font-semibold text-brand-600"
-                  : "text-neutral-400"
+                  : "text-neutral-600"
               )}
             >
               {label}
@@ -126,7 +126,7 @@ export function NewsMockup({ className }: { className?: string }) {
       <div className="bg-brand-600 text-white">
         <StatusBar dark />
         <div className="px-6 pb-6 pt-4">
-          <p className="text-xs text-white/70">오늘의 시장</p>
+          <p className="text-xs text-white">오늘의 시장</p>
           <p className="mt-1.5 text-xl font-bold">뉴스로 배우는 투자</p>
         </div>
       </div>
@@ -138,13 +138,13 @@ export function NewsMockup({ className }: { className?: string }) {
             className="rounded-card bg-white p-4 ring-1 ring-neutral-100"
           >
             <div className="flex items-center justify-between">
-              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-500">
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium text-neutral-600">
                 {n.tag}
               </span>
               <span
                 className={cn(
                   "text-xs font-semibold",
-                  n.up ? "text-emerald-600" : "text-red-500"
+                  n.up ? "text-emerald-700" : "text-red-700"
                 )}
               >
                 {n.move}
@@ -153,7 +153,7 @@ export function NewsMockup({ className }: { className?: string }) {
             <p className="mt-2 text-sm font-semibold leading-snug text-neutral-900">
               {n.title}
             </p>
-            <p className="mt-2 text-xs text-neutral-400">
+            <p className="mt-2 text-xs text-neutral-600">
               이 뉴스가 주가에 미친 영향 보기 ›
             </p>
           </div>
@@ -190,9 +190,9 @@ export function PortfolioMockup({ className }: { className?: string }) {
       <div className="bg-brand-600 text-white">
         <StatusBar dark />
         <div className="px-6 pb-7 pt-4">
-          <p className="text-xs text-white/70">내 포트폴리오</p>
+          <p className="text-xs text-white">내 포트폴리오</p>
           <p className="mt-1.5 text-[27px] font-bold">10,234,500원</p>
-          <p className="mt-1 text-xs text-emerald-300">+234,500원 (+2.34%)</p>
+          <p className="mt-1 text-xs text-white">+234,500원 (+2.34%)</p>
         </div>
       </div>
 
@@ -204,7 +204,7 @@ export function PortfolioMockup({ className }: { className?: string }) {
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-neutral-500">{h.name}</p>
+                <p className="text-xs text-neutral-600">{h.name}</p>
                 <p className="text-sm font-semibold text-neutral-900">
                   {h.shares}
                 </p>
@@ -217,8 +217,8 @@ export function PortfolioMockup({ className }: { className?: string }) {
                   className={cn(
                     "text-xs",
                     h.change.startsWith("+")
-                      ? "text-emerald-600"
-                      : "text-red-500"
+                      ? "text-emerald-700"
+                      : "text-red-700"
                   )}
                 >
                   {h.change}

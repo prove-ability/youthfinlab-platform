@@ -38,14 +38,14 @@ export default function Stats() {
         <article className="relative overflow-hidden rounded-panel bg-panel p-9 text-on-panel md:p-12">
           <BarsObject className="pointer-events-none absolute -bottom-3 -right-3 aspect-square w-[30%] min-w-20 md:-bottom-4 md:-right-2 md:w-52" />
           <div className="relative">
-            <p className="text-sm font-medium text-on-panel/75">
+            <p className="text-sm font-medium text-on-panel/90">
               누적 교육 횟수
             </p>
             <p className="mt-4 text-5xl/[1.15] font-bold md:text-6xl/[1.15]">
               500<span className="text-3xl text-panel-accent">+</span>
               <span className="ml-2 text-2xl font-semibold">회</span>
             </p>
-            <p className="mt-5 pr-[34%] text-sm leading-[1.8] text-on-panel/75 md:pr-0">
+            <p className="mt-5 pr-[34%] text-sm leading-[1.8] text-on-panel/90 md:pr-0">
               참여 학생 누적 1만 명 이상
             </p>
           </div>
@@ -55,12 +55,12 @@ export default function Stats() {
         <article className="relative overflow-hidden rounded-panel bg-panel p-9 text-on-panel md:p-12">
           <RatingObject className="pointer-events-none absolute -bottom-4 -right-4 aspect-square w-[30%] min-w-20 md:-bottom-6 md:w-52" />
           <div className="relative">
-            <p className="text-sm font-medium text-on-panel/75">교육 만족도</p>
+            <p className="text-sm font-medium text-on-panel/90">교육 만족도</p>
             <p className="mt-4 text-5xl/[1.15] font-bold md:text-6xl/[1.15]">
               98
               <span className="text-3xl text-panel-accent">%</span>
             </p>
-            <p className="mt-5 pr-[34%] text-sm leading-[1.8] text-on-panel/75 md:pr-0">
+            <p className="mt-5 pr-[34%] text-sm leading-[1.8] text-on-panel/90 md:pr-0">
               수강생이 다시 듣고 싶은 교육
             </p>
           </div>
@@ -88,7 +88,7 @@ export default function Stats() {
                   {LECTURE_LOCATION.map((name) => (
                     <li
                       key={name}
-                      className="whitespace-nowrap text-lg font-semibold text-on-panel/75 md:text-xl"
+                      className="whitespace-nowrap text-lg font-semibold text-on-panel/90 md:text-xl"
                     >
                       {name}
                     </li>

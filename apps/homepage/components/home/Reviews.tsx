@@ -21,7 +21,7 @@ function ReviewCard({ review, accent }: { review: Review; accent: boolean }) {
         <span
           className={cn(
             "text-sm",
-            accent ? "text-on-panel/75" : "text-subtle-foreground"
+            accent ? "text-on-panel/90" : "text-subtle-foreground"
           )}
         >
           · {review.author}
@@ -29,6 +29,7 @@ function ReviewCard({ review, accent }: { review: Review; accent: boolean }) {
       </div>
 
       <div
+        role="img"
         className="flex gap-0.5"
         aria-label={`5점 만점에 ${review.rating}점`}
       >
