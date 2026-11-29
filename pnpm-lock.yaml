@@ -114,6 +114,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@repo/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.2.1(react@19.2.1))(react@19.2.1)
@@ -241,6 +244,9 @@ importers:
 
   apps/finance-sim:
     dependencies:
+      '@repo/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@hookform/resolvers':
         specifier: ^3.10.0
         version: 3.10.0(react-hook-form@7.60.0(react@19.2.1))
@@ -311,6 +317,9 @@ importers:
 
   apps/stock-sim:
     dependencies:
+      '@repo/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@repo/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -370,6 +379,8 @@ importers:
         specifier: ^19.2.0
         version: 19.2.3(@types/react@19.2.7)
 
+  packages/brand: {}
+
   packages/db:
     dependencies:
       '@neondatabase/serverless':
@@ -428,6 +439,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@repo/brand':
+        specifier: workspace:*
+        version: link:../brand
       '@repo/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -466,6 +480,9 @@ importers:
 
   apps/homepage:
     dependencies:
+      '@repo/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       "@radix-ui/react-accordion":
         specifier: 1.2.20
         version: 1.2.20(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.1(react@19.2.1))(react@19.2.1)

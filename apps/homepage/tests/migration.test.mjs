@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { COMPANY } from "../../../packages/brand/src/index.ts";
 
 const hashRecord = (post) =>
   createHash("sha256").update(JSON.stringify(post)).digest("hex");
@@ -43,6 +44,9 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
       bytes = Buffer.from(
         bytes
           .toString("utf8")
+          .replace('import { COMPANY } from "@repo/brand";\n\n', "")
+          .replace(/\/\*\* 홈페이지 SEO 어댑터[^\n]*\n/, "")
+          .replace(/COMPANY\.(\w+)/g, (_, key) => JSON.stringify(COMPANY[key]))
           .replace('  naverBlog: "https://blog.naver.com/youthfinlab",\n', "")
           .replace(
             "sameAs: [BRAND.instagram, BRAND.naverBlog]",

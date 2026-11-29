@@ -1,6 +1,8 @@
+import { COMPANY } from "@repo/brand";
 import Link from "next/link";
 import { FC } from "react";
 import Image from "next/image";
+import sprout from "@repo/brand/assets/sprout-felt.webp";
 import { BRAND } from "@/lib/brand";
 import { BadgeCheck, Instagram, ArrowUpRight, BookOpen } from "lucide-react";
 
@@ -13,18 +15,21 @@ const Footer: FC = () => {
           <div>
             <Link href="/" className="mb-5 inline-flex items-center gap-3">
               <Image
-                src="/brand/sprout-felt-v1.webp"
+                src={sprout}
                 alt=""
                 width={44}
                 height={44}
                 className="h-11 w-11"
               />
-              <span className="font-bold text-xl">유스핀랩</span>
+              <span className="font-bold text-xl">{COMPANY.name}</span>
             </Link>
             <div className="space-y-1.5 text-sm text-neutral-300">
-              <p>사업자번호 281-22-02031 | 대표 고진주</p>
-              <p>비즈니스 문의 contact@youthfinlab.com</p>
-              <p>주소 서울특별시 강남구 테헤란로 70길 12, 402</p>
+              <p>
+                사업자번호 {COMPANY.registrationNumber} | 대표{" "}
+                {COMPANY.representative}
+              </p>
+              <p>비즈니스 문의 {COMPANY.email}</p>
+              <p>주소 {COMPANY.address}</p>
             </div>
 
             {/*
@@ -42,7 +47,7 @@ const Footer: FC = () => {
                 <span className="font-semibold text-on-surface-inverse">
                   여성기업확인서
                 </span>{" "}
-                제0118-2024-33844호
+                {COMPANY.womenEnterpriseCertificate}
               </p>
             </div>
           </div>
@@ -59,7 +64,7 @@ const Footer: FC = () => {
                 <span>
                   인스타그램{" "}
                   <span className="block text-xs font-normal text-neutral-300">
-                    @youthfinlab
+                    {COMPANY.instagramHandle}
                   </span>
                 </span>
                 <ArrowUpRight className="ml-4 h-4 w-4" />
@@ -115,7 +120,7 @@ const Footer: FC = () => {
         {/* 카피라이트 */}
         <div className="mt-12 pt-6 border-t border-neutral-700">
           <p className="text-sm text-neutral-400 text-center md:text-left">
-            Copyright © youthfinlab All rights reserved.
+            Copyright © {COMPANY.wordmark} All rights reserved.
           </p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { COMPANY } from "@repo/brand";
 /**
  * 채용 페이지 콘텐츠.
  *
@@ -6,7 +7,7 @@
  * 포지션이 늘어나면 RECRUIT_POSITIONS에 항목만 추가하면 된다.
  */
 
-export const RECRUIT_EMAIL = "contact@youthfinlab.com";
+export const RECRUIT_EMAIL = COMPANY.email;
 
 /** 제목을 미리 채워 접수 메일의 형식을 통일한다. */
 export const RECRUIT_MAILTO = `mailto:${RECRUIT_EMAIL}?subject=${encodeURIComponent(
