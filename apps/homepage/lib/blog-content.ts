@@ -1,5 +1,10 @@
 import content from "@/data/blog-content.json";
-export type InlinePart = { text: string; bold?: boolean; href?: string };
+export type InlinePart = {
+  text: string;
+  bold?: boolean;
+  href?: string;
+  fontSize?: number;
+};
 export type ContentBlock =
   | { type: "paragraph"; parts: InlinePart[] }
   | { type: "quote"; paragraphs: InlinePart[][] }
@@ -11,13 +16,19 @@ export type ContentBlock =
       width?: number;
       height?: number;
       caption?: string;
+      captionParagraphs?: InlinePart[][];
     }
   | { type: "divider" }
   | { type: "link"; href: string; title: string; description: string }
   | { type: "place"; title: string; address: string }
   | {
       type: "table";
-      rows: { text: string; colSpan: number; rowSpan: number }[][];
+      rows: {
+        text: string;
+        paragraphs?: InlinePart[][];
+        colSpan: number;
+        rowSpan: number;
+      }[][];
     };
 export interface ArticleContent {
   version: number;

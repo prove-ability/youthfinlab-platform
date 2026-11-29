@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { sourceFontSize } from "./blog-font-size.mjs";
 
 export function safeLink(value) {
   try {
@@ -23,7 +24,7 @@ export function parsePostBody(html) {
   root.find("script,style,iframe,object,embed").remove();
   const inline = (element) => {
     const result = [];
-    function walk(node, bold = false, href) {
+    function walk(node, bold = false, href, fontSize) {
       if (node.type === "text") {
         const text = clean(node.data);
         if (text)
@@ -31,6 +32,7 @@ export function parsePostBody(html) {
             text,
             ...(bold ? { bold: true } : {}),
             ...(href ? { href } : {}),
+            ...(fontSize ? { fontSize } : {}),
           });
         return;
       }
@@ -40,8 +42,14 @@ export function parsePostBody(html) {
       }
       const nextHref =
         node.name === "a" ? safeLink($(node).attr("href")) : href;
+      const nextSize = sourceFontSize($, node, fontSize);
       for (const child of node.children || [])
-        walk(child, bold || ["strong", "b"].includes(node.name), nextHref);
+        walk(
+          child,
+          bold || ["strong", "b"].includes(node.name),
+          nextHref,
+          nextSize
+        );
     }
     walk(element);
     return result;
@@ -57,6 +65,14 @@ export function parsePostBody(html) {
           .join("")
           .trim()
       );
+  // Captions and tables previously rendered plain text: add sizes without changing emphasis/links.
+  const sizedPlainParagraphs = (component) =>
+    paragraphs(component).map((parts) =>
+      parts.map(({ text, fontSize }) => ({
+        text,
+        ...(fontSize ? { fontSize } : {}),
+      }))
+    );
   const blocks = [];
   root.children(".se-component").each((_, element) => {
     const c = $(element);
@@ -94,11 +110,14 @@ export function parsePostBody(html) {
           ...(width > 0 && height > 0 ? { width, height } : {}),
         });
       });
-      const caption = paragraphs(c)
+      const captionParagraphs = sizedPlainParagraphs(c);
+      const caption = captionParagraphs
         .map((parts) => parts.map((p) => p.text).join(""))
         .join("\n");
-      if (caption && blocks.at(-1)?.type === "image")
+      if (caption && blocks.at(-1)?.type === "image") {
         blocks.at(-1).caption = caption;
+        blocks.at(-1).captionParagraphs = captionParagraphs;
+      }
     } else if (c.hasClass("se-horizontalLine")) {
       blocks.push({ type: "divider" });
     } else if (c.hasClass("se-oglink")) {
@@ -127,6 +146,7 @@ export function parsePostBody(html) {
             .children("td,th")
             .toArray()
             .map((cell) => ({
+              paragraphs: sizedPlainParagraphs($(cell)),
               text: clean(
                 $(cell)
                   .find(".se-text-paragraph")
