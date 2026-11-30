@@ -66,15 +66,34 @@
 .workshop-jumps {
   display: flex;
   flex-wrap: wrap;
-  gap: .25rem 1rem;
+  gap: 0.25rem 1rem;
 }
 @media (max-width: 40rem), (pointer: coarse) {
-  .workshop { padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
-  .workshop section, .workshop form { padding: .875rem; }
-  .workshop a { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; max-width: 100%; }
-  .workshop button { width: 100%; white-space: normal; }
-  .workshop textarea { min-height: 6rem; }
-  .workshop figure { margin-inline: 0; }
+  .workshop {
+    padding: 1rem;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .workshop section,
+  .workshop form {
+    padding: 0.875rem;
+  }
+  .workshop a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    min-width: 48px;
+    max-width: 100%;
+  }
+  .workshop button {
+    width: 100%;
+    white-space: normal;
+  }
+  .workshop textarea {
+    min-height: 6rem;
+  }
+  .workshop figure {
+    margin-inline: 0;
+  }
 }
 .workshop :focus-visible {
   outline: 3px solid #4083c8;
@@ -82,4 +101,136 @@
 }
 .workshop [role="status"] {
   margin-block-start: 0.5rem;
+}
+
+.workshop {
+  font-family: system-ui, "Malgun Gothic", sans-serif;
+  color: var(--yfl-forest, #19391f);
+  background: var(--yfl-ivory, #fff8e9);
+  border-radius: 1.25rem;
+}
+.workshop h1,
+.workshop h2,
+.workshop h3 {
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+.workshop section,
+.workshop form {
+  background: #fffefa;
+  border-color: var(--yfl-divider, #d5d5bb);
+}
+.workshop fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.workshop figure {
+  margin-inline: 0;
+}
+.workshop button {
+  border: 0;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.workshop a {
+  color: var(--yfl-emphasis, #354e2c);
+}
+.workshop-admin {
+  max-width: 62rem;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.workshop-admin .workshop-overview {
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border-radius: 1rem;
+  background: var(--yfl-forest, #19391f);
+  color: var(--yfl-ivory, #fff8e9);
+}
+.workshop-overview h1 {
+  margin: 0.3rem 0 1.4rem;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+}
+.workshop-overview p {
+  margin: 0;
+  color: #dce6cf;
+}
+.workshop-overview dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  border-top: 1px solid #66806a;
+  padding-top: 0.85rem;
+}
+.workshop-overview dt {
+  font-size: 0.875rem;
+  color: #dce6cf;
+}
+.workshop-overview dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.workshop-enroll {
+  background: #fffefa;
+  border: 1px solid #d5d5bb;
+  border-radius: 0.75rem;
+}
+.workshop-enroll summary {
+  padding: 0.875rem 1rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.workshop-enroll form {
+  border: 0;
+}
+.workshop-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.875rem;
+}
+.team-title,
+.team-roster div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.team-title h3 {
+  margin: 0;
+}
+.team-title span {
+  font-size: 0.8125rem;
+  background: #ebeed7;
+  padding: 0.2rem 0.6rem;
+  border-radius: 2rem;
+  white-space: nowrap;
+}
+.workshop .team-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 1rem 0 0.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.team-value + p {
+  font-size: 0.875rem;
+  margin: 0;
+  color: #52604a;
+}
+.team-roster {
+  border-top: 1px solid #d5d5bb;
+  padding-top: 0.65rem;
+  margin: 0.8rem 0 0;
+}
+.team-roster div {
+  padding-block: 0.15rem;
+}
+.team-roster dt {
+  color: #52604a;
+}
+.team-roster dd {
+  margin: 0;
+  text-align: end;
+  min-width: 0;
 }

@@ -143,67 +143,101 @@ export default async function WorkshopAdmin({
     }
   }
   return (
-    <main className="workshop mx-auto max-w-3xl space-y-6 p-6">
+    <main className="workshop workshop-admin">
       <Link href={"/protected/classes/" + id}>수업으로</Link>
-      <h1>{course.name} · 팀 자산운용</h1>
+      <header className="workshop-overview">
+        <p>{course.name}</p>
+        <h1>팀 자산운용</h1>
+        <dl>
+          <div>
+            <dt>현재 라운드</dt>
+            <dd>{state.round === 4 ? "종료" : state.round + 1 + " / 4"}</dd>
+          </div>
+          <div>
+            <dt>운용팀</dt>
+            <dd>{state.teams.length}팀</dd>
+          </div>
+          <div>
+            <dt>{state.round === 4 ? "정산 완료" : "배분안 제출"}</dt>
+            <dd>
+              {state.round === 4
+                ? state.teams.length
+                : state.teams.filter((t) => t.decision).length}
+              팀
+            </dd>
+          </div>
+        </dl>
+      </header>
       {state.round === 0 && course.status !== "ended" && (
-        <WorkshopForm action={update}>
-          <fieldset>
-            <legend>운용팀 편성</legend>
-            <label>
-              팀 이름 <input name="name" required maxLength={40} />
-            </label>
-            {roles.map((role, i) => (
-              <label className="block py-2" key={role}>
-                {role}{" "}
-                <select name={"role" + i} required={i === 0}>
-                  <option value="">선택</option>
-                  {available.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
+        <details className="workshop-enroll" open={state.teams.length === 0}>
+          <summary>운용팀 편성</summary>
+          <WorkshopForm action={update}>
+            <fieldset>
+              <legend className="sr-only">운용팀 편성</legend>
+              <label>
+                팀 이름 <input name="name" required maxLength={40} />
               </label>
-            ))}
-            <button type="submit">팀 추가</button>
-          </fieldset>
-        </WorkshopForm>
+              {roles.map((role, i) => (
+                <label className="block py-2" key={role}>
+                  {role}{" "}
+                  <select name={"role" + i} required={i === 0}>
+                    <option value="">선택</option>
+                    {available.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <button type="submit">팀 추가</button>
+            </fieldset>
+          </WorkshopForm>
+        </details>
       )}
       {state && (
         <>
-          <h2>
-            {state.round === 4 ? "최종 결과" : state.round + 1 + "라운드"}
-          </h2>
-          {state.teams.map((t) => (
-            <section key={t.name}>
-              <h3>{t.name}</h3>
-              <p>
-                {t.members
-                  .map((id, i) =>
-                    id
-                      ? roles[i] +
-                        " · " +
-                        (roster.find((g) => g.id === id)?.name ?? "참가 종료")
-                      : null,
-                  )
-                  .filter(Boolean)
-                  .join(" / ")}
-              </p>
-              <p>
-                {total(t.values).toLocaleString()}원 · 누적{" "}
-                {(100 * (total(t.values) / capital - 1)).toFixed(2)}% · 최대
-                낙폭 {drawdown(t).toFixed(2)}% ·{" "}
-                {state.round < 4 && (t.decision ? "제출 완료" : "미제출")}
-              </p>
-              {t.history.map((r, i) => (
-                <p key={i}>
-                  {i + 1}라운드 · {r.reason} ·{" "}
-                  {r.weights.map((w) => w.toFixed(0)).join(" / ")}%
+          <h2>{state.round === 4 ? "팀별 최종 결과" : "팀별 운용 현황"}</h2>
+          <div className="workshop-teams">
+            {state.teams.map((t) => (
+              <section key={t.name}>
+                <header className="team-title">
+                  <h3>{t.name}</h3>
+                  {state.round < 4 && (
+                    <span>{t.decision ? "제출 완료" : "제출 대기"}</span>
+                  )}
+                </header>
+                <p className="team-value">
+                  {total(t.values).toLocaleString()}원
                 </p>
-              ))}
-            </section>
-          ))}
+                <p>
+                  누적 수익률{" "}
+                  {(100 * (total(t.values) / capital - 1)).toFixed(2)}% · 최대
+                  낙폭 {drawdown(t).toFixed(2)}%
+                </p>
+                <dl className="team-roster">
+                  {t.members.map(
+                    (id, i) =>
+                      id && (
+                        <div key={i}>
+                          <dt>{roles[i]}</dt>
+                          <dd>
+                            {roster.find((g) => g.id === id)?.name ??
+                              "참가 종료"}
+                          </dd>
+                        </div>
+                      ),
+                  )}
+                </dl>
+                {t.history.map((r, i) => (
+                  <p key={i}>
+                    {i + 1}라운드 · {r.reason} ·{" "}
+                    {r.weights.map((w) => w.toFixed(0)).join(" / ")}%
+                  </p>
+                ))}
+              </section>
+            ))}
+          </div>
           {course.status === "active" &&
             state.teams.length > 0 &&
             state.round < market.length - 1 && (
