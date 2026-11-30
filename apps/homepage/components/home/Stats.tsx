@@ -1,7 +1,6 @@
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 import { LECTURE_LOCATION } from "@/app/constants/partners";
-/** Homepage: readable evidence without decorative objects or moving partner names. */
 export default function Stats() {
   return (
     <Section size="lg" background="muted">
@@ -42,17 +41,40 @@ export default function Stats() {
           </div>
         </dl>
       </div>
-      <div className="mt-16 border-t border-border-strong pt-8 md:mt-24">
-        <h3 className="text-sm font-semibold text-muted-foreground">
-          금융교육을 진행한 곳
-        </h3>
-        <ul className="mt-6 flex flex-wrap gap-x-8 gap-y-5">
-          {LECTURE_LOCATION.map((name) => (
-            <li key={name} className="text-base font-semibold md:text-lg">
-              {name}
-            </li>
+      <div className="partner-carousel mt-16 border-t border-border-strong pt-8 md:mt-24">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h3 className="text-sm font-semibold text-muted-foreground">
+            금융교육을 진행한 곳
+          </h3>
+          <label className="partner-carousel-control min-h-6 cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              defaultChecked
+              aria-controls="partner-carousel-list"
+              className="size-4 accent-primary"
+            />
+            자동 스크롤
+          </label>
+        </div>
+        <div
+          id="partner-carousel-list"
+          className="partner-carousel-window mt-6"
+        >
+          {[false, true].map((isCopy) => (
+            <ul
+              key={String(isCopy)}
+              role="list"
+              aria-hidden={isCopy || undefined}
+              className="partner-carousel-group flex flex-wrap gap-x-8 gap-y-5"
+            >
+              {LECTURE_LOCATION.map((name) => (
+                <li key={name} className="text-base font-semibold md:text-lg">
+                  {name}
+                </li>
+              ))}
+            </ul>
           ))}
-        </ul>
+        </div>
       </div>
     </Section>
   );
