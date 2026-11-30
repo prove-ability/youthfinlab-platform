@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MarketScenarioPanel from "../../apps/admin/src/components/game/MarketScenarioPanel";
 import MarketEventPanel from "../../apps/stock-sim/components/MarketEventPanel";
 import { state, stocks, scenario } from "./fixtures";
-import sprout from "../../packages/ui/src/sprout-felt-web.webp";
+import sprout from "../../packages/brand/assets/sprout-felt.webp";
 import "./preview.css";
 if (
   ["create", "manage"].includes(
