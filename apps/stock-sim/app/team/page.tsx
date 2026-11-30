@@ -38,7 +38,7 @@ export default async function TeamPortfolio() {
   const team = record?.state.teams.find((t) => t.members.includes(user.id));
   if (!team || !record)
     return (
-      <main className="p-6">
+      <main className="workshop">
         팀 편성을 기다리고 있습니다. 강사에게 확인해 주세요.{" "}
         <a href="/team">편성 현황 새로고침</a>
         <p>
@@ -136,10 +136,12 @@ export default async function TeamPortfolio() {
       <h1>
         {team.name} · {roles[role]}
       </h1>
-      <p>
-        <a href={"/team/help#role-" + role}>{roles[role]} 역할 안내</a> ·{" "}
+      <nav className="workshop-jumps" aria-label="팀 화면 바로가기">
+        {round < 4 && <a href="#team-reports">팀원 의견</a>}
+        {round < 4 && (role === 0 || !team.decision) && <a href="#role-input">내 업무 입력</a>}
+        <a href={"/team/help#role-" + role}>{roles[role]} 역할 안내</a>
         <a href="/team/help">전체 직책 보기</a>
-      </p>
+      </nav>
       <h2>{round === 4 ? "최종 회고" : round + 1 + "라운드"}</h2>
       <p>{current.news}</p>
       <p>{current.indicators}</p>
@@ -173,7 +175,7 @@ export default async function TeamPortfolio() {
       )}
       {round < 4 && (
         <section>
-          <h2>이번 라운드 팀원 의견</h2>
+          <h2 id="team-reports" tabIndex={-1}>이번 라운드 팀원 의견</h2>
           <p>배정된 직책 {team.members.slice(1).filter(Boolean).length}개 중 {Object.keys(team.reports ?? {}).length}개 제출. CIO는 최신 의견을 확인한 뒤 최종안을 제출하세요.</p>
           {roles.slice(1).map((name, index) => {
             const i = index + 1;
@@ -199,6 +201,7 @@ export default async function TeamPortfolio() {
       )}
       {round < 4 && (role === 0 || !team.decision) && (
         <WorkshopForm action={submit} key={round}>
+          <h2 id="role-input" tabIndex={-1}>{roleOutputs[role]} 입력</h2>
           {(role === 0 || role === 3) && (
             <fieldset>
               <legend>목표 비중 · 합계 100%</legend>
@@ -208,6 +211,7 @@ export default async function TeamPortfolio() {
                   <input
                     name={"w" + i}
                     type="number"
+                    inputMode="numeric"
                     required
                     min={0}
                     max={100}

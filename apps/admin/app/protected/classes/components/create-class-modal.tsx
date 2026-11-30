@@ -371,7 +371,7 @@ export function CreateClassModal({
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 프로그램 유형 *
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <label
                   className={`flex flex-col items-center gap-1 p-3 border rounded-lg cursor-pointer transition-colors ${
                     programType === "stock_game"
@@ -513,7 +513,7 @@ export function CreateClassModal({
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   게임 난이도 *
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <label
                     className={`flex flex-col gap-1 p-3 border rounded-lg cursor-pointer transition-colors ${
                       difficulty === "normal"
