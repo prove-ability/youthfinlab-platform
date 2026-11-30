@@ -14,6 +14,7 @@ import {
 import {
   assets,
   roles,
+  roleOutputs,
   market,
   total,
   capital,
@@ -47,17 +48,18 @@ export default async function TeamPortfolio() {
     );
   const round = record.state.round;
   const current = market[round]!;
-  const weights = team.decision?.weights ?? allocationPercentages(team.values);
+  const weights =
+    team.decision?.weights ??
+    team.reports?.[3]?.weights ??
+    allocationPercentages(team.values);
+  const reportVersion = team.reportVersion ?? 0;
   const role = team.members.indexOf(user.id);
   async function submit(form: FormData) {
     "use server";
     try {
       const user = await getSession();
       if (!user) redirect("/login");
-      const decision = validateDecision(
-        assets.map((_, i) => Number(form.get("w" + i) || NaN)),
-        String(form.get("reason") ?? ""),
-      );
+      const reason = String(form.get("reason") ?? "").trim();
       await dbWithTransaction.transaction(async (tx) => {
         const [course] = await tx
           .select()
@@ -77,10 +79,41 @@ export default async function TeamPortfolio() {
           .from(teamWorkshops)
           .where(eq(teamWorkshops.classId, user.classId))
           .for("update");
-        const team = row?.state.teams.find((t) => t.members[0] === user.id);
-        if (!team || !row || row.state.round !== round || round >= 4)
-          throw new Error("현재 라운드와 CIO 권한을 확인해 주세요.");
-        team.decision = decision;
+        const team = row?.state.teams.find((t) => t.members.includes(user.id));
+        if (
+          !team ||
+          !row ||
+          team.members.indexOf(user.id) !== role ||
+          row.state.round !== round ||
+          round >= 4
+        )
+          throw new Error("현재 라운드와 직책 권한을 확인해 주세요.");
+        if (!reason || reason.length > 500)
+          throw new Error("의견과 근거를 1~500자로 입력해 주세요.");
+        const allocation =
+          role === 0 || role === 3
+            ? validateDecision(
+                assets.map((_, i) => Number(form.get("w" + i) || NaN)),
+                reason,
+              )
+            : undefined;
+        if (role === 0) {
+          if (team.members.some((id, i) => i > 0 && id && !team.reports?.[i]))
+            throw new Error(
+              "배정된 팀원의 의견이 모두 제출되면 검토 후 결정해 주세요.",
+            );
+          if ((team.reportVersion ?? 0) !== reportVersion)
+            throw new Error(
+              "새 의견이 도착했습니다. 팀 화면을 새로고침하고 검토해 주세요.",
+            );
+          team.decision = allocation!;
+        } else {
+          if (team.decision)
+            throw new Error("최종안이 제출되어 의견 접수가 끝났습니다.");
+          team.reports ??= {};
+          team.reports[role] = allocation ?? { reason };
+          team.reportVersion = (team.reportVersion ?? 0) + 1;
+        }
         await tx
           .update(teamWorkshops)
           .set({ state: row.state })
@@ -138,34 +171,68 @@ export default async function TeamPortfolio() {
           </p>
         </section>
       )}
-      {role === 0 && round < 4 && (
+      {round < 4 && (
+        <section>
+          <h2>이번 라운드 팀원 의견</h2>
+          <p>배정된 직책 {team.members.slice(1).filter(Boolean).length}개 중 {Object.keys(team.reports ?? {}).length}개 제출. CIO는 최신 의견을 확인한 뒤 최종안을 제출하세요.</p>
+          {roles.slice(1).map((name, index) => {
+            const i = index + 1;
+            const report = team.reports?.[i];
+            return (
+              <div key={name}>
+                <h3>{name}</h3>
+                <p>
+                  {report?.reason ?? (team.members[i] ? "제출 대기" : "미배정")}
+                </p>
+                {report?.weights && (
+                  <p>
+                    {assets
+                      .map((asset, j) => asset + " " + report.weights![j] + "%")
+                      .join(" · ")}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          <a href="/team">최신 의견 보기</a>
+        </section>
+      )}
+      {round < 4 && (role === 0 || !team.decision) && (
         <WorkshopForm action={submit} key={round}>
-          <fieldset>
-            <legend>목표 비중 · 합계 100%</legend>
-            {assets.map((asset, i) => (
-              <label className="block py-2" key={asset}>
-                {asset} (%){" "}
-                <input
-                  name={"w" + i}
-                  type="number"
-                  required
-                  min={0}
-                  max={100}
-                  defaultValue={weights[i]}
-                />
-              </label>
-            ))}
-          </fieldset>
+          {(role === 0 || role === 3) && (
+            <fieldset>
+              <legend>목표 비중 · 합계 100%</legend>
+              {assets.map((asset, i) => (
+                <label className="block py-2" key={asset}>
+                  {asset} (%){" "}
+                  <input
+                    name={"w" + i}
+                    type="number"
+                    required
+                    min={0}
+                    max={100}
+                    defaultValue={weights[i]}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
           <label className="block">
-            판단 근거{" "}
+            {roleOutputs[role]}{" "}
             <textarea
               name="reason"
               required
               maxLength={500}
-              defaultValue={team.decision?.reason}
+              defaultValue={
+                role === 0
+                  ? team.decision?.reason
+                  : team.reports?.[role]?.reason
+              }
             />
           </label>
-          <button type="submit">팀 배분안 제출</button>
+          <button type="submit">
+            {role === 0 ? "팀 배분안 제출" : "팀에 의견 제출"}
+          </button>
         </WorkshopForm>
       )}
       {team.history.map((r, i) => (
@@ -173,6 +240,12 @@ export default async function TeamPortfolio() {
           {i + 1}라운드 · {r.reason} ·{" "}
           {r.weights.map((w) => w.toFixed(0)).join(" / ")}% ·{" "}
           {total(r.values).toLocaleString()}원
+          {Object.entries(r.reports ?? {}).map(([index, report]) => (
+            <span className="block" key={index}>
+              {roles[Number(index)]} · {report.reason}
+              {report.weights && " · " + report.weights.join(" / ") + "%"}
+            </span>
+          ))}
         </p>
       ))}
       {round === 4 && (

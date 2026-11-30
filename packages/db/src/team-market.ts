@@ -41,13 +41,29 @@ export const market = [
   },
 ];
 export type Decision = { weights: number[]; reason: string };
-export type Review = { values: number[]; reason: string; weights: number[] };
+export const roleOutputs = [
+  "최종 판단",
+  "경제지표 해석과 시장 전망",
+  "국내·해외 주식 ETF 비교와 투자 의견",
+  "목표 비중과 리밸런싱 근거",
+  "예상 손실 상황과 대응안",
+];
+export type RoleReport = { reason: string; weights?: number[] };
+type Reports = Record<string, RoleReport>;
+export type Review = {
+  reports?: Reports;
+  values: number[];
+  reason: string;
+  weights: number[];
+};
 export type Team = {
   name: string;
   members: string[];
   values: number[];
   history: Review[];
   decision?: Decision;
+  reports?: Reports;
+  reportVersion?: number;
 };
 export type Workshop = { round: number; teams: Team[] };
 export function validateDecision(weights: number[], reason: string): Decision {
@@ -84,10 +100,13 @@ export function settle(workshop: Workshop, expected: number) {
     team.history.push({
       values,
       weights,
+      reports: team.reports,
       reason: team.decision?.reason ?? "미제출 · 기존 보유 유지",
     });
     team.values = values;
     delete team.decision;
+    delete team.reports;
+    delete team.reportVersion;
   }
   workshop.round++;
 }

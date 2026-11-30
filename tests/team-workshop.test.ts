@@ -61,7 +61,7 @@ it("runs a two-team workshop through the real class, instructor and participant 
   const roster = await db
     .insert(schema.guests)
     .values(
-      ["CIO A", "분석가", "CIO B"].map((name) => ({
+      ["CIO A", "매크로", "CIO B", "주식", "배분", "리스크"].map((name) => ({
         classId: id,
         name,
         loginId: name,
@@ -75,7 +75,16 @@ it("runs a two-team workshop through the real class, instructor and participant 
   const instructor = () => Admin({ params: Promise.resolve({ id }) });
   const enroll = forms(await instructor())[0]!;
   expect(
-    await enroll(form({ name: "A", role0: roster[0].id, role1: roster[1].id })),
+    await enroll(
+      form({
+        name: "A",
+        role0: roster[0].id,
+        role1: roster[1].id,
+        role2: roster[3].id,
+        role3: roster[4].id,
+        role4: roster[5].id,
+      }),
+    ),
   ).toContain("저장");
   expect(await enroll(form({ name: "B", role0: roster[0].id }))).toContain(
     "중복",
@@ -101,11 +110,29 @@ it("runs a two-team workshop through the real class, instructor and participant 
     w4: "0",
     reason: "경기 회복",
   });
+  expect(await submit(decision)).toContain("모두 제출");
   await createSession(roster[1]);
-  expect(forms(await Student())).toHaveLength(0);
+  const macro = forms(await Student())[0]!;
   expect(await submit(decision)).toContain("권한");
+  for (const i of [1, 3, 4, 5]) {
+    await createSession(roster[i]);
+    const report = forms(await Student())[0]!;
+    decision.set("reason", "팀원 의견 " + i);
+    expect(await report(decision)).toContain("저장");
+  }
   await createSession(roster[0]);
-  expect(await submit(decision)).toContain("저장");
+  expect(await submit(decision)).toContain("새 의견");
+  const review = await Student();
+  for (const i of [1, 3, 4, 5])
+    expect(renderToStaticMarkup(review)).toContain("팀원 의견 " + i);
+  await createSession(roster[2]);
+  expect(renderToStaticMarkup(await Student())).not.toContain("팀원 의견 1");
+  await createSession(roster[0]);
+  decision.set("reason","검토 후 최종 결정");
+  expect(await forms(review)[0]!(decision)).toContain("저장");
+  await createSession(roster[1]);
+  expect(await macro(decision)).toContain("접수가 끝");
+  await createSession(roster[0]);
   expect(await close(form({ operation: "close", round: "0" }))).toContain(
     "저장",
   );
@@ -119,5 +146,7 @@ it("runs a two-team workshop through the real class, instructor and participant 
   const results = renderToStaticMarkup(await Student());
   expect(results).toContain("팀별 최종 성과");
   expect(results).toContain("11.00");
+  expect(results).toContain("팀원 의견 4");
+  expect(results).toContain("검토 후 최종 결정");
   expect(forms(await Student())).toHaveLength(0);
 });
