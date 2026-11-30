@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { Class, Manager, Client } from "@/types";
 
 interface ClassWithRelations extends Class {
+  isTeamWorkshop?: boolean;
   client: Client | null;
   manager: Manager | null;
 }
@@ -160,7 +161,7 @@ export function ClassListItem({
         </div>
       </Link>
 
-      {/* 액션 버튼 영역 */}
+      {classItem.isTeamWorkshop && <Link href={`/protected/classes/${classItem.id}/team`}>팀 자산운용 관리</Link>}
       <div className="yfl-class-actions flex items-center justify-between gap-1">
         <div className="flex items-center gap-1">
           <Button

@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 const local = (path) => resolve(__dirname, path);
 export default defineConfig({
+  esbuild: {jsx:"automatic"},
   plugins: [
     {
       name: "student-app-auth",
@@ -17,6 +18,8 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
+      { find:"@/components/TeamMarketPrices", replacement:local("apps/stock-sim/components/TeamMarketPrices.tsx") },
+      { find:"@repo/db/team-market", replacement:local("packages/db/src/team-market.ts") },
       { find: "@repo/db/crisis-engine", replacement: local("packages/db/src/crisis-engine.ts") },
       { find: "@repo/db/market-scenario", replacement: local("packages/db/src/market-scenario.ts") },
       {

@@ -1,0 +1,64 @@
+.workshop {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 1.25rem;
+  line-height: 1.55;
+}
+.workshop > * + * {
+  margin-block-start: 1rem;
+}
+.workshop h1 {
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+.workshop h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.workshop h3,
+.workshop legend {
+  font-weight: 650;
+}
+.workshop section,
+.workshop form {
+  border: 1px solid #87998e;
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.workshop fieldset {
+  min-width: 0;
+}
+.workshop label {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0.7rem;
+}
+.workshop input,
+.workshop select,
+.workshop textarea {
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid #77857e;
+  border-radius: 0.4rem;
+  padding: 0.4rem;
+  min-height: 48px;
+  width: 100%;
+  font: inherit;
+}
+.workshop button {
+  background: #174e3c;
+  color: white;
+  border-radius: 0.5rem;
+  min-height: 48px;
+  padding-inline: 1rem;
+}
+.workshop a {
+  text-decoration: underline;
+}
+.workshop :focus-visible {
+  outline: 3px solid #4083c8;
+  outline-offset: 2px;
+}
+.workshop [role="status"] {
+  margin-block-start: 0.5rem;
+}

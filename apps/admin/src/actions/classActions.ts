@@ -4,6 +4,7 @@ import { prepareMarketScenario } from "../lib/prepare-market-scenario";
 import {
   db,
   classMarketScenarios,
+  teamWorkshops,
   marketEventDecisions,
   marketPortfolioReviews,
   dbWithTransaction,
@@ -80,22 +81,22 @@ export const createClass = withAuth(async (user, formData: FormData) => {
   const rawData = Object.fromEntries(formData.entries());
   const eventSettings = z
     .object({
-      eventMode: z.enum(["basic", "crisis"]).default("basic"),
+      eventMode: z.enum(["basic", "crisis", "team"]).default("basic"),
       eventDifficulty: z.enum(["easy", "normal", "hard"]).default("normal"),
     })
     .safeParse(rawData);
   if (!eventSettings.success)
     return { error: { _form: ["게임 모드와 난이도를 확인해 주세요."] } };
   const { eventMode, eventDifficulty } = eventSettings.data;
-  if (eventMode === "crisis" && rawData.programType !== "stock_game")
+  if (eventMode !== "basic" && rawData.programType !== "stock_game")
     return {
       error: { _form: ["이벤트는 주식 게임에서만 사용할 수 있습니다."] },
     };
   const validation = classSchema.safeParse(
-    eventMode === "crisis"
+    eventMode !== "basic"
       ? {
           ...rawData,
-          totalDays: 10,
+          totalDays: eventMode === "team" ? 4 : 10,
           currentDay: 1,
           difficulty: eventDifficulty === "hard" ? "normal" : eventDifficulty,
         }
@@ -127,6 +128,7 @@ export const createClass = withAuth(async (user, formData: FormData) => {
         })
         .returning({ id: classes.id, code: classes.code });
       if (!created) throw new Error("수업 생성에 실패했습니다.");
+      if (eventMode === "team") await tx.insert(teamWorkshops).values({classId:created.id,state:{round:0,teams:[]}});
       if (eventMode === "crisis")
         await prepareMarketScenario(tx, user.id, {
           classId: created.id,
@@ -177,6 +179,8 @@ export const updateClass = withAuth(
           .where(and(eq(classes.id, classId), eq(classes.createdBy, user.id)))
           .for("update");
         if (!course) throw new Error("수업 접근 권한이 없습니다.");
+        const team = await tx.query.teamWorkshops.findFirst({where:eq(teamWorkshops.classId,classId),columns:{classId:true}});
+        if (team && (validation.data.totalDays !== 4 || validation.data.programType !== "stock_game" || (validation.data.currentDay !== undefined && validation.data.currentDay !== course.currentDay))) throw new Error("팀 자산운용 수업의 프로그램과 라운드는 고정됩니다.");
         const event = await tx.query.classMarketScenarios.findFirst({
           where: eq(classMarketScenarios.classId, classId),
         });
@@ -320,6 +324,8 @@ export const getClasses = withAuth(async (user) => {
     const classIds = classesData.map((c) => c.id);
 
     // SQL로 각 클래스의 최대 Day 한 번에 조회
+    const workshops = await db.select({id: teamWorkshops.classId}).from(teamWorkshops).where(inArray(teamWorkshops.classId,classIds));
+    const teamIds = new Set(workshops.map(row=>row.id));
     const maxDaysResult = await db
       .select({
         classId: classStockPrices.classId,
@@ -337,7 +343,8 @@ export const getClasses = withAuth(async (user) => {
     // 클래스 데이터에 totalDays 추가 (메모리에서 매칭)
     const classesWithTotalDays = classesData.map((classItem) => ({
       ...classItem,
-      totalDays: maxDayMap.get(classItem.id) || 0,
+      isTeamWorkshop: teamIds.has(classItem.id),
+      totalDays: teamIds.has(classItem.id) ? 4 : maxDayMap.get(classItem.id) || 0,
     }));
 
     return {
@@ -404,6 +411,7 @@ export const updateClassCurrentDay = withAuth(
           .where(and(eq(classes.id, classId), eq(classes.createdBy, user.id)))
           .for("update");
         if (!course) throw new Error("수업 접근 권한이 없습니다.");
+        if (await tx.query.teamWorkshops.findFirst({where:eq(teamWorkshops.classId,classId),columns:{classId:true}})) throw new Error("팀 자산운용 관리에서 라운드를 진행해 주세요.");
         const event = await tx.query.classMarketScenarios.findFirst({
           where: eq(classMarketScenarios.classId, classId),
         });
@@ -521,6 +529,7 @@ export const incrementDayAndPayAllowance = withAuth(
           throw new Error("클래스 정보를 찾을 수 없습니다.");
         }
 
+        if (await tx.query.teamWorkshops.findFirst({where:eq(teamWorkshops.classId,classId),columns:{classId:true}})) throw new Error("팀 자산운용 관리에서 라운드를 진행해 주세요.");
         if (event && expectedCurrentDay !== classInfo.currentDay)
           throw new Error("수업 Day가 이미 변경되었습니다. 새로고침해 주세요.");
         if (event) {

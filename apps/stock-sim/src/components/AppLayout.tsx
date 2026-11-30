@@ -14,7 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   // BottomNav를 숨길 페이지들
   const hideBottomNav =
-    ["/login", "/qr-login", "/setup", "/onboarding", "/invest/trade"].some(
+    ["/team", "/login", "/qr-login", "/setup", "/onboarding", "/invest/trade"].some(
       (path) => pathname.startsWith(path)
     ) || pathname.startsWith("/handler");
 
@@ -33,7 +33,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className={`max-w-xl mx-auto h-full min-h-screen ${hideBottomNav ? "" : "yfl-editorial"}`} style={hideBottomNav ? undefined : { paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>{children}</div>
       {!hideBottomNav && <BottomNav />}
       {/* 게임 관련 모달 - 모든 페이지에서 표시 */}
-      {gameProgress && (
+      {!hideBottomNav && gameProgress && (
         <>
           <DayChangeModal
             currentDay={gameProgress.currentDay}

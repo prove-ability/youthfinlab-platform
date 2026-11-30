@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./market-scenario": "./src/market-scenario.ts",
-    "./crisis-engine": "./src/crisis-engine.ts"
+    "./crisis-engine": "./src/crisis-engine.ts",
+    "./team-market": "./src/team-market.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.5",

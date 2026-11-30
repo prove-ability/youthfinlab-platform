@@ -267,6 +267,13 @@
       "when": 1795767655849,
       "tag": "0037_market_portfolio_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796040074078,
+      "tag": "0038_team_workshops",
+      "breakpoints": true
     }
   ]
 }

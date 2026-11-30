@@ -7,6 +7,8 @@
     "./brand-intro": "./src/brand-intro.tsx",
     "./brand.css": "./src/brand.css",
     "./editorial.css": "./src/editorial.css",
+    "./workshop.css": "./src/workshop.css",
+    "./workshop-form": "./src/workshop-form.tsx",
     "./async-state": "./src/async-state.tsx",
     "./market-event.css": "./src/market-event.css"
   },

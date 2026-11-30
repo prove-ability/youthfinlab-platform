@@ -5,6 +5,7 @@ import {
   news,
   classStockPrices,
   classMarketScenarios,
+  teamWorkshops,
   gameDataGenerations,
 } from "@repo/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -44,6 +45,7 @@ export async function prepareMarketScenario(
     .for("update");
   if (!course || course.programType !== "stock_game")
     throw new Error("접근할 수 없는 주식 게임 수업입니다.");
+  if (await tx.query.teamWorkshops.findFirst({where:eq(teamWorkshops.classId,course.id),columns:{classId:true}})) throw new Error("팀 자산운용 수업입니다.");
   // Retry after a lost response is harmless; configuration is immutable once materialized.
   const existing = await tx.query.classMarketScenarios.findFirst({
     where: eq(classMarketScenarios.classId, course.id),

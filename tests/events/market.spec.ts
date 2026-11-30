@@ -371,3 +371,17 @@ test("create form defaults to basic and submits an event without AI or separate 
     totalDays: "10",
   });
 });
+
+test("creates a team workshop without requesting AI generation", async ({page})=>{
+  await page.goto("/tests/events/index.html?view=create");
+  page.on("dialog",dialog=>dialog.accept());
+  await page.getByLabel("팀 자산운용",{exact:true}).check();
+  await expect(page.getByText("게임 데이터 자동 생성 (AI)",{exact:true})).toHaveCount(0);
+  await page.getByLabel("수업명 *",{exact:true}).fill("팀 자산운용 실습");
+  await page.locator("#clientId").selectOption("client");
+  await page.locator("#managerId").selectOption("manager");
+  await page.locator("#start_date").fill("2026-11-30");
+  await page.locator("button[type=submit]").click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).eventAudit.creates[0]?.eventMode)).toBe("team");
+  expect(await page.evaluate(()=>(window as any).eventAudit.aiCalls)).toBe(0);
+});

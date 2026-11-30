@@ -493,3 +493,8 @@ export const marketPortfolioReviews = pgTable("market_portfolio_reviews", {
   snapshot: jsonb("snapshot").$type<PortfolioReview>().notNull(),
   createdAt: timestamp("created_at", {withTimezone:true}).defaultNow().notNull(),
 }, table => [uniqueIndex("market_portfolio_guest_day").on(table.classId,table.guestId,table.day)]);
+
+export const teamWorkshops = pgTable("team_workshops", {
+  classId: uuid("class_id").primaryKey().references(() => classes.id, {onDelete: "cascade"}),
+  state: jsonb("state").$type<import("./team-market").Workshop>().notNull(),
+});
