@@ -25,6 +25,13 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
       "utf8"
     )
   );
+  // Explicitly approved homepage symbol restoration; all other migration guards remain.
+  const approvedAssets = JSON.parse(
+    await fs.readFile(
+      new URL("./professional-brand-assets.json", import.meta.url),
+      "utf8"
+    )
+  );
   const files = Object.keys(manifest.files).filter((file) =>
     /^(public\/|data\/|app\/api\/|lib\/(brand|notion|blog-posts)\.ts$|app\/sitemap\.ts$)/.test(
       file
@@ -56,7 +63,7 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
     }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
-      manifest.files[file],
+      approvedAssets[file] ?? manifest.files[file],
       file
     );
   }

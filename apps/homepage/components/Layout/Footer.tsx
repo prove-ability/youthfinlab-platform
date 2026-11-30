@@ -2,7 +2,7 @@ import { COMPANY } from "@repo/brand";
 import Link from "next/link";
 import { FC } from "react";
 import Image from "next/image";
-import sprout from "@repo/brand/assets/sprout-felt.webp";
+
 import { BRAND } from "@/lib/brand";
 import { BadgeCheck, Instagram, ArrowUpRight, BookOpen } from "lucide-react";
 
@@ -15,7 +15,7 @@ const Footer: FC = () => {
           <div>
             <Link href="/" className="mb-5 inline-flex items-center gap-3">
               <Image
-                src={sprout}
+                src="/android-chrome-192x192.png"
                 alt=""
                 width={44}
                 height={44}

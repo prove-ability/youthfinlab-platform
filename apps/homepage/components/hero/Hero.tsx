@@ -55,7 +55,7 @@ export default function Hero() {
       <a
         href="#mission"
         aria-label="아래 내용 보기"
-        className="absolute bottom-6 left-1/2 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full text-on-panel/50 transition-colors hover:bg-background/60 hover:text-on-panel focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute bottom-6 left-1/2 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronDown className="h-6 w-6 animate-bounce [animation-duration:2.5s] motion-reduce:animate-none" />
       </a>

@@ -44,21 +44,7 @@ export default function Home() {
       <Programs />
 
       {/* CTA */}
-      <Section
-        size="lg"
-        background="brand"
-        decoration={
-          /*
-           * 진입 페이드는 섹션 상단 여백 높이만큼만 덮는 장식 레이어다.
-           * 배경 자체는 항상 solid brand-600이라 문구가 길어져도
-           * 흰 구간에 흰 글씨가 얹히지 않는다.
-           */
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-linear-to-b/srgb from-background to-panel md:h-32"
-          />
-        }
-      >
+      <Section size="lg" background="brand">
         <div className="mx-auto max-w-3xl space-y-10 text-center">
           <Typography.H2 className="text-on-panel">
             금융교육의 시작
