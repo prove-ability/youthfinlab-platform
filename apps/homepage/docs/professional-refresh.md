@@ -6,7 +6,7 @@ Homepage only. Reference the editorial hierarchy and calm surfaces of https://to
 
 Restore the original white sprout symbol on green from the pre-refresh homepage baseline (not a regenerated character). Header/footer, favicon/touch icons and sharing art use this identity. Keep the approved felt mascot only in the floating 1:1 inquiry link.
 
-Replace the animated WebGL hero with responsive editorial typography. Remove decorative 3D objects from statistics, make partner names stationary and readable, replace the program card grid with aligned rows, and let visitors scroll reviews at their own pace. Keep the native review scrollbar and keyboard focus affordance. White/neutral surfaces and the original green accent support light/dark themes.
+Retain the original centered animated-gradient WebGL hero per the final user review. Remove decorative 3D objects from statistics, make partner names stationary and readable, replace the program card grid with aligned rows, and let visitors scroll reviews at their own pace. Keep the native review scrollbar and keyboard focus affordance. White/neutral surfaces and the original green accent support light/dark themes.
 
 Dependency graph: original asset evidence → homepage-local tokens/layout → icon and sharing derivatives → regression checks/build → actual browser review → PR. Production release requires review.
 
@@ -37,3 +37,7 @@ Modern Web Guidance `responsive-design`: combine rem and viewport units in clamp
 - For future review branches, update this domain's Git branch assignment in Vercel Domains; the fixed address is not an automatic alias for every PR. Do not change its environment to Production or repoint www/apex domains.
 - Vercel reports Valid Configuration. Authenticated browser verified the actual new homepage at this HTTPS address. An unauthenticated HTTP request redirects to Vercel login; existing deployment protection is retained.
 - Production youthfinlab.com redirect and www.youthfinlab.com Production assignments remain unchanged. No Cloudflare DNS change was needed.
+
+## Hero review follow-up
+
+User requested the original top gradient section. Restore the existing Hero/BlobCanvas without changing its animation or copy; remove the unused editorial hero styles. Keep the new symbol and all remaining editorial sections. The down-arrow uses foreground contrast independently of the dark CTA panel. Existing reduced-motion handling and CSS fallback remain.
