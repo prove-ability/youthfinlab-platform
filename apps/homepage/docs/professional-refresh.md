@@ -28,3 +28,12 @@ The existing `app/constants/reviews.ts` describes its reviews as example data. T
 ## Guidance
 
 Modern Web Guidance `responsive-design`: combine rem and viewport units in clamp, with maximum less than 2.5× minimum (3rem–6.75rem); reserve logo dimensions. No newer platform dependency or polyfill introduced.
+
+## Fixed homepage preview (2026-11-30)
+
+- Stable review URL: https://preview.youthfinlab.com/
+- Vercel project: bards-projects-fc0721ae/youthfinlab-homepage.
+- Destination: Preview environment, currently branch `design/homepage-professional-editorial` (PR #26). Successful deployments of this branch update the same address.
+- For future review branches, update this domain's Git branch assignment in Vercel Domains; the fixed address is not an automatic alias for every PR. Do not change its environment to Production or repoint www/apex domains.
+- Vercel reports Valid Configuration. Authenticated browser verified the actual new homepage at this HTTPS address. An unauthenticated HTTP request redirects to Vercel login; existing deployment protection is retained.
+- Production youthfinlab.com redirect and www.youthfinlab.com Production assignments remain unchanged. No Cloudflare DNS change was needed.
