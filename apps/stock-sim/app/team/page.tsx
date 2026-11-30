@@ -40,6 +40,9 @@ export default async function TeamPortfolio() {
       <main className="p-6">
         팀 편성을 기다리고 있습니다. 강사에게 확인해 주세요.{" "}
         <a href="/team">편성 현황 새로고침</a>
+        <p>
+          <a href="/team/help">팀 직책과 역할 살펴보기</a>
+        </p>
       </main>
     );
   const round = record.state.round;
@@ -100,6 +103,10 @@ export default async function TeamPortfolio() {
       <h1>
         {team.name} · {roles[role]}
       </h1>
+      <p>
+        <a href={"/team/help#role-" + role}>{roles[role]} 역할 안내</a> ·{" "}
+        <a href="/team/help">전체 직책 보기</a>
+      </p>
       <h2>{round === 4 ? "최종 회고" : round + 1 + "라운드"}</h2>
       <p>{current.news}</p>
       <p>{current.indicators}</p>
