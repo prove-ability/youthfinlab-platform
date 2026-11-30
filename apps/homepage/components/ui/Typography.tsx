@@ -45,7 +45,7 @@ const H1: FC<Props> = ({ className, children }) => (
 const H2: FC<Props> = ({ className, children }) => (
   <h2
     className={cn(
-      "scroll-m-20 text-[2rem]/[1.55] font-bold tracking-[-0.03em] md:text-5xl/[1.55]",
+      "scroll-m-20 text-[2rem]/[1.4] font-bold tracking-[-0.03em] md:text-5xl/[1.4]",
       className
     )}
   >

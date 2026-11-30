@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useTheme } from "next-themes";
 import { COMPANY } from "@repo/brand";
 import { BRAND } from "@/lib/brand";
@@ -32,7 +33,7 @@ const Header = () => {
   }, [isOpen]);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-sm">
       <div className="container mx-auto flex h-16 max-w-content items-center justify-between gap-4 px-6">
         <div className="flex">
           <Link
@@ -40,6 +41,13 @@ const Header = () => {
             aria-label="youthfinlab 유스핀랩 홈"
             href="/"
           >
+            <Image
+              src="/android-chrome-192x192.png"
+              alt=""
+              width={28}
+              height={28}
+              className="h-7 w-7"
+            />
             <span
               className="font-bold"
               style={{ fontFamily: "RixYeoljeongdo_Regular" }}

@@ -13,7 +13,7 @@ import Section from "@/components/ui/Section";
 export default function Mission() {
   return (
     <Section id="mission" size="lg" background="default">
-      <div className="mx-auto max-w-4xl text-center">
+      <div className="max-w-4xl">
         <p className="text-[1.75rem] font-bold leading-[1.55] tracking-[-0.03em] text-foreground md:text-[2.75rem]">
           모두가 자신의 돈을 스스로 이해하고,
           <br />
