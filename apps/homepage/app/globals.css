@@ -292,24 +292,6 @@ body {
   display: grid;
   gap: 3rem;
 }
-.partner-carousel-control,
-.partner-carousel-group[aria-hidden="true"] {
-  display: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .partner-carousel-control {
-    display: inline-flex;
-  }
-  .partner-carousel:has(.partner-carousel-control input:checked)
-    .partner-carousel-window {
-    display: flex;
-    overflow: hidden;
-  }
-  .partner-carousel:has(.partner-carousel-control input:checked)
-    .partner-carousel-group {
-    @apply animate-scroll flex shrink-0 flex-nowrap pr-8 whitespace-nowrap;
-  }
-}
 .editorial-program {
   display: grid;
   gap: 1.5rem;
