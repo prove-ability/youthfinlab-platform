@@ -42,30 +42,16 @@ export default function Stats() {
         </dl>
       </div>
       <div className="partner-carousel mt-16 border-t border-border-strong pt-8 md:mt-24">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <h3 className="text-sm font-semibold text-muted-foreground">
-            금융교육을 진행한 곳
-          </h3>
-          <label className="partner-carousel-control min-h-6 cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              defaultChecked
-              aria-controls="partner-carousel-list"
-              className="size-4 accent-primary"
-            />
-            자동 스크롤
-          </label>
-        </div>
-        <div
-          id="partner-carousel-list"
-          className="partner-carousel-window mt-6"
-        >
+        <h3 className="text-sm font-semibold text-muted-foreground">
+          금융교육을 진행한 곳
+        </h3>
+        <div className="partner-carousel-window mt-6 flex overflow-hidden">
           {[false, true].map((isCopy) => (
             <ul
               key={String(isCopy)}
               role="list"
               aria-hidden={isCopy || undefined}
-              className="partner-carousel-group flex flex-wrap gap-x-8 gap-y-5"
+              className="partner-carousel-group animate-scroll flex shrink-0 gap-8 pr-8 whitespace-nowrap motion-reduce:animate-scroll!"
             >
               {LECTURE_LOCATION.map((name) => (
                 <li key={name} className="text-base font-semibold md:text-lg">
