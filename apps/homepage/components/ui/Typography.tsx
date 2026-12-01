@@ -1,5 +1,5 @@
 import { FC, ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@repo/utils";
 
 interface Props {
   className?: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { ImageProps } from "next/image";
-import { cn } from "@/lib/utils";
+import { cn } from "@repo/utils";
 
 interface OptimizedImageProps extends Omit<
   ImageProps,

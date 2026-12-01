@@ -11,7 +11,7 @@ On 2026-11-29, enabled **Skip deployments when there are no changes to the root 
 
 The saved Enabled state was verified after reloading each settings page. Files outside the root directory remain included in builds; the existing build commands and environments are unchanged.
 
-Vercel uses the workspace dependency graph, not a homepage-only path filter. Keep internal imports declared as workspace dependencies in package.json. Homepage is currently independent of packages/*; admin, stock-sim and finance-sim depend on @repo/ui, @repo/db, @repo/hooks and @repo/utils.
+Vercel uses the workspace dependency graph, not a homepage-only path filter. Keep internal imports declared as workspace dependencies in package.json. Homepage depends on @repo/brand and @repo/utils; admin, stock-sim and finance-sim depend on @repo/ui, @repo/db, @repo/hooks and @repo/utils.
 
 Turborepo dry runs verified:
 
