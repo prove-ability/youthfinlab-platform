@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@repo/utils";
 import { ReactNode, FC, ElementType } from "react";
 
 type SectionSize = "none" | "base" | "sm" | "md" | "lg";

@@ -8,7 +8,7 @@ import {
   Signal,
 } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@repo/utils";
 
 /**
  * 모의투자 앱 화면 목업.

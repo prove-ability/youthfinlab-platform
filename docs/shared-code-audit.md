@@ -6,7 +6,7 @@
 
 ## 2026-12-01 반영 결과
 
-#22에서 네 앱의 브랜드 자산과 회사 정보를 @repo/brand로 통합했다. stock-sim과 finance-sim은 @repo/utils/student-query-defaults에서 조회·재시도 정책을 가져온다. QueryClient의 생성과 수명은 각 앱의 Provider가 관리한다. 아래 표와 검증 기록은 11월 29일 점검 당시 기준이다.
+#22에서 네 앱의 브랜드 자산과 회사 정보를 @repo/brand로 통합했다. stock-sim과 finance-sim은 @repo/utils의 studentQueryDefaults에서 조회·재시도 정책을 가져온다. QueryClient의 생성과 수명은 각 앱의 Provider가 관리한다. 홈페이지의 UI 컴포넌트 8개는 @repo/utils에서 cn을 직접 가져온다. 아래 표와 검증 기록은 11월 29일 점검 당시 기준이다.
 
 ## 이미 공통화된 코드
 
