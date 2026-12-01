@@ -1,6 +1,6 @@
 "use client";
 
-import { studentQueryDefaults } from "@repo/utils/student-query-defaults";
+import { studentQueryDefaults } from "@repo/utils";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 

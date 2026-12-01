@@ -4,8 +4,7 @@
   "description": "",
   "private": true,
   "exports": {
-    ".": "./src/index.ts",
-    "./student-query-defaults": "./src/student-query-defaults.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
