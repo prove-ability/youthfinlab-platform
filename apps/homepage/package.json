@@ -23,6 +23,7 @@
   "dependencies": {
     "@radix-ui/react-accordion": "1.2.20",
     "@radix-ui/react-slot": "1.3.3",
+    "@repo/brand": "workspace:*",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "0.469.0",
@@ -41,11 +42,13 @@
     "@hookform/error-message": "2.0.1",
     "@hookform/resolvers": "3.10.0",
     "@notionhq/client": "2.3.0",
+    "@tailwindcss/postcss": "4.1.11",
     "@types/node": "20.19.43",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",
     "@types/three": "0.185.3",
     "@types/xml2js": "0.4.14",
+    "cheerio": "1.1.2",
     "eslint": "9.39.5",
     "eslint-config-next": "15.1.3",
     "eslint-config-prettier": "9.1.2",
@@ -55,11 +58,11 @@
     "postcss": "8.5.25",
     "prettier": "3.9.6",
     "react-hook-form": "7.60.0",
+    "sharp": "0.34.5",
     "tailwindcss": "4.1.11",
     "typescript": "5.9.3",
     "xml2js": "0.6.2",
-    "zod": "3.25.64",
-    "@tailwindcss/postcss": "4.1.11"
+    "zod": "3.25.64"
   },
   "trustedDependencies": [
     "unrs-resolver"

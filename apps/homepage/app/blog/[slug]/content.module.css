@@ -1,0 +1,68 @@
+.body {
+  font-size: 1.0625rem;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.body p {
+  margin-block: 1.25rem;
+  white-space: pre-line;
+}
+.body a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.body a:focus-visible,
+.tableScroll:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.body figure {
+  margin: 2rem 0;
+}
+.body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 0.5rem;
+}
+.body figcaption {
+  font-size: 0.875rem;
+  margin-top: 0.75rem;
+  text-align: center;
+}
+.body blockquote {
+  border-inline-start: 3px solid #5cc192;
+  padding: 0.25rem 1.25rem;
+  margin-block: 2rem;
+}
+.body hr {
+  margin-block: 2rem;
+  border-color: hsl(var(--border));
+}
+.related {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+  margin-block: 2rem;
+}
+.related p {
+  margin-bottom: 0;
+  font-size: 0.9375rem;
+}
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 2rem;
+}
+.tableScroll table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.tableScroll td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.75rem;
+  white-space: pre-line;
+  min-width: 8rem;
+}

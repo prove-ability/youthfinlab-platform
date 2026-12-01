@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import { COMPANY } from "@repo/brand";
 import { StackProvider, StackTheme } from "@stackframe/stack";
 import { stackServerApp } from "@/stack/server";
 
@@ -29,7 +30,7 @@ export default function RootLayout({
         <StackProvider
           app={stackServerApp}
           lang="ko-KR"
-          translationOverrides={{ "Sign in to your account": "유스핀랩 관리자 로그인" }}
+          translationOverrides={{ "Sign in to your account": `${COMPANY.name} 관리자 로그인` }}
         >
           <StackTheme>{children}</StackTheme>
         </StackProvider>

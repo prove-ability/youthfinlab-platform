@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { COMPANY } from "../../../packages/brand/src/index.ts";
 
 const hashRecord = (post) =>
   createHash("sha256").update(JSON.stringify(post)).digest("hex");
@@ -24,6 +25,13 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
       "utf8"
     )
   );
+  // Explicitly approved homepage symbol restoration; all other migration guards remain.
+  const approvedAssets = JSON.parse(
+    await fs.readFile(
+      new URL("./professional-brand-assets.json", import.meta.url),
+      "utf8"
+    )
+  );
   const files = Object.keys(manifest.files).filter((file) =>
     /^(public\/|data\/|app\/api\/|lib\/(brand|notion|blog-posts)\.ts$|app\/sitemap\.ts$)/.test(
       file
@@ -38,9 +46,24 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
     }
     if (/\.(tsx?|m?js|json|css|txt|svg|webmanifest)$/.test(file))
       bytes = Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"));
+    // The approved Naver social link is additive; retain the original brand guard.
+    if (file === "lib/brand.ts") {
+      bytes = Buffer.from(
+        bytes
+          .toString("utf8")
+          .replace('import { COMPANY } from "@repo/brand";\n\n', "")
+          .replace(/\/\*\* 홈페이지 SEO 어댑터[^\n]*\n/, "")
+          .replace(/COMPANY\.(\w+)/g, (_, key) => JSON.stringify(COMPANY[key]))
+          .replace('  naverBlog: "https://blog.naver.com/youthfinlab",\n', "")
+          .replace(
+            "sameAs: [BRAND.instagram, BRAND.naverBlog]",
+            "sameAs: [BRAND.instagram]"
+          )
+      );
+    }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
-      manifest.files[file],
+      approvedAssets[file] ?? manifest.files[file],
       file
     );
   }

@@ -2,18 +2,7 @@
  * 공통 스타일 사용처 (2026-11-29): admin, stock-sim, finance-sim의 루트 layout. homepage 미사용.
  * CSS 설명 주석이며 JSDoc 타입 API는 아님. docs/shared-code-audit.md 참조.
  */
-:root {
-  --yfl-ivory: #fff8e9;
-  --yfl-sage: #cdddab;
-  --yfl-sage-light: #ebeed7;
-  --yfl-forest: #19391f;
-  --yfl-emphasis: #354e2c;
-  --yfl-muted: #52604a;
-  --yfl-divider: #d5d5bb;
-  --yfl-gutter: clamp(1rem, 4vw, 2rem);
-  --yfl-inset: clamp(1.25rem, 5vw, 2rem);
-  --yfl-radius: 1.5rem;
-}
+@import "@repo/brand/platform.css";
 
 .yfl-entry {
   color-scheme: light;
@@ -59,7 +48,7 @@
 .yfl-sprout {
   width: 100%;
   aspect-ratio: 1;
-  background: url("./sprout-felt-web.webp") center / contain no-repeat;
+  background: url("@repo/brand/assets/sprout-felt.webp") center / contain no-repeat;
 }
 
 .yfl-entry-card {

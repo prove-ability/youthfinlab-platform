@@ -39,52 +39,42 @@ const PROGRAMS: Program[] = [
   },
 ];
 
-/**
- * 대상별 프로그램.
- *
- * 아이콘 칩은 카드마다 다른 그림이 붙어 시선이 분산됐다.
- * 대상을 작은 브랜드 컬러 라벨로만 두고 큰 제목에 무게를 몰아준다.
- */
+/** Homepage: align audience, educational purpose and topics in editorial rows. */
 export default function Programs() {
   return (
-    <Section size="lg" background="fade-from-brand">
-      <div className="mb-16 text-center">
+    <Section size="lg" background="default">
+      <div className="mb-12 md:mb-20">
         <Typography.Eyebrow className="mb-5 text-primary">
           PROGRAMS
         </Typography.Eyebrow>
-        <Typography.H2 className="text-foreground">
+        <Typography.H2>
           누구에게나 맞는
           <br />
           금융교육이 있습니다
         </Typography.H2>
       </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
+      <div>
         {PROGRAMS.map(({ target, headline, description, topics }) => (
-          <article
-            key={target}
-            className="program-card group rounded-panel border border-border-strong bg-card transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_24px_48px_-20px_rgba(16,40,30,0.18)]"
-          >
-            <p className="text-base font-bold text-primary">{target}</p>
-
-            <p className="mt-6 whitespace-pre-line text-2xl/[1.55] font-bold tracking-[-0.03em] text-foreground md:text-[1.75rem]/[1.55]">
+          <article key={target} className="editorial-program">
+            <p className="text-base font-semibold text-primary">{target}</p>
+            <h3 className="whitespace-pre-line text-2xl font-bold leading-[1.45] tracking-tight md:text-3xl">
               {headline}
-            </p>
-
-            <p className="mt-6 leading-[1.9] text-muted-foreground">
-              {description}
-            </p>
-
-            <ul className="flex flex-wrap gap-2.5">
-              {topics.map((topic) => (
-                <li
-                  key={topic}
-                  className="rounded-full bg-secondary px-3.5 py-1.5 text-sm font-medium text-secondary-foreground"
-                >
-                  {topic}
-                </li>
-              ))}
-            </ul>
+            </h3>
+            <div>
+              <p className="leading-[1.85] text-muted-foreground">
+                {description}
+              </p>
+              <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
+                {topics.map((topic) => (
+                  <li
+                    key={topic}
+                    className="text-sm font-medium text-subtle-foreground"
+                  >
+                    {topic}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </article>
         ))}
       </div>

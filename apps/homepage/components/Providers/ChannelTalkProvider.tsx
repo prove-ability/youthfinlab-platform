@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
+import sprout from "@repo/brand/assets/sprout-felt.webp";
 import * as ChannelService from "@channel.io/channel-web-sdk-loader";
 import Button from "../ui/Button";
 
@@ -56,7 +57,7 @@ export default function ChannelTalkProvider({
           }}
         >
           <Image
-            src="/brand/sprout-felt-v1.webp"
+            src={sprout}
             alt=""
             width={28}
             height={28}

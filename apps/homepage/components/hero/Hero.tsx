@@ -15,7 +15,7 @@ export default function Hero() {
        * 가운데를 비워 텍스트는 깨끗한 배경 위에 놓인다.
        * 캔버스 하나에 메시 둘을 넣어 WebGL 컨텍스트는 하나만 쓴다.
        */}
-      <BlobCanvas className="pointer-events-none absolute inset-0 -z-10" />
+      <BlobCanvas className="pointer-events-none absolute inset-0 -z-10 dark:opacity-30" />
 
       <div className="container mx-auto max-w-content px-6 text-center">
         <Typography.Display className="text-foreground">
@@ -44,7 +44,9 @@ export default function Hero() {
             </Link>
           </Button>
           <Button variant="outline" size="xl" className="max-md:w-full" asChild>
-            <Link href="/blog">자세히 보기</Link>
+            <Link href="/blog" prefetch={false}>
+              <span className="sr-only">금융교육 이야기 </span>자세히 보기
+            </Link>
           </Button>
         </div>
       </div>
@@ -53,7 +55,7 @@ export default function Hero() {
       <a
         href="#mission"
         aria-label="아래 내용 보기"
-        className="absolute bottom-6 left-1/2 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full text-on-panel/50 transition-colors hover:bg-background/60 hover:text-on-panel focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="absolute bottom-6 left-1/2 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronDown className="h-6 w-6 animate-bounce [animation-duration:2.5s] motion-reduce:animate-none" />
       </a>

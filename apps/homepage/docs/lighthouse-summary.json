@@ -1,0 +1,146 @@
+{
+  "method": "Lighthouse 13.6.0 CLI, mobile default simulated throttling (4x CPU), local Next production build; single baseline and final runs, not field data",
+  "pages": {
+    "home": {
+      "before": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 80,
+          "accessibility": 92,
+          "best-practices": 100,
+          "seo": 92
+        },
+        "metrics": {
+          "largest-contentful-paint": 1673.4759999999999,
+          "total-blocking-time": 778,
+          "cumulative-layout-shift": 0.001482225309846771,
+          "total-byte-weight": 3858581
+        }
+      },
+      "final": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 86,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 915.3737000000001,
+          "total-blocking-time": 545.9697250000004,
+          "cumulative-layout-shift": 0.006661869799201424,
+          "total-byte-weight": 1330015
+        }
+      },
+      "release": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 82,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 908.5092999999999,
+          "total-blocking-time": 728.6180249999998,
+          "cumulative-layout-shift": 0.007025859655544191,
+          "total-byte-weight": 1330060
+        }
+      }
+    },
+    "blog": {
+      "before": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 71,
+          "accessibility": 98,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 16628.257100000003,
+          "total-blocking-time": 223,
+          "cumulative-layout-shift": 0.001981597483265639,
+          "total-byte-weight": 3035628
+        }
+      },
+      "final": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 92,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 1213.2317,
+          "total-blocking-time": 347.8841500000003,
+          "cumulative-layout-shift": 0,
+          "total-byte-weight": 1151037
+        }
+      },
+      "release": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 91,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 1211.7999,
+          "total-blocking-time": 389.10005,
+          "cumulative-layout-shift": 0.0006380947678593674,
+          "total-byte-weight": 1151112
+        }
+      }
+    },
+    "detail": {
+      "before": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 99,
+          "accessibility": 98,
+          "best-practices": 100,
+          "seo": 92
+        },
+        "metrics": {
+          "largest-contentful-paint": 1688.748,
+          "total-blocking-time": 24,
+          "cumulative-layout-shift": 0.033359320857210016,
+          "total-byte-weight": 4598584
+        }
+      },
+      "final": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 98,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 909.1090999999999,
+          "total-blocking-time": 179.94544999999994,
+          "cumulative-layout-shift": 0.03149587449342532,
+          "total-byte-weight": 1975168
+        }
+      },
+      "release": {
+        "version": "13.6.0",
+        "scores": {
+          "performance": 100,
+          "accessibility": 100,
+          "best-practices": 100,
+          "seo": 100
+        },
+        "metrics": {
+          "largest-contentful-paint": 910.6491000000001,
+          "total-blocking-time": 35.675449999999955,
+          "cumulative-layout-shift": 0.03149587449342532,
+          "total-byte-weight": 1975210
+        }
+      }
+    }
+  }
+}

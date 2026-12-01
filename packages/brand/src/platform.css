@@ -1,0 +1,13 @@
+/** 브랜드 기본 토큰. 사용 앱: admin, stock-sim, finance-sim. 기존 비계층 :root 우선순위 유지. */
+:root {
+  --yfl-ivory: #fff8e9;
+  --yfl-sage: #cdddab;
+  --yfl-sage-light: #ebeed7;
+  --yfl-forest: #19391f;
+  --yfl-emphasis: #354e2c;
+  --yfl-muted: #52604a;
+  --yfl-divider: #d5d5bb;
+  --yfl-gutter: clamp(1rem, 4vw, 2rem);
+  --yfl-inset: clamp(1.25rem, 5vw, 2rem);
+  --yfl-radius: 1.5rem;
+}

@@ -13,7 +13,7 @@ import { NewsMockup, PortfolioMockup } from "@/components/home/DeviceMockup";
  */
 export default function MockInvestment() {
   return (
-    <Section size="lg" background="fade-to-brand">
+    <Section size="lg" background="muted">
       <div className="grid gap-x-12 gap-y-20 lg:grid-cols-2">
         {/* 좌: 제목 위, 목업 아래 */}
         <div className="flex flex-col gap-16">

@@ -28,7 +28,8 @@
     "recharts": "^3.0.2",
     "tailwindcss": "^4.1.11",
     "zod": "^3.25.64",
-    "drizzle-orm": "^0.44.5"
+    "drizzle-orm": "^0.44.5",
+    "@repo/brand": "workspace:*"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

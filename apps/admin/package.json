@@ -47,7 +47,8 @@
     "swr": "^2.3.6",
     "tailwindcss": "^4.1.11",
     "vaul": "^1.1.2",
-    "zod": "^3.25.64"
+    "zod": "^3.25.64",
+    "@repo/brand": "workspace:*"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

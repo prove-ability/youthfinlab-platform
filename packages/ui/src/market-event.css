@@ -253,7 +253,7 @@
   height: 94px;
   left: 15px;
   bottom: 7px;
-  background: url("./sprout-felt-web.webp") center / contain no-repeat;
+  background: url("@repo/brand/assets/sprout-felt.webp") center / contain no-repeat;
   transform-origin: 50% 85%;
 }
 .market-event .event-mood-notebook {

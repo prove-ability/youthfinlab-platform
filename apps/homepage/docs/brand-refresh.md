@@ -28,3 +28,7 @@ User requested a smaller mascot or purposeful action. Selected smaller static br
 User approved the warm felt sprout direction for Instagram and the homepage. Reuse sprout-felt-v1.webp for the footer and inquiry CTA; keep the restored wordmark and animated gradient hero unchanged. Derive favicon/touch icons and sharing art from the approved mascot. Keep image dimensions and empty decorative alt attributes; preserve all educational copy, blog URLs and inquiry behavior. Review PR required before release.
 
 Validation: lint, TypeScript (rerun after generated build types settled), nine existing regression tests and production build passed. Chrome DevTools verified felt assets load at 390px dark and desktop light; no horizontal overflow. Header wordmark, hero heading, inquiry target and Instagram links unchanged. No inquiry submission.
+
+## Professional homepage direction (2026-11-30)
+
+The latest approved direction supersedes the homepage-only mascot treatment above: restore the pre-character symbol and retain the felt character only for 1:1 inquiry. Instagram, Studio and game identities remain unchanged. See professional-refresh.md for scope, checks and content caveats.

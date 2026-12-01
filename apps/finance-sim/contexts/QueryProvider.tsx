@@ -1,25 +1,12 @@
 "use client";
 
+import { studentQueryDefaults } from "@repo/utils/student-query-defaults";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
 
 export default function QueryProvider({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 30 * 1000,
-            gcTime: 5 * 60 * 1000,
-            refetchOnWindowFocus: true,
-            refetchOnReconnect: true,
-            retry: 1,
-          },
-          mutations: {
-            retry: 0,
-          },
-        },
-      })
+    () => new QueryClient({ defaultOptions: studentQueryDefaults })
   );
 
   return (

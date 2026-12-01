@@ -1,0 +1,11 @@
+{
+  "public/android-chrome-512x512.png": "e5281e11f325052c63bf3353172df140eedd9beb7ab6c6193978ebc1b28a9670",
+  "public/android-chrome-192x192.png": "3920c62081c45aad4dbb4fff479e22f881ea2e1c20b630af78f832e2eb8ff4e8",
+  "public/apple-touch-icon.png": "1cf5f3cb25272f1b8e57de38ee0963edb011fcf7c6811f19aff86a6d409fc7d0",
+  "public/favicon-16x16.png": "fed2f70585fa96d49b180abb99c10009ea99eee5e5f6472476bffbc98880199e",
+  "public/favicon-32x32.png": "75cb155d2a538876117361b2c2d357d13f98966baedda92632164f22613f2c9f",
+  "public/favicon.ico": "71e3eb74f4ee95e81758848d49112c6d6def18df845e57ccafc153809823ec85",
+  "public/icon.svg": "ebdc7bf6bfe03c4b4cfe95a7226d33b2750c1d1d584398f2c68484862491f0ba",
+  "public/brand/social-card.png": "856b6020813b468fdd5ead634f7e88bd4dfd75d08e1d716a30e4c1a5cc117c8a",
+  "public/site.webmanifest": "8175aeb7b075564b38b55fd46e8647f464246f9e9e90931c341852e4f84d4ae2"
+}

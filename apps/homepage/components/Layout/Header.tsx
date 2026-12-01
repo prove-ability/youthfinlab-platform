@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useTheme } from "next-themes";
+import { COMPANY } from "@repo/brand";
 import { BRAND } from "@/lib/brand";
-import { Moon, Sun, Instagram } from "lucide-react";
+import { Moon, Sun, Instagram, BookOpen } from "lucide-react";
 import Button from "@/components/ui/Button";
 
 const Header = () => {
@@ -31,19 +33,26 @@ const Header = () => {
   }, [isOpen]);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-sm">
       <div className="container mx-auto flex h-16 max-w-content items-center justify-between gap-4 px-6">
         <div className="flex">
           <Link
             className="flex shrink-0 items-center gap-2"
-            aria-label="유스핀랩 홈"
+            aria-label="youthfinlab 유스핀랩 홈"
             href="/"
           >
+            <Image
+              src="/android-chrome-192x192.png"
+              alt=""
+              width={28}
+              height={28}
+              className="h-7 w-7"
+            />
             <span
               className="font-bold"
               style={{ fontFamily: "RixYeoljeongdo_Regular" }}
             >
-              youthfinlab
+              {COMPANY.wordmark}
             </span>
           </Link>
         </div>
@@ -52,7 +61,9 @@ const Header = () => {
         <nav className="hidden lg:flex items-center gap-5 text-sm font-medium">
           <Link href="/mock-investment">모의투자체험</Link>
           <Link href="/financial-consulting">재무상담</Link>
-          <Link href="/blog">블로그</Link>
+          <Link href="/blog" prefetch={false}>
+            블로그
+          </Link>
           <Link href="/customer-support">고객지원</Link>
           <Link href="/recruit">인재채용</Link>
           <Button asChild>
@@ -66,6 +77,15 @@ const Header = () => {
             className="flex h-10 w-10 items-center justify-center rounded-full border border-border-strong hover:bg-accent"
           >
             <Instagram className="h-5 w-5" />
+          </a>
+          <a
+            href={BRAND.naverBlog}
+            target="_blank"
+            rel="me noopener noreferrer"
+            aria-label="유스핀랩 네이버 블로그 (새 창)"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border-strong hover:bg-accent"
+          >
+            <BookOpen className="h-5 w-5" />
           </a>
           <Button
             variant="ghost"
@@ -149,6 +169,7 @@ const Header = () => {
           </Link>
           <Link
             href="/blog"
+            prefetch={false}
             className="block py-2 text-sm hover:text-muted-foreground transition-colors"
           >
             블로그
@@ -171,15 +192,26 @@ const Header = () => {
           >
             교육문의
           </Link>
-          <a
-            href={BRAND.instagram}
-            target="_blank"
-            rel="me noopener noreferrer"
-            className="flex items-center gap-2 py-3 text-sm font-semibold"
-          >
-            <Instagram className="h-4 w-4" />
-            인스타그램<span className="sr-only"> (새 창)</span>
-          </a>
+          <div className="flex flex-wrap gap-x-6">
+            <a
+              href={BRAND.instagram}
+              target="_blank"
+              rel="me noopener noreferrer"
+              className="flex items-center gap-2 py-3 text-sm font-semibold"
+            >
+              <Instagram className="h-4 w-4" />
+              인스타그램<span className="sr-only"> (새 창)</span>
+            </a>
+            <a
+              href={BRAND.naverBlog}
+              target="_blank"
+              rel="me noopener noreferrer"
+              className="flex items-center gap-2 py-3 text-sm font-semibold"
+            >
+              <BookOpen className="h-4 w-4" />
+              네이버 블로그<span className="sr-only"> (새 창)</span>
+            </a>
+          </div>
         </nav>
       </div>
     </header>

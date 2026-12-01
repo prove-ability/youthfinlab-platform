@@ -5,7 +5,11 @@ import ts from "typescript";
 
 const read = (p) => fs.readFile(new URL("../" + p, import.meta.url), "utf8");
 async function loadTs(file, rewrite = (s) => s) {
-  const source = ts.transpileModule(rewrite(await read(file)), {
+  const input = rewrite(await read(file)).replace(
+    'import { COMPANY } from "@repo/brand";',
+    await read("../../packages/brand/src/index.ts")
+  );
+  const source = ts.transpileModule(input, {
     compilerOptions: {
       module: ts.ModuleKind.ESNext,
       target: ts.ScriptTarget.ES2022,
@@ -16,9 +20,10 @@ async function loadTs(file, rewrite = (s) => s) {
   );
 }
 const { BRAND, organization } = await loadTs("lib/brand.ts");
-test("sameAs identifies the approved official Instagram and crawlable brand logo", () => {
+test("sameAs identifies both official social profiles and crawlable brand logo", () => {
   assert.equal(BRAND.instagram, "https://www.instagram.com/youthfinlab/");
-  assert.deepEqual(organization.sameAs, [BRAND.instagram]);
+  assert.equal(BRAND.naverBlog, "https://blog.naver.com/youthfinlab");
+  assert.deepEqual(organization.sameAs, [BRAND.instagram, BRAND.naverBlog]);
   assert.equal(organization.logo, BRAND.url + "/android-chrome-512x512.png");
 });
 test("manifest has a real name, stable launch URL and opaque square icons", async () => {

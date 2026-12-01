@@ -1,4 +1,5 @@
 "use client";
+import { COMPANY } from "@repo/brand";
 
 import Link from "next/link";
 import Button from "@/components/ui/Button";
@@ -56,7 +57,7 @@ export default function CustomerSupport() {
                 </div>
                 <h3 className="font-bold text-foreground mb-2">이메일 문의</h3>
                 <p className="text-primary font-semibold mb-1">
-                  contact@youthfinlab.com
+                  {COMPANY.email}
                 </p>
                 <p className="text-sm text-subtle-foreground">
                   24시간 접수 가능
