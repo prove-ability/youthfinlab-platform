@@ -1,3 +1,8 @@
+/**
+ * @file 공통 ESLint 설정 사용처 (2026-11-29).
+ * @remarks packages/ui·utils 내부 lint 설정 사용. 네 앱 직접 사용 없음.
+ * @see docs/shared-code-audit.md
+ */
 import js from "@eslint/js";
 import eslintConfigPrettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";

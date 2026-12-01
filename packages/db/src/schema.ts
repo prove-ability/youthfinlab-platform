@@ -1,3 +1,8 @@
+/**
+ * @file 관리자·교육 게임 공통 데이터 모델.
+ * @remarks 사용처 확인: 2026-11-29. 직접 및 @repo/db 재수출 경유 사용: admin, stock-sim, finance-sim. homepage 미사용. 테이블별 사용 앱은 다르며 파일 단위 소비자 표기임.
+ * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
+ */
 import type { CrisisScenario, DecisionReason, PortfolioReview } from "./market-scenario";
 import {
   pgTable,

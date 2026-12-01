@@ -1,3 +1,7 @@
+/**
+ * 공통 스타일 사용처 (2026-11-29): admin, stock-sim, finance-sim의 루트 layout. homepage 미사용.
+ * CSS 설명 주석이며 JSDoc 타입 API는 아님. docs/shared-code-audit.md 참조.
+ */
 @import "@repo/brand/platform.css";
 
 .yfl-entry {

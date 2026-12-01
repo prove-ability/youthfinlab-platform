@@ -1,3 +1,8 @@
+/**
+ * @file 로딩 상태를 지원하는 공통 버튼.
+ * @remarks 사용처 확인: 2026-11-29. 직접 사용: admin, stock-sim (@repo/ui 경유). finance-sim·homepage 미사용.
+ * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
+ */
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -41,6 +46,7 @@ export interface ButtonProps
   isLoading?: boolean;
 }
 
+/** @remarks 사용 앱: admin, stock-sim. 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, isLoading, children, disabled, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";

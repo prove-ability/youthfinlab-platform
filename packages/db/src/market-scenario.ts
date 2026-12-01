@@ -1,3 +1,8 @@
+/**
+ * @file 클라이언트에서 사용할 수 있는 이벤트 모드 타입·표시 값.
+ * @remarks 사용처 확인: 2026-11-29. 직접 사용: admin, stock-sim. finance-sim·homepage 미사용. 실제 미래 가격이 포함된 시나리오는 서버에서만 취급.
+ * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
+ */
 /** Pure, client-safe presentation types. The actual scenario is stored on the server. */
 export const exposureLabels = {
   sensitive: "차입 의존형",

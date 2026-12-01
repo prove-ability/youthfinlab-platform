@@ -1,6 +1,11 @@
+/**
+ * @file 관리자와 학생 화면의 재무 계산·금액 표기.
+ * @remarks 사용처 확인: 2026-11-29. 직접/재수출 경유 사용: admin, finance-sim. stock-sim·homepage 미사용. 입력 단위와 원 단위 변환 책임은 호출부에 있음.
+ * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
+ */
 /** 재무 시뮬레이션 공통 계산 로직 */
 
-/** 금액 포맷팅 */
+/** 원 단위 금액 포맷팅. @remarks 사용 앱: admin, finance-sim. */
 export function formatMoney(amount: number): string {
   if (Math.abs(amount) >= 100_000_000) {
     return `${(amount / 100_000_000).toFixed(1)}억`;
@@ -11,7 +16,7 @@ export function formatMoney(amount: number): string {
   return amount.toLocaleString();
 }
 
-/** 재무 상태 요약 계산 */
+/** 재무 상태 요약 계산. @remarks 사용 앱: admin, finance-sim. 반환 금액은 입력 단위를 유지. */
 export function calculateFinancialSnapshot(profile: {
   monthlyIncome: number;
   monthlyFixedExpenses: number;

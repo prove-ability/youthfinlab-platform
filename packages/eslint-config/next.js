@@ -1,3 +1,8 @@
+/**
+ * @file 공통 ESLint 설정 사용처 (2026-11-29).
+ * @remarks admin, stock-sim 직접 사용. finance-sim은 package.json 선언만 있고 앱 자체 설정 import는 없음. homepage 미사용.
+ * @see docs/shared-code-audit.md
+ */
 import js from "@eslint/js";
 import eslintConfigPrettier from "eslint-config-prettier";
 import tseslint from "typescript-eslint";

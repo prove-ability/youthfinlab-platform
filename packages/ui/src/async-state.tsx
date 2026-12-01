@@ -1,6 +1,12 @@
+/**
+ * @file 로딩·실패·갱신 상태 공통 UI.
+ * @remarks 사용처 확인: 2026-11-29. 직접 사용: admin, stock-sim, finance-sim. homepage 미사용.
+ * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
+ */
 "use client";
 import "./async-state.css";
 
+/** @remarks 사용 앱: admin, stock-sim, finance-sim. 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 export function LoadingState({
   label = "화면을 불러오는 중…",
   compact = false,
@@ -20,6 +26,7 @@ export function LoadingState({
   );
 }
 
+/** @remarks 사용 앱: admin, stock-sim, finance-sim. 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 export function LoadError({
   onRetry,
   retrying = false,
@@ -50,6 +57,7 @@ export function LoadError({
   );
 }
 
+/** @remarks 사용 앱: admin, stock-sim, finance-sim. 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 export function RefreshStatus({ active }: { active: boolean }) {
   return (
     <p className="yfl-refresh-status" role="status" aria-live="polite">

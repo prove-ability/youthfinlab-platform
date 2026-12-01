@@ -1,3 +1,8 @@
+/**
+ * @file 서버 전용 금융 위기 시나리오 생성·학생 공개 데이터 필터.
+ * @remarks 사용처 확인: 2026-11-29. 직접 사용: admin의 buildCrisisScenario, stock-sim의 studentMarketView. finance-sim·homepage 미사용. 학생 클라이언트 번들에는 포함하지 말 것.
+ * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
+ */
 import type {
   CrisisScenario,
   ScenarioStock,
@@ -96,6 +101,7 @@ const hardPaths = {
   defensive: [100, 99, 101, 90, 84, 94, 86, 96, 91, 98],
 };
 
+/** @remarks 사용 앱: admin (서버). 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 export function buildCrisisScenario(
   stocks: ScenarioStock[],
   difficulty: "easy" | "normal" | "hard",
@@ -155,6 +161,7 @@ export function buildCrisisScenario(
 }
 
 /** Whitelist the released fields. No future prices, news or explanations reach the client. */
+/** @remarks 사용 앱: stock-sim (서버). 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 export function studentMarketView(
   scenario: CrisisScenario,
   currentDay: number,
