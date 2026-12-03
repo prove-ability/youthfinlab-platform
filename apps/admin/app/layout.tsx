@@ -1,3 +1,4 @@
+import { ThemeProvider } from "next-themes";
 import localFont from "next/font/local";
 import { COMPANY } from "@repo/brand";
 import { StackProvider, StackTheme } from "@stackframe/stack";
@@ -32,7 +33,9 @@ export default function RootLayout({
           lang="ko-KR"
           translationOverrides={{ "Sign in to your account": `${COMPANY.name} 관리자 로그인` }}
         >
-          <StackTheme>{children}</StackTheme>
+          <ThemeProvider attribute="class" storageKey="yfl-admin-theme" defaultTheme="system" enableSystem disableTransitionOnChange>
+            <StackTheme>{children}</StackTheme>
+          </ThemeProvider>
         </StackProvider>
       </body>
     </html>

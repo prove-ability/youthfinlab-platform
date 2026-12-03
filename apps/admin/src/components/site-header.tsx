@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -43,6 +45,9 @@ function getPageTitle(pathname: string): { title: string; parent?: string } {
 }
 
 export function SiteHeader() {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const pathname = usePathname();
   const { title, parent } = getPageTitle(pathname);
 
@@ -65,6 +70,17 @@ export function SiteHeader() {
             {title}
           </span>
         </nav>
+        <select
+          aria-label="화면 테마"
+          className="ml-auto rounded-md border bg-background px-2 py-1 text-sm text-foreground"
+          value={mounted ? theme ?? "system" : "system"}
+          disabled={!mounted}
+          onChange={(event) => setTheme(event.target.value)}
+        >
+          <option value="system">시스템 설정</option>
+          <option value="light">라이트 모드</option>
+          <option value="dark">다크 모드</option>
+        </select>
       </div>
     </header>
   );
