@@ -19,16 +19,16 @@ export default function Hero() {
 
       <div className="container mx-auto max-w-content px-6 text-center">
         <Typography.Display className="text-foreground">
-          모두를 위한
+          우리 학교·기관에 맞는
           <br />
-          금융의 시작
+          맞춤 금융교육
         </Typography.Display>
 
         {/* 쉼표에서 끊어 두 줄 길이를 비슷하게 맞춘다 */}
         <Typography.Lead className="mx-auto mt-7 text-balance">
-          금융지식이 만드는 큰 변화,
+          청소년 모의투자부터 임직원 퇴직연금 교육까지,
           <br />
-          금융교육 전문기업 유스핀랩과 함께하세요
+          참여자에 맞춰 수업을 설계하고 결과보고서까지 제공합니다.
         </Typography.Lead>
 
         {/* 모바일에서는 탭 영역 확보를 위해 버튼을 전체 폭으로 */}
@@ -39,13 +39,13 @@ export default function Hero() {
             asChild
           >
             <Link href="/education-inquiry">
-              교육 문의하기
+              맞춤 교육 견적 요청하기
               <ArrowRight />
             </Link>
           </Button>
           <Button variant="outline" size="xl" className="max-md:w-full" asChild>
             <Link href="/blog" prefetch={false}>
-              <span className="sr-only">금융교육 이야기 </span>자세히 보기
+              교육 사례 보기
             </Link>
           </Button>
         </div>

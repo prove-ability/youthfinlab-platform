@@ -5,6 +5,7 @@ export async function POST(request: Request) {
   try {
     const data = await request.json();
 
+    data.details = data.details?.trim() || "미기재";
     const notionResponse = await addToNotionDatabase(data);
 
     if (!notionResponse || !notionResponse.id) {
