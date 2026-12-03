@@ -6,7 +6,7 @@ import * as z from "zod";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 import Button from "@/components/ui/Button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import FormField from "@/components/form/FormField";
 import RadioGroup from "@/components/form/RadioGroup";
 import { formatPhoneNumber } from "@/utils/format";
@@ -22,7 +22,7 @@ const formSchema = z.object({
       message: "올바른 연락처 형식이 아닙니다",
     }),
   budget: z.enum(
-    ["50만원 미만", "50만원 이상 ~ 300만원 미만", "300만원 이상"],
+    ["50만원 미만", "50만원 이상 ~ 300만원 미만", "300만원 이상", "예산 미정"],
     {
       errorMap: () => ({ message: "교육 예산을 선택해주세요" }),
     }
@@ -33,7 +33,7 @@ const formSchema = z.object({
       errorMap: () => ({ message: "교육 대상을 선택해주세요" }),
     }
   ),
-  details: z.string().min(1, "상세 내용을 입력해주세요"),
+  details: z.string(),
   agreement: z.boolean().refine((val) => val === true, {
     message: "개인정보 수집/이용 동의는 필수입니다",
   }),
@@ -45,6 +45,7 @@ const EDUCATION_BUDGETS = [
   "50만원 미만",
   "50만원 이상 ~ 300만원 미만",
   "300만원 이상",
+  "예산 미정",
 ];
 const EDUCATION_TARGETS = [
   "청소년/학교/센터",
@@ -70,6 +71,12 @@ export default function EducationInquiry() {
       agreement: false,
     },
   });
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("audience") === "young-adult") {
+      setValue("target", "청년/사회초년생/대학생");
+    }
+  }, [setValue]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -104,17 +111,14 @@ export default function EducationInquiry() {
       <Section background="fade-from-brand" className="py-24">
         <div className="max-w-3xl mx-auto">
           <Typography.H1 className="text-center text-foreground mb-6">
-            교육 문의하기
+            교육 견적 요청하기
           </Typography.H1>
           <div className="text-center mb-12 space-y-2">
             <Typography.P className="text-lg font-medium">
-              금융역량을 강화하는 최고의 파트너
+              예산이나 일정이 정해지기 전에도 문의하실 수 있어요.
             </Typography.P>
             <Typography.P className="text-foreground/80 [&:not(:first-child)]:mt-0">
-              세심한 사전 협의를 통해 꼭 맞는 프로그램을 제공합니다.
-              <br />
-              체계적이고 실질적인 금융 역량을 통해 지속 가능한 성장을
-              약속합니다.
+              교육 대상에 맞는 프로그램과 견적을 안내해 드립니다.
             </Typography.P>
           </div>
           <form
@@ -205,18 +209,16 @@ export default function EducationInquiry() {
               />
             </FormField>
             <FormField
-              label="상세 내용"
+              label="상세 내용 (선택)"
               name="details"
-              required
               errors={errors}
             >
               <textarea
                 id="details"
-                required
                 aria-invalid={Boolean(errors.details)}
                 aria-describedby={errors.details ? "details-error" : undefined}
                 {...register("details")}
-                placeholder={`- 교육장소:\n- 교육일/시간:\n- 교육주제:`}
+                placeholder="예: 중학교 2학년 약 60명, 5월 중 모의투자 수업을 희망해요."
                 rows={6}
                 className="w-full px-4 py-2 border rounded-md bg-background resize-none"
               />
@@ -245,7 +247,7 @@ export default function EducationInquiry() {
               isLoading={isSubmitting}
               className="w-full bg-primary hover:bg-primary/90"
             >
-              문의하기
+              교육 견적 요청하기
             </Button>
           </form>
         </div>
