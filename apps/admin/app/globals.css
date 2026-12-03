@@ -132,3 +132,10 @@ body {
   border-color: var(--yfl-muted);
 }
 .dark .yfl-intro p { color: var(--yfl-sage); }
+.dark .bg-white { background-color: var(--card); }
+.dark :is(.bg-gray-50, .bg-gray-100) { background-color: var(--muted); }
+.dark :is(.text-gray-700, .text-gray-800, .text-gray-900) { color: var(--foreground); }
+.dark :is(.text-gray-500, .text-gray-600) { color: var(--muted-foreground); }
+.dark :is(.border-gray-100, .border-gray-200, .border-gray-300) { border-color: var(--border); }
+.dark .yfl-entry { color-scheme: dark; background: var(--background); color: var(--foreground); }
+.dark .yfl-entry-card { background: var(--card); color: var(--card-foreground); }
