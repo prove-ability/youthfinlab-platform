@@ -22,5 +22,5 @@ export const PARTNER_LOGOS: Record<(typeof LECTURE_LOCATION)[number], string> =
     방배유스센터: "/partners/bangbae.svg",
     용인청년LAB: "/partners/yongin.png",
     한국자활복지개발원: "/partners/kdissw.png",
-    부산광역자활센터: "/partners/busan.jpg",
+    부산광역자활센터: "/partners/busan.png",
   };

@@ -57,14 +57,15 @@ export default function Stats() {
               {LECTURE_LOCATION.map((name) => (
                 <li
                   key={name}
-                  className="flex h-16 w-40 items-center justify-center rounded-lg bg-white px-3 md:w-44"
+                  className="flex h-16 w-40 items-center justify-center px-3 md:w-44"
                 >
                   <Image
                     src={PARTNER_LOGOS[name]}
                     alt={isCopy ? "" : name}
+                    unoptimized
                     width={160}
                     height={48}
-                    className="h-12 w-full object-contain"
+                    className="h-10 w-full max-w-32 object-scale-down dark:brightness-0 dark:invert"
                   />
                 </li>
               ))}
