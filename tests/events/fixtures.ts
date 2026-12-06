@@ -61,6 +61,7 @@ export async function configureMarketScenario(input: any) {
         }))
       : defaultEventStocks.map((s, i) => ({ ...s, stockId: `default-${i}` })),
     input.difficulty,
+    !!input.stocks,
   );
   Object.assign(scenario, built);
   state.configured = true;
