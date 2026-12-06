@@ -27,6 +27,7 @@ export default async function BlogPostPage({ params }: Props) {
     notFound();
   }
 
+  const isYoungAdult = /청년|사회초년생|대학생/.test(post.title);
   const content = getBlogContent(post.id);
 
   return (
@@ -51,6 +52,13 @@ export default async function BlogPostPage({ params }: Props) {
               수 있습니다.
             </Typography.P>
           )}
+          <div className="mt-8">
+            <Button asChild>
+              <Link href={isYoungAdult ? "/education-inquiry?audience=young-adult" : "/education-inquiry"}>
+                {isYoungAdult ? "우리 기관도 청년 금융교육 견적 받기" : "우리 기관 교육 견적 받기"}
+              </Link>
+            </Button>
+          </div>
           <div className="mt-12 border-t border-border pt-6">
             <Typography.P className="mb-4 text-sm text-muted-foreground">
               유스핀랩 네이버 블로그에 게시한 글입니다. 원문의 글과 사진을
