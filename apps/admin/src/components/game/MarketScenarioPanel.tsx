@@ -41,6 +41,8 @@ export default function MarketScenarioPanel({
     refetchInterval: 30000,
   });
   const data = query.data;
+  const finalDay = data?.scenario?.days.length;
+  const inRound = data?.status === "active" && finalDay !== undefined && data.currentDay < finalDay;
   return (
     <section className="market-event" aria-labelledby="market-settings-title">
       <p className="event-kicker">수업 모드</p>
@@ -49,25 +51,13 @@ export default function MarketScenarioPanel({
         기본 게임은 그대로, 새로운 수업에서는 공통 사건 속에서 판단을
         연습합니다.
       </p>
-      <details className="event-rule" open={data ? !data.scenario : false}>
+      <details className="event-rule" open={!!data && (!data.scenario || data.status === "setting")}>
         <summary>처음 사용하는 강사를 위한 진행 안내</summary>
         <ol>
-          <li>
-            수업 준비: 새 수업 추가에서 금융 위기 이벤트와 난이도를 고르세요.
-            기본 기업 3개와 10일 시나리오가 함께 준비됩니다.
-          </li>
-          <li>
-            학생 참여: 수업을 시작하고 오늘의 속보를 읽게 합니다. 거래·관망을
-            판단한 뒤 이유를 저장하게 하세요.
-          </li>
-          <li>
-            다음 Day: 아래 기록 완료 인원을 확인하고 기존 Day +1 버튼을
-            누르세요. 미작성자가 있으면 확인 후 진행할 수 있습니다.
-          </li>
-          <li>
-            함께 회고: 다음 Day에는 이전 선택·자산 변화·해설이 공개됩니다. Day
-            10은 새 거래 없이 전체 선택을 돌아봅니다.
-          </li>
+          <li>새 수업을 만들 때 금융 위기 이벤트와 난이도를 고릅니다.</li>
+          <li>수업 목록에서 해당 수업의 ‘수업 관리’를 열고 ‘진행 시작’을 누릅니다.</li>
+          <li>학생들이 속보를 읽고 거래하거나 관망한 이유를 남기면, 기록 인원을 확인하고 ‘Day +1 · 용돈 지급’을 누릅니다.</li>
+          <li>{finalDay ? `마지막 날(Day ${finalDay})` : "마지막 날"}에는 학생들과 선택 이유와 자산 변화를 돌아봅니다. 회고를 마치면 수업 목록에서 ‘수업 관리 → 수업 종료’를 누릅니다.</li>
         </ol>
       </details>
       <p className="event-callout">
@@ -93,26 +83,19 @@ export default function MarketScenarioPanel({
       {data?.scenario ? (
         <div className="event-stack">
           <div className="event-callout" role="status">
-            <strong>
-              Day {data.currentDay} ·{" "}
-              {data.status === "active" &&
-              data.currentDay < data.scenario.days.length
-                ? "이유 기록 현황"
-                : "수업 기록 현황"}
-            </strong>
-            {data.currentDay < data.scenario.days.length ? (
-              <p>
-                기록 완료 {data.participation.completed} / 전체{" "}
-                {data.participation.total}명 · 미작성{" "}
-                {data.participation.missing}명
-              </p>
+            <strong>Day {data.currentDay} · {data.status === "setting" ? "시작 전" : data.status === "ended" ? "수업 종료" : inRound ? "이유 기록 현황" : "최종 회고"}</strong>
+            {data.status === "setting" ? (
+              <p>준비가 끝났습니다. <a href="/protected/classes">수업 목록</a>에서 이 수업의 ‘수업 관리 → 진행 시작’을 누른 뒤 학생들에게 접속을 안내하세요.</p>
+            ) : data.status === "ended" ? (
+              <p>종료된 수업입니다. 아래에서 학생들이 남긴 선택 이유를 확인할 수 있습니다.</p>
+            ) : inRound ? (
+              <>
+                <p>기록 완료 {data.participation.completed} / 전체 {data.participation.total}명 · 미작성 {data.participation.missing}명</p>
+                <p className="event-muted">30초마다 갱신합니다. Day +1을 누르면 최신 미작성 인원을 다시 확인합니다. 이유 저장은 거래와 별개입니다.</p>
+              </>
             ) : (
-              <p>최종 회고 Day입니다. 새 이유는 작성하지 않습니다.</p>
+              <p>최종 회고 Day입니다. 학생 홈의 ‘선택과 결과 돌아보기’에서 마지막 거래의 이유와 시세 손익을 함께 살펴보세요. 회고를 마친 뒤 <a href="/protected/classes">수업 목록</a>에서 이 수업의 ‘수업 관리 → 수업 종료’를 누르세요.</p>
             )}
-            <p className="event-muted">
-              30초마다 갱신합니다. Day +1을 누르면 최신 미작성 인원을 다시
-              확인합니다. 이유 저장은 거래와 별개입니다.
-            </p>
             <button
               type="button"
               disabled={query.isFetching}
@@ -135,7 +118,7 @@ export default function MarketScenarioPanel({
             <span className="event-tag">시나리오 확정</span>
           </div>
           <p>
-            기존 Day +1 버튼으로 진행하세요. 확정된 가격·뉴스는 수정하거나
+            확정된 가격·뉴스는 수정하거나
             되돌릴 수 없습니다. Day {data.scenario.days.length}은 거래 없이
             결과를 돌아보는 날입니다.
           </p>

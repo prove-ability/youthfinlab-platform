@@ -187,6 +187,7 @@ export default function GameManagementPage() {
   if (isError && !data)
     return <LoadError onRetry={() => refetch()} retrying={isFetching} />;
 
+  const currentClass = classes.find((c) => c.id === selectedClass);
   const uniqueClients = Array.from(
     new Set(classes.map((c) => c.client?.id).filter(Boolean)),
   )
@@ -342,7 +343,13 @@ export default function GameManagementPage() {
                   Day +1 · 용돈 지급
                 </Button>
               </div>
-              <p>Day +1 실행 시 수업이 진행되고 용돈이 지급됩니다.</p>
+              <p>{data?.eventMode && currentClass?.status === "setting"
+                ? "수업 목록에서 ‘수업 관리 → 진행 시작’을 누르면 Day를 진행할 수 있습니다."
+                : data?.eventMode && currentClass?.status === "ended"
+                  ? "종료된 수업입니다."
+                  : data?.eventMode && currentClass && getCurrentDay() >= currentClass.totalDays
+                    ? "마지막 Day입니다. 학생들과 회고한 뒤 수업 목록에서 ‘수업 관리 → 수업 종료’를 누르세요."
+                    : "Day +1 실행 시 수업이 진행되고 용돈이 지급됩니다."}</p>
               {isDayOperationLoading && (
                 <p role="status">진행 상태 업데이트 중…</p>
               )}
