@@ -28,27 +28,12 @@ export const metadata: Metadata = {
     images: [BRAND.image],
   },
   icons: {
-    icon: [
-      {
-        url: "/android-chrome-192x192.png",
-        type: "image/png",
-        sizes: "192x192",
-      },
-      {
-        url: "/favicon.ico",
-        sizes: "32x32",
-      },
-      {
-        url: "/favicon-16x16.png",
-        sizes: "16x16",
-        type: "image/png",
-      },
-      {
-        url: "/favicon-32x32.png",
-        sizes: "32x32",
-        type: "image/png",
-      },
-    ],
+    shortcut: "/android-chrome-192x192.png",
+    icon: {
+      url: "/android-chrome-192x192.png",
+      type: "image/png",
+      sizes: "192x192",
+    },
     apple: [
       {
         url: "/apple-touch-icon.png",
