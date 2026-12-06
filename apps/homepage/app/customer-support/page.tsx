@@ -100,7 +100,10 @@ export default function CustomerSupport() {
             </div>
 
             {/* 운영 시간 안내 */}
-            <div className="mt-8 bg-muted rounded-2xl p-6 flex items-center gap-4">
+            <div
+              id="hours"
+              className="mt-8 flex scroll-mt-24 items-center gap-4 py-6"
+            >
               <SupportIllustration
                 kind="hours"
                 className="w-16 shrink-0 text-foreground"
