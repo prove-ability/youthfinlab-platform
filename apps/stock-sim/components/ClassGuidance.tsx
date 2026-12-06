@@ -45,13 +45,26 @@ export function HomeGuidance(props: Props) {
         "다시 선택한다면 무엇을 확인할지 함께 이야기하기",
       ]
     : [
-        "오늘의 시장 속보와 기업 특성 읽기",
-        "매수·매도·보유와 남겨 둘 현금을 함께 판단하기",
-        "선택 이유 남기기 (선택 사항 · 실제 주문과 별개)",
-        "선생님이 다음 Day로 진행하면 결과와 해설 확인하기",
+        "홈의 속보를 읽고 어떤 기업의 돈 사정이 달라질지 생각하기",
+        "사거나 팔려면 투자 화면에서 주문하기. 그대로 보유하거나 현금을 남겨도 돼요.",
+        "홈의 ‘선택 이유 저장’에 판단 근거 남기기. 이유를 저장해도 주식 주문은 나가지 않아요.",
+        "선생님이 다음 Day로 진행하면 홈의 ‘선택과 결과 돌아보기’에서 내 판단과 가격 변화 비교하기",
       ];
   return (
     <section className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
+      <details open={day === 1 && !last} className="mb-4 border-b border-emerald-100 pb-2">
+        <summary className="min-h-12 cursor-pointer py-3 font-semibold text-emerald-900">
+          처음 참여하나요? 금융위기 체험 안내
+        </summary>
+        <p className="mb-2 text-sm leading-relaxed text-gray-700">
+          금융위기에는 은행이 대출을 줄여 기업들이 필요한 돈을 구하기 어려워질 수 있어요.
+          이 수업에서는 가상 기업의 주식을 사고팔며 같은 뉴스가 기업마다 어떤 영향을 주는지 살펴봐요.
+        </p>
+        <p className="mb-3 text-sm leading-relaxed text-gray-700">
+          예를 들어 “은행이 대출 심사를 강화한다”는 뉴스를 읽었다면, 곧 빚을 갚아야 하는 회사가
+          어떤 어려움을 겪을지 생각해 보세요. 더 지켜보고 싶다면 이번에는 거래를 쉬어도 돼요.
+        </p>
+      </details>
       <h3 className="text-lg font-bold text-gray-900 mb-1">
         {last ? "오늘은 선택을 돌아보는 날" : "오늘의 미션"}
       </h3>
