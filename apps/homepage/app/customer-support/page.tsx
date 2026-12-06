@@ -5,19 +5,26 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Accordion from "@/components/ui/Accordion";
 import * as ChannelService from "@channel.io/channel-web-sdk-loader";
-import {
-  ArrowRight,
-  Phone,
-  Mail,
-  MessageCircle,
-  Clock,
-  FileText,
-  Users,
-  CheckCircle,
-  ClipboardList,
-  BarChart3,
-  Award,
-} from "lucide-react";
+import { ArrowRight, Phone, Mail, MessageCircle } from "lucide-react";
+
+const steps = [
+  {
+    title: "사전진단 및 분석",
+    description: "교육 대상의 필요 사항을 파악하여 맞춤형 교육을 설계합니다",
+  },
+  {
+    title: "교육 설계",
+    description: "목표 설정과 주요 지표를 반영한 커리큘럼을 수립합니다",
+  },
+  {
+    title: "교육 진행",
+    description: "전문 강사진과 함께 실질적인 변화를 경험합니다",
+  },
+  {
+    title: "결과 보고",
+    description: "체계적인 결과보고서와 사후 관리를 제공합니다",
+  },
+] as const;
 
 export default function CustomerSupport() {
   return (
@@ -65,126 +72,100 @@ export default function CustomerSupport() {
               </div>
 
               {/* 채팅 상담 */}
-              <button
-                type="button"
-                onClick={() => ChannelService.showMessenger()}
-                className="bg-brand-600 rounded-2xl p-6 text-center hover:bg-brand-800 transition-all duration-300 h-full cursor-pointer"
-              >
-                <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center mb-4">
-                  <MessageCircle className="w-7 h-7 text-white" />
+              <div className="border-b border-border py-6">
+                <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
+                  <MessageCircle
+                    aria-hidden="true"
+                    className="w-7 h-7 text-primary"
+                  />
                 </div>
-                <h3 className="font-bold text-white mb-2">채팅 상담</h3>
-                <p className="text-white/80 mb-1">실시간 상담하기</p>
-                <p className="text-sm text-white/80">평일 10:00 - 18:00</p>
-              </button>
-            </div>
-
-            {/* 운영 시간 안내 */}
-            <div className="mt-8 bg-muted rounded-2xl p-6 flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
-                <Clock className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-foreground">운영 시간</h4>
-                <p className="text-muted-foreground text-sm">
-                  평일 오전 10시 ~ 저녁 8시 | 주말 및 공휴일 문의는 영업일에
-                  순차 답변드립니다
+                <h3 className="font-bold text-foreground mb-2">채팅 상담</h3>
+                <button
+                  type="button"
+                  onClick={() => ChannelService.showMessenger()}
+                  className="mb-1 inline-flex cursor-pointer items-center gap-1.5 rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                >
+                  실시간 상담하기
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </button>
+                <p className="text-sm text-subtle-foreground">
+                  평일 10:00 - 18:00
                 </p>
               </div>
             </div>
+
+            {/* 운영 시간 안내 */}
+            <section
+              id="hours"
+              aria-labelledby="hours-title"
+              className="mt-10 scroll-mt-24"
+            >
+              <h2
+                id="hours-title"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                운영 시간
+              </h2>
+              <p className="mt-2 text-xl font-semibold tracking-tight text-foreground">
+                평일 10:00–20:00
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                주말 및 공휴일 문의는 영업일에 순차 답변드립니다.
+              </p>
+            </section>
           </div>
         </div>
       </section>
 
-      {/* 교육 진행 과정 Section */}
-      <section className="py-20 bg-muted">
+      <section
+        aria-labelledby="process-title"
+        className="bg-muted py-14 md:py-20"
+      >
         <div className="container mx-auto px-6">
-          <div className="max-w-5xl mx-auto">
-            <div className="mb-12">
-              <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
+          <div className="mx-auto max-w-5xl md:grid md:grid-cols-[1fr_2fr] md:gap-16">
+            <div className="mb-8">
+              <h2
+                id="process-title"
+                className="text-2xl font-bold tracking-tight text-foreground md:text-3xl"
+              >
                 교육 진행 과정
               </h2>
-              <p className="text-muted-foreground">
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                 체계적인 단계별 과정으로 최적의 교육을 설계합니다
               </p>
             </div>
-
-            <div className="grid md:grid-cols-4 gap-6">
-              {/* Step 1 */}
-              <div className="relative">
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    1
+            <ol
+              role="list"
+              className="divide-y divide-border border-y border-border"
+            >
+              {steps.map(({ title, description }, index) => (
+                <li
+                  key={title}
+                  className="grid grid-cols-[2rem_1fr] gap-3 py-5"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pt-1 font-mono text-sm tabular-nums text-primary"
+                  >
+                    0{index + 1}
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-semibold tracking-tight text-foreground">
+                      {title}
+                    </h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                      {description}
+                    </p>
                   </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <ClipboardList className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">
-                    사전진단 및 분석
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    교육 대상의 필요 사항을 파악하여 맞춤형 교육을 설계합니다
-                  </p>
-                </div>
-                <div className="hidden md:block absolute top-1/2 -right-3 w-6 h-0.5 bg-border-strong"></div>
-              </div>
-
-              {/* Step 2 */}
-              <div className="relative">
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    2
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <FileText className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">교육 설계</h3>
-                  <p className="text-sm text-muted-foreground">
-                    목표 설정과 주요 지표를 반영한 커리큘럼을 수립합니다
-                  </p>
-                </div>
-                <div className="hidden md:block absolute top-1/2 -right-3 w-6 h-0.5 bg-border-strong"></div>
-              </div>
-
-              {/* Step 3 */}
-              <div className="relative">
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    3
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <Users className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">교육 진행</h3>
-                  <p className="text-sm text-muted-foreground">
-                    전문 강사진과 함께 실질적인 변화를 경험합니다
-                  </p>
-                </div>
-                <div className="hidden md:block absolute top-1/2 -right-3 w-6 h-0.5 bg-border-strong"></div>
-              </div>
-
-              {/* Step 4 */}
-              <div>
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    4
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <BarChart3 className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">결과 보고</h3>
-                  <p className="text-sm text-muted-foreground">
-                    체계적인 결과보고서와 사후 관리를 제공합니다
-                  </p>
-                </div>
-              </div>
-            </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
 
       {/* 유스핀랩 강점 Section */}
-      <section className="py-16 bg-muted">
+      <section id="why-youthfinlab" className="scroll-mt-24 py-16 bg-muted">
         <div className="container mx-auto px-6">
           <div className="max-w-5xl mx-auto">
             <div className="mb-12">
@@ -194,46 +175,31 @@ export default function CustomerSupport() {
             </div>
 
             <div className="grid md:grid-cols-3 gap-6">
-              <div className="flex items-start gap-4 bg-card rounded-xl p-5">
-                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                  <CheckCircle className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-foreground mb-1">
-                    맞춤형 커리큘럼
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    대상과 목적에 맞춘 프로그램 설계
-                  </p>
-                </div>
+              <div className="bg-card rounded-xl p-5">
+                <h4 className="font-semibold text-foreground mb-1">
+                  맞춤형 커리큘럼
+                </h4>
+                <p className="text-sm text-muted-foreground">
+                  대상과 목적에 맞춘 프로그램 설계
+                </p>
               </div>
 
-              <div className="flex items-start gap-4 bg-card rounded-xl p-5">
-                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                  <Award className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-foreground mb-1">
-                    전문 강사진
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    금융교육 전문가가 직접 진행
-                  </p>
-                </div>
+              <div className="bg-card rounded-xl p-5">
+                <h4 className="font-semibold text-foreground mb-1">
+                  전문 강사진
+                </h4>
+                <p className="text-sm text-muted-foreground">
+                  금융교육 전문가가 직접 진행
+                </p>
               </div>
 
-              <div className="flex items-start gap-4 bg-card rounded-xl p-5">
-                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
-                  <BarChart3 className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-foreground mb-1">
-                    체계적인 결과 보고
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    교육 효과를 명확하게 전달
-                  </p>
-                </div>
+              <div className="bg-card rounded-xl p-5">
+                <h4 className="font-semibold text-foreground mb-1">
+                  체계적인 결과 보고
+                </h4>
+                <p className="text-sm text-muted-foreground">
+                  교육 효과를 명확하게 전달
+                </p>
               </div>
             </div>
           </div>
