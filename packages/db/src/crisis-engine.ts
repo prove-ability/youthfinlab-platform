@@ -101,10 +101,18 @@ const hardPaths = {
   defensive: [100, 99, 101, 90, 84, 94, 86, 96, 91, 98],
 };
 
+// Public signals describe only what is known on the trading day.
+const companySignals = {
+  sensitive: ["새 사업에 쓸 돈을 빌리려 합니다.", "주문은 늘었지만 대금을 아직 받지 못했습니다.", "곧 갚을 빚의 만기를 연장해야 합니다.", "은행과 대출 연장을 협의 중입니다.", "지원 대상에 포함될지 기다리고 있습니다.", "지원이 늦어져 운영 자금을 다시 구하고 있습니다.", "채권자와 상환 일정을 조정했습니다.", "매출은 늘었지만 이익은 줄었습니다.", "단기 상환 부담이 줄었습니다.", "남은 빚과 현금을 다시 점검합니다."],
+  balanced: ["여러 사업에서 매출을 얻고 있습니다.", "거래처별 주문량이 엇갈립니다.", "자산 일부를 팔아 현금을 확보했습니다.", "확보한 현금으로 비용을 지급하고 있습니다.", "지원 조건과 투자 계획을 검토합니다.", "새 투자를 미뤄 현금을 남겼습니다.", "일부 사업의 비용을 줄였습니다.", "새 거래처를 확보했습니다.", "주요 고객이 주문을 줄였습니다.", "사업별 회복 속도를 비교합니다."],
+  defensive: ["생활에 필요한 상품을 팔고 있습니다.", "공급 계약 갱신을 협의하고 있습니다.", "원재료 가격이 올라 판매 가격을 검토합니다.", "공급 계약을 맺었지만 원가 부담은 남았습니다.", "일부 고객의 결제가 늦어지고 있습니다.", "생활용품 주문이 회복되고 있습니다.", "주문은 꾸준하지만 재료비가 더 들었습니다.", "가격 조정 뒤 주문량을 살피고 있습니다.", "원재료 가격 상승세가 누그러졌습니다.", "수요와 비용이 어떻게 달라졌는지 점검합니다."],
+} as const;
+
 /** @remarks 사용 앱: admin (서버). 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
 export function buildCrisisScenario(
   stocks: ScenarioStock[],
   difficulty: "easy" | "normal" | "hard",
+  customStocks = false,
 ): CrisisScenario {
   if (
     stocks.length < 2 ||
@@ -131,7 +139,7 @@ export function buildCrisisScenario(
   const titles = difficulty === "hard" ? hardHeadlines : headlines;
   const stories = difficulty === "hard" ? hardNews : news;
   const reviews = difficulty === "hard" ? hardExplanations : explanations;
-  return {
+  const scenario: CrisisScenario = {
     version: 1,
     difficulty,
     stocks,
@@ -158,6 +166,23 @@ export function buildCrisisScenario(
       })),
     })),
   };
+  if (customStocks) {
+    for (const [i, day] of scenario.days.entries()) {
+      // Market-wide titles apply even when a particular exposure was omitted.
+      day.title = headlines[i]!;
+      day.news = stocks.map((s) => s.name + " · " + companySignals[s.exposure][i]).join("\n");
+      const next = scenario.days[i + 1];
+      if (!next) continue;
+      day.explanation = stocks.map((s, j) => {
+        const from = day.prices[j]!.price;
+        const to = next.prices[j]!.price;
+        const movement = to > from ? "올랐습니다" : to < from ? "내렸습니다" : "유지됐습니다";
+        return s.name + " · " + companySignals[s.exposure][i] + " 다음 날 가격은 " +
+          from.toLocaleString("ko-KR") + "원에서 " + to.toLocaleString("ko-KR") + "원으로 " + movement + ".";
+      }).join("\n");
+    }
+  }
+  return scenario;
 }
 
 /** Whitelist the released fields. No future prices, news or explanations reach the client. */

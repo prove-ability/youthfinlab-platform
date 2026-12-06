@@ -20,6 +20,7 @@ import {
 import {
   createClass,
   incrementDayAndPayAllowance,
+  updateClassStatus,
   updateClassCurrentDay,
   updateClass,
 } from "../apps/admin/src/actions/classActions";
@@ -357,6 +358,7 @@ it("keeps day 9 writable, ends day 10, and preserves stored six-day boundaries",
     .update(schema.classes)
     .set({ status: "active", currentDay: 9 })
     .where(eq(schema.classes.id, f.course.id));
+  expect((await updateClassStatus(f.course.id, "ended")).success).toBe(false);
   await saveMarketDecision({ day: 9, reason: "wait", note: "마지막 판단" });
   expect((await getStudentMarketScenario()).canDecide).toBe(true);
   expect((await buyStock(f.stocks[0].id, 1, "8800", 9)).success).toBe(true);
@@ -394,6 +396,7 @@ it("keeps day 9 writable, ends day 10, and preserves stored six-day boundaries",
   expect(
     (await getMarketScenarioAdmin(f.course.id)).scenario.days,
   ).toHaveLength(6);
+  expect((await updateClassStatus(f.course.id, "ended")).success).toBe(true);
 });
 
 it("adds hard information and cross-stock reversals while keeping easy unchanged", () => {
@@ -723,4 +726,21 @@ it("rolls back Day and allowance when batch portfolio persistence fails", async 
   expect(
     (await incrementDayAndPayAllowance(f.course.id, 1, true)).success,
   ).toBe(true);
+});
+
+it("publishes only the configured companies and explains their stored price movement", async () => {
+  const f = await fixture();
+  const scenario = (await getMarketScenarioAdmin(f.course.id)).scenario!;
+  const bulletins = await db.select().from(schema.news).where(eq(schema.news.classId, f.course.id));
+  for (const [i, day] of scenario.days.entries()) {
+    expect(bulletins.find(n => n.day === day.day)?.content).toBe(day.news);
+    expect(day.news + day.explanation).not.toContain("균형형");
+    for (const [j, stock] of scenario.stocks.entries()) {
+      expect(day.news).toContain(stock.name);
+      if (i + 1 < scenario.days.length) {
+        expect(day.explanation).toContain(stock.name);
+        expect(day.explanation).toContain(scenario.days[i + 1]!.prices[j]!.price.toLocaleString("ko-KR"));
+      }
+    }
+  }
 });

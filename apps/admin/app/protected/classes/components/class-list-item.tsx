@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { Class, Manager, Client } from "@/types";
 
 interface ClassWithRelations extends Class {
+  isMarketEvent?: boolean;
   client: Client | null;
   manager: Manager | null;
 }
@@ -30,6 +31,7 @@ export function ClassListItem({
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
 
+  const earlyEvent = classItem.isMarketEvent && classItem.status === "active" && classItem.currentDay < classItem.totalDays;
   const handleStatusChange = async () => {
     const currentStatus = classItem.status || "setting";
 
@@ -181,10 +183,12 @@ export function ClassListItem({
         <details className="yfl-secondary-actions">
           <summary aria-label={`${classItem.name} 수업 관리`}>수업 관리</summary>
           <div className="yfl-secondary-action-items">
+          {earlyEvent && <p className="text-xs">Day {classItem.totalDays} 회고 후 종료할 수 있습니다.</p>}
           {classItem.status !== "ended" && (
             <Button
               onClick={handleStatusChange}
-              disabled={isUpdatingStatus}
+              type="button"
+              disabled={isUpdatingStatus || earlyEvent}
               className={`text-xs h-7 px-2.5 ${
                 classItem.status === "setting"
                   ? "text-green-600 hover:bg-green-50"

@@ -137,7 +137,7 @@ export function MarketEventView({
         <div className="event-bulletin-copy">
           <h2 id={`${id}-heading`}>{data.bulletin.title}</h2>
           <div className="event-stack">
-            <p>{data.bulletin.news}</p>
+            <p style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{data.bulletin.news}</p>
             <p className="event-muted">
               교육용 가상 시장입니다. 실제 기업의 전망이나 투자 권유가 아닙니다.
             </p>
@@ -285,7 +285,7 @@ export function MarketEventView({
                   </>
                 )}
               </p>
-              <p>{h.explanation}</p>
+              <p style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{h.explanation}</p>
               {h.portfolio ? (
                 <div className="event-rule">
                   <h3>그때의 내 자산</h3>

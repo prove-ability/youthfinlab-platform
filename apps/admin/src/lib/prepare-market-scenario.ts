@@ -102,7 +102,7 @@ export async function prepareMarketScenario(
       configuredStocks.push({ ...preset, stockId: created!.id });
     }
   }
-  const scenario = buildCrisisScenario(configuredStocks, parsed.difficulty);
+  const scenario = buildCrisisScenario(configuredStocks, parsed.difficulty, !!parsed.stocks);
   await tx
     .insert(classMarketScenarios)
     .values({ classId: course.id, scenario });

@@ -320,6 +320,9 @@ export const getClasses = withAuth(async (user) => {
     const classIds = classesData.map((c) => c.id);
 
     // SQL로 각 클래스의 최대 Day 한 번에 조회
+    const events = await db.select({ id: classMarketScenarios.classId }).from(classMarketScenarios)
+      .where(inArray(classMarketScenarios.classId, classIds));
+    const eventIds = new Set(events.map(row => row.id));
     const maxDaysResult = await db
       .select({
         classId: classStockPrices.classId,
@@ -337,6 +340,7 @@ export const getClasses = withAuth(async (user) => {
     // 클래스 데이터에 totalDays 추가 (메모리에서 매칭)
     const classesWithTotalDays = classesData.map((classItem) => ({
       ...classItem,
+      isMarketEvent: eventIds.has(classItem.id),
       totalDays: maxDayMap.get(classItem.id) || 0,
     }));
 
@@ -428,52 +432,29 @@ export const updateClassCurrentDay = withAuth(
 export const updateClassStatus = withAuth(
   async (user, classId: string, newStatus: "active" | "ended") => {
     try {
-      // 현재 상태 확인
-      const currentClass = await db.query.classes.findFirst({
-        where: eq(classes.id, classId),
+      const result = await dbWithTransaction.transaction(async (tx) => {
+        const [currentClass] = await tx.select().from(classes)
+          .where(and(eq(classes.id, classId), eq(classes.createdBy, user.id))).for("update");
+        if (!currentClass) return { success: false, error: "수업 접근 권한이 없습니다." };
+        if (!(currentClass.status === "setting" && newStatus === "active") &&
+            !(currentClass.status === "active" && newStatus === "ended")) {
+          return { success: false, error: "현재 수업 상태에서는 변경할 수 없습니다." };
+        }
+        if (newStatus === "ended") {
+          const event = await tx.query.classMarketScenarios.findFirst({ where: eq(classMarketScenarios.classId, classId) });
+          if (event && currentClass.currentDay < event.scenario.days.length) {
+            return { success: false, error: "금융위기 수업은 Day " + event.scenario.days.length + " 회고 후 종료할 수 있습니다." };
+          }
+        }
+        await tx.update(classes).set({ status: newStatus }).where(eq(classes.id, classId));
+        return { success: true };
       });
-
-      if (!currentClass) {
-        return { success: false, error: "클래스를 찾을 수 없습니다." };
-      }
-
-      if (currentClass.createdBy !== user.id) {
-        return { success: false, error: "권한이 없습니다." };
-      }
-
-      // 상태 변경 유효성 검사
-      if (currentClass.status === "setting" && newStatus !== "active") {
-        return {
-          success: false,
-          error: "설정 중인 클래스는 진행 상태로만 변경할 수 있습니다.",
-        };
-      }
-
-      if (currentClass.status === "active" && newStatus !== "ended") {
-        return {
-          success: false,
-          error: "진행 중인 클래스는 종료 상태로만 변경할 수 있습니다.",
-        };
-      }
-
-      if (currentClass.status === "ended") {
-        return {
-          success: false,
-          error: "이미 종료된 클래스는 상태를 변경할 수 없습니다.",
-        };
-      }
-
-      // 상태 업데이트
-      await db
-        .update(classes)
-        .set({ status: newStatus })
-        .where(eq(classes.id, classId));
-
+      if (!result.success) return { success: false as const, error: result.error };
       revalidatePath("/admin/classes");
 
       const statusText = newStatus === "active" ? "진행 중" : "종료";
       return {
-        success: true,
+        success: true as const,
         message: `클래스 상태가 '${statusText}'로 변경되었습니다.`,
       };
     } catch (e) {
