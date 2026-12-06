@@ -1,5 +1,5 @@
 // Local UI boundary fixtures; actual server actions are tested against PGlite.
-import { state, stocks } from "./fixtures";
+import { scenario, state, stocks } from "./fixtures";
 export const audit = {
   calls: [] as unknown[],
   payments: 0,
@@ -16,13 +16,13 @@ export const getGameManagementData = async () => ({
       name: "체험 수업",
       client: { id: "client", name: "검수 고객사" },
       currentDay: state.day,
-      totalDays: 10,
-      status: "active",
+      totalDays: scenario.days.length,
+      status: state.status,
     },
   ],
   stocks: [],
   prices: [],
-  gameProgress: { maxDay: 10 },
+  gameProgress: { maxDay: scenario.days.length },
   eventMode: true,
 });
 export const incrementDayAndPayAllowance = async (

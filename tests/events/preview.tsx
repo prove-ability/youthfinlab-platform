@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MarketScenarioPanel from "../../apps/admin/src/components/game/MarketScenarioPanel";
 import MarketEventPanel from "../../apps/stock-sim/components/MarketEventPanel";
 import { state, stocks, scenario } from "./fixtures";
-import sprout from "../../packages/ui/src/sprout-felt-web.webp";
+import sprout from "../../packages/brand/assets/sprout-felt.webp";
 import "./preview.css";
 if (
   ["create", "manage"].includes(
@@ -28,7 +28,7 @@ function Preview() {
   const [failSave, setFailSave] = useState(false);
   const [failRead, setFailRead] = useState(false);
   const refresh = () => client.invalidateQueries();
-  if (view === "guidance") return <main><InvestPageHeader currentDay={day} totalDays={10} /><HomeGuidance currentDay={day} totalDays={10} /><InvestGuidance currentDay={day} totalDays={10} placement="top" hasStocks hasHoldings /><InvestGuidance currentDay={day} totalDays={10} placement="day" hasStocks hasHoldings /></main>;
+  if (view === "guidance") return <main><InvestPageHeader currentDay={day} totalDays={scenario.days.length} /><HomeGuidance currentDay={day} totalDays={scenario.days.length} /><InvestGuidance currentDay={day} totalDays={scenario.days.length} placement="top" hasStocks hasHoldings /><InvestGuidance currentDay={day} totalDays={scenario.days.length} placement="day" hasStocks hasHoldings /></main>;
   return (
     <>
       <aside className="preview-toolbar">

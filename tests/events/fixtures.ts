@@ -21,7 +21,10 @@ export const scenario = buildCrisisScenario(
     ? "hard"
     : "normal",
 );
+const params = new URLSearchParams(location.search);
+if (params.get("days") === "6") scenario.days = scenario.days.slice(0, 6);
 export const state = {
+  status: params.get("status") === "setting" ? "setting" : "active",
   day: Number(new URLSearchParams(location.search).get("day")) || 4,
   configured: new URLSearchParams(location.search).get("mode") !== "basic",
   failRead: false,
@@ -40,7 +43,7 @@ export async function getMarketScenarioAdmin() {
   if (state.failRead) throw Error("로컬 읽기 실패");
   return {
     scenario: state.configured ? scenario : null,
-    status: "active",
+    status: state.status,
     currentDay: state.day,
     participation: {
       total: 3,
