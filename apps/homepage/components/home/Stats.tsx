@@ -65,7 +65,7 @@ export default function Stats() {
                     unoptimized
                     width={160}
                     height={48}
-                    className="h-10 w-full max-w-32 object-scale-down dark:brightness-0 dark:invert"
+                    className={`h-10 w-full object-scale-down dark:brightness-0 dark:invert ${name === "하나은행" || name === "하나증권" ? "max-w-[116px]" : "max-w-32"}`}
                   />
                 </li>
               ))}
