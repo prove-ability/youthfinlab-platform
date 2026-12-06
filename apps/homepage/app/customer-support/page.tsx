@@ -1,6 +1,7 @@
 "use client";
 import { COMPANY } from "@repo/brand";
 
+import SupportIllustration from "./SupportIllustration";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Accordion from "@/components/ui/Accordion";
@@ -10,14 +11,33 @@ import {
   Phone,
   Mail,
   MessageCircle,
-  Clock,
-  FileText,
-  Users,
   CheckCircle,
-  ClipboardList,
   BarChart3,
   Award,
 } from "lucide-react";
+
+const steps = [
+  {
+    kind: "diagnosis",
+    title: "사전진단 및 분석",
+    description: "교육 대상의 필요 사항을 파악하여 맞춤형 교육을 설계합니다",
+  },
+  {
+    kind: "design",
+    title: "교육 설계",
+    description: "목표 설정과 주요 지표를 반영한 커리큘럼을 수립합니다",
+  },
+  {
+    kind: "class",
+    title: "교육 진행",
+    description: "전문 강사진과 함께 실질적인 변화를 경험합니다",
+  },
+  {
+    kind: "report",
+    title: "결과 보고",
+    description: "체계적인 결과보고서와 사후 관리를 제공합니다",
+  },
+] as const;
 
 export default function CustomerSupport() {
   return (
@@ -81,9 +101,10 @@ export default function CustomerSupport() {
 
             {/* 운영 시간 안내 */}
             <div className="mt-8 bg-muted rounded-2xl p-6 flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
-                <Clock className="w-6 h-6 text-primary" />
-              </div>
+              <SupportIllustration
+                kind="hours"
+                className="w-16 shrink-0 text-foreground"
+              />
               <div>
                 <h4 className="font-semibold text-foreground">운영 시간</h4>
                 <p className="text-muted-foreground text-sm">
@@ -109,76 +130,28 @@ export default function CustomerSupport() {
               </p>
             </div>
 
-            <div className="grid md:grid-cols-4 gap-6">
-              {/* Step 1 */}
-              <div className="relative">
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    1
+            <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+              {steps.map(({ kind, title, description }, index) => (
+                <li key={kind} className="border-t border-border-strong pt-4">
+                  <div className="mb-4 flex items-start justify-between">
+                    <SupportIllustration
+                      kind={kind}
+                      className="h-20 w-24 text-foreground"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="font-mono text-xs tabular-nums text-muted-foreground"
+                    >
+                      0{index + 1}
+                    </span>
                   </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <ClipboardList className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">
-                    사전진단 및 분석
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    교육 대상의 필요 사항을 파악하여 맞춤형 교육을 설계합니다
+                  <h3 className="mb-2 font-bold text-foreground">{title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {description}
                   </p>
-                </div>
-                <div className="hidden md:block absolute top-1/2 -right-3 w-6 h-0.5 bg-border-strong"></div>
-              </div>
-
-              {/* Step 2 */}
-              <div className="relative">
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    2
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <FileText className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">교육 설계</h3>
-                  <p className="text-sm text-muted-foreground">
-                    목표 설정과 주요 지표를 반영한 커리큘럼을 수립합니다
-                  </p>
-                </div>
-                <div className="hidden md:block absolute top-1/2 -right-3 w-6 h-0.5 bg-border-strong"></div>
-              </div>
-
-              {/* Step 3 */}
-              <div className="relative">
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    3
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <Users className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">교육 진행</h3>
-                  <p className="text-sm text-muted-foreground">
-                    전문 강사진과 함께 실질적인 변화를 경험합니다
-                  </p>
-                </div>
-                <div className="hidden md:block absolute top-1/2 -right-3 w-6 h-0.5 bg-border-strong"></div>
-              </div>
-
-              {/* Step 4 */}
-              <div>
-                <div className="border-t border-border pt-6 h-full">
-                  <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
-                    4
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
-                    <BarChart3 className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-bold text-foreground mb-2">결과 보고</h3>
-                  <p className="text-sm text-muted-foreground">
-                    체계적인 결과보고서와 사후 관리를 제공합니다
-                  </p>
-                </div>
-              </div>
-            </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
