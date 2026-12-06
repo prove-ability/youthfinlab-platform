@@ -240,7 +240,7 @@ test("first-use guide, fixed path and recording counts are visible to the teache
   await page
     .getByText("처음 사용하는 강사를 위한 진행 안내", { exact: true })
     .click();
-  await expect(page.getByText("수업 준비:", { exact: false })).toBeVisible();
+  await expect(page.getByText("새 수업을 만들 때 금융 위기 이벤트와 난이도를 고릅니다.", { exact: false })).toBeVisible();
   await page.getByLabel("진행 Day").selectOption("10");
   await expect(
     page.getByText("최종 회고 Day입니다.", { exact: false }),
