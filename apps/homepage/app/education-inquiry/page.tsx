@@ -3,8 +3,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import Section from "@/components/ui/Section";
-import Typography from "@/components/ui/Typography";
 import Button from "@/components/ui/Button";
 import { useState } from "react";
 import FormField from "@/components/form/FormField";
@@ -100,158 +98,192 @@ export default function EducationInquiry() {
   };
 
   return (
-    <main>
-      <Section className="py-24 lg:py-32">
-        <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[2fr_3fr] lg:gap-20">
-          <header>
-            <Typography.H1 className="text-foreground mb-6">
+    <main className="bg-background pt-24 text-foreground">
+      <div className="container mx-auto px-6 py-12">
+        <div className="mx-auto max-w-5xl">
+          <header className="pb-8">
+            <h1 className="mb-3 text-[clamp(2.5rem,1.5rem+4vw,5rem)] font-bold tracking-tight">
               교육 문의하기
-            </Typography.H1>
-            <div className="space-y-2">
-              <Typography.P className="text-lg font-medium">
-                금융역량을 강화하는 최고의 파트너
-              </Typography.P>
-              <Typography.P className="text-foreground/80 [&:not(:first-child)]:mt-0">
-                세심한 사전 협의를 통해 꼭 맞는 프로그램을 제공합니다.
-                <br />
-                체계적이고 실질적인 금융 역량을 통해 지속 가능한 성장을
-                약속합니다.
-              </Typography.P>
-            </div>
+            </h1>
+            <p className="text-muted-foreground">
+              금융역량을 강화하는 최고의 파트너
+            </p>
           </header>
           <form
             onSubmit={handleSubmit(onSubmit)}
             noValidate
-            className="space-y-8 min-w-0 border-t-2 border-foreground pt-8"
+            className="divide-y divide-border border-t border-border"
           >
-            <FormField label="이름" name="name" required errors={errors}>
-              <input
-                id="name"
+            <section
+              className="grid gap-6 py-8 md:grid-cols-[1fr_2fr] md:gap-16 md:py-10"
+              aria-labelledby="contact-heading"
+            >
+              <h2
+                id="contact-heading"
+                className="text-xl font-semibold tracking-tight"
+              >
+                담당자 정보
+              </h2>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <FormField label="이름" name="name" required errors={errors}>
+                  <input
+                    id="name"
+                    autoComplete="name"
+                    required
+                    aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? "name-error" : undefined}
+                    {...register("name")}
+                    type="text"
+                    className="w-full min-h-12 rounded-md border border-border-strong bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary"
+                  />
+                </FormField>
+                <FormField
+                  label="기관명"
+                  name="organization"
+                  required
+                  errors={errors}
+                >
+                  <input
+                    id="organization"
+                    autoComplete="organization"
+                    required
+                    aria-invalid={Boolean(errors.organization)}
+                    aria-describedby={
+                      errors.organization ? "organization-error" : undefined
+                    }
+                    {...register("organization")}
+                    type="text"
+                    className="w-full min-h-12 rounded-md border border-border-strong bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary"
+                  />
+                </FormField>
+                <FormField
+                  label="연락처"
+                  name="phoneNumber"
+                  required
+                  errors={errors}
+                >
+                  <input
+                    id="phoneNumber"
+                    autoComplete="tel-national"
+                    required
+                    aria-invalid={Boolean(errors.phoneNumber)}
+                    aria-describedby={
+                      errors.phoneNumber ? "phoneNumber-error" : undefined
+                    }
+                    {...register("phoneNumber", {
+                      onChange: (e) => {
+                        const formattedNumber = formatPhoneNumber(
+                          e.target.value
+                        );
+                        setValue("phoneNumber", formattedNumber, {
+                          shouldValidate: true,
+                        });
+                      },
+                    })}
+                    type="tel"
+                    placeholder="010-0000-0000"
+                    maxLength={13}
+                    className="w-full min-h-12 rounded-md border border-border-strong bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary"
+                  />
+                </FormField>
+              </div>
+            </section>
+            <section
+              className="grid gap-6 py-8 md:grid-cols-[1fr_2fr] md:gap-16 md:py-10"
+              aria-labelledby="program-heading"
+            >
+              <div>
+                <h2
+                  id="program-heading"
+                  className="text-xl font-semibold tracking-tight"
+                >
+                  교육 프로그램
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  세심한 사전 협의를 통해 꼭 맞는 프로그램을 제공합니다.
+                  체계적이고 실질적인 금융 역량을 통해 지속 가능한 성장을
+                  약속합니다.
+                </p>
+              </div>
+              <div className="min-w-0 space-y-7">
+                <FormField
+                  label="교육 예산"
+                  variant="group"
+                  name="budget"
+                  required
+                  errors={errors}
+                >
+                  <RadioGroup
+                    options={EDUCATION_BUDGETS}
+                    name="budget"
+                    register={register}
+                  />
+                </FormField>
+                <FormField
+                  label="교육 대상"
+                  variant="group"
+                  name="target"
+                  required
+                  errors={errors}
+                >
+                  <RadioGroup
+                    options={EDUCATION_TARGETS}
+                    name="target"
+                    register={register}
+                  />
+                </FormField>
+                <FormField
+                  label="상세 내용"
+                  name="details"
+                  required
+                  errors={errors}
+                >
+                  <textarea
+                    id="details"
+                    required
+                    aria-invalid={Boolean(errors.details)}
+                    aria-describedby={
+                      errors.details ? "details-error" : undefined
+                    }
+                    {...register("details")}
+                    placeholder={`- 교육장소:\n- 교육일/시간:\n- 교육주제:`}
+                    rows={6}
+                    className="w-full min-h-12 rounded-md border border-border-strong bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary resize-y"
+                  />
+                </FormField>
+              </div>
+            </section>
+            <div className="grid gap-3 py-6 sm:flex sm:items-center sm:justify-between">
+              <FormField
+                label="개인정보 수집 및 이용 동의"
+                name="agreement"
+                variant="checkbox"
                 required
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={errors.name ? "name-error" : undefined}
-                {...register("name")}
-                type="text"
-                className="w-full px-4 py-2 border rounded-md bg-background"
-              />
-            </FormField>
-            <FormField
-              label="기관명"
-              name="organization"
-              required
-              errors={errors}
-            >
-              <input
-                id="organization"
-                required
-                aria-invalid={Boolean(errors.organization)}
-                aria-describedby={
-                  errors.organization ? "organization-error" : undefined
-                }
-                {...register("organization")}
-                type="text"
-                className="w-full px-4 py-2 border rounded-md bg-background"
-              />
-            </FormField>
-            <FormField
-              label="연락처"
-              name="phoneNumber"
-              required
-              errors={errors}
-            >
-              <input
-                id="phoneNumber"
-                required
-                aria-invalid={Boolean(errors.phoneNumber)}
-                aria-describedby={
-                  errors.phoneNumber ? "phoneNumber-error" : undefined
-                }
-                {...register("phoneNumber", {
-                  onChange: (e) => {
-                    const formattedNumber = formatPhoneNumber(e.target.value);
-                    setValue("phoneNumber", formattedNumber, {
-                      shouldValidate: true,
-                    });
-                  },
-                })}
-                type="tel"
-                placeholder="010-0000-0000"
-                maxLength={13}
-                className="w-full px-4 py-2 border rounded-md bg-background"
-              />
-            </FormField>
-            <FormField
-              label="교육 예산"
-              variant="group"
-              name="budget"
-              required
-              errors={errors}
-            >
-              <RadioGroup
-                options={EDUCATION_BUDGETS}
-                name="budget"
-                register={register}
-              />
-            </FormField>
-            <FormField
-              label="교육 대상"
-              variant="group"
-              name="target"
-              required
-              errors={errors}
-            >
-              <RadioGroup
-                options={EDUCATION_TARGETS}
-                name="target"
-                register={register}
-              />
-            </FormField>
-            <FormField
-              label="상세 내용"
-              name="details"
-              required
-              errors={errors}
-            >
-              <textarea
-                id="details"
-                required
-                aria-invalid={Boolean(errors.details)}
-                aria-describedby={errors.details ? "details-error" : undefined}
-                {...register("details")}
-                placeholder={`- 교육장소:\n- 교육일/시간:\n- 교육주제:`}
-                rows={6}
-                className="w-full px-4 py-2 border rounded-md bg-background resize-none"
-              />
-            </FormField>
-            <FormField
-              label="개인정보 수집 및 이용 동의"
-              name="agreement"
-              variant="checkbox"
-              required
-              errors={errors}
-            >
-              <input
-                id="agreement"
-                required
-                aria-invalid={Boolean(errors.agreement)}
-                aria-describedby={
-                  errors.agreement ? "agreement-error" : undefined
-                }
-                {...register("agreement")}
-                type="checkbox"
-                className="h-5 w-5 shrink-0 cursor-pointer accent-primary"
-              />
-            </FormField>
-            <Button
-              type="submit"
-              isLoading={isSubmitting}
-              className="w-full bg-primary hover:bg-primary/90"
-            >
-              문의하기
-            </Button>
+                errors={errors}
+              >
+                <input
+                  id="agreement"
+                  required
+                  aria-invalid={Boolean(errors.agreement)}
+                  aria-describedby={
+                    errors.agreement ? "agreement-error" : undefined
+                  }
+                  {...register("agreement")}
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 cursor-pointer accent-primary"
+                />
+              </FormField>
+              <Button
+                type="submit"
+                isLoading={isSubmitting}
+                className="min-h-12 w-full bg-primary px-8 hover:bg-primary/90 sm:w-auto"
+              >
+                문의하기
+              </Button>
+            </div>
           </form>
         </div>
-      </Section>
+      </div>
     </main>
   );
 }
