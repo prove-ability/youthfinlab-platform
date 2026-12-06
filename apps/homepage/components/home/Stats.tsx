@@ -1,6 +1,7 @@
+import Image from "next/image";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
-import { LECTURE_LOCATION } from "@/app/constants/partners";
+import { LECTURE_LOCATION, PARTNER_LOGOS } from "@/app/constants/partners";
 export default function Stats() {
   return (
     <Section size="lg" background="muted">
@@ -54,8 +55,18 @@ export default function Stats() {
               className="partner-carousel-group animate-scroll flex shrink-0 gap-8 pr-8 whitespace-nowrap motion-reduce:animate-scroll!"
             >
               {LECTURE_LOCATION.map((name) => (
-                <li key={name} className="text-base font-semibold md:text-lg">
-                  {name}
+                <li
+                  key={name}
+                  className="flex h-16 w-40 items-center justify-center px-3 md:w-44"
+                >
+                  <Image
+                    src={PARTNER_LOGOS[name]}
+                    alt={isCopy ? "" : name}
+                    unoptimized
+                    width={160}
+                    height={48}
+                    className={`h-10 w-full object-scale-down dark:brightness-0 dark:invert ${name === "하나은행" || name === "하나증권" ? "max-w-[116px]" : "max-w-32"}`}
+                  />
                 </li>
               ))}
             </ul>
