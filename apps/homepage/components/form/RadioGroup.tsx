@@ -12,14 +12,18 @@ const RadioGroup = <T extends FieldValues>({
   register,
 }: RadioGroupProps<T>) => {
   return (
-    <div className="space-y-2">
+    <div className="grid gap-x-5 sm:flex sm:flex-wrap">
       {options.map((option) => (
-        <label key={option} className="flex items-center space-x-2">
+        <label
+          key={option}
+          className="flex min-h-12 cursor-pointer items-center gap-2 text-sm"
+        >
           <input
             {...register(name)}
             type="radio"
             value={option}
-            className="form-radio"
+            required
+            className="size-4 shrink-0 accent-primary"
           />
           <span>{option}</span>
         </label>
