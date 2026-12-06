@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 
@@ -18,6 +19,13 @@ export default function Hero() {
       <BlobCanvas className="pointer-events-none absolute inset-0 -z-10 dark:opacity-30" />
 
       <div className="container mx-auto max-w-content px-6 text-center">
+        <Image
+          src="/android-chrome-192x192.png"
+          width={80}
+          height={80}
+          alt="유스핀랩"
+          className="mx-auto mb-6 rounded-2xl"
+        />
         <Typography.Display className="text-foreground">
           모두를 위한
           <br />

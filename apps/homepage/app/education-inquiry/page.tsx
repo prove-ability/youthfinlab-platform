@@ -101,26 +101,28 @@ export default function EducationInquiry() {
 
   return (
     <main>
-      <Section background="fade-from-brand" className="py-24">
-        <div className="max-w-3xl mx-auto">
-          <Typography.H1 className="text-center text-foreground mb-6">
-            교육 문의하기
-          </Typography.H1>
-          <div className="text-center mb-12 space-y-2">
-            <Typography.P className="text-lg font-medium">
-              금융역량을 강화하는 최고의 파트너
-            </Typography.P>
-            <Typography.P className="text-foreground/80 [&:not(:first-child)]:mt-0">
-              세심한 사전 협의를 통해 꼭 맞는 프로그램을 제공합니다.
-              <br />
-              체계적이고 실질적인 금융 역량을 통해 지속 가능한 성장을
-              약속합니다.
-            </Typography.P>
-          </div>
+      <Section className="py-24 lg:py-32">
+        <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[2fr_3fr] lg:gap-20">
+          <header>
+            <Typography.H1 className="text-foreground mb-6">
+              교육 문의하기
+            </Typography.H1>
+            <div className="space-y-2">
+              <Typography.P className="text-lg font-medium">
+                금융역량을 강화하는 최고의 파트너
+              </Typography.P>
+              <Typography.P className="text-foreground/80 [&:not(:first-child)]:mt-0">
+                세심한 사전 협의를 통해 꼭 맞는 프로그램을 제공합니다.
+                <br />
+                체계적이고 실질적인 금융 역량을 통해 지속 가능한 성장을
+                약속합니다.
+              </Typography.P>
+            </div>
+          </header>
           <form
             onSubmit={handleSubmit(onSubmit)}
             noValidate
-            className="space-y-8 bg-background/95 backdrop-blur-sm rounded-lg p-8 shadow-lg"
+            className="space-y-8 min-w-0 border-t-2 border-foreground pt-8"
           >
             <FormField label="이름" name="name" required errors={errors}>
               <input

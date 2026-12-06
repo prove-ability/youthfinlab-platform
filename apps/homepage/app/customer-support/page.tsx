@@ -26,8 +26,8 @@ export default function CustomerSupport() {
       <section className="py-12 bg-background">
         <div className="container mx-auto px-6">
           <div className="max-w-5xl mx-auto">
-            <div className="text-center mb-10">
-              <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
+            <div className="mb-10 border-b border-border pb-8">
+              <h1 className="text-[clamp(2.5rem,1.5rem+4vw,5rem)] tracking-tight font-bold text-foreground mb-3">
                 고객지원
               </h1>
               <p className="text-muted-foreground">
@@ -37,13 +37,13 @@ export default function CustomerSupport() {
 
             <div className="grid md:grid-cols-3 gap-6">
               {/* 전화 문의 */}
-              <div className="bg-muted rounded-2xl p-6 text-center hover:shadow-lg transition-all duration-300">
-                <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-4">
+              <div className="border-b border-border py-6">
+                <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
                   <Phone className="w-7 h-7 text-primary" />
                 </div>
                 <h3 className="font-bold text-foreground mb-2">전화 문의</h3>
                 <p className="text-primary font-semibold text-lg mb-1">
-                  070-8098-3703
+                  <a href="tel:07080983703">070-8098-3703</a>
                 </p>
                 <p className="text-sm text-subtle-foreground">
                   평일 10:00 - 20:00
@@ -51,13 +51,13 @@ export default function CustomerSupport() {
               </div>
 
               {/* 이메일 문의 */}
-              <div className="bg-muted rounded-2xl p-6 text-center hover:shadow-lg transition-all duration-300">
-                <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-4">
+              <div className="border-b border-border py-6">
+                <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
                   <Mail className="w-7 h-7 text-primary" />
                 </div>
                 <h3 className="font-bold text-foreground mb-2">이메일 문의</h3>
                 <p className="text-primary font-semibold mb-1">
-                  {COMPANY.email}
+                  <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
                 </p>
                 <p className="text-sm text-subtle-foreground">
                   24시간 접수 가능
@@ -65,17 +65,18 @@ export default function CustomerSupport() {
               </div>
 
               {/* 채팅 상담 */}
-              <div
+              <button
+                type="button"
                 onClick={() => ChannelService.showMessenger()}
                 className="bg-brand-600 rounded-2xl p-6 text-center hover:bg-brand-800 transition-all duration-300 h-full cursor-pointer"
               >
-                <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center mb-4">
                   <MessageCircle className="w-7 h-7 text-white" />
                 </div>
                 <h3 className="font-bold text-white mb-2">채팅 상담</h3>
                 <p className="text-white/80 mb-1">실시간 상담하기</p>
                 <p className="text-sm text-white/80">평일 10:00 - 18:00</p>
-              </div>
+              </button>
             </div>
 
             {/* 운영 시간 안내 */}
@@ -96,10 +97,10 @@ export default function CustomerSupport() {
       </section>
 
       {/* 교육 진행 과정 Section */}
-      <section className="py-20 bg-linear-to-b/srgb from-background to-muted">
+      <section className="py-20 bg-muted">
         <div className="container mx-auto px-6">
           <div className="max-w-5xl mx-auto">
-            <div className="text-center mb-12">
+            <div className="mb-12">
               <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
                 교육 진행 과정
               </h2>
@@ -111,7 +112,7 @@ export default function CustomerSupport() {
             <div className="grid md:grid-cols-4 gap-6">
               {/* Step 1 */}
               <div className="relative">
-                <div className="bg-card rounded-2xl p-6 border border-border hover:shadow-lg transition-all duration-300 h-full">
+                <div className="border-t border-border pt-6 h-full">
                   <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
                     1
                   </div>
@@ -130,7 +131,7 @@ export default function CustomerSupport() {
 
               {/* Step 2 */}
               <div className="relative">
-                <div className="bg-card rounded-2xl p-6 border border-border hover:shadow-lg transition-all duration-300 h-full">
+                <div className="border-t border-border pt-6 h-full">
                   <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
                     2
                   </div>
@@ -147,7 +148,7 @@ export default function CustomerSupport() {
 
               {/* Step 3 */}
               <div className="relative">
-                <div className="bg-card rounded-2xl p-6 border border-border hover:shadow-lg transition-all duration-300 h-full">
+                <div className="border-t border-border pt-6 h-full">
                   <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
                     3
                   </div>
@@ -164,7 +165,7 @@ export default function CustomerSupport() {
 
               {/* Step 4 */}
               <div>
-                <div className="bg-card rounded-2xl p-6 border border-border hover:shadow-lg transition-all duration-300 h-full">
+                <div className="border-t border-border pt-6 h-full">
                   <div className="w-10 h-10 bg-brand-600 text-white rounded-full flex items-center justify-center font-bold mb-4">
                     4
                   </div>
@@ -186,7 +187,7 @@ export default function CustomerSupport() {
       <section className="py-16 bg-muted">
         <div className="container mx-auto px-6">
           <div className="max-w-5xl mx-auto">
-            <div className="text-center mb-12">
+            <div className="mb-12">
               <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
                 유스핀랩을 선택하는 이유
               </h2>
@@ -243,7 +244,7 @@ export default function CustomerSupport() {
       <section className="py-20 bg-background">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto">
-            <div className="text-center mb-12">
+            <div className="mb-12">
               <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-3">
                 자주 묻는 질문
               </h2>
@@ -363,7 +364,7 @@ export default function CustomerSupport() {
       <section className="py-20 bg-linear-to-b/srgb from-brand-600 to-brand-800">
         <div className="container mx-auto px-6">
           <div className="max-w-2xl mx-auto text-center">
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
+            <h2 className="text-[clamp(2.5rem,1.5rem+4vw,5rem)] tracking-tight font-bold text-white mb-4">
               교육 문의가 필요하신가요?
             </h2>
             <p className="text-lg text-white/80 mb-8">
