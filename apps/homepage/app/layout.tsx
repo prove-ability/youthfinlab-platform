@@ -28,29 +28,12 @@ export const metadata: Metadata = {
     images: [BRAND.image],
   },
   icons: {
-    icon: [
-      // SVG를 먼저 둬 최신 브라우저가 이걸 쓰게 한다. 아래 ICO/PNG는 구형 폴백.
-      // sizes를 any로 주지 않으면 크롬이 크기가 명시된 아래 PNG를 골라버린다.
-      {
-        url: "/icon.svg",
-        type: "image/svg+xml",
-        sizes: "any",
-      },
-      {
-        url: "/favicon.ico",
-        sizes: "32x32",
-      },
-      {
-        url: "/favicon-16x16.png",
-        sizes: "16x16",
-        type: "image/png",
-      },
-      {
-        url: "/favicon-32x32.png",
-        sizes: "32x32",
-        type: "image/png",
-      },
-    ],
+    shortcut: "/android-chrome-192x192.png",
+    icon: {
+      url: "/android-chrome-192x192.png",
+      type: "image/png",
+      sizes: "192x192",
+    },
     apple: [
       {
         url: "/apple-touch-icon.png",
