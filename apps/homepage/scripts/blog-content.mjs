@@ -3,6 +3,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { sourceFontSize } from "./blog-font-size.mjs";
 import { completeImageDimensions } from "./blog-image-dimensions.mjs";
+import { fetchPublicBody } from "./blog-source-fetch.mjs";
+
+export { fetchPublicBody };
 
 export function safeLink(value) {
   try {
@@ -183,19 +186,6 @@ export async function collectBodies(posts, existing, fetchHtml) {
     );
   }
   return next;
-}
-
-export async function fetchPublicBody(post) {
-  if (!/^\d+$/.test(post.id)) throw new Error("Invalid source ID");
-  const response = await fetch(
-    "https://m.blog.naver.com/youthfinlab/" + post.id,
-    {
-      signal: AbortSignal.timeout(20000),
-      redirect: "error",
-    }
-  );
-  if (!response.ok) throw new Error("Naver body HTTP " + response.status);
-  return response.text();
 }
 
 async function main() {
