@@ -36,3 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm run test:events guidance.spec.ts --project=${{ matrix.project }} --workers=1 --reporter=list
+      - name: Student and teacher shared-class flow
+        env:
+          CLASS_FLOW_BROWSER: ${{ matrix.browser }}
+        run: pnpm exec vitest run --config tests/class-flow/vitest.config.mts
