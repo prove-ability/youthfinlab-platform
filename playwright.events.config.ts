@@ -5,6 +5,7 @@ export default defineConfig({
   outputDir: "node_modules/.cache/event-test-results",
   use: { baseURL: "http://127.0.0.1:14313" },
   projects: [
+    { name: "mobile-android", use: { ...devices["Pixel 7"], channel: "chrome" } },
     { name: "mobile-webkit", use: { ...devices["iPhone 13"] } },
     {
       name: "desktop-chromium",
