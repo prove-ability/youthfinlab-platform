@@ -11,7 +11,17 @@ concurrency:
 
 jobs:
   guidance:
-    name: iPhone WebKit · class guidance
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone WebKit
+            browser: webkit
+            project: mobile-webkit
+          - device: Android Chrome
+            browser: chrome
+            project: mobile-android
+    name: ${{ matrix.device }} · class guidance
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -24,5 +34,5 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps webkit
-      - run: pnpm run test:events guidance.spec.ts --project=mobile-webkit --workers=1 --reporter=list
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm run test:events guidance.spec.ts --project=${{ matrix.project }} --workers=1 --reporter=list
