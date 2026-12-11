@@ -1,10 +1,11 @@
 "use server";
 
 import { lockEditableGame } from "../lib/market-scenario-guard";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   db,
   dbWithTransaction,
+  classes,
   gameDataGenerations,
   classStockPrices,
   news,
@@ -50,7 +51,11 @@ function gameDataResponseFormat(stockIds: string[]) {
   const day = object({
     day: { type: "integer" },
     news: array(article),
-    prices: array(object({ stockId, price: { type: "number" } })),
+    prices: {
+      ...array(object({ stockId, price: { type: "number" } })),
+      minItems: stockIds.length,
+      maxItems: stockIds.length,
+    },
   });
   return {
     type: "json_schema",
@@ -80,6 +85,7 @@ function buildPrompt(
     .join("\n");
 
   const commonJson = `
+매일 prices에는 선택한 ${stocks.length}개 종목 각각의 양수 가격을 정확히 한 번씩 포함하세요. 뉴스에 등장하지 않은 종목도 포함하세요.
 **응답 형식 (JSON):**
 {
   "days": [
@@ -205,6 +211,17 @@ export const generateGameData = withAuth(
   }> => {
     try {
       const { classId, totalDays, stocks, difficulty = "normal" } = params;
+      const course = await db.query.classes.findFirst({
+        where: and(eq(classes.id, classId), eq(classes.createdBy, user.id)),
+        columns: { selectedStockIds: true, totalDays: true },
+      });
+      if (!course) throw new Error("수업 접근 권한이 없습니다.");
+      const validStockIds = new Set(stocks.map((stock) => stock.id));
+      if (course.totalDays !== totalDays || (course.selectedStockIds &&
+        (course.selectedStockIds.length !== validStockIds.size ||
+          course.selectedStockIds.some((id) => !validStockIds.has(id))))) {
+        throw new Error("수업 생성 시 선택한 종목과 일수를 확인해 주세요.");
+      }
 
       const alreadySaved = {
         success: true,
@@ -219,7 +236,6 @@ export const generateGameData = withAuth(
       if (!process.env.OPENAI_API_KEY) {
         throw new Error("관리자 서버에 OPENAI_API_KEY를 설정해 주세요.");
       }
-      const validStockIds = new Set(stocks.map((stock) => stock.id));
       if (!validStockIds.size)
         throw new Error("게임에 사용할 종목을 선택해 주세요.");
       const response = await fetch(
@@ -272,16 +288,20 @@ export const generateGameData = withAuth(
         throw new Error(`${totalDays}일치 데이터가 생성되지 않았습니다.`);
       }
 
-      // stockId 검증
+      const receivedDays = new Set<number>();
       for (const dayData of gameData.days) {
-        if (dayData.prices) {
-          for (const priceItem of dayData.prices) {
-            if (!validStockIds.has(priceItem.stockId)) {
-              throw new Error(
-                "선택한 종목과 일치하지 않는 게임 데이터입니다. 다시 시도해 주세요.",
-              );
-            }
-          }
+        if (!Number.isInteger(dayData.day) || dayData.day < 1 || dayData.day > totalDays || receivedDays.has(dayData.day))
+          throw new Error("게임 날짜가 누락되거나 중복되었습니다. 다시 시도해 주세요.");
+        receivedDays.add(dayData.day);
+        const priced = new Set<string>();
+        for (const { stockId, price } of dayData.prices ?? []) {
+          if (!validStockIds.has(stockId) || priced.has(stockId) || !Number.isFinite(price) || price <= 0)
+            throw new Error(`Day ${dayData.day} 종목 또는 가격이 올바르지 않습니다. 다시 시도해 주세요.`);
+          priced.add(stockId);
+        }
+        if (priced.size !== validStockIds.size) {
+          const missing = stocks.filter((s) => !priced.has(s.id)).map((s) => s.name);
+          throw new Error(`Day ${dayData.day}: 선택한 ${validStockIds.size}개 중 ${missing.length}개 종목 가격 누락 (${missing.join(", ")}). 다시 시도해 주세요.`);
         }
         if (dayData.news) {
           for (const newsItem of dayData.news) {
@@ -299,7 +319,7 @@ export const generateGameData = withAuth(
       }
 
       // 마지막 날 뉴스 체크
-      const lastDay = gameData.days[totalDays - 1];
+      const lastDay = gameData.days.find((day) => day.day === totalDays);
       if (lastDay && lastDay.news && lastDay.news.length > 0) {
         lastDay.news = []; // 마지막 날은 뉴스 제거
       }
@@ -343,19 +363,15 @@ export const generateGameData = withAuth(
             }
           }
 
-          // 가격 정보 저장 (선택된 주식만)
-          for (const priceItem of dayData.prices) {
-            // 선택된 주식인지 확인
-            if (validStockIds.has(priceItem.stockId)) {
-              await tx.insert(classStockPrices).values({
-                classId,
-                stockId: priceItem.stockId,
-                day: dayData.day,
-                price: priceItem.price.toString(),
-                updatedAt: new Date(),
-              });
-            }
-          }
+          await tx.insert(classStockPrices).values(
+            dayData.prices.map(({ stockId, price }) => ({
+              classId,
+              stockId,
+              day: dayData.day,
+              price: price.toString(),
+              updatedAt: new Date(),
+            })),
+          );
         }
         return true;
       });

@@ -84,6 +84,7 @@ export const classes = pgTable("classes", {
   loginMethod: loginMethodEnum("login_method").default("account").notNull(),
   programType: programTypeEnum("program_type").default("stock_game").notNull(),
   difficulty: difficultyEnum("difficulty").default("normal").notNull(),
+  selectedStockIds: uuid("selected_stock_ids").array(),
   qrToken: text("qr_token"),
   qrExpiresAt: timestamp("qr_expires_at", { withTimezone: true }),
   createdBy: uuid("created_by").notNull(),
