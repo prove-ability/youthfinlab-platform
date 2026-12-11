@@ -202,9 +202,13 @@ export function CreateClassModal({
   const loadStocks = async () => {
     try {
       const stocksData = await getStocks();
-      setStocks(stocksData);
-      // 모든 주식을 기본 선택
-      setSelectedStockIds(stocksData.map((stock) => stock.id));
+      const availableStocks = stocksData.filter(
+        (stock) =>
+          stock.remarks !== "운영 QA용 가상 종목" &&
+          !stock.remarks?.startsWith("금융 위기 기본 구성 · 수업 "),
+      );
+      setStocks(availableStocks);
+      setSelectedStockIds(availableStocks.map((stock) => stock.id));
     } catch (error) {
       console.error("Error loading stocks:", error);
       alert("주식 목록을 불러오는 중 오류가 발생했습니다.");
