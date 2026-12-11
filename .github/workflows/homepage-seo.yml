@@ -1,0 +1,48 @@
+name: Homepage SEO regression
+on:
+  pull_request:
+    paths:
+      - 'apps/homepage/**'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - '.github/workflows/homepage-seo.yml'
+permissions:
+  contents: read
+concurrency:
+  group: homepage-seo-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter youthfinlab-homepage check:brand
+      - run: pnpm --filter youthfinlab-homepage build
+      - name: Verify rendered pages
+        shell: bash
+        run: |
+          pnpm --filter youthfinlab-homepage start --port 14365 > /tmp/homepage.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/homepage.log' EXIT
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:14365/ > /dev/null; then
+              node apps/homepage/scripts/check-rendered-pages.mjs http://127.0.0.1:14365
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Homepage failed to start"
+          exit 1
