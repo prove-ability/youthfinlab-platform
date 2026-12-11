@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { sourceFontSize } from "./blog-font-size.mjs";
 import { completeImageDimensions } from "./blog-image-dimensions.mjs";
-import { fetchPublicBody } from "./blog-source-fetch.mjs";
+import { BlogSourceError, fetchPublicBody } from "./blog-source-fetch.mjs";
 
 export { fetchPublicBody };
 
@@ -172,13 +172,32 @@ export function parsePostBody(html) {
   return { version: 1, blocks };
 }
 
-export async function collectBodies(posts, existing, fetchHtml) {
+export async function collectBodies(
+  posts,
+  existing,
+  fetchHtml,
+  { onDeferred } = {}
+) {
   const next = { ...existing };
   const dimensionsCache = new Map();
   // Preserve published snapshots; source edits need a separate reviewed refresh.
   for (const post of posts) {
     if (next[post.id]) continue;
-    const html = await fetchHtml(post);
+    let html;
+    try {
+      html = await fetchHtml(post);
+    } catch (error) {
+      if (
+        !onDeferred ||
+        !(error instanceof BlogSourceError) ||
+        !error.retryable ||
+        error.postId !== post.id
+      ) {
+        throw error;
+      }
+      onDeferred({ id: post.id, kind: error.kind, message: error.message });
+      continue;
+    }
     next[post.id] = await completeImageDimensions(
       parsePostBody(html),
       undefined,
