@@ -87,6 +87,9 @@ export const createClass = withAuth(async (user, formData: FormData) => {
   if (!eventSettings.success)
     return { error: { _form: ["게임 모드와 난이도를 확인해 주세요."] } };
   const { eventMode, eventDifficulty } = eventSettings.data;
+  const selection = z.array(z.string().uuid()).safeParse(formData.getAll("selectedStockIds"));
+  if (!selection.success)
+    return { error: { _form: ["선택한 종목 정보를 확인해 주세요."] } };
   if (eventMode === "crisis" && rawData.programType !== "stock_game")
     return {
       error: { _form: ["이벤트는 주식 게임에서만 사용할 수 있습니다."] },
@@ -121,6 +124,9 @@ export const createClass = withAuth(async (user, formData: FormData) => {
           clientId: validation.data.clientId,
           loginMethod: validation.data.loginMethod,
           programType: validation.data.programType,
+          selectedStockIds: eventMode === "basic" && validation.data.programType === "stock_game" && selection.data.length
+            ? [...new Set(selection.data)]
+            : null,
           difficulty: validation.data.difficulty,
           currentDay: validation.data.currentDay,
           createdBy: user.id,
@@ -439,6 +445,21 @@ export const updateClassStatus = withAuth(
         if (!(currentClass.status === "setting" && newStatus === "active") &&
             !(currentClass.status === "active" && newStatus === "ended")) {
           return { success: false, error: "현재 수업 상태에서는 변경할 수 없습니다." };
+        }
+        if (newStatus === "active" && currentClass.selectedStockIds?.length) {
+          const selected = currentClass.selectedStockIds;
+          const counts = await tx.select({
+            day: classStockPrices.day,
+            count: sql<number>`count(distinct ${classStockPrices.stockId})`.mapWith(Number),
+          }).from(classStockPrices).where(and(
+            eq(classStockPrices.classId, classId),
+            inArray(classStockPrices.stockId, selected),
+          )).groupBy(classStockPrices.day);
+          const byDay = new Map(counts.map((row) => [row.day, row.count]));
+          for (let day = 1; day <= currentClass.totalDays; day++) {
+            const missing = selected.length - (byDay.get(day) ?? 0);
+            if (missing > 0) return { success: false, error: `Day ${day}: 선택한 ${selected.length}개 중 ${missing}개 종목의 가격을 준비한 뒤 시작해 주세요.` };
+          }
         }
         if (newStatus === "ended") {
           const event = await tx.query.classMarketScenarios.findFirst({ where: eq(classMarketScenarios.classId, classId) });

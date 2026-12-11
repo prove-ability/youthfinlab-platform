@@ -1,0 +1,1 @@
+ALTER TABLE "classes" ADD COLUMN "selected_stock_ids" uuid[];

@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, it, expect } from "vitest";
+import { beforeAll, afterAll, it, expect, vi } from "vitest";
 import {
   chromium,
   webkit,
@@ -28,6 +28,8 @@ import {
 } from "../../apps/admin/src/actions/marketScenarioActions";
 import { getGameManagementData } from "../../apps/admin/src/actions/gameActions";
 import { incrementDayAndPayAllowance } from "../../apps/admin/src/actions/classActions";
+import { generateGameData } from "../../apps/admin/src/actions/gameDataActions";
+import { updateClassStatus } from "../../apps/admin/src/actions/classActions";
 
 const ios = process.env.CLASS_FLOW_BROWSER === "webkit";
 let browser: Browser;
@@ -59,7 +61,7 @@ afterAll(async () => {
   await engine.close();
 });
 
-async function seed(days: number) {
+async function seedCourse(days: number, selectedStockIds?: string[]) {
   const [client] = await db
     .insert(schema.clients)
     .values({ name: "교육기관", createdBy: admin.id })
@@ -78,8 +80,14 @@ async function seed(days: number) {
       clientId: client.id,
       managerId: manager.id,
       totalDays: days,
+      selectedStockIds,
     })
     .returning();
+  return course;
+}
+
+async function seed(days: number) {
+  const course = await seedCourse(days);
   await configureMarketScenario({ classId: course.id, difficulty: "normal" });
   if (days === 6) {
     const record = await db.query.classMarketScenarios.findFirst({
@@ -102,10 +110,15 @@ async function seed(days: number) {
     .update(schema.classes)
     .set({ status: "active", totalDays: days })
     .where(eq(schema.classes.id, course.id));
+  await seedStudent(course.id);
+  return course.code;
+}
+
+async function seedStudent(classId: string) {
   const [guest] = await db
     .insert(schema.guests)
     .values({
-      classId: course.id,
+      classId,
       name: "학생",
       loginId: "student",
       password: "class-password",
@@ -117,7 +130,12 @@ async function seed(days: number) {
   await db
     .insert(schema.wallets)
     .values({ guestId: guest.id, balance: "100000" });
-  return code;
+}
+
+async function submitLogin(fields: Record<string, string>) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.set(key, value);
+  return login(form);
 }
 
 // Only replace Next's action transport and cookie-store boundary. The production login,
@@ -166,12 +184,7 @@ it.each([6, 10])(
     const teacher = await browser.newContext(device);
     try {
       await connect(student, {
-        login: async (fields: Record<string, string>) => {
-          const form = new FormData();
-          for (const [key, value] of Object.entries(fields))
-            form.set(key, value);
-          return login(form);
-        },
+        login: submitLogin,
         getStocksForInvest,
         getTransactionHistory,
         buyStock,
@@ -277,3 +290,71 @@ it.each([6, 10])(
     }
   },
 );
+
+it("renders all 20 selected stocks on the student investment screen on Days 1 and 2", async () => {
+  const catalog = await db.insert(schema.stocks).values(
+    Array.from({ length: 21 }, (_, i) => ({
+      name: "브라우저 종목 " + String(i + 1).padStart(2, "0"),
+      industrySector: "IT",
+      marketCountryCode: "KR" as const,
+      createdBy: admin.id,
+    })),
+  ).returning();
+  const selected = catalog.slice(1);
+  const course = await seedCourse(3, selected.map((stock) => stock.id));
+  const days = [1, 2, 3].map((day) => ({
+    day,
+    news: [],
+    prices: selected.map((stock, i) => ({ stockId: stock.id, price: day * 10000 + i })),
+  }));
+  vi.stubEnv("OPENAI_API_KEY", "test");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ days }) } }],
+  })));
+  try {
+    expect(await generateGameData({ classId: course.id, totalDays: 3, stocks: selected }))
+      .toMatchObject({ success: true });
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+  expect((await updateClassStatus(course.id, "active")).success).toBe(true);
+  await seedStudent(course.id);
+
+  const device = ios ? devices["iPhone 13"] : devices["Pixel 7"];
+  const student = await browser.newContext(device);
+  const teacher = await browser.newContext(device);
+  try {
+    await connect(student, { login: submitLogin, getStocksForInvest, getTransactionHistory, getStudentMarketScenario });
+    await connect(teacher, { getGameManagementData, getMarketScenarioAdmin, incrementDayAndPayAllowance });
+    const page = await student.newPage();
+    const control = await teacher.newPage();
+    control.on("dialog", (dialog) => dialog.accept());
+    const url = origin + "/tests/class-flow/index.html";
+    await page.goto(url);
+    await page.getByLabel("수업 코드").fill(course.code);
+    await page.getByLabel("아이디").fill("student");
+    await page.getByLabel("비밀번호", { exact: true }).fill("class-password");
+    await page.getByRole("button", { name: "로그인하기" }).click();
+
+    for (const day of [1, 2]) {
+      if (day === 2) {
+        await control.goto(url + "?view=teacher");
+        const progress = control.getByRole("region", { name: "현재 수업 진행" });
+        await ui(progress.getByText(course.name, { exact: true })).toBeVisible();
+        await progress.getByRole("button", { name: "Day +1 · 용돈 지급" }).click();
+        await ui(progress.getByText("Day 2", { exact: true })).toBeVisible();
+        await page.reload();
+      }
+      await ui(page.getByRole("button", { name: "투자 종목", exact: true })).toBeVisible();
+      for (const [i, stock] of selected.entries()) {
+        await ui(page.getByRole("heading", { name: stock.name, exact: true })).toBeVisible();
+        await ui(page.getByText((day * 10000 + i).toLocaleString("ko-KR") + "원", { exact: true })).toBeVisible();
+      }
+      await ui(page.getByRole("heading", { name: /^브라우저 종목 / })).toHaveCount(20);
+      await ui(page.getByRole("heading", { name: catalog[0].name, exact: true })).toHaveCount(0);
+    }
+  } finally {
+    await Promise.all([student.close(), teacher.close()]);
+  }
+});

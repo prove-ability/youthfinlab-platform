@@ -64,7 +64,7 @@ function form(values) {
     data.set(key, String(value));
   return data;
 }
-async function course(programType) {
+async function course(programType, selectedStockIds: string[] = []) {
   const client = await clients.createClientAction(
     form({ name: "테스트 고객사" }),
   );
@@ -74,19 +74,20 @@ async function course(programType) {
     form({ name: "담당자", mobile_phone: "", email: "" }),
   );
   expect(manager.success).toBe(true);
-  const result = await classes.createClass(
-    form({
+  const fields = form({
       name: "수업",
       managerId: manager.data.id,
       clientId: client.data.id,
       programType,
       loginMethod: "qr",
       totalDays: 2,
-    }),
-  );
+    });
+  for (const id of selectedStockIds) fields.append("selectedStockIds", id);
+  const result = await classes.createClass(fields);
   const id = result.data.id;
   expect(result.data.code).toMatch(/^[A-Z0-9]{6}$/);
-  expect((await classes.updateClassStatus(id, "active")).success).toBe(true);
+  if (!selectedStockIds.length)
+    expect((await classes.updateClassStatus(id, "active")).success).toBe(true);
   return id;
 }
 
@@ -249,6 +250,47 @@ it("rejects unknown AI stock IDs and stores a retried generation once", async ()
 });
 
 vi.mock("../apps/stock-sim/lib/session", () => import("./identity"));
+
+it("keeps all 20 selected stocks tradable on every Day and rejects partial generations", async () => {
+  const selected = await Promise.all(Array.from({ length: 20 }, (_, index) =>
+    stocks.createStock({ name: `선택 종목 ${index + 1}`, industrySector: "IT", marketCountryCode: "KR" })));
+  const ids = selected.map((s) => s.id);
+  const classId = await course("stock_game", ids);
+  const params = { classId, stocks: selected, totalDays: 2 };
+  const prices = ids.map((stockId) => ({ stockId, price: 1000 }));
+  const reply = (secondDay) => Response.json({ choices: [{ finish_reason: "stop", message: {
+    content: JSON.stringify({ days: [{ day: 1, news: [], prices }, { day: 2, news: [], prices: secondDay }] }),
+  } }] });
+  const fetch = vi.fn().mockResolvedValueOnce(reply(prices.slice(0, 8)))
+    .mockResolvedValueOnce(reply([...prices.slice(0, 19), prices[0]]))
+    .mockResolvedValueOnce(reply(prices));
+  vi.stubEnv("OPENAI_API_KEY", "test");
+  vi.stubGlobal("fetch", fetch);
+  try {
+    expect((await generateGameData({ ...params, stocks: selected.slice(0, 8) })).success).toBe(false);
+    expect((await generateGameData(params)).message).toContain("Day 2: 선택한 20개 중 12개");
+    expect((await generateGameData(params)).success).toBe(false);
+    expect(await db.query.classStockPrices.findMany({ where: eq(schema.classStockPrices.classId, classId) })).toHaveLength(0);
+    expect((await classes.updateClassStatus(classId, "active")).success).toBe(false);
+    expect((await generateGameData(params)).success).toBe(true);
+    expect((await classes.updateClassStatus(classId, "active")).success).toBe(true);
+    const account = await users.createUser(form({ name: "종목확인", phone: "01000000000", grade: "1", school_name: "학교", class_id: classId }));
+    expect(account.success).toBe(true);
+    const cls = await db.query.classes.findFirst({ where: eq(schema.classes.id, classId) });
+    const login = await verifyCredentials("종목확인", "pw1234", cls.code);
+    await createSession(login.user);
+    for (const day of [1, 2]) {
+      const view = await getStocksForInvest();
+      expect(view.currentDay).toBe(day);
+      expect(view.stocks.map((s) => s.id).sort()).toEqual([...ids].sort());
+      if (day === 1) await classes.incrementDayAndPayAllowance(classId, 1);
+    }
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
 
 it("connects roster, account login, market information, ranking, allowance and survey reports", async () => {
   const classId = await course("stock_game");
