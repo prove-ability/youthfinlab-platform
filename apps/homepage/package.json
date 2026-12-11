@@ -18,7 +18,11 @@
     "check:brand": "node --test tests/*.test.mjs",
     "check": "npm run lint && npm run typecheck && npm run check:brand",
     "sync:blog": "node scripts/sync-blog.mjs",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "1.2.20",
@@ -28,10 +32,13 @@
     "class-variance-authority": "0.7.1",
     "lucide-react": "0.469.0",
     "next": "16.0.8",
-    "react": "19.2.1",
-    "react-dom": "19.2.1",
+    "react": "latest",
+    "react-dom": "latest",
     "tailwindcss-animate": "1.0.7",
-    "three": "0.185.1"
+    "three": "0.185.1",
+    "vinext": "latest",
+    "react-server-dom-webpack": "latest",
+    "@vinext/cloudflare": "latest"
   },
   "devDependencies": {
     "@channel.io/channel-web-sdk-loader": "2.0.2",
@@ -61,9 +68,16 @@
     "tailwindcss": "4.1.11",
     "typescript": "5.9.3",
     "xml2js": "0.6.2",
-    "zod": "3.25.64"
+    "zod": "3.25.64",
+    "vite": "8.3.0",
+    "@vitejs/plugin-react": "latest",
+    "@vitejs/plugin-rsc": "latest",
+    "@cloudflare/vite-plugin": "^2.0.0-rc.0",
+    "cf": "latest",
+    "vite-css-modules": "latest"
   },
   "trustedDependencies": [
     "unrs-resolver"
-  ]
+  ],
+  "type": "module"
 }
