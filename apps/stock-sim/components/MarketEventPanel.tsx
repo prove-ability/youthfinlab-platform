@@ -125,7 +125,7 @@ export function MarketEventView({
   const [note, setNote] = useState(data.decision?.note ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(Boolean(data.decision));
   return (
     <section className="market-event" aria-labelledby={`${id}-heading`}>
       <div className="event-meta">
@@ -235,6 +235,9 @@ export function MarketEventView({
                   {busy ? "이유를 저장하는 중…" : "선택 이유 저장"}
                 </button>
                 {saved && <p role="status">선택 이유를 저장했어요.</p>}
+                {!saved && reason && !busy && !error && (
+                  <p role="status">아직 저장하지 않았어요.</p>
+                )}
               </div>
               {error && (
                 <>

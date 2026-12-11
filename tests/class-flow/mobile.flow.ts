@@ -256,6 +256,15 @@ it.each([6, 10])(
       );
       await ui(review).toContainText("시세 변동 손익 +400원");
       await ui(review).toContainText("지원금 100,000원");
+      const reason = page.getByRole("radio", { name: "기존 판단을 유지했어요" });
+      await reason.check();
+      await page.getByRole("button", { name: "선택 이유 저장" }).click();
+      await ui(page.getByText("선택 이유를 저장했어요.")).toBeVisible();
+      await page.reload();
+      await ui(reason).toBeChecked();
+      await ui(page.getByText("선택 이유를 저장했어요.")).toBeVisible();
+      await control.getByRole("button", { name: "기록 현황 새로고침" }).click();
+      await ui(control.getByText("기록 완료 1 / 전체 1명", { exact: false })).toBeVisible();
       await page.getByRole("link", { name: "투자", exact: true }).click();
       await ui(
         page.locator("#root").getByText("190,000원", { exact: true }),
