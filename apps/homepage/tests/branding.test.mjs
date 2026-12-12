@@ -75,12 +75,17 @@ test("article lookup accepts Korean and encoded URLs and rejects malformed escap
   assert.equal(blogStore.getBlogPost("%zz"), undefined);
   assert.equal(blogStore.getBlogPost("missing"), undefined);
 });
+const seoSource = (await read("lib/seo.ts")).replace(
+  'import { BRAND } from "@/lib/brand";',
+  ""
+);
 const sitemapModule = await loadTs("app/sitemap.ts", (s) =>
   s
     .replace(
       'import { BRAND } from "@/lib/brand";',
       `const BRAND = ${JSON.stringify(BRAND)};`
     )
+    .replace('import { getBlogCanonicalUrl } from "@/lib/seo";', seoSource)
     .replace(
       'import { getBlogPosts } from "@/lib/blog-posts";',
       `const getBlogPosts = () => ${JSON.stringify(archive)};`
@@ -119,6 +124,6 @@ test("all static page canonicals and article override are explicit", async () =>
   }
   assert.match(
     await read("app/blog/[slug]/page.tsx"),
-    /canonical:.*encodeURIComponent\(post.slug\)/
+    /canonical: getBlogCanonicalUrl\(post.slug\)/
   );
 });

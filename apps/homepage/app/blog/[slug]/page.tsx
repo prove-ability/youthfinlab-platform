@@ -8,6 +8,7 @@ import { Metadata } from "next";
 import { ArticleBody } from "./ArticleBody";
 import { getBlogContent } from "@/lib/blog-content";
 import Link from "next/link";
+import { getBlogCanonicalUrl } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -95,12 +96,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: `${post.description} | 금융교육 전문기업 유스핀랩의 금융교육 이야기입니다. 청소년금융교육, 금융캠프, 금융특강 등 다양한 금융교육 프로그램을 제공합니다.`,
     keywords,
     alternates: {
-      canonical: `https://www.youthfinlab.com/blog/${encodeURIComponent(post.slug)}`,
+      canonical: getBlogCanonicalUrl(post.slug),
     },
     openGraph: {
       title: `${post.title} - 유스핀랩`,
       description: `${post.description} | 금융교육 전문기업 유스핀랩의 금융교육 이야기입니다. 청소년금융교육, 금융캠프, 금융특강 등 다양한 금융교육 프로그램을 제공합니다.`,
-      url: `https://www.youthfinlab.com/blog/${post.slug}`,
+      url: getBlogCanonicalUrl(post.slug),
       siteName: "유스핀랩",
       locale: "ko_KR",
       type: "article",

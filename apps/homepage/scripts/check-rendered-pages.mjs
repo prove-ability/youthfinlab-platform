@@ -1,31 +1,38 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { load } from "cheerio";
+import { assertCanonical } from "./assert-canonical.mjs";
 
 const origin = new URL(process.argv[2] || "http://127.0.0.1:14365");
 const posts = JSON.parse(
   await readFile(new URL("../data/blog-posts.json", import.meta.url), "utf8")
 );
-for (const path of [
+const staticPaths = [
   "/",
   "/blog",
-  "/blog/" + encodeURIComponent(posts[0].slug),
-]) {
-  const response = await fetch(new URL(path, origin));
+  "/mock-investment",
+  "/financial-consulting",
+  "/customer-support",
+  "/education-inquiry",
+  "/recruit",
+];
+const paths = [
+  ...staticPaths,
+  ...posts.map((post) => "/blog/" + encodeURIComponent(post.slug)),
+];
+for (const path of paths) {
+  const response = await fetch(new URL(path, origin), { redirect: "manual" });
   assert.equal(response.status, 200, path);
   const $ = load(await response.text());
-  assert.equal($("main").length, 1, path + " main landmark");
-  assert.equal($("h1").length, 1, path + " page title");
+  if (path === "/" || path === "/blog" || path.startsWith("/blog/")) {
+    assert.equal($("main").length, 1, path + " main landmark");
+    assert.equal($("h1").length, 1, path + " page title");
+  }
   assert.ok(
     $('head meta[name="description"]').attr("content"),
     path + " initial metadata"
   );
-  assert.ok(
-    $('head link[rel="canonical"]')
-      .attr("href")
-      ?.startsWith("https://www.youthfinlab.com"),
-    path
-  );
+  assertCanonical($, path);
   if (path === "/blog") {
     assert.equal(
       $("main ul > li").length,

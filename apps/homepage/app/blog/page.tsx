@@ -1,6 +1,7 @@
 import Typography from "@/components/ui/Typography";
 import Section from "@/components/ui/Section";
 import Link from "next/link";
+import { getBlogPath } from "@/lib/seo";
 import Image from "next/image";
 import { BlogPost } from "./types";
 import { getBlogPosts } from "@/lib/blog-posts";
@@ -28,7 +29,7 @@ const Blog = () => {
             {posts.map((post: BlogPost, index: number) => (
               <li key={post.id} className={`py-10 first:pt-0 ${styles.card}`}>
                 <Link
-                  href={`/blog/${post.slug}`}
+                  href={getBlogPath(post.slug)}
                   className={`group ${styles.layout}`}
                 >
                   <div className={`space-y-2 ${styles.content}`}>

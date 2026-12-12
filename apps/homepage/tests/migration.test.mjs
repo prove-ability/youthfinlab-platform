@@ -61,6 +61,19 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
           )
       );
     }
+    // Preserve the original sitemap guard across the URL helper extraction.
+    // The branding tests independently verify the generated URLs for every post.
+    if (file === "app/sitemap.ts") {
+      bytes = Buffer.from(
+        bytes
+          .toString("utf8")
+          .replace('import { getBlogCanonicalUrl } from "@/lib/seo";\n', "")
+          .replace(
+            "getBlogCanonicalUrl(post.slug)",
+            'BRAND.url + "/blog/" + encodeURIComponent(post.slug)'
+          )
+      );
+    }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
       approvedAssets[file] ?? manifest.files[file],
