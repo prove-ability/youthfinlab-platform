@@ -15,7 +15,7 @@
     "format": "prettier --write .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
-    "check:brand": "node --test tests/*.test.mjs",
+    "check:brand": "node --test tests/*.test.mjs scripts/*.node-test.mjs",
     "check": "npm run lint && npm run typecheck && npm run check:brand",
     "sync:blog": "node scripts/sync-blog.mjs",
     "check-types": "tsc --noEmit"
