@@ -57,8 +57,24 @@ function updateHint() {
 }
 fields.program.onchange = updateHint;
 updateHint();
-for (const panel of document.querySelectorAll(".course")) {
-  panel.querySelector("a").onclick = () => { fields.program.value = panel.id; updateHint() };
+for (const link of document.querySelectorAll('a[href="#contact"]')) {
+  link.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const panel = link.closest(".course");
+    if (panel && !fields.program.disabled) {
+      fields.program.value = panel.id;
+      updateHint();
+    }
+
+    if (location.hash !== "#contact") history.pushState(null, "", location.href.split("#")[0] + "#contact");
+    const empty = [...fields].find(field => field.required && !field.disabled &&
+      (field.type === "checkbox" ? !field.checked : !field.value.trim()));
+    const target = empty ?? (submit.disabled ? statusBox : submit);
+    // Keep focus in the tap handler so mobile browsers can open the keyboard.
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+  });
 }
 showCourse(filters.firstElementChild);
 filters.hidden = false;

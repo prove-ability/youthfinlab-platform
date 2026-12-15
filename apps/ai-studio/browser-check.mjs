@@ -58,8 +58,9 @@ async function check(frame) {
       track.style.getPropertyValue("--y") === button.offsetTop + "px", "program lens position");
     const panel = find(".course:not([hidden])");
     assert(panel.id === button.getAttribute("aria-controls"), "wrong course");
-    panel.querySelector("a").addEventListener("click", event => event.preventDefault());
+
     panel.querySelector("a").click();
+    assert(doc.activeElement === find("[name=organization]"), "course inquiry focus");
     assert(find("[name=program]").value === panel.id, "course selection");
     if (panel.id === "automation") assert(find("textarea").placeholder.includes("사용 도구"), "automation hint");
     if (panel.id === "vibe") assert(find("textarea").placeholder.includes("웹페이지"), "coding hint");
@@ -72,16 +73,32 @@ async function check(frame) {
     input.value = value;
     input.dispatchEvent(new win.Event("input", { bubbles: true }));
   };
-  fill("name", "예시");
+  const inquire = (area, target) => {
+    find(area + ' a[href="#contact"]').click();
+    assert(doc.activeElement === target, area + " focus " + target.name);
+    assert(win.location.hash === "#contact", "contact history");
+  };
+  fill("organization", "  ");
+  inquire("header", form.elements.organization);
   fill("organization", "학교");
+  inquire(".hero", form.elements.namedItem("name"));
+  fill("name", "예시");
+  inquire("#instructor", form.elements.phoneNumber);
   fill("phoneNumber", "01000000000");
+  if (mobile) doc.activeElement.blur();
+  inquire(mobile ? ".dock" : "header", form.elements.details);
   fill("details", "가상 수업");
+  inquire("header", form.elements.agreement);
+  assert(!form.elements.agreement.checked && win.calls.length === 0, "no implicit consent or submission");
   assert(!form.checkValidity(), "missing consent allowed");
   find("[name=agreement]").click();
+  inquire("header", submit);
+  assert(win.calls.length === 0, "focus only");
   submit.click();
   submit.click();
   await new Promise(resolve => setTimeout(resolve, 60));
   assert(win.calls.length === 1 && win.calls[0].program === "automation", "submission count or payload");
+  if (submit.disabled) inquire("header", find('[role="status"]'));
   const message = find('[role="status"]').textContent;
   if (width === 390) assert(submit.disabled && message.includes("확인하지 못"), "uncertain delivery");
   else if (width === 768) assert(!submit.disabled && message.includes("입력 내용"), "bad input");
