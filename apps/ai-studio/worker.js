@@ -60,7 +60,7 @@ function formatInquiry(data) {
   const phone = payload.phoneNumber.replace(/[ -]/g, "");
   if (!/^010\d{7,8}$/.test(phone)) return null;
   payload.phoneNumber = phone.replace(/^(010)(\d{3,4})(\d{4})$/, "$1-$2-$3");
-  payload.details = `[Loop AI · 스테이지] ${program.title}\n${payload.details}`;
+  payload.details = `[PROVE · 스테이지] ${program.title}\n${payload.details}`;
   return payload.details.length <= 2000 ? payload : null;
 }
 

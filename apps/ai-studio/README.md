@@ -1,4 +1,4 @@
-# Loop AI
+# PROVE
 
 [고정 스테이지](https://ai-stage.youthfinlab.com) · [Pages](https://youthfinlab-ai-stage.pages.dev)
 

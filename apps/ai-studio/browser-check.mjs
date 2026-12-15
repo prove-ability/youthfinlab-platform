@@ -83,7 +83,7 @@ mkdirSync("dist-check", { recursive: true });
 const fixture = html.replace("<head>", () => "<head>" + mock);
 writeFileSync("dist-check/index.html", `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
-<title>Loop AI UI checks</title><body><script>
+<title>PROVE UI checks</title><body><script>
 ${check.toString()}
 (${mount.toString()})(${JSON.stringify(fixture).replaceAll("<", "\\u003c")});
 </script></body>`);

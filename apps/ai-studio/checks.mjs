@@ -22,7 +22,7 @@ test('기존 교육 문의 API로 AI 접수 정보만 전달',async()=>{
   assert.equal(url,'https://www.youthfinlab.com/api/education-inquiry');
   assert.equal(data.phoneNumber,'010-1234-5678');
   assert.equal(data.target,'청년/사회초년생/대학생');
-  assert.match(data.details,/Loop AI.*스테이지/);
+  assert.match(data.details,/PROVE.*스테이지/);
   assert.ok(data.details.includes('&lt;!channel&gt;'));
   assert.ok(!('webhook' in data));
 });
@@ -110,4 +110,26 @@ test("불확실한 결과에서 자동 재시도 및 내부 오류 노출 금지
   assert.equal(calls, 1);
   assert.equal(response.status, 502);
   assert.deepEqual(await response.json(), { success: false });
+});
+
+test("프로브 표기와 푸터 사업자 정보 분리", async () => {
+  const html = await (await handle(new Request("https://example.org/"))).text();
+  const [main, footer] = html.split('<footer id="business"');
+  assert.ok(main.includes("PROVE"));
+  assert.ok(footer.includes("Prove your ability."));
+  assert.ok(main.includes("LEO · 활동명"));
+  assert.ok(main.includes('href="#business"'));
+  for (const field of ["name", "representative", "email", "registrationNumber"]) {
+    assert.ok(!main.includes(COMPANY[field]));
+    assert.ok(footer.includes(COMPANY[field]));
+  }
+  assert.doesNotMatch(html, /Loop AI|금융교육 홈페이지/i);
+  assert.ok(!html.includes(COMPANY.url));
+});
+
+test("페이지 내부 이동 대상 누락 방지", async () => {
+  const html = await (await handle(new Request("https://example.org/"))).text();
+  for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) {
+    assert.ok(html.includes('id="' + id + '"'), id);
+  }
 });

@@ -77,8 +77,7 @@ form.onsubmit = async event => {
   } catch {
     // Notion may already have saved the inquiry before Slack failed.
     submit.textContent = "접수 확인 필요";
-    announce("접수 여부를 확인하지 못했습니다. 다시 보내기 전에 " +
-      $("#contact a").href.slice(7) + "으로 접수 여부를 문의해 주세요.");
+    announce("접수 여부를 확인하지 못했습니다. 다시 보내기 전에 페이지 하단의 이메일로 접수 여부를 문의해 주세요.");
   }
 };
 form.hidden = false;
