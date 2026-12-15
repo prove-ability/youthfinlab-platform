@@ -51,23 +51,10 @@ export const courses = [
       "신청 링크와 날짜를 확인하고 HTML 파일 저장하기",
     ],
   },
-  {
-    id: "automation",
-    group: "업무 자동화",
-    target: "기업·기관 업무 담당자",
-    title: "업무 자동화 컨설팅",
-    description:
-      "매주 각 팀의 보고서를 모아 요약하고 공유하시나요? 반복 작업 한 가지를 함께 살펴보고, 자동화할 단계와 사람이 검토할 단계를 구분합니다. 초기 상담은 업무 진단과 설계 범위 협의까지 진행합니다.",
-    steps: [
-      "현재 쓰는 도구와 반복 주기 파악하기",
-      "예시 자료로 수집부터 승인까지 흐름 그리기",
-      "먼저 시도할 작업과 예외 처리 기준 정하기",
-    ],
-  },
 ] as const;
 
 export const consultation = {
   id: "custom",
-  title: "맞춤 교육·컨설팅 상담",
+  title: "맞춤 교육 상담",
   target: "맞춤 상담",
 } as const;

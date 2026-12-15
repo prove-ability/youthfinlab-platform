@@ -34,7 +34,7 @@ export function mountCourses() {
       if (
         location.hash &&
         link.hash === location.hash &&
-        ["#vibe", "#automation", "#courses"].includes(link.hash)
+        ["#vibe", "#courses"].includes(link.hash)
       ) {
         event.preventDefault();
         restoreCourse();

@@ -19,9 +19,7 @@ export function mountInquiry() {
   const defaultHint = details.placeholder;
   const hints: Partial<Record<(typeof programs)[number]["id"], string>> = {
     vibe: "만들고 싶은 웹페이지, 참여 인원, 코딩 경험과 희망 일정을 적어 주세요.",
-    automation:
-      "사용 도구, 반복 업무와 빈도, 가장 시간이 걸리는 단계를 적어 주세요.",
-    custom: "원하는 교육이나 상담 주제와 희망 일정을 적어 주세요.",
+    custom: "원하는 교육 주제와 희망 일정을 적어 주세요.",
   };
   function updateHint() {
     details.placeholder =

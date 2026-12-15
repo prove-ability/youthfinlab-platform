@@ -11,6 +11,7 @@ Node 20.6 이상에서 모노레포 루트의 TypeScript, tsx, Vite와 공용 CO
 
 - `index.html`이 `src/components`의 섹션 9개를 조합합니다. 각 섹션의 동작은 `src/ui`에 두고 `src/client.ts`에서 연결합니다.
 - `src/styles/tokens.css`에서 색상, 글꼴, 모서리, 유리 효과 및 전환 값을 조정합니다. `style.css`와 `glass.css`가 이를 사용합니다.
+- 첫 화면의 LOOP, FLOW, WAVE 그래픽은 `src/ui/sculpture.ts`에서 그립니다. 회의록 실습지는 수업 예시 섹션에 있습니다.
 - `src/domain`에 강의 목록, 예산, 입력 길이 제한, 전화번호 정규화와 검증을 둡니다. DOM과 전송처에 의존하지 않습니다.
 - `src/api`는 브라우저 전송 모듈과 요청 타입, 경로 및 결과를 정의합니다. `src/server/inquiry.ts`는 요청을 검사한 후 주입받은 전송 함수를 호출합니다.
 - 현재 전송처의 형식 변환과 전송은 `src/server/education.ts`에서만 합니다. 전송처를 교체할 때는 Deliver를 구현하고 `src/server/worker.ts`에서 연결합니다. 결과가 불확실하면 재시도하지 않습니다.

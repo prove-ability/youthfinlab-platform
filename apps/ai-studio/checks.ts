@@ -340,3 +340,20 @@ test("PROVE 로고와 하단 메뉴에 루프 블루 테마 적용", async () =>
   assert.doesNotMatch(html, /--green:|#00634c|#dcfa73/i);
   assert.match(html, /href="data:image\/svg\+xml,%3Csvg/);
 });
+
+test("상단 그래픽과 교육 과정만 표시하고 폐지된 자동화 요청은 거절", async () => {
+  const html = await (await handle(new Request("https://example.org/"))).text();
+  assert.match(html, /class="sculpture"[^>]*>\s*<canvas/);
+  assert.doesNotMatch(
+    html,
+    /업무 자동화|컨설팅|#automation|value="automation"/,
+  );
+  assert.equal(courses.length, 4);
+  let calls = 0;
+  const response = await post({ ...valid, program: "automation" }, async () => {
+    calls++;
+    return Response.json({ success: true });
+  });
+  assert.equal(response.status, 400);
+  assert.equal(calls, 0);
+});

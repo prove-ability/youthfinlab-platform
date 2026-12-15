@@ -1,3 +1,4 @@
+import { mountSculpture } from "./ui/sculpture";
 import { mountRefraction } from "./ui/refraction";
 import { mountWorksheet } from "./ui/worksheet";
 import { mountCourses } from "./ui/courses";
@@ -11,4 +12,5 @@ mountInquiry();
 mountDock();
 mountHighlights();
 
+mountSculpture();
 mountRefraction();

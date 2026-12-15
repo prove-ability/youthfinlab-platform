@@ -71,6 +71,26 @@ async function check(frame: HTMLIFrameElement) {
     find<HTMLTextAreaElement>("textarea").blur();
     win.scrollTo({ top: 0, behavior: "instant" });
   }
+  const graphic = find<HTMLCanvasElement>(".sculpture canvas");
+  const output = find(".sculpture output");
+  const snapshot = () => graphic.toDataURL();
+  const first = snapshot();
+  assert(
+    first.length > 20000 && output.textContent?.includes("LOOP"),
+    "initial sculpture",
+  );
+  const next = find('[aria-label="다음 그래픽"]');
+  const previous = find('[aria-label="이전 그래픽"]');
+  next.click();
+  assert(output.textContent?.includes("FLOW") && snapshot() !== first, "flow");
+  next.click();
+  assert(output.textContent?.includes("WAVE"), "wave");
+  next.click();
+  assert(output.textContent?.includes("LOOP"), "wrap forward");
+  previous.click();
+  assert(output.textContent?.includes("WAVE"), "wrap back");
+  next.click();
+  assert(doc.querySelectorAll("#filters button").length === 4, "four courses");
   const live = find("#draft").closest(
     '[aria-live="polite"][aria-atomic="true"]',
   );
@@ -101,11 +121,6 @@ async function check(frame: HTMLIFrameElement) {
       find<HTMLSelectElement>("[name=program]").value === panel.id,
       "course selection",
     );
-    if (panel.id === "automation")
-      assert(
-        find<HTMLTextAreaElement>("textarea").placeholder.includes("사용 도구"),
-        "automation hint",
-      );
     if (panel.id === "vibe")
       assert(
         find<HTMLTextAreaElement>("textarea").placeholder.includes("웹페이지"),
@@ -154,7 +169,7 @@ async function check(frame: HTMLIFrameElement) {
   submit.click();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert(
-    win.calls.length === 1 && win.calls[0].program === "automation",
+    win.calls.length === 1 && win.calls[0].program === "vibe",
     "submission count or payload",
   );
   if (submit.disabled) inquire("header", find('[role="status"]'));

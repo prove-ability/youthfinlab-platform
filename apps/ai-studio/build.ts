@@ -28,7 +28,7 @@ const panels = courses
     <div>
       <h3>${escape(title)}</h3>
       <p>${escape(description)}</p>
-      <a href="#contact">${id === "automation" ? "자동화 상담 신청하기" : "이 과정 문의하기"} ↗</a>
+      <a href="#contact">이 과정 문의하기 ↗</a>
     </div>
     <ol>${steps.map((step) => `<li>${escape(step)}</li>`).join("")}</ol>
   </article>`,

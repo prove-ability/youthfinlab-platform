@@ -1,9 +1,38 @@
 <section class="wrap split block" id="method">
   <div><h2>수업에서는 이렇게 <br>질문을 바꿉니다</h2>
-  <p>회의록 실습에서 쓰는 질문 예시입니다.<br>각 문장을 열어 어떤 차이가 생기는지 확인해 보세요.</p></div>
-  <div>
+  <p>회의록 실습에서 쓰는 질문 예시입니다.<br>각 문장을 열어 어떤 차이가 생기는지 확인해 보세요.</p>
     <details open><summary>“회의 내용을 요약해 줘.”</summary><p>짧은 요약만 보면 금요일이 검토일인지 제출일인지 놓치기 쉽습니다. 원본과 나란히 놓고 날짜와 동사를 짚어 봅니다.</p></details>
     <details><summary>“검토일과 제출일을 나눠 줘.”</summary><p>항목을 나눠도 AI가 빈칸을 임의로 채울 수 있습니다. 메모에 없는 내용을 어떻게 처리할지 정해 봅니다.</p></details>
     <details><summary>“정해지지 않은 날짜는 ‘미정’으로 적어 줘.”</summary><p>검토일은 금요일, 제출일은 미정입니다. 두 항목이 원문과 맞는지 확인하고, 다음 회의에서 무엇을 결정해야 하는지 메일에 덧붙입니다.</p></details>
   </div>
+<figure aria-label="회의록 실습 예시">
+  <div class="board">
+    <div class="sheet">
+      <h2 class="paperhead"><strong>{{mark}}PROVE</strong> 회의록 실습지</h2>
+      <h3>회의 메모</h3>
+      <p>금요일에 시안 검토 예정.<br>최종 제출일은 다음 회의에서 결정.</p>
+      <div aria-live="polite" aria-atomic="true">
+      <div id="draft">
+        <h3>AI가 쓴 초안</h3>
+        <p>금요일까지 시안을 <mark>제출합니다.</mark></p>
+        <strong class="note">검토일과 제출일은 달라요!</strong>
+      </div>
+      <div id="revision" hidden>
+        <h3>다시 쓴 문장</h3>
+        <p>금요일에 시안을 <ins>검토합니다.</ins></p>
+        <strong class="note">제출일은 다음 회의에서 정합니다.</strong>
+      </div>
+      </div>
+    </div>
+    <svg class="clip" aria-hidden="true" viewBox="0 0 64 120" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round">
+      <defs><linearGradient id="steel" x2="1" y2=".4">
+        <stop stop-color="#526168"/><stop offset=".26" stop-color="#fdfefe"/>
+        <stop offset=".54" stop-color="#849598"/><stop offset=".8" stop-color="#e2eded"/>
+        <stop offset="1" stop-color="#627677"/>
+      </linearGradient></defs>
+      <path d="M53 38V90a21 21 0 0 1-42 0V21a15 15 0 0 1 30 0v65a9 9 0 0 1-18 0V35"/>
+    </svg>
+  </div>
+  <figcaption><button type="button" aria-controls="draft revision" id="compare" hidden>고쳐 쓴 문장 보기 ↻</button></figcaption>
+</figure>
 </section>
