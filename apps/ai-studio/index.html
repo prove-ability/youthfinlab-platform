@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Loop AI — 유스핀랩 실습형 AI 교육</title>
+<meta name="description" content="학교, 대학, 기업과 공공기관을 위한 생성형 AI 강의. 실습 예시를 살펴보고 맞춤 교육을 문의하세요.">
+<style>/*css*/</style>
+</head>
+<body id="top">
+<header><div class="wrap bar">
+<a class="logo" href="#top" lang="en"><svg width="43" height="36" viewBox="0 0 48 38" fill="none" stroke="currentColor" stroke-width="5"><ellipse cx="17" cy="19" rx="11" ry="17" transform="rotate(38 17 19)"/><ellipse cx="31" cy="19" rx="11" ry="17" transform="rotate(38 31 19)"/></svg>Loop AI</a>
+<nav><a href="#courses">교육 프로그램</a><a href="#method">교육 방식</a><a href="#faq">자주 묻는 질문</a></nav>
+<a class="btn small" href="#contact">강의 문의 <span>↗</span></a>
+</div></header>
+<main>
+<section class="hero wrap">
+<div class="intro">
+<div class="tag"><i></i> AI EDUCATION BY YOUTHFINLAB</div>
+<h1>AI를 배우고,<br><em>내 일에 쓰다.</em></h1>
+<p>첫 질문부터 결과물 완성까지.<br>학교와 조직을 위한 실습 중심의 생성형 AI 교육</p>
+<div class="actions"><a class="btn" href="#contact">강의 문의하기 <span>↗</span></a><a class="outline btn" href="#courses">프로그램 보기 <span>↓</span></a></div>
+</div>
+<figure>
+<canvas width="1200" height="1080" aria-hidden="true"></canvas>
+<figcaption><output>01 / 03　 LOOP</output><div><button aria-label="이전 그래픽">←</button><button aria-label="다음 그래픽">→</button></div></figcaption>
+</figure>
+</section>
+<section id="courses"><div class="wrap block">
+<div class="tag">01　/　PROGRAMS</div>
+<div class="row"><h2>교육 프로그램</h2><div id="filters"></div></div>
+<div id="course"></div>
+</div></section>
+<section class="block wrap" id="method">
+<div class="tag">02　/　HOW WE TEACH</div><h2>하나의 과제로 익히는 AI</h2>
+<div class="steps">
+<article><b>01</b><h3>질문 설계하기</h3><p>“행사를 기획해 줘”에 참여 대상, 예산, 장소를 더해 보세요. 조건에 따라 답이 어떻게 달라지는지 비교합니다.</p></article>
+<article><b>02</b><h3>답변 검증하기</h3><p>AI가 제안한 장소와 비용을 공식 자료와 대조합니다. 확인한 사실과 추가로 알아볼 내용을 구분합니다.</p></article>
+<article><b>03</b><h3>결과물 다듬기</h3><p>참가자 입장에서 빠진 정보를 찾아 안내문을 고칩니다. 다음 행사에도 쓸 수 있게 질문을 템플릿으로 남깁니다.</p></article>
+</div></section>
+<section class="wrap split block" id="faq">
+<div><div class="tag">03　/　FAQ</div><h2>자주 묻는 질문</h2></div>
+<div>
+<details><summary>AI를 처음 써도 참여할 수 있나요?</summary><p>네. 입문 과정에서는 대화창에 질문을 입력하고 답변을 수정하는 단계부터 함께 실습합니다. 코딩 경험은 필요 없어요.</p></details>
+<details><summary>수업 전에 무엇을 준비해야 하나요?</summary><p>인터넷에 연결된 노트북과 사용할 수 있는 AI 도구를 확인해 주세요. 계정 생성이나 외부 서비스 사용이 제한된다면 문의할 때 알려주세요.</p></details>
+<details><summary>기관에 맞게 주제와 시간을 바꿀 수 있나요?</summary><p>네. 교육 인원과 희망 시간, 수업을 마치고 만들고 싶은 결과물을 알려주시면 실습 범위와 난이도를 함께 조율합니다.</p></details>
+<details><summary>강의 비용은 어떻게 정해지나요?</summary><p>회차, 시간, 인원, 장소와 교안 준비 범위를 확인한 뒤 견적을 안내합니다. 예산이 정해지지 않았다면 ‘미정’을 선택하세요.</p></details>
+</div></section>
+<section id="contact"><div class="wrap split block">
+<div><div class="tag">04　/　CONTACT</div><h2>강의 문의하기</h2><p>대상과 일정을 알려주시면<br>맞춤 교육 구성과 견적을 안내해 드려요.</p><a href="mailto:{{email}}">{{email}} ↗</a></div>
+<form action="/api/inquiry" method="post">
+<div class="wide notice">스테이지 미리보기 · 이 양식으로 보내면 유스핀랩에 실제 문의가 접수됩니다.</div>
+<label>기관명<input name="organization" maxlength="80" autocomplete="organization" required placeholder="학교 또는 회사명"></label>
+<label>담당자명<input name="name" maxlength="40" autocomplete="name" required placeholder="성함"></label>
+<label>연락처<input name="phoneNumber" required type="tel" maxlength="16" autocomplete="tel" placeholder="010-0000-0000"></label>
+<label>교육 예산<select name="budget"><option>미정</option><option>50만원 미만</option><option>50만원 이상 ~ 300만원 미만</option><option>300만원 이상</option></select></label>
+<label class="wide">희망 프로그램<select name="program"></select></label>
+<label class="wide">문의 내용<textarea name="details" rows="4" required maxlength="1000" placeholder="희망 날짜, 장소, 예상 인원과 교육 목표를 적어 주세요."></textarea></label>
+<div class="wide"><p>유스핀랩이 상담 및 견적 안내를 위해 기관명, 담당자명, 연락처와 문의 내용을 수집합니다. 동의를 거부하면 온라인 문의가 어렵습니다.</p>
+<label><input type="checkbox" name="agreement" required> 개인정보 수집 및 이용에 동의합니다 (필수)</label></div>
+<button class="wide btn">문의 보내기 <span>↗</span></button>
+<div class="wide" role="status"></div>
+</form></div></section>
+</main>
+<footer><div class="wrap"><strong>{{name}}</strong>　<a href="{{url}}">금융교육 홈페이지 ↗</a>
+<p>사업자번호 {{registrationNumber}}　|　대표 {{representative}}<br>비즈니스 문의 {{email}}<br>주소 {{address}}<br>여성기업확인서 {{womenEnterpriseCertificate}}</p>
+</div></footer>
+<script>/*js*/</script></body></html>
