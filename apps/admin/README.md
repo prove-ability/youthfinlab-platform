@@ -1,6 +1,8 @@
-# admin
+# 유스핀랩 수업 관리자
 
 유스핀랩 관리자 대시보드입니다. 주식 투자 게임과 재무 시뮬레이션 두 프로그램을 통합 관리합니다.
+
+**운영 관리자 접속** · [invest-game-admin.youthfinlab.com](https://invest-game-admin.youthfinlab.com/)
 
 ## 기능
 
@@ -21,7 +23,8 @@
 
 ### 주식 게임 관리
 - 게임 데이터(종목·주가) 자동/수동 생성 (OpenAI AI 활용)
-- Day 진행 및 결과 조회
+- 거래일 진행 및 결과 조회
+- 선택형 10일 금융 위기 모드 운영 ([모드 안내](../../docs/financial-crisis-mode.md))
 
 ### 재무 시뮬레이션 결과 조회
 - 클래스별 시뮬레이션 완료 현황
@@ -32,19 +35,24 @@
 
 ## 기술 스택
 
-- **프레임워크**: Next.js 15 (App Router)
+- **프레임워크**: Next.js (App Router)
 - **인증**: Stack Auth
 - **데이터베이스**: `@repo/db` (Drizzle ORM + Neon PostgreSQL)
 - **UI**: Tailwind CSS, Radix UI, shadcn/ui, Recharts
 - **AI**: OpenAI API (게임 데이터 자동 생성)
 - **기타**: TanStack Query, TanStack Table, DnD Kit, QRCode.react
 
-## 개발 서버
+## 로컬 개발
+
+저장소 루트에서 Node.js 20 이상과 pnpm 9.15.9를 사용합니다. 아래 환경 변수를 설정한 뒤 실행하세요.
 
 ```bash
+pnpm install --frozen-lockfile
 pnpm --filter admin dev
 # http://localhost:3100
 ```
+
+타입 검사는 `pnpm --filter admin check-types`, 프로덕션 빌드는 `pnpm --filter admin build`로 실행합니다.
 
 ## 환경 변수
 
@@ -60,7 +68,7 @@ DATABASE_URL=
 # OpenAI (게임 데이터 자동 생성)
 OPENAI_API_KEY=
 
-# 앱 URL (QR 코드 생성에 사용)
+# 학생용 QR 코드가 여는 두 프로그램의 운영 주소
 NEXT_PUBLIC_WEB_APP_URL=https://invest-game.youthfinlab.com
 NEXT_PUBLIC_FINANCE_SIM_APP_URL=https://finance-sim.youthfinlab.com
 ```
@@ -81,7 +89,7 @@ apps/admin/
 │       ├── classActions.ts
 │       ├── financeSimActions.ts
 │       └── ...
-└── lib/
+└── src/lib/
     └── safe-action.ts          # withAuth 래퍼
 ```
 
