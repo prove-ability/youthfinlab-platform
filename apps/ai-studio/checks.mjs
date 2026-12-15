@@ -153,3 +153,18 @@ test("글라스 적용 영역과 접근성 대체 스타일", async () => {
   assert.ok(res.headers.get("content-security-policy").includes("img-src data:"));
   assert.ok(page.includes("feDisplacementMap"));
 });
+
+test("보이는 브랜드명, 본문 바로가기와 제목 단계 유지", async () => {
+  const page = await (await handle(new Request("https://example.org/"))).text();
+  const body = page.split('<body id="top">')[1].split("<script>")[0];
+  assert.match(body.trimStart(), /^<a href="#main" class="skip">본문 바로가기<\/a>/);
+  assert.ok(body.includes('<main id="main" tabindex="-1">'));
+  assert.match(body, /class="logo"[^>]*aria-label="PROVE 프로브 홈"/);
+  const levels = [...body.matchAll(/<h([1-6])\b/g)].map(m => Number(m[1]));
+  assert.equal(levels.filter(level => level === 1).length, 1);
+  let previous = 0;
+  for (const level of levels) {
+    assert.ok(level <= previous + 1, 'h' + previous + ' → h' + level);
+    previous = level;
+  }
+});

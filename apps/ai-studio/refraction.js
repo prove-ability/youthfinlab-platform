@@ -375,14 +375,20 @@ SOFTWARE.
     else apply(el);
   }
 
+  // Avoid creating SVG filters and observers on touch-only or unsupported devices.
+  function enableFilters() {
+    document.querySelectorAll('[data-refract]').forEach(el => refract(el));
+  }
+
   function reevaluate() {
     active = canRefract();
     html.classList.toggle('glass-refraction', active);
-    records.forEach((_, element) => apply(element));
+    if (active && !records.size) enableFilters();
+    else records.forEach((_, element) => apply(element));
   }
   blockers.concat(coarse).forEach((m) => m.addEventListener('change', reevaluate));
 
 
   active = canRefract();
-  document.querySelectorAll('[data-refract]').forEach(el => refract(el));
+  if (active) enableFilters();
 })(window);

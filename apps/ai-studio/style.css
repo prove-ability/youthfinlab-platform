@@ -72,7 +72,7 @@ figure { width: min(89%, 490px); margin: auto; container-type: inline-size }
   font-size: 4.6cqw;
   box-shadow: 0 2px 7px #12124a22, 3px 4px #efeee8, 6px 8px white;
 }
-.paperhead { border-bottom: 2px solid; padding-bottom: 4%; color: #00634c; font-size: .73em; font-weight: bold }
+.paperhead { margin: 0; letter-spacing: inherit; line-height: normal; border-bottom: 2px solid; padding-bottom: 4%; color: #00634c; font-size: .73em; font-weight: bold }
 .paperhead strong { font-size: 1.3em; letter-spacing: -.065em }
 .clip { position: absolute; width: 12%; left: 49%; top: -6%; transform: rotate(9deg); filter: drop-shadow(1px 3px 2px #14283648) }
 .sheet h3 { font-size: .78em; color: #535772; margin: 9% 0 2% }
@@ -114,7 +114,7 @@ input:not([type=checkbox]), textarea, select {
   display: block;
   width: 100%;
   padding: 14px;
-  border: 1px solid #989ba7;
+  border: 1px solid #828890;
   border-radius: 15px;
   background: var(--paper);
   font-size: 16px;

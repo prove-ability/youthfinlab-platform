@@ -45,6 +45,8 @@ async function check(frame) {
     find("textarea").blur();
     win.scrollTo({ top: 0, behavior: "instant" });
   }
+  const live = find('#draft').closest('[aria-live="polite"][aria-atomic="true"]');
+  assert(live?.contains(find("#revision")), "both worksheet states announced");
   find("#compare").click();
   assert(!find("#revision").hidden && find("#draft").hidden, "revision");
   find("#compare").click();

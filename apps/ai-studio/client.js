@@ -28,9 +28,12 @@ for (const button of filters.children) {
 }
 function restoreCourse() {
   const button = [...filters.children].find(item => item.getAttribute("aria-controls") === location.hash.slice(1));
-  if (button || !location.hash) {
+  if (button || !location.hash || location.hash === "#courses") {
     showCourse(button ?? filters.firstElementChild);
-    if (button) $("#courses").scrollIntoView();
+    if (button) {
+      button.focus({preventScroll: true});
+      $("#courses").scrollIntoView();
+    }
   }
 }
 window.addEventListener("hashchange", restoreCourse);
@@ -38,8 +41,8 @@ for (const link of document.querySelectorAll("header nav a")) {
   link.addEventListener("click", event => {
     if (location.hash && link.hash === location.hash && ["#vibe", "#automation", "#courses"].includes(link.hash)) {
       event.preventDefault();
+      restoreCourse();
       if (link.hash === "#courses") $("#courses").scrollIntoView();
-      else restoreCourse();
     }
   });
 }
@@ -162,7 +165,7 @@ function trackSelection(group, selector) {
   const resize = new ResizeObserver(place);
   resize.observe(group);
   for (const item of group.children) resize.observe(item);
-  place();
+  // ResizeObserver positions the lens after layout, before the first paint.
 }
 trackSelection(dock, '[aria-current="location"]');
 trackSelection(filters, '[aria-pressed="true"]');

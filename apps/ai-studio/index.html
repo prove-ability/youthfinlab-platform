@@ -9,34 +9,36 @@
 <style>/*css*/</style>
 </head>
 <body id="top">
+<a href="#main" class="skip">본문 바로가기</a>
 <header><div class="wrap bar" data-refract>
-<a class="logo" href="#top" aria-label="프로브 홈">
+<a class="logo" href="#top" aria-label="PROVE 프로브 홈">
   <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
     <path fill="currentColor" d="M3 3h22a13 13 0 0 1 0 26H14v8H3Z"/>
     <path fill="none" stroke="#dcfa73" stroke-width="5" d="m11 15 6 6L29 9"/>
   </svg>PROVE
 </a>
-<nav><a href="#courses">AI 교육</a><a href="#vibe">바이브 코딩</a><a href="#automation">업무 자동화</a><a href="#instructor">강사 소개</a><a href="#faq">자주 묻는 질문</a></nav>
-<a class="btn small" href="#contact">상담 문의 <span>↗</span></a>
+<nav aria-label="주요 메뉴"><a href="#courses">AI 교육</a><a href="#vibe">바이브 코딩</a><a href="#automation">업무 자동화</a><a href="#instructor">강사 소개</a><a href="#faq">자주 묻는 질문</a></nav>
+<a class="btn small" href="#contact">상담 문의 <span aria-hidden="true">↗</span></a>
 </div></header>
-<main>
+<main id="main" tabindex="-1">
 <section class="hero wrap">
 <div class="intro">
 <div class="byline">프로브 AI 교육 · 업무 자동화 컨설팅</div>
 <h1>AI로 만드는<br><em>나만의 작업 방식.</em></h1>
 <p>첫 웹페이지를 만들고, 반복 업무를 줄여 보세요. <br>실습 수업부터 팀을 위한 자동화 상담까지.</p>
 <div class="actions">
-  <a class="btn" href="#contact">상담 문의하기 <span>↗</span></a>
-  <a class="outline btn" href="#courses">프로그램 보기 <span>↓</span></a>
+  <a class="btn" href="#contact">상담 문의하기 <span aria-hidden="true">↗</span></a>
+  <a class="outline btn" href="#courses">프로그램 보기 <span aria-hidden="true">↓</span></a>
 </div>
 </div>
 <figure aria-label="회의록 실습 예시">
   <div class="board">
     <div class="sheet">
-      <div class="paperhead"><strong>PROVE</strong> 회의록 실습지</div>
+      <h2 class="paperhead"><strong>PROVE</strong> 회의록 실습지</h2>
       <h3>회의 메모</h3>
       <p>금요일에 시안 검토 예정.<br>최종 제출일은 다음 회의에서 결정.</p>
-      <div id="draft" aria-live="polite">
+      <div aria-live="polite" aria-atomic="true">
+      <div id="draft">
         <h3>AI가 쓴 초안</h3>
         <p>금요일까지 시안을 <mark>제출합니다.</mark></p>
         <strong class="note">검토일과 제출일은 달라요!</strong>
@@ -45,6 +47,7 @@
         <h3>다시 쓴 문장</h3>
         <p>금요일에 시안을 <ins>검토합니다.</ins></p>
         <strong class="note">제출일은 다음 회의에서 정합니다.</strong>
+      </div>
       </div>
     </div>
     <svg class="clip" aria-hidden="true" viewBox="0 0 64 120" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round">
@@ -120,10 +123,10 @@
 <label>휴대전화 번호<input name="phoneNumber" required type="tel" maxlength="16" autocomplete="tel" placeholder="010-0000-0000"></label>
 <label>예상 예산<select name="budget"><option>미정</option><option>50만원 미만</option><option>50만원 이상 ~ 300만원 미만</option><option>300만원 이상</option></select></label>
 <label class="wide">관심 서비스<select name="program">{{options}}</select></label>
-<label class="wide">문의 내용<small id="hint" aria-live="polite">고객 정보, 비밀번호, 사내 기밀은 적지 마세요.</small><textarea aria-describedby="hint" name="details" rows="4" required maxlength="1000" placeholder="희망 날짜, 장소, 예상 인원과 교육 목표를 적어 주세요."></textarea></label>
-<div class="wide"><p><a href="#business">하단에 표시된 사업자</a>가 상담 및 견적 안내를 위해 기관명, 담당자명, 연락처, 예산, 관심 서비스과 문의 내용을 수집합니다. 동의를 거부하면 온라인 문의가 어렵습니다.</p>
+<label class="wide"><span id="details-label">문의 내용</span><small id="hint">고객 정보, 비밀번호, 사내 기밀은 적지 마세요.</small><textarea aria-labelledby="details-label" aria-describedby="hint" name="details" rows="4" required maxlength="1000" placeholder="희망 날짜, 장소, 예상 인원과 교육 목표를 적어 주세요."></textarea></label>
+<div class="wide"><p><a href="#business">하단에 표시된 사업자</a>가 상담 및 견적 안내를 위해 기관명, 담당자명, 연락처, 예산, 관심 서비스와 문의 내용을 수집합니다. 동의를 거부하면 온라인 문의가 어렵습니다.</p>
 <label><input type="checkbox" name="agreement" required> 개인정보 수집 및 이용에 동의합니다 (필수)</label></div>
-<button type="submit" class="wide btn">문의 보내기 <span>↗</span></button>
+<button type="submit" class="wide btn">문의 보내기 <span aria-hidden="true">↗</span></button>
 <div class="wide" role="status" tabindex="-1"></div>
 </form></div></section>
 </main>

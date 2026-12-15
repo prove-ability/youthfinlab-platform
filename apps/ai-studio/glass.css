@@ -237,3 +237,20 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .9
   .dock::before, #filters::before { background: Highlight; forced-color-adjust: none }
   .dock.ready [aria-current], #filters.ready [aria-pressed=true] { color: HighlightText; forced-color-adjust: none }
 }
+
+.skip {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 5%;
+  z-index: 20;
+  padding: 14px 22px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.skip:not(:focus) { transform: translateY(calc(-100% - 32px - env(safe-area-inset-top, 0px))) }
+#main:focus { outline: none }
+#contact form p a, footer a { text-decoration: underline; text-underline-offset: .2em }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .dock.ready::before, #filters.ready::before { transition: none }
+}
