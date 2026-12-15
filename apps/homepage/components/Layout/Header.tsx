@@ -64,6 +64,7 @@ const Header = () => {
           <Link href="/blog" prefetch={false}>
             블로그
           </Link>
+          <Link href="/people">함께하는 사람들</Link>
           <Link href="/customer-support">고객지원</Link>
           <Link href="/recruit">인재채용</Link>
           <Button asChild>
@@ -173,6 +174,9 @@ const Header = () => {
             className="block py-2 text-sm hover:text-muted-foreground transition-colors"
           >
             블로그
+          </Link>
+          <Link href="/people" className="block py-2 text-sm">
+            함께하는 사람들
           </Link>
           <Link
             href="/customer-support"
