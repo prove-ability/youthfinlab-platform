@@ -23,6 +23,27 @@ async function check(frame) {
   const width = win.innerWidth;
   const checkWidth = () => assert(doc.documentElement.scrollWidth <= width, "horizontal overflow " + doc.documentElement.scrollWidth);
   checkWidth();
+  const dock = find(".dock");
+  const mobile = win.matchMedia("(max-width: 1024px), (pointer: coarse) and (max-width: 1366px)").matches;
+  assert(Boolean(dock.getClientRects().length) === mobile, "dock breakpoint");
+  if (mobile) {
+    const settle = () => new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
+    for (const link of dock.querySelectorAll("a")) {
+      const section = doc.getElementById(link.hash.slice(1));
+      win.scrollTo({ top: section.getBoundingClientRect().top + win.scrollY, behavior: "instant" });
+      await settle();
+      assert(link.getAttribute("aria-current") === "location", "active " + link.hash);
+      const box = link.getBoundingClientRect();
+      assert(box.width >= 44 && box.height >= 44 && box.bottom <= win.innerHeight, "touch area");
+    }
+    win.scrollTo({ top: doc.documentElement.scrollHeight, behavior: "instant" });
+    await settle();
+    assert(find("footer p").getBoundingClientRect().bottom <= dock.getBoundingClientRect().top, "footer overlap");
+    find("textarea").focus();
+    assert(!dock.getClientRects().length, "keyboard");
+    find("textarea").blur();
+    win.scrollTo({ top: 0, behavior: "instant" });
+  }
   find("#compare").click();
   assert(!find("#revision").hidden && find("#draft").hidden, "revision");
   find("#compare").click();

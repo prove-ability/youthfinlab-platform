@@ -201,3 +201,64 @@ h1 { font-size: clamp(40px, 5.05vw, 68px) }
   #filters { gap: 0 16px }
   #filters button { padding: 11px 0 }
 }
+
+.dock { display: none }
+@media (max-width: 1024px), (pointer: coarse) and (max-width: 1366px) {
+  :root {
+    --dock-space: calc(98px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: var(--dock-space);
+  }
+  header nav { display: none }
+  .wrap { width: min(1160px, 88%, calc(100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)))) }
+  #business { padding-bottom: var(--dock-space) }
+  .dock {
+    position: fixed;
+    z-index: 10;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: min(510px, 94%);
+    padding: 6px;
+    border: 1px solid #ffffff38;
+    border-radius: 44px;
+    background: rgba(12, 39, 33, .94);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 4px 20px #092b232b;
+    color: white;
+  }
+  .dock a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 54px;
+    padding: 5px 0;
+    border-radius: 32px;
+    font-size: clamp(11px, 3vw, 13px);
+    line-height: 1.2;
+    font-weight: 600;
+    text-align: center;
+  }
+  .dock svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .dock [aria-current] { background: #ffffff1c; color: #dcfa73 }
+  .dock [aria-current] svg { stroke-width: 2.3 }
+  .dock a:focus-visible { outline: 2px solid #dcfa73; outline-offset: 0 }
+  body:has(form :is(input[type=tel], input:not([type]), textarea):focus) .dock { display: none }
+}
+@media (max-height: 480px) {
+  .dock { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); padding: 3px }
+  .dock a { min-height: 44px; gap: 2px; font-size: 11px }
+  .dock svg { width: 19px; height: 19px }
+}

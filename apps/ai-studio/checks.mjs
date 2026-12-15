@@ -133,3 +133,12 @@ test("페이지 내부 이동 대상 누락 방지", async () => {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
 });
+
+test("하단 메뉴의 이동 순서와 초기 선택은 한 곳으로 유지", async () => {
+  const html = await (await handle(new Request("https://example.org/"))).text();
+  const dock = html.split('<nav class="dock"')[1].split("</nav>")[0];
+  assert.deepEqual([...dock.matchAll(/href="#(\w+)"/g)].map(m => m[1]),
+    ["top", "courses", "instructor", "faq", "contact"]);
+  assert.equal(dock.match(/aria-current="location"/g)?.length, 1);
+  assert.equal(dock.match(/<svg /g)?.length, 5);
+});
