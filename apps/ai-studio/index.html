@@ -10,146 +10,15 @@
 </head>
 <body id="top">
 <a href="#main" class="skip">본문 바로가기</a>
-<header><div class="wrap bar" data-refract>
-<a class="logo" href="#top" aria-label="PROVE 프로브 홈">
-  <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-    <path fill="currentColor" d="M3 3h22a13 13 0 0 1 0 26H14v8H3Z"/>
-    <path fill="none" stroke="#dcfa73" stroke-width="5" d="m11 15 6 6L29 9"/>
-  </svg>PROVE
-</a>
-<nav aria-label="주요 메뉴"><a href="#courses">AI 교육</a><a href="#vibe">바이브 코딩</a><a href="#automation">업무 자동화</a><a href="#instructor">강사 소개</a><a href="#faq">자주 묻는 질문</a></nav>
-<a class="btn small" href="#contact">상담 문의 <span aria-hidden="true">↗</span></a>
-</div></header>
+{{>header}}
 <main id="main" tabindex="-1">
-<section class="hero wrap">
-<div class="intro">
-<div class="byline">프로브 AI 교육 · 업무 자동화 컨설팅</div>
-<h1>AI로 만드는<br><em>나만의 작업 방식.</em></h1>
-<p>첫 웹페이지를 만들고, 반복 업무를 줄여 보세요. <br>실습 수업부터 팀을 위한 자동화 상담까지.</p>
-<div class="actions">
-  <a class="btn" href="#contact">상담 문의하기 <span aria-hidden="true">↗</span></a>
-  <a class="outline btn" href="#courses">프로그램 보기 <span aria-hidden="true">↓</span></a>
-</div>
-</div>
-<figure aria-label="회의록 실습 예시">
-  <div class="board">
-    <div class="sheet">
-      <h2 class="paperhead"><strong>PROVE</strong> 회의록 실습지</h2>
-      <h3>회의 메모</h3>
-      <p>금요일에 시안 검토 예정.<br>최종 제출일은 다음 회의에서 결정.</p>
-      <div aria-live="polite" aria-atomic="true">
-      <div id="draft">
-        <h3>AI가 쓴 초안</h3>
-        <p>금요일까지 시안을 <mark>제출합니다.</mark></p>
-        <strong class="note">검토일과 제출일은 달라요!</strong>
-      </div>
-      <div id="revision" hidden>
-        <h3>다시 쓴 문장</h3>
-        <p>금요일에 시안을 <ins>검토합니다.</ins></p>
-        <strong class="note">제출일은 다음 회의에서 정합니다.</strong>
-      </div>
-      </div>
-    </div>
-    <svg class="clip" aria-hidden="true" viewBox="0 0 64 120" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round">
-      <defs><linearGradient id="steel" x2="1" y2=".4">
-        <stop stop-color="#526168"/><stop offset=".26" stop-color="#fdfefe"/>
-        <stop offset=".54" stop-color="#849598"/><stop offset=".8" stop-color="#e2eded"/>
-        <stop offset="1" stop-color="#627677"/>
-      </linearGradient></defs>
-      <path d="M53 38V90a21 21 0 0 1-42 0V21a15 15 0 0 1 30 0v65a9 9 0 0 1-18 0V35"/>
-    </svg>
-  </div>
-  <figcaption><button type="button" aria-controls="draft revision" id="compare" hidden>고쳐 쓴 문장 보기 ↻</button></figcaption>
-</figure>
-</section>
-<section id="courses"><div class="wrap block">
-  <h2>교육과 컨설팅</h2>
-  <div id="filters" role="group" aria-label="교육 대상" hidden>{{filters}}</div>
-  {{panels}}
-</div></section>
-<section class="wrap split block" id="method">
-  <div><h2>수업에서는 이렇게 <br>질문을 바꿉니다</h2>
-  <p>회의록 실습에서 쓰는 질문 예시입니다.<br>각 문장을 열어 어떤 차이가 생기는지 확인해 보세요.</p></div>
-  <div>
-    <details open><summary>“회의 내용을 요약해 줘.”</summary><p>짧은 요약만 보면 금요일이 검토일인지 제출일인지 놓치기 쉽습니다. 원본과 나란히 놓고 날짜와 동사를 짚어 봅니다.</p></details>
-    <details><summary>“검토일과 제출일을 나눠 줘.”</summary><p>항목을 나눠도 AI가 빈칸을 임의로 채울 수 있습니다. 메모에 없는 내용을 어떻게 처리할지 정해 봅니다.</p></details>
-    <details><summary>“정해지지 않은 날짜는 ‘미정’으로 적어 줘.”</summary><p>검토일은 금요일, 제출일은 미정입니다. 두 항목이 원문과 맞는지 확인하고, 다음 회의에서 무엇을 결정해야 하는지 메일에 덧붙입니다.</p></details>
-  </div>
-</section>
-<section id="instructor" aria-labelledby="instructor-title">
-  <div class="wrap block mentor">
-    <div class="portrait" aria-hidden="true">
-      <svg viewBox="0 0 260 240" width="260" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
-        <defs><clipPath id="leo-frame"><circle cx="130" cy="120" r="108"/></clipPath></defs>
-        <circle cx="130" cy="120" r="108" fill="#dcfa73" stroke="none"/>
-        <g clip-path="url(#leo-frame)">
-        <g transform="translate(130 120) scale(.91) translate(-130 -120)">
-        <path d="M33 255Q34 141 130 141T227 255Z" fill="#fffdf5"/>
-        <g transform="rotate(-7 130 110)">
-          <rect x="48" y="52" width="165" height="112" rx="26" fill="#fffdf5"/>
-          <rect x="63" y="68" width="135" height="80" rx="16" fill="currentColor"/>
-          <path d="m91 96 14 11-14 11m76-22-14 11 14 11m-31-29-11 36" stroke="#dcfa73" stroke-width="8"/>
-        </g>
-        <path d="M79 44V24M69 34h20M217 169v-20m-10 10h20"/>
-        </g></g>
-      </svg>
-    </div>
-    <div>
-      <div class="role">강사 소개</div>
-      <h2 id="instructor-title">레오 <small>LEO · 활동명</small></h2>
-      <p>안녕하세요. 웹 서비스를 만드는 풀스택 엔지니어 레오입니다.</p>
-      <p>AI가 작성한 코드가 잘 작동하는지 확인하려면 직접 실행해 봐야 해요. 글도 마찬가지입니다. 문장이 자연스러워도 날짜나 숫자가 틀릴 수 있거든요.</p>
-      <p>프로브에서는 작은 예시로 검증을 연습합니다. AI가 쓴 문장 하나를 원본과 비교하고, 어디를 왜 고쳤는지 스스로 설명해 봅니다.</p>
-      <a href="#contact">레오에게 문의하기 ↗</a>
-    </div>
-  </div>
-</section>
-<section class="wrap split block" id="faq">
-<div><h2>자주 묻는 질문</h2></div>
-<div>
-<details><summary>AI를 처음 써도 참여할 수 있나요?</summary><p>네. 입문 과정에서는 대화창에 질문을 입력하고 답변을 수정하는 단계부터 함께 실습합니다. 코딩 경험은 필요 없어요.</p></details>
-<details><summary>수업 전에 무엇을 준비해야 하나요?</summary><p>인터넷에 연결된 노트북과 사용할 수 있는 AI 도구를 확인해 주세요. 계정 생성이나 외부 서비스 사용이 제한된다면 문의할 때 알려주세요.</p></details>
-<details><summary>기관에 맞게 주제와 시간을 바꿀 수 있나요?</summary><p>네. 교육 인원과 희망 시간, 수업을 마치고 만들고 싶은 결과물을 알려주시면 실습 범위와 난이도를 함께 조율합니다.</p></details>
-<details><summary>자동화 상담에 시스템 구축도 포함되나요?</summary><p>초기 상담에서는 반복 업무를 파악하고 자동화할 범위를 정합니다. 개발, 배포, 유지보수는 포함되지 않습니다. 상담에는 실제 고객 정보나 계정 없이 가상의 예시만 준비해 주세요.</p></details>
-<details><summary>강의 비용은 어떻게 정해지나요?</summary><p>회차, 시간, 인원, 장소와 교안 준비 범위를 확인한 뒤 견적을 안내합니다. 예산이 정해지지 않았다면 ‘미정’을 선택하세요.</p></details>
-</div></section>
-<section id="contact"><div class="wrap split block">
-<div><h2>교육·컨설팅 문의</h2><p>배우고 싶은 주제나 줄이고 싶은 반복 업무를 알려주세요. 범위와 일정을 함께 정합니다.</p><a href="#business">사업자 정보 및 이메일 확인 ↓</a></div>
-<noscript>온라인 문의에는 자바스크립트가 필요합니다. 하단 이메일로도 문의할 수 있습니다.</noscript>
-<form hidden action="/api/inquiry" method="post">
-<div class="wide notice">스테이지 미리보기 · 이 양식으로 보내면 실제 문의가 접수됩니다.</div>
-<label>기관명<input name="organization" maxlength="80" autocomplete="organization" required placeholder="학교 또는 회사명"></label>
-<label>담당자명<input name="name" maxlength="40" autocomplete="name" required placeholder="성함"></label>
-<label>휴대전화 번호<input name="phoneNumber" required type="tel" maxlength="16" autocomplete="tel" placeholder="010-0000-0000"></label>
-<label>예상 예산<select name="budget"><option>미정</option><option>50만원 미만</option><option>50만원 이상 ~ 300만원 미만</option><option>300만원 이상</option></select></label>
-<label class="wide">관심 서비스<select name="program">{{options}}</select></label>
-<label class="wide"><span id="details-label">문의 내용</span><small id="hint">고객 정보, 비밀번호, 사내 기밀은 적지 마세요.</small><textarea aria-labelledby="details-label" aria-describedby="hint" name="details" rows="4" required maxlength="1000" placeholder="희망 날짜, 장소, 예상 인원과 교육 목표를 적어 주세요."></textarea></label>
-<div class="wide"><p><a href="#business">하단에 표시된 사업자</a>가 상담 및 견적 안내를 위해 기관명, 담당자명, 연락처, 예산, 관심 서비스와 문의 내용을 수집합니다. 동의를 거부하면 온라인 문의가 어렵습니다.</p>
-<label><input type="checkbox" name="agreement" required> 개인정보 수집 및 이용에 동의합니다 (필수)</label></div>
-<button type="submit" class="wide btn">문의 보내기 <span aria-hidden="true">↗</span></button>
-<div class="wide" role="status" tabindex="-1"></div>
-</form></div></section>
+{{>hero}}
+{{>programs}}
+{{>method}}
+{{>instructor}}
+{{>faq}}
+{{>inquiry}}
 </main>
-<footer id="business" tabindex="-1"><div class="wrap">
-<div class="signature">PROVE<span>Prove your ability.</span></div>
-<strong>사업자 정보</strong>　{{name}}
-<p>사업자번호 {{registrationNumber}}　|　대표 {{representative}}<br>이메일 <a href="mailto:{{email}}">{{email}}</a><br>주소 {{address}}<br>여성기업확인서 {{womenEnterpriseCertificate}}</p>
-</div></footer>
-<nav class="dock" data-refract aria-label="빠른 이동">
-  <a href="#top" aria-current="location">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>홈
-  </a>
-  <a href="#courses">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>프로그램
-  </a>
-  <a href="#instructor">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4.5"/><path d="M3 21c0-9.5 18-9.5 18 0Z"/></svg>강사 소개
-  </a>
-  <a href="#faq">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3v.2"/></svg>FAQ
-  </a>
-  <a href="#contact">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-7l-6 4v-4a4 4 0 0 1-3-4V7a4 4 0 0 1 4-4Z"/><path d="M7.5 10.5h.1m4.4 0h.1m4.4 0h.1" stroke-width="2.6"/></svg>문의
-  </a>
-</nav>
+{{>footer}}
+{{>dock}}
 <script>/*js*/</script></body></html>

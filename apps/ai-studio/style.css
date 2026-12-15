@@ -1,13 +1,9 @@
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 :root {
-  --green: #00634c;
-  --line: #d7dedd;
-  --ink: #102d27;
-  --paper: #f8faf9;
   color: var(--ink);
   background: var(--paper);
-  font: 16px -apple-system, BlinkMacSystemFont, system-ui, Pretendard, "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
+  font: var(--font-body);
   letter-spacing: -.035em;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -32,7 +28,7 @@ button { border: 0; background: none }
   color: white;
   justify-content: center;
   font-weight: bold;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   gap: 20px;
   padding: 0 24px;
   min-height: 56px;
@@ -163,13 +159,13 @@ footer p { color: #c7c9d5; margin: 18px 0 0 }
 .mentor p { color: #eff6ef; max-width: 590px }
 .mentor h2 { margin: 10px 0 24px }
 .mentor small { font-size: 15px; letter-spacing: 0; font-weight: 500 }
-.mentor a, .role { font-weight: bold; color: #dcfa73 }
+.mentor a, .role { font-weight: bold; color: var(--accent) }
 .mentor a { display: inline-block; padding: 12px 0 }
 .portrait { color: #102d27; text-align: center }
 .portrait svg { width: min(88%, 300px); height: auto }
 form p a, footer a { text-decoration: underline; text-underline-offset: 3px }
 .signature { display: flex; align-items: baseline; gap: 16px; margin-bottom: 30px; font: 900 28px Arial; letter-spacing: -.06em }
-.signature span { font: italic 20px Georgia, serif; letter-spacing: -.02em; color: #dcfa73 }
+.signature span { font: italic 20px Georgia, serif; letter-spacing: -.02em; color: var(--accent) }
 @media (max-width: 760px) {
   .mentor { grid-template-columns: 1fr; gap: 10px }
   .portrait svg { width: 160px }
@@ -202,7 +198,7 @@ form p a, footer a { text-decoration: underline; text-underline-offset: 3px }
     grid-template-columns: repeat(5, minmax(0, 1fr));
     width: min(510px, 94%);
     padding: 6px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
   }
   .dock a {
     display: flex;
@@ -212,7 +208,7 @@ form p a, footer a { text-decoration: underline; text-underline-offset: 3px }
     gap: 4px;
     min-height: 54px;
     padding: 5px 0;
-    border-radius: 32px;
+    border-radius: var(--radius-panel);
     font-size: clamp(11px, 3vw, 13px);
     line-height: 1.2;
     font-weight: 600;

@@ -1,27 +1,8 @@
 /* PROVE surfaces. Adapted from apple-design and Liquid Glass Components.
    The MIT notices are bundled with the material in refraction.js. */
 :root {
-  color-scheme: light dark;
-  --secondary: #475751;
-  --grouped: #edf2f0;
-  --surface: #fff;
-  --lens: #ffffffde;
-  --tint: rgba(250, 255, 253, .72);
-  --rim: rgba(255, 255, 255, .96);
-  --cast: 0 2px 5px #0929210b, 0 12px 34px -10px #0e392e38;
-  --track: #112a2410;
-  --glass-saturation: 155;
-  --glass-blur: 7;
-  --glass-refraction: 24;
-  --glass-bezel: 12;
-  --glass-chroma: 0.3;
-  --spring: cubic-bezier(.2,.92,.28,1.06);
-  --bar-space: calc(102px + env(safe-area-inset-top, 0px));
   scroll-padding-top: var(--bar-space);
   -webkit-font-smoothing: antialiased;
-}
-@supports (transition-timing-function: linear(0, 1)) {
-  :root { --spring: linear(0, .07 3%, .29 8%, .64 15%, .88 22%, .995 31%, 1.018 39%, 1 63%, 1) }
 }
 body {
   background: radial-gradient(ellipse 42% 480px at 93% 180px,#89d7c84a,transparent),
@@ -39,7 +20,7 @@ header {
   pointer-events: auto;
   min-height: 66px;
   padding: 9px 11px 9px 24px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .bar, .dock {
   isolation: isolate;
@@ -72,7 +53,7 @@ header {
   background: var(--surface);
   color: var(--ink);
 }
-#compare { border-radius: 999px; text-decoration: none; padding: 12px 20px; min-height: 46px }
+#compare { border-radius: var(--radius-pill); text-decoration: none; padding: 12px 20px; min-height: 46px }
 .actions .btn:first-child { background: linear-gradient(155deg,#00745a,#00533d); color: white }
 .actions .btn:hover, #compare:hover { filter: brightness(.95) }
 .btn::after, #compare::after {
@@ -132,14 +113,14 @@ figure { width: min(85%,455px) }
   margin-top: 36px;
   padding: clamp(30px,4vw,56px);
   background: var(--surface);
-  border-radius: 32px;
+  border-radius: var(--radius-panel);
   align-items: center;
   box-shadow: 0 16px 36px -24px #0e392e24;
 }
 .course p { text-wrap: pretty }
 .course li:last-child, details:last-child { border-bottom: 0 }
 summary:after { font-weight: 300 }
-#contact form { padding: clamp(20px,3vw,42px); border-radius: 32px; background: var(--surface) }
+#contact form { padding: clamp(20px,3vw,42px); border-radius: var(--radius-panel); background: var(--surface) }
 #instructor { background: radial-gradient(ellipse at 24% 80%, #155844, #072a24 74%) }
 input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .92 }
 :where(a, button, summary, input, textarea, select):focus-visible,
@@ -155,7 +136,6 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .9
   .dock svg { width: 24px; height: 24px }
 }
 @media(max-width: 760px) {
-  :root { --bar-space: calc(84px + env(safe-area-inset-top,0px)) }
   header { padding-top: calc(10px + env(safe-area-inset-top,0px)) }
   .bar.wrap { width: 94% }
   .logo { font-size: 21px }
@@ -179,19 +159,6 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .9
   .dock svg { width: 19px; height: 19px }
 }
 @media(prefers-color-scheme: dark) {
-  :root {
-    --ink: #f1f8f5;
-    --paper: #0d1413;
-    --secondary: #bfd0ca;
-    --grouped: #131d1b;
-    --surface: #1f2b28;
-    --line: #465450;
-    --green: #84edc4;
-    --lens: #46534e;
-    --tint: rgb(17 30 27 / .79);
-    --track: #ffffff12;
-    --rim: #ffffff78;
-  }
   body { background: radial-gradient(ellipse 55% 570px at 80% 235px,#175447,transparent) }
   .logo svg { color: #00846c }
   h1 em { background: none; color: var(--green) }
@@ -244,7 +211,7 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .9
   left: 5%;
   z-index: 20;
   padding: 14px 22px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--paper);
 }

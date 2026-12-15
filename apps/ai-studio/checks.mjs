@@ -42,7 +42,7 @@ test('상위 API 실패를 성공으로 표시하지 않음',async()=>{
 });
 
 import { createHash } from "node:crypto";
-import { courses, consultation } from "./courses.js";
+import { courses, consultation } from "./src/domain/courses.ts";
 import { COMPANY } from "./brand.mjs";
 
 test("배포 HTML과 CSP 해시, 공용 사업자 정보, 검색 제외", async () => {
@@ -166,5 +166,52 @@ test("보이는 브랜드명, 본문 바로가기와 제목 단계 유지", asyn
   for (const level of levels) {
     assert.ok(level <= previous + 1, 'h' + previous + ' → h' + level);
     previous = level;
+  }
+});
+
+import { parseInquiry, budgets, limits } from "./src/domain/inquiry.ts";
+import { handleInquiry } from "./src/server/inquiry.ts";
+import { submitInquiry } from "./src/api/client.ts";
+import { inquiryPath } from "./src/api/contract.ts";
+
+test("전송처를 바꿔도 정규화한 원문과 선택한 과정이 전달됨", async () => {
+  const input = { ...valid, organization: "  A & B  ", phoneNumber: "010 1234 5678" };
+  const result = await handleInquiry(new Request("https://example.org" + inquiryPath, {
+    method: "POST", headers: {origin:"https://example.org","Content-Type":"application/json"},
+    body:JSON.stringify(input)
+  }), async inquiry => {
+    assert.equal(inquiry.organization, "A & B");
+    assert.equal(inquiry.details, valid.details);
+    assert.equal(inquiry.program.id, valid.program);
+    assert.equal(inquiry.phoneNumber, "010-1234-5678");
+    return "accepted";
+  });
+  assert.equal(result.status, 200);
+});
+
+test("화면과 서버의 문의 경로, 글자 수 제한, 예산 선택지 일치", async () => {
+  const page = await (await handle(new Request("https://example.org/"))).text();
+  assert.ok(page.includes('action="'+inquiryPath+'"'));
+  for (const [key, max] of Object.entries(limits))
+    assert.match(page, new RegExp('name="'+key+'"[^>]*maxlength="'+max+'"'));
+  for (const budget of budgets) {
+    assert.ok(page.includes('<option>'+budget+'</option>'));
+    assert.ok(parseInquiry({...valid,budget}));
+  }
+  assert.equal(parseInquiry({...valid,budget:"unknown"}), null);
+  assert.ok(!page.includes("education-inquiry"));
+  assert.doesNotMatch(page, /{{>/);
+});
+
+test("브라우저 API는 접수 확인이 불가능할 때 재전송하지 않음", async () => {
+  for (const [status, body, expected] of [[200,'{"success":true}',"accepted"],[200,"{}","unknown"],[200,"bad","unknown"],[413,"","invalid"],[502,"","unknown"]]) {
+    let calls=0;
+    const outcome = await submitInquiry(valid, async (path, init) => {
+      calls++;
+      if (path !== inquiryPath || init.method !== "POST") return Response.json({}, {status:400});
+      return new Response(body,{status});
+    });
+    assert.equal(outcome, expected);
+    assert.equal(calls,1);
   }
 });
