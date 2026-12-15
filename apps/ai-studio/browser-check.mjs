@@ -1,0 +1,89 @@
+// A self-contained browser fixture. Build locally, then open dist-check/index.html.
+// No network requests are allowed from the test frames.
+import { mkdirSync, writeFileSync } from "node:fs";
+import worker from "./dist/_worker.js";
+
+const response = await worker.fetch(new Request("https://example.org/"));
+const html = await response.text();
+const mock = `<script>
+  window.calls = [];
+  window.fetch = async (url, options) => {
+    calls.push(JSON.parse(options.body));
+    if (innerWidth === 390) throw Error();
+    if (innerWidth === 768) return Response.json({success:false}, {status:400});
+    return Response.json({success:true});
+  };
+</script>`;
+
+async function check(frame) {
+  const win = frame.contentWindow;
+  const doc = win.document;
+  const find = selector => doc.querySelector(selector);
+  const assert = (ok, message) => { if (!ok) throw Error(message) };
+  const width = win.innerWidth;
+  const checkWidth = () => assert(doc.documentElement.scrollWidth <= width, "horizontal overflow " + doc.documentElement.scrollWidth);
+  checkWidth();
+  find("#compare").click();
+  assert(!find("#revision").hidden && find("#draft").hidden, "revision");
+  find("#compare").click();
+  for (const button of doc.querySelectorAll("#filters button")) {
+    button.click();
+    const panel = find(".course:not([hidden])");
+    assert(panel.id === button.getAttribute("aria-controls"), "wrong course");
+    panel.querySelector("a").addEventListener("click", event => event.preventDefault());
+    panel.querySelector("a").click();
+    assert(find("[name=program]").value === panel.id, "course selection");
+    checkWidth();
+  }
+  const form = find("form");
+  const submit = find('[type="submit"]');
+  const fill = (name, value) => {
+    const input = form.elements.namedItem(name);
+    input.value = value;
+    input.dispatchEvent(new win.Event("input", { bubbles: true }));
+  };
+  fill("name", "예시");
+  fill("organization", "학교");
+  fill("phoneNumber", "01000000000");
+  fill("details", "가상 수업");
+  assert(!form.checkValidity(), "missing consent allowed");
+  find("[name=agreement]").click();
+  submit.click();
+  submit.click();
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert(win.calls.length === 1 && win.calls[0].program === "office", "submission count or payload");
+  const message = find('[role="status"]').textContent;
+  if (width === 390) assert(submit.disabled && message.includes("확인하지 못"), "uncertain delivery");
+  else if (width === 768) assert(!submit.disabled && message.includes("입력 내용"), "bad input");
+  else assert(submit.disabled && message.includes("접수되었습니다"), "success");
+  checkWidth();
+}
+
+function mount(source) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    const result = document.createElement("p");
+    const frame = document.createElement("iframe");
+    frame.width = width;
+    frame.height = 850;
+    frame.onload = async () => {
+      frame.onload = null;
+      try {
+        await check(frame);
+        result.textContent = width + " PASS";
+      } catch (error) {
+        result.textContent = width + " FAIL " + error.message;
+      }
+      frame.contentWindow.scrollTo({ top: 0, behavior: "instant" });
+    };
+    frame.srcdoc = source;
+    document.body.append(result, frame);
+  }
+}
+mkdirSync("dist-check", { recursive: true });
+const fixture = html.replace("<head>", () => "<head>" + mock);
+writeFileSync("dist-check/index.html", `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Loop AI UI checks</title><body><script>
+${check.toString()}
+(${mount.toString()})(${JSON.stringify(fixture).replaceAll("<", "\\u003c")});
+</script></body>`);

@@ -1,0 +1,113 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {handle} from './dist/_worker.js';
+
+const valid = {
+  organization:'테스트',name:'담당자',phoneNumber:'01012345678',budget:'미정',
+  details:'<!channel> 강의 문의',program:'campus',agreement:'on'
+};
+function post(data,send,origin='https://example.org') {
+  return handle(new Request('https://example.org/api/inquiry',{
+    method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(data)
+  }),send);
+}
+test('기존 교육 문의 API로 AI 접수 정보만 전달',async()=>{
+  let captured;
+  const response = await post({...valid,webhook:'ignore'},async(url,options)=>{
+    captured = [url,JSON.parse(options.body)];
+    return Response.json({success:true});
+  });
+  assert.equal(response.status,200);
+  const [url,data] = captured;
+  assert.equal(url,'https://www.youthfinlab.com/api/education-inquiry');
+  assert.equal(data.phoneNumber,'010-1234-5678');
+  assert.equal(data.target,'청년/사회초년생/대학생');
+  assert.match(data.details,/Loop AI.*스테이지/);
+  assert.ok(data.details.includes('&lt;!channel&gt;'));
+  assert.ok(!('webhook' in data));
+});
+test('동의 누락·입력 오류·타 출처 요청 차단',async()=>{
+  let calls = 0;
+  const send = ()=>{ calls++; };
+  for(const change of [{agreement:false},{program:'9'},{details:' '},{phoneNumber:'123'},{name:42},{details:'a'.repeat(1001)}]){
+    assert.equal((await post({...valid,...change},send)).status,400);
+  }
+  assert.equal((await post(valid,send,'https://other.example')).status,403);
+  assert.equal(calls,0);
+});
+test('상위 API 실패를 성공으로 표시하지 않음',async()=>{
+  for(const send of [()=>Response.json({success:false}),()=>new Response('fail',{status:500}),()=>{throw Error()}]){
+    assert.equal((await post(valid,send)).status,502);
+  }
+});
+
+import { createHash } from "node:crypto";
+import { courses, consultation } from "./courses.js";
+import { COMPANY } from "./brand.mjs";
+
+test("배포 HTML과 CSP 해시, 공용 사업자 정보, 검색 제외", async () => {
+  const res = await handle(new Request("https://example.org/"));
+  const html = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("x-robots-tag"), /noindex/);
+  for (const field of ["email", "name", "representative", "registrationNumber", "womenEnterpriseCertificate", "address"]) {
+    assert.ok(html.includes(COMPANY[field]), field);
+  }
+  assert.doesNotMatch(html, /{{\w+}}|undefined/);
+  const csp = res.headers.get("content-security-policy");
+  assert.ok(!csp.includes("unsafe-inline"));
+  for (const tag of ["script", "style"]) {
+    const content = html.split("<" + tag + ">")[1].split("</" + tag + ">")[0];
+    assert.ok(content.length > 100);
+    assert.ok(csp.includes(createHash("sha256").update(content).digest("base64")));
+  }
+});
+
+for (const item of [...courses, consultation]) {
+  test("선택한 강의와 일치하는 대상 및 강의명 전달 " + item.id, async () => {
+    let captured;
+    const res = await post({ ...valid, program: item.id }, async (_, init) => {
+      captured = JSON.parse(init.body);
+      return Response.json({ success: true });
+    });
+    assert.equal(res.status, 200);
+    assert.equal(captured.target, item.target);
+    assert.ok(captured.details.includes(item.title));
+  });
+}
+
+test("잘못된 요청 및 상한을 초과한 스트림 거절", async () => {
+  const origin = "https://example.org";
+  let calls = 0;
+  async function status(path, method, body, type = "application/json") {
+    const response = await handle(new Request(origin + path, {
+      method, body, headers: { origin, "content-type": type }, duplex: "half",
+    }), () => { calls++ });
+    return response.status;
+  }
+  assert.equal(await status("/missing", "GET"), 404);
+  assert.equal(await status("/api/inquiry", "GET"), 405);
+  assert.equal(await status("/api/inquiry", "POST", "{"), 400);
+  assert.equal(await status("/api/inquiry", "POST", "null"), 400);
+  assert.equal(await status("/api/inquiry", "POST", "{}", "text/plain"), 415);
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(6000));
+      controller.enqueue(new Uint8Array(2200));
+      controller.close();
+    },
+  });
+  assert.equal(await status("/api/inquiry", "POST", stream), 413);
+  assert.equal(calls, 0);
+});
+
+test("불확실한 결과에서 자동 재시도 및 내부 오류 노출 금지", async () => {
+  let calls = 0;
+  const response = await post(valid, () => {
+    calls++;
+    return new Response("internal error");
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { success: false });
+});
