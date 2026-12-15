@@ -6,6 +6,9 @@ Node 20.6 이상에서 모노레포 루트의 TypeScript, tsx, Vite와 공용 CO
 
 ## 코드 위치
 
+- 직접 관리하는 실행 코드와 빌드·테스트 도구는 모두 TypeScript입니다. `dist/_worker.js`와 브라우저 스크립트는 빌드 산출물입니다.
+- `build.ts`와 `bundle.ts`가 앱을 빌드합니다. `checks.ts`는 빌드된 Worker를 검사하며, `browser-check.ts`는 `tests/`의 모의 전송 및 브라우저 검사를 묶습니다. 굴절 효과는 `src/ui/refraction.ts`에서 관리합니다.
+
 - `index.html`이 `src/components`의 섹션 9개를 조합합니다. 각 섹션의 동작은 `src/ui`에 두고 `src/client.ts`에서 연결합니다.
 - `src/styles/tokens.css`에서 색상, 글꼴, 모서리, 유리 효과 및 전환 값을 조정합니다. `style.css`와 `glass.css`가 이를 사용합니다.
 - `src/domain`에 강의 목록, 예산, 입력 길이 제한, 전화번호 정규화와 검증을 둡니다. DOM과 전송처에 의존하지 않습니다.
@@ -39,7 +42,7 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 
 ## 화면 디자인과 접근성
 
-[Apple Design](https://github.com/dickwu/apple-design-skill)과 [Liquid Glass](https://github.com/jcm-developer/liquid-glass-components)를 참고해 PROVE의 녹색과 실습지 모티프에 맞췄습니다. 빌드와 실행에는 별도 스킬 설치가 필요 없습니다. 재사용한 코드의 MIT 고지는 refraction.js에 포함합니다.
+[Apple Design](https://github.com/dickwu/apple-design-skill)과 [Liquid Glass](https://github.com/jcm-developer/liquid-glass-components)를 참고해 PROVE의 녹색과 실습지 모티프에 맞췄습니다. 빌드와 실행에는 별도 스킬 설치가 필요 없습니다. 두 MIT 고지는 THIRD_PARTY_NOTICES.txt에서 관리하고 배포 스크립트에도 포함합니다.
 
 - 유리 효과는 상단 탐색과 모바일 하단 메뉴에 사용합니다. 굴절이 지원되지 않는 환경에서는 CSS로 흐림과 가장자리 반사를 표현합니다.
 - glass.css에서 다크 모드와 고대비, 투명도 및 동작 줄이기를 관리합니다. 변경 후 좁은 화면에서 과정 선택 표시와 문의 입력 중 하단 메뉴 동작도 확인하세요.

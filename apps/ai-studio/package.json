@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit",
-    "build": "node --import tsx build.mjs",
-    "check": "tsc --noEmit && node --import tsx build.mjs && node --import tsx --test checks.mjs",
-    "check:browser": "pnpm check && node browser-check.mjs"
+    "build": "node --import tsx build.ts",
+    "check": "tsc --noEmit && node --import tsx build.ts && node --import tsx --test checks.ts",
+    "check:browser": "pnpm check && node --import tsx browser-check.ts"
   },
   "dependencies": {
     "@repo/brand": "workspace:*"

@@ -1,3 +1,4 @@
+import { mountRefraction } from "./ui/refraction";
 import { mountWorksheet } from "./ui/worksheet";
 import { mountCourses } from "./ui/courses";
 import { mountInquiry } from "./ui/inquiry";
@@ -9,3 +10,5 @@ mountCourses();
 mountInquiry();
 mountDock();
 mountHighlights();
+
+mountRefraction();

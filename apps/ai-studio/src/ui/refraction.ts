@@ -1,80 +1,54 @@
-/*
-MIT License
-
-Copyright (c) 2026 Peilin Wu
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-*/
-/*
-MIT License
-
-Copyright (c) 2026 Jaume Cortés Monzón
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-
-*/
 // Adapted from jcm-developer/liquid-glass-components 2.1.0. Refraction only.
-(function (global) {
-  'use strict';
+type Options = {
+  strength: number;
+  bezel: number;
+  blur: number;
+  chroma: number;
+  saturate: number;
+};
+type FilterNodes = {
+  filter: SVGFilterElement;
+  img: SVGFEImageElement;
+  blur: SVGFEGaussianBlurElement;
+  disp: HTMLCollectionOf<SVGFEDisplacementMapElement>;
+  sat: SVGFEColorMatrixElement;
+};
+type GlassRecord = {
+  id: string;
+  nodes: FilterNodes;
+  overrides: Partial<Options>;
+  applied: boolean;
+  timer: number;
+};
+export function mountRefraction() {
+  const global = window;
 
-
-
-  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const SVG_NS = "http://www.w3.org/2000/svg";
   const html = document.documentElement;
-  const mq = (query) => global.matchMedia(query);
+  const mq = (query: string) => global.matchMedia(query);
   /** Preferences under which refraction must stand down for the solid fallbacks. */
   const blockers = [
-    mq('(prefers-reduced-transparency: reduce)'),
-    mq('(forced-colors: active)'),
-    mq('(prefers-contrast: more)'),
+    mq("(prefers-reduced-transparency: reduce)"),
+    mq("(forced-colors: active)"),
+    mq("(prefers-contrast: more)"),
   ];
-  const coarse = mq('(pointer: coarse)');
+  const coarse = mq("(pointer: coarse)");
 
-  const brands = navigator.userAgentData && navigator.userAgentData.brands;
+  const brands = (
+    navigator as Navigator & {
+      userAgentData?: { brands: ReadonlyArray<{ brand: string }> };
+    }
+  ).userAgentData?.brands;
   // backdrop-filter: url() only renders in Chromium; Safari and Firefox ignore it.
-  const isChromium = !!(brands && brands.some((b) => b.brand === 'Chromium'));
+  const isChromium = !!(brands && brands.some((b) => b.brand === "Chromium"));
 
   /* ── Refraction engine ── */
 
-  const records = new Map();
-  const mapCache = new Map();
+  const records = new Map<HTMLElement, GlassRecord>();
+  const mapCache = new Map<string, string>();
   /** Maximum number of displacement maps kept in memory. */
   const MAP_CACHE_SIZE = 8;
-  let defs = null;
+  let defs: SVGDefsElement | null = null;
   let uid = 0;
   let active = false;
 
@@ -85,10 +59,10 @@ SOFTWARE.
    */
   function canRefract() {
     const mode = html.dataset.glassRefract;
-    if (mode === 'off' || !isChromium) return false;
+    if (mode === "off" || !isChromium) return false;
     if (blockers.some((m) => m.matches)) return false;
     // Touch devices skip it by default: one filter per surface costs battery.
-    if (coarse.matches && mode !== 'always') return false;
+    if (coarse.matches && mode !== "always") return false;
     return true;
   }
 
@@ -99,12 +73,12 @@ SOFTWARE.
    */
   function svgDefs() {
     if (defs && defs.isConnected) return defs;
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('width', '0');
-    svg.setAttribute('height', '0');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.style.position = 'absolute';
-    defs = document.createElementNS(SVG_NS, 'defs');
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("width", "0");
+    svg.setAttribute("height", "0");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.position = "absolute";
+    defs = document.createElementNS(SVG_NS, "defs");
     svg.appendChild(defs);
     document.body.appendChild(svg);
     return defs;
@@ -123,18 +97,19 @@ SOFTWARE.
    * @param {number} bezel - The width of the curved edge in CSS pixels.
    * @return {string} The map as a data URL.
    */
-  function displacementMap(w, h, r, bezel) {
-    const key = w + 'x' + h + 'r' + r + 'b' + bezel;
-    if (mapCache.has(key)) {
-      const hit = mapCache.get(key);
+  function displacementMap(w: number, h: number, r: number, bezel: number) {
+    const key = w + "x" + h + "r" + r + "b" + bezel;
+    const hit = mapCache.get(key);
+    if (hit !== undefined) {
       mapCache.delete(key);
       mapCache.set(key, hit);
       return hit;
     }
-    const canvas = document.createElement('canvas');
+    const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
     const img = ctx.createImageData(w, h);
     const d = img.data;
     const hw = w / 2;
@@ -173,7 +148,10 @@ SOFTWARE.
     ctx.putImageData(img, 0, 0);
     const url = canvas.toDataURL();
     mapCache.set(key, url);
-    if (mapCache.size > MAP_CACHE_SIZE) mapCache.delete(mapCache.keys().next().value);
+    if (mapCache.size > MAP_CACHE_SIZE) {
+      const oldest = mapCache.keys().next();
+      if (!oldest.done) mapCache.delete(oldest.value);
+    }
     return url;
   }
 
@@ -186,9 +164,12 @@ SOFTWARE.
    * @param {string} id - The filter id.
    * @return {Object} The filter element and the primitives the engine updates.
    */
-  function createFilter(id) {
-    svgDefs().insertAdjacentHTML('beforeend',
-      '<filter id="' + id + '" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">' +
+  function createFilter(id: string): FilterNodes {
+    svgDefs().insertAdjacentHTML(
+      "beforeend",
+      '<filter id="' +
+        id +
+        '" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">' +
         '<feImage x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>' +
         '<feGaussianBlur in="SourceGraphic" stdDeviation="2" edgeMode="duplicate" result="src"/>' +
         '<feDisplacementMap in="src" in2="map" xChannelSelector="R" yChannelSelector="G" result="dr"/>' +
@@ -200,14 +181,18 @@ SOFTWARE.
         '<feBlend in="r" in2="g" mode="screen" result="rg"/>' +
         '<feBlend in="rg" in2="b" mode="screen" result="rgb"/>' +
         '<feColorMatrix in="rgb" type="saturate" values="1.8"/>' +
-      '</filter>');
-    const filter = document.getElementById(id);
+        "</filter>",
+    );
+    const filter = svgDefs().querySelector<SVGFilterElement>("#" + id);
+    const sat =
+      filter?.querySelector<SVGFEColorMatrixElement>('[type="saturate"]');
+    if (!filter || !sat) throw Error("Missing SVG filter " + id);
     return {
       filter,
-      img: filter.getElementsByTagName('feImage')[0],
-      blur: filter.getElementsByTagName('feGaussianBlur')[0],
-      disp: filter.getElementsByTagName('feDisplacementMap'),
-      sat: filter.querySelector('[type="saturate"]'),
+      img: filter.getElementsByTagName("feImage")[0],
+      blur: filter.getElementsByTagName("feGaussianBlur")[0],
+      disp: filter.getElementsByTagName("feDisplacementMap"),
+      sat,
     };
   }
 
@@ -218,8 +203,8 @@ SOFTWARE.
    * @param {number} fallback - The value used when parsing fails.
    * @return {number} The parsed number or the fallback.
    */
-  function num(value, fallback) {
-    const n = parseFloat(value);
+  function num(value: string | undefined, fallback: number) {
+    const n = parseFloat(value ?? "");
     return Number.isFinite(n) ? n : fallback;
   }
 
@@ -231,16 +216,28 @@ SOFTWARE.
    * @param {Object} rec - The element's engine record.
    * @return {Object} The strength, bezel, blur, chroma and saturate values.
    */
-  function readOptions(el, rec) {
+  function readOptions(el: HTMLElement, rec: GlassRecord): Options {
     const cs = getComputedStyle(el);
     const d = el.dataset;
-    return Object.assign({
-      strength: num(d.refractStrength, num(cs.getPropertyValue('--glass-refraction'), 48)),
-      bezel: num(d.refractBezel, num(cs.getPropertyValue('--glass-bezel'), 22)),
-      blur: num(d.refractBlur, num(cs.getPropertyValue('--glass-blur'), 2)),
-      chroma: num(d.refractChroma, num(cs.getPropertyValue('--glass-chroma'), 0.5)),
-      saturate: num(cs.getPropertyValue('--glass-saturation'), 180) / 100,
-    }, rec.overrides);
+    return Object.assign(
+      {
+        strength: num(
+          d.refractStrength,
+          num(cs.getPropertyValue("--glass-refraction"), 48),
+        ),
+        bezel: num(
+          d.refractBezel,
+          num(cs.getPropertyValue("--glass-bezel"), 22),
+        ),
+        blur: num(d.refractBlur, num(cs.getPropertyValue("--glass-blur"), 2)),
+        chroma: num(
+          d.refractChroma,
+          num(cs.getPropertyValue("--glass-chroma"), 0.5),
+        ),
+        saturate: num(cs.getPropertyValue("--glass-saturation"), 180) / 100,
+      },
+      rec.overrides,
+    );
   }
 
   /**
@@ -248,13 +245,12 @@ SOFTWARE.
    *
    * @param {Object} rec - The element's engine record.
    */
-  function writeParams(rec) {
-    const o = rec.opts;
-    rec.nodes.blur.setAttribute('stdDeviation', o.blur);
+  function writeParams(rec: GlassRecord, o: Options) {
+    rec.nodes.blur.setAttribute("stdDeviation", String(o.blur));
     [1, 1 - 0.07 * o.chroma, 1 - 0.14 * o.chroma].forEach((k, i) => {
-      rec.nodes.disp[i].setAttribute('scale', (o.strength * k).toFixed(2));
+      rec.nodes.disp[i].setAttribute("scale", (o.strength * k).toFixed(2));
     });
-    rec.nodes.sat.setAttribute('values', o.saturate);
+    rec.nodes.sat.setAttribute("values", String(o.saturate));
   }
 
   /**
@@ -264,10 +260,10 @@ SOFTWARE.
    * @param {number} w - The width in CSS pixels.
    * @param {number} h - The height in CSS pixels.
    */
-  function sizeFilter(rec, w, h) {
+  function sizeFilter(rec: GlassRecord, w: number, h: number) {
     [rec.nodes.filter, rec.nodes.img].forEach((node) => {
-      node.setAttribute('width', w);
-      node.setAttribute('height', h);
+      node.setAttribute("width", String(w));
+      node.setAttribute("height", String(h));
     });
   }
 
@@ -276,10 +272,10 @@ SOFTWARE.
    *
    * @param {HTMLElement} el - The glass element.
    */
-  function clearStyle(el) {
-    el.style.removeProperty('backdrop-filter');
-    el.style.removeProperty('-webkit-backdrop-filter');
-    el.classList.remove('is-refracting');
+  function clearStyle(el: HTMLElement) {
+    el.style.removeProperty("backdrop-filter");
+    el.style.removeProperty("-webkit-backdrop-filter");
+    el.classList.remove("is-refracting");
   }
 
   /**
@@ -290,10 +286,10 @@ SOFTWARE.
    * @param {number} h - The height in CSS pixels.
    * @return {number} The radius, clamped to half the shorter side.
    */
-  function radiusOf(el, w, h) {
-    const raw = getComputedStyle(el).borderTopLeftRadius || '0';
+  function radiusOf(el: HTMLElement, w: number, h: number) {
+    const raw = getComputedStyle(el).borderTopLeftRadius || "0";
     const value = parseFloat(raw) || 0;
-    const r = raw.trim().endsWith('%') ? (value / 100) * Math.min(w, h) : value;
+    const r = raw.trim().endsWith("%") ? (value / 100) * Math.min(w, h) : value;
     return Math.round(Math.min(r, w / 2, h / 2));
   }
 
@@ -302,10 +298,10 @@ SOFTWARE.
    *
    * @param {HTMLElement} el - The glass element.
    */
-  function apply(el) {
+  function apply(el: HTMLElement) {
     const rec = records.get(el);
     if (!rec) return;
-    if (!active || !rec.enabled) {
+    if (!active) {
       clearStyle(el);
       rec.applied = false;
       return;
@@ -314,22 +310,28 @@ SOFTWARE.
     const h = Math.round(el.offsetHeight);
     // Hidden elements report zero; the resize observer applies them once they show.
     if (!w || !h) return;
-    rec.opts = readOptions(el, rec);
-    if (rec.opts.strength <= 0) {
+    const opts = readOptions(el, rec);
+    if (opts.strength <= 0) {
       clearStyle(el);
       rec.applied = false;
       return;
     }
-    const bezel = Math.max(1, Math.round(Math.min(rec.opts.bezel, w / 2, h / 2)));
+    const bezel = Math.max(1, Math.round(Math.min(opts.bezel, w / 2, h / 2)));
     sizeFilter(rec, w, h);
-    rec.nodes.img.setAttribute('href', displacementMap(w, h, radiusOf(el, w, h), bezel));
-    writeParams(rec);
-    const value = 'url(#' + rec.id + ')';
+    const map = displacementMap(w, h, radiusOf(el, w, h), bezel);
+    if (!map) {
+      clearStyle(el);
+      rec.applied = false;
+      return;
+    }
+    rec.nodes.img.setAttribute("href", map);
+    writeParams(rec, opts);
+    const value = "url(#" + rec.id + ")";
     // Inline style is required to point at a per-element filter; it also beats the
     // snippet's blur fallback, which is why every blocker has to call clearStyle().
-    el.style.setProperty('backdrop-filter', value);
-    el.style.setProperty('-webkit-backdrop-filter', value);
-    el.classList.add('is-refracting');
+    el.style.setProperty("backdrop-filter", value);
+    el.style.setProperty("-webkit-backdrop-filter", value);
+    el.classList.add("is-refracting");
     rec.applied = true;
   }
 
@@ -340,17 +342,23 @@ SOFTWARE.
    *
    * @param {HTMLElement} el - The glass element.
    */
-  function onResize(el) {
+  function onResize(el: HTMLElement) {
     const rec = records.get(el);
     if (!rec) return;
-    if (rec.applied) sizeFilter(rec, Math.round(el.offsetWidth), Math.round(el.offsetHeight));
+    if (rec.applied)
+      sizeFilter(rec, Math.round(el.offsetWidth), Math.round(el.offsetHeight));
     clearTimeout(rec.timer);
-    rec.timer = setTimeout(() => apply(el), rec.applied ? 140 : 0);
+    rec.timer = window.setTimeout(() => apply(el), rec.applied ? 140 : 0);
   }
 
-  const resizeObserver = 'ResizeObserver' in global
-    ? new ResizeObserver((entries) => entries.forEach((e) => onResize(e.target)))
-    : null;
+  const resizeObserver =
+    "ResizeObserver" in global
+      ? new ResizeObserver((entries) =>
+          entries.forEach((e) => {
+            if (e.target instanceof HTMLElement) onResize(e.target);
+          }),
+        )
+      : null;
 
   /**
    * Gives an element real refraction. Safe to call twice; the second call is ignored.
@@ -359,15 +367,14 @@ SOFTWARE.
    * @param {Object} [overrides] - Options that win over CSS tokens and data attributes:
    *     strength, bezel, blur, chroma.
    */
-  function refract(el, overrides) {
+  function refract(el: HTMLElement, overrides: Partial<Options> = {}) {
     if (!el || records.has(el)) return;
-    const id = 'glass-refract-' + (++uid);
+    const id = "glass-refract-" + ++uid;
     records.set(el, {
       id,
       nodes: createFilter(id),
       overrides: Object.assign({}, overrides),
-      opts: null,
-      enabled: true,
+
       applied: false,
       timer: 0,
     });
@@ -377,18 +384,21 @@ SOFTWARE.
 
   // Avoid creating SVG filters and observers on touch-only or unsupported devices.
   function enableFilters() {
-    document.querySelectorAll('[data-refract]').forEach(el => refract(el));
+    document
+      .querySelectorAll<HTMLElement>("[data-refract]")
+      .forEach((el) => refract(el));
   }
 
   function reevaluate() {
     active = canRefract();
-    html.classList.toggle('glass-refraction', active);
+    html.classList.toggle("glass-refraction", active);
     if (active && !records.size) enableFilters();
     else records.forEach((_, element) => apply(element));
   }
-  blockers.concat(coarse).forEach((m) => m.addEventListener('change', reevaluate));
-
+  blockers
+    .concat(coarse)
+    .forEach((m) => m.addEventListener("change", reevaluate));
 
   active = canRefract();
   if (active) enableFilters();
-})(window);
+}

@@ -1,5 +1,5 @@
 /* PROVE surfaces. Adapted from apple-design and Liquid Glass Components.
-   The MIT notices are bundled with the material in refraction.js. */
+   See THIRD_PARTY_NOTICES.txt for both MIT licenses. */
 :root {
   scroll-padding-top: var(--bar-space);
   -webkit-font-smoothing: antialiased;

@@ -1,13 +1,13 @@
-import { build } from "vite";
+import { bundle } from "./bundle.ts";
 import { budgets, limits } from "./src/domain/inquiry.ts";
 import { inquiryPath } from "./src/api/contract.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { COMPANY } from "./brand.mjs";
+import { COMPANY } from "./brand.ts";
 import { courses, consultation } from "./src/domain/courses.ts";
 
-const read = (path) => readFileSync(path, "utf8");
-const escape = (value) =>
+const read = (path: string) => readFileSync(path, "utf8");
+const escape = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -39,7 +39,7 @@ const options = [consultation, ...courses]
   .map(({ id, title }) => `<option value="${id}">${escape(title)}</option>`)
   .join("\n");
 
-const slots = {
+const slots: Record<string, string> = {
   filters,
   panels,
   options,
@@ -50,27 +50,11 @@ const slots = {
   ),
 };
 
-async function bundle(entry, format, define = {}) {
-  const output = await build({
-    configFile: false,
-    envFile: false,
-    publicDir: false,
-    define,
-    build: {
-      write: false,
-      target: "es2022",
-      minify: format === "iife" ? "esbuild" : false,
-      lib: { entry, formats: [format], name: "Prove" },
-    },
-  });
-  const [chunk, ...other] = output[0].output;
-  if (chunk.type !== "chunk" || other.length || chunk.imports.length)
-    throw Error("Expected one standalone bundle for " + entry);
-  return chunk.code;
-}
-
 const script =
-  (await bundle("src/client.ts", "iife")) + "\n;" + read("refraction.js");
+  "/*\n" +
+  read("THIRD_PARTY_NOTICES.txt") +
+  "*/\n" +
+  (await bundle("src/client.ts", "iife"));
 const style = ["src/styles/tokens.css", "style.css", "glass.css"]
   .map(read)
   .join("\n");
@@ -82,12 +66,13 @@ const page = read("index.html")
     if (Object.hasOwn(slots, key)) return slots[key];
     if (!Object.hasOwn(COMPANY, key))
       throw Error("Unknown template slot " + key);
-    return escape(COMPANY[key]);
+    return escape(COMPANY[key as keyof typeof COMPANY]);
   })
   .replace("/*css*/", () => style)
   .replace("/*js*/", () => script);
 
-const hash = (source) => createHash("sha256").update(source).digest("base64");
+const hash = (source: string) =>
+  createHash("sha256").update(source).digest("base64");
 const worker = await bundle("src/server/worker.ts", "es", {
   PAGE_HTML: JSON.stringify(page),
   STYLE_HASH: JSON.stringify(hash(style)),
