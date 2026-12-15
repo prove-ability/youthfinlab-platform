@@ -1,17 +1,23 @@
 :root {
-  --green: #00634c;
-  --line: #d7dedd;
-  --ink: #102d27;
-  --paper: #f8faf9;
+  --loop-blue: #293fe5;
+  --brand: var(--loop-blue);
+  --navy: #101937;
+  --board: linear-gradient(145deg,#83baff,#395df6 31%,#1c2dab 80%,#496df6);
+  --action: linear-gradient(155deg,#355afa,var(--loop-blue) 56%,#1d31c2);
+  --headline: linear-gradient(112deg,#2531c9,var(--loop-blue) 45%,#1266d7);
+  --selection: linear-gradient(135deg,#718aff2b,#7ec8ff33);
+  --line: #d9dfeb;
+  --ink: #191b29;
+  --paper: #f9faff;
   color-scheme: light dark;
-  --secondary: #475751;
-  --grouped: #edf2f0;
+  --secondary: #49536b;
+  --grouped: #edf1fa;
   --surface: #fff;
   --lens: #ffffffde;
-  --tint: rgba(250, 255, 253, .72);
+  --tint: rgba(250, 252, 255, .72);
   --rim: rgba(255, 255, 255, .96);
-  --cast: 0 2px 5px #0929210b, 0 12px 34px -10px #0e392e38;
-  --track: #112a2410;
+  --cast: 0 2px 5px #1326550b, 0 12px 34px -10px #1e357638;
+  --track: #12265810;
   --glass-saturation: 155;
   --glass-blur: 7;
   --glass-refraction: 24;
@@ -21,7 +27,7 @@
   --bar-space: calc(102px + env(safe-area-inset-top, 0px));
   --radius-pill: 999px;
   --radius-panel: 32px;
-  --accent: #dcfa73;
+  --accent: #a5d5ff;
   --font-body: 16px -apple-system, BlinkMacSystemFont, system-ui, Pretendard, "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
 }
 @supports (transition-timing-function: linear(0, 1)) {
@@ -32,15 +38,16 @@
 }
 @media(prefers-color-scheme: dark) {
   :root {
-    --ink: #f1f8f5;
-    --paper: #0d1413;
-    --secondary: #bfd0ca;
-    --grouped: #131d1b;
-    --surface: #1f2b28;
-    --line: #465450;
-    --green: #84edc4;
-    --lens: #46534e;
-    --tint: rgb(17 30 27 / .79);
+    --ink: #f3f6ff;
+    --paper: #0b1021;
+    --secondary: #bbc7df;
+    --grouped: #111930;
+    --surface: #1a2440;
+    --line: #424f6c;
+    --brand: #afcbff;
+    --selection: linear-gradient(135deg,#486aff38,#5f99ff22);
+    --lens: #283655;
+    --tint: rgb(15 23 45 / .79);
     --track: #ffffff12;
     --rim: #ffffff78;
   }

@@ -39,7 +39,10 @@ const options = [consultation, ...courses]
   .map(({ id, title }) => `<option value="${id}">${escape(title)}</option>`)
   .join("\n");
 
+const mark = read("src/components/mark.svg").trim();
 const slots: Record<string, string> = {
+  mark,
+  favicon: encodeURIComponent(mark.replace("currentColor", "#293fe5")),
   filters,
   panels,
   options,

@@ -330,3 +330,13 @@ test("번들에 두 MIT 고지를 포함하고 모의 전송 코드는 제외", 
   );
   assert.ok(!script.includes("simulated failure"));
 });
+
+test("PROVE 로고와 하단 메뉴에 루프 블루 테마 적용", async () => {
+  const html = await (await handle(new Request("https://example.org/"))).text();
+  const header = html.split("<header>")[1].split("</header>")[0];
+  assert.equal(header.match(/<ellipse /g)?.length, 2);
+  assert.match(header, /aria-label="PROVE 프로브 홈"/);
+  assert.match(html, /--loop-blue: #293fe5/);
+  assert.doesNotMatch(html, /--green:|#00634c|#dcfa73/i);
+  assert.match(html, /href="data:image\/svg\+xml,%3Csvg/);
+});
