@@ -185,3 +185,19 @@ form p a, footer a { text-decoration: underline; text-underline-offset: 3px }
   .portrait svg { width: 160px }
   .signature { flex-wrap: wrap; gap: 10px }
 }
+#filters { flex-wrap: wrap }
+#hint { display: block; margin: 8px 0; color: #515465; font-weight: normal; font-size: 14px }
+.portrait svg { display: block; margin: auto }
+h1 { font-size: clamp(40px, 5.05vw, 68px) }
+@media (max-width: 960px) {
+  nav { gap: 12px; font-size: 14px }
+  #filters { gap: 0 20px; justify-content: flex-start }
+}
+@media (max-width: 820px) {
+  nav { display: none }
+}
+@media (max-width: 760px) {
+  h1 { font-size: clamp(34px, 10.2vw, 60px) }
+  #filters { gap: 0 16px }
+  #filters button { padding: 11px 0 }
+}

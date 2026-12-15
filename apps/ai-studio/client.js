@@ -25,11 +25,39 @@ function showCourse(selected) {
 for (const button of filters.children) {
   button.onclick = () => showCourse(button);
 }
+function restoreCourse() {
+  const button = [...filters.children].find(item => item.getAttribute("aria-controls") === location.hash.slice(1));
+  if (button || location.hash === "#courses" || !location.hash) {
+    showCourse(button ?? filters.firstElementChild);
+    if (button) $("#courses").scrollIntoView();
+  }
+}
+window.addEventListener("hashchange", restoreCourse);
+for (const link of document.querySelectorAll("nav a")) {
+  link.addEventListener("click", event => {
+    if (location.hash && link.hash === location.hash && ["#vibe", "#automation", "#courses"].includes(link.hash)) {
+      event.preventDefault();
+      restoreCourse();
+    }
+  });
+}
+
+const defaultHint = fields.details.placeholder;
+function updateHint() {
+  fields.details.placeholder = ({
+    vibe: "만들고 싶은 웹페이지, 참여 인원, 코딩 경험과 희망 일정을 적어 주세요.",
+    automation: "사용 도구, 반복 업무와 빈도, 가장 시간이 걸리는 단계를 적어 주세요.",
+    custom: "원하는 교육이나 상담 주제와 희망 일정을 적어 주세요.",
+  })[fields.program.value] ?? defaultHint;
+}
+fields.program.onchange = updateHint;
+updateHint();
 for (const panel of document.querySelectorAll(".course")) {
-  panel.querySelector("a").onclick = () => { fields.program.value = panel.id };
+  panel.querySelector("a").onclick = () => { fields.program.value = panel.id; updateHint() };
 }
 showCourse(filters.firstElementChild);
 filters.hidden = false;
+restoreCourse();
 
 function announce(message) {
   statusBox.textContent = message;

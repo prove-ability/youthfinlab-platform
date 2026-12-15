@@ -33,6 +33,8 @@ async function check(frame) {
     panel.querySelector("a").addEventListener("click", event => event.preventDefault());
     panel.querySelector("a").click();
     assert(find("[name=program]").value === panel.id, "course selection");
+    if (panel.id === "automation") assert(find("textarea").placeholder.includes("사용 도구"), "automation hint");
+    if (panel.id === "vibe") assert(find("textarea").placeholder.includes("웹페이지"), "coding hint");
     checkWidth();
   }
   const form = find("form");
@@ -51,7 +53,7 @@ async function check(frame) {
   submit.click();
   submit.click();
   await new Promise(resolve => setTimeout(resolve, 60));
-  assert(win.calls.length === 1 && win.calls[0].program === "office", "submission count or payload");
+  assert(win.calls.length === 1 && win.calls[0].program === "automation", "submission count or payload");
   const message = find('[role="status"]').textContent;
   if (width === 390) assert(submit.disabled && message.includes("확인하지 못"), "uncertain delivery");
   else if (width === 768) assert(!submit.disabled && message.includes("입력 내용"), "bad input");
