@@ -9,6 +9,7 @@ const policy = [
   "default-src 'none'",
   "style-src 'sha256-STYLE_HASH'",
   "script-src 'sha256-SCRIPT_HASH'",
+  "img-src data:",
   "connect-src 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",

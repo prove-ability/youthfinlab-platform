@@ -26,8 +26,8 @@ const options = [consultation, ...courses].map(({ id, title }) =>
 ).join("\n");
 
 const slots = { filters, panels, options };
-const script = read("client.js");
-const style = read("style.css");
+const script = read("client.js") + "\n;" + read("refraction.js");
+const style = read("style.css") + "\n" + read("glass.css");
 const page = read("index.html")
   .replace(/{{(\w+)}}/g, (_, key) => slots[key] ?? escape(COMPANY[key]))
   .replace("/*css*/", () => style)

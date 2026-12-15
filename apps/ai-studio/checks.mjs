@@ -142,3 +142,14 @@ test("하단 메뉴의 이동 순서와 초기 선택은 한 곳으로 유지", 
   assert.equal(dock.match(/aria-current="location"/g)?.length, 1);
   assert.equal(dock.match(/<svg /g)?.length, 5);
 });
+
+test("글라스 적용 영역과 접근성 대체 스타일", async () => {
+  const res = await handle(new Request("https://example.org"));
+  const page = await res.text();
+  assert.equal(page.split("</style>")[1].split("<script>")[0].match(/data-refract/g)?.length, 2);
+  for (const setting of ["prefers-reduced-motion", "prefers-reduced-transparency", "prefers-contrast", "forced-colors", "prefers-color-scheme"]) {
+    assert.ok(page.includes(setting), setting);
+  }
+  assert.ok(res.headers.get("content-security-policy").includes("img-src data:"));
+  assert.ok(page.includes("feDisplacementMap"));
+});

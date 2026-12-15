@@ -33,6 +33,7 @@ async function check(frame) {
       win.scrollTo({ top: section.getBoundingClientRect().top + win.scrollY, behavior: "instant" });
       await settle();
       assert(link.getAttribute("aria-current") === "location", "active " + link.hash);
+      assert(dock.style.getPropertyValue("--x") === link.offsetLeft + "px", "dock lens position");
       const box = link.getBoundingClientRect();
       assert(box.width >= 44 && box.height >= 44 && box.bottom <= win.innerHeight, "touch area");
     }
@@ -49,6 +50,10 @@ async function check(frame) {
   find("#compare").click();
   for (const button of doc.querySelectorAll("#filters button")) {
     button.click();
+    await Promise.resolve();
+    const track = find("#filters");
+    assert(track.style.getPropertyValue("--x") === button.offsetLeft + "px" &&
+      track.style.getPropertyValue("--y") === button.offsetTop + "px", "program lens position");
     const panel = find(".course:not([hidden])");
     assert(panel.id === button.getAttribute("aria-controls"), "wrong course");
     panel.querySelector("a").addEventListener("click", event => event.preventDefault());

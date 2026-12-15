@@ -25,3 +25,10 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 - `pnpm --filter youthfinlab-ai check`로 빌드 후 배포 파일에서 입력 검증, 오류 응답, 과정 매핑, CSP 해시, 사업자 표시를 검사합니다.
 - `pnpm --filter youthfinlab-ai check:browser` 실행 뒤 `apps/ai-studio/dist-check/index.html`을 Chrome에서 열면 320, 390, 768, 1024, 1440px에서 테스트가 시작됩니다. 각 프레임 위에 PASS가 표시되는지 확인하세요. 테스트는 네트워크 요청을 차단하고 모의 응답으로 성공, 입력 오류, 전송 실패와 중복 클릭을 확인합니다.
 - 문의 결과가 불명확하면 해당 화면에서 재제출을 막습니다. 새로고침이나 다른 기기에서 보낸 요청은 중복 제거하지 않습니다. 홈페이지 API에서 Notion 저장과 Slack 전송을 분리해 추적하기 전에는 실패한 문의를 자동으로 재전송하지 마세요.
+
+## 화면 디자인과 접근성
+
+[Apple Design](https://github.com/dickwu/apple-design-skill)과 [Liquid Glass](https://github.com/jcm-developer/liquid-glass-components)를 참고해 PROVE의 녹색과 실습지 모티프에 맞췄습니다. 빌드와 실행에는 별도 스킬 설치가 필요 없습니다. 재사용한 코드의 MIT 고지는 refraction.js에 포함합니다.
+
+- 유리 효과는 상단 탐색과 모바일 하단 메뉴에 사용합니다. 굴절이 지원되지 않는 환경에서는 CSS로 흐림과 가장자리 반사를 표현합니다.
+- glass.css에서 다크 모드와 고대비, 투명도 및 동작 줄이기를 관리합니다. 변경 후 좁은 화면에서 과정 선택 표시와 문의 입력 중 하단 메뉴 동작도 확인하세요.
