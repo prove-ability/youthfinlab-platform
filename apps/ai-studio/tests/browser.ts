@@ -36,6 +36,10 @@ async function check(frame: HTMLIFrameElement) {
         ),
       );
     for (const link of dock.querySelectorAll("a")) {
+      if (!link.hash) {
+        assert(link.getAttribute("href") === "/work", "work link");
+        continue;
+      }
       const section = find(link.hash);
       win.scrollTo({
         top: section.getBoundingClientRect().top + win.scrollY,
@@ -90,7 +94,7 @@ async function check(frame: HTMLIFrameElement) {
   previous.click();
   assert(output.textContent?.includes("WAVE"), "wrap back");
   next.click();
-  assert(doc.querySelectorAll("#filters button").length === 4, "four courses");
+  assert(doc.querySelectorAll("#filters button").length === 3, "three courses");
   const live = find("#draft").closest(
     '[aria-live="polite"][aria-atomic="true"]',
   );
@@ -112,7 +116,7 @@ async function check(frame: HTMLIFrameElement) {
     const panel = find(".course:not([hidden])");
     assert(panel.id === button.getAttribute("aria-controls"), "wrong course");
 
-    find("a", panel).click();
+    find('a[href="#contact"]', panel).click();
     assert(
       doc.activeElement === find("[name=organization]"),
       "course inquiry focus",
@@ -169,7 +173,7 @@ async function check(frame: HTMLIFrameElement) {
   submit.click();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert(
-    win.calls.length === 1 && win.calls[0].program === "vibe",
+    win.calls.length === 1 && win.calls[0].program === "instagram",
     "submission count or payload",
   );
   if (submit.disabled) inquire("header", find('[role="status"]'));
@@ -185,8 +189,40 @@ async function check(frame: HTMLIFrameElement) {
   checkWidth();
 }
 
-function mount(source: string) {
-  for (const width of [320, 390, 768, 1024, 1440]) {
+async function checkWork(frame: HTMLIFrameElement) {
+  const doc = frame.contentDocument!;
+  const click = (selector: string) =>
+    doc.querySelector<HTMLElement>(selector)!.click();
+  const verify = (ok: boolean, label: string) => {
+    if (!ok) throw Error(label);
+  };
+  verify(
+    doc.documentElement.scrollWidth <= frame.contentWindow!.innerWidth,
+    "gallery width",
+  );
+  click(".cards + .pager button:first-child");
+  verify(
+    !doc.querySelector<HTMLElement>(".cards .poster:last-child")!.hidden,
+    "last card",
+  );
+  click(".cards + .pager button:last-child");
+  verify(
+    !doc.querySelector<HTMLElement>(".cards .poster:first-child")!.hidden,
+    "first card",
+  );
+  click(".player button");
+  verify(doc.querySelector(".reel")!.classList.contains("playing"), "play");
+  click(".player button");
+  verify(!doc.querySelector(".reel")!.classList.contains("playing"), "pause");
+  click(".tiles button");
+  click(".tiles button");
+  verify(doc.querySelectorAll("[data-state=open]").length === 1, "same tile");
+  click(".game .pager button");
+  verify(doc.querySelectorAll("[data-state=down]").length === 8, "reset");
+}
+function mount([source, work]: [string, string]) {
+  for (const width of [320, 390, 768, 1024, 1440, 375]) {
+    const gallery = width === 375;
     const result = document.createElement("p");
     const frame = document.createElement("iframe");
     frame.width = String(width);
@@ -194,14 +230,15 @@ function mount(source: string) {
     frame.onload = async () => {
       frame.onload = null;
       try {
-        await check(frame);
+        if (gallery) await checkWork(frame);
+        else await check(frame);
         result.textContent = width + " PASS";
       } catch (error) {
         result.textContent = width + " FAIL " + String(error);
       }
       frame.contentWindow?.scrollTo({ top: 0, behavior: "instant" });
     };
-    frame.srcdoc = source;
+    frame.srcdoc = gallery ? work : source;
     document.body.append(result, frame);
   }
 }

@@ -8,7 +8,7 @@ const valid = {
   phoneNumber: "01012345678",
   budget: "미정",
   details: "<!channel> 강의 문의",
-  program: "campus",
+  program: "vibe",
   agreement: "on",
 };
 function post(
@@ -39,7 +39,7 @@ test("기존 교육 문의 API로 AI 접수 정보만 전달", async () => {
   const [url, data] = captured;
   assert.equal(url, "https://www.youthfinlab.com/api/education-inquiry");
   assert.equal(data.phoneNumber, "010-1234-5678");
-  assert.equal(data.target, "청년/사회초년생/대학생");
+  assert.equal(data.target, "웹 제작 입문자");
   assert.match(data.details, /PROVE.*스테이지/);
   assert.ok(data.details.includes("&lt;!channel&gt;"));
   assert.ok(!("webhook" in data));
@@ -203,8 +203,8 @@ test("하단 메뉴의 이동 순서와 초기 선택은 한 곳으로 유지", 
   const html = await (await handle(new Request("https://example.org/"))).text();
   const dock = html.split('<nav class="dock"')[1].split("</nav>")[0];
   assert.deepEqual(
-    [...dock.matchAll(/href="#(\w+)"/g)].map((m) => m[1]),
-    ["top", "courses", "instructor", "faq", "contact"],
+    [...dock.matchAll(/href="[#/](\w+)"/g)].map((m) => m[1]),
+    ["top", "courses", "work", "instructor", "contact"],
   );
   assert.equal(dock.match(/aria-current="location"/g)?.length, 1);
   assert.equal(dock.match(/<svg /g)?.length, 5);
@@ -348,7 +348,7 @@ test("상단 그래픽과 교육 과정만 표시하고 폐지된 자동화 요�
     html,
     /업무 자동화|컨설팅|#automation|value="automation"/,
   );
-  assert.equal(courses.length, 4);
+  assert.equal(courses.length, 3);
   let calls = 0;
   const response = await post({ ...valid, program: "automation" }, async () => {
     calls++;
@@ -356,4 +356,66 @@ test("상단 그래픽과 교육 과정만 표시하고 폐지된 자동화 요�
   });
   assert.equal(response.status, 400);
   assert.equal(calls, 0);
+});
+
+import { duration } from "./src/domain/courses.ts";
+import { readFileSync } from "node:fs";
+const readPage = (path: string, method = "GET") =>
+  handle(new Request("https://example.org" + path, { method }));
+test("과정별 독립 URL, 시간 합계, 실습과 문의 링크", async () => {
+  const home = await (await readPage("/")).text();
+  for (const c of courses) {
+    const path = "/courses/" + c.id;
+    assert.ok(home.includes('href="' + path + '"'));
+    const res = await readPage(path);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("x-robots-tag") ?? "", /noindex/);
+    const html = await res.text();
+    for (const item of [
+      c.title,
+      c.result,
+      c.review,
+      c.tools,
+      c.prep,
+      c.audience,
+      duration(c) + "분 예시",
+      ...c.steps.map((s) => s[2]),
+      'data-course="' + c.id + '"',
+      'href="/#courses"',
+      'href="#contact"',
+      'href="/PROVE-AI.pdf"',
+    ])
+      assert.ok(html.includes(item), item);
+    assert.ok(!html.includes("__CONTENT__"));
+    assert.equal(await (await readPage(path, "HEAD")).text(), "");
+  }
+  assert.equal((await readPage("/courses/automation")).status, 404);
+  assert.equal((await readPage("/constructor")).status, 404);
+});
+test("작업실에 실제 작업과 데모를 구분해 표시", async () => {
+  const html = await (await readPage("/work")).text();
+  for (const link of [
+    COMPANY.url,
+    "https://www.instagram.com/sogonsoop/",
+    "https://www.instagram.com/sogonsoop.storytime/",
+    ...courses.map((c) => "/courses/" + c.id),
+  ])
+    assert.ok(html.includes('href="' + link + '"'));
+  for (const id of ["game", "samples", "social", "website"])
+    assert.ok(html.includes('id="' + id + '"'));
+  assert.match(html, /가상 행사/);
+});
+test("소개서 파일과 배포된 PDF 바이트 일치", async () => {
+  const path = "/PROVE-AI.pdf";
+  const r = await readPage(path);
+  assert.equal(r.headers.get("content-type"), "application/pdf");
+  assert.deepEqual(
+    Buffer.from(await r.arrayBuffer()),
+    readFileSync("PROVE-AI.pdf"),
+  );
+  assert.equal(
+    (await (await readPage(path, "HEAD")).arrayBuffer()).byteLength,
+    0,
+  );
+  assert.equal((await readPage(path, "POST")).status, 404);
 });

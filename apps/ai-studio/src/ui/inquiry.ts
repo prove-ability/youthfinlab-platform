@@ -16,9 +16,15 @@ export function mountInquiry() {
       | HTMLButtonElement
     >("input, select, textarea, button"),
   );
+  const course =
+    document.querySelector<HTMLElement>("[data-course]")?.dataset.course;
+  if (course) program.value = course;
   const defaultHint = details.placeholder;
   const hints: Partial<Record<(typeof programs)[number]["id"], string>> = {
     vibe: "만들고 싶은 웹페이지, 참여 인원, 코딩 경험과 희망 일정을 적어 주세요.",
+    video: "소개할 주제, 영상 편집 경험, 인원과 희망 일정을 적어 주세요.",
+    instagram:
+      "게시물 주제, 디자인 도구 사용 경험, 인원과 희망 일정을 적어 주세요.",
     custom: "원하는 교육 주제와 희망 일정을 적어 주세요.",
   };
   function updateHint() {

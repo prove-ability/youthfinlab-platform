@@ -4,7 +4,14 @@ import { inquiryPath } from "./src/api/contract.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { COMPANY } from "./brand.ts";
-import { courses, consultation } from "./src/domain/courses.ts";
+import { routes, pdf } from "./pages.ts";
+import {
+  courses,
+  consultation,
+  profile,
+  processSteps,
+  duration,
+} from "./src/domain/courses.ts";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const escape = (value: string) =>
@@ -23,24 +30,26 @@ const filters = courses
 
 const panels = courses
   .map(
-    ({ id, group, title, description, steps }) => `
-  <article class="course" id="${id}" aria-label="${escape(group)}">
-    <div>
-      <h3>${escape(title)}</h3>
-      <p>${escape(description)}</p>
-      <a href="#contact">이 과정 문의하기 ↗</a>
-    </div>
-    <ol>${steps.map((step) => `<li>${escape(step)}</li>`).join("")}</ol>
-  </article>`,
+    (c) => `
+<article class="course" id="${c.id}" aria-label="${c.group}">
+<div><div class="byline">입문　/　${duration(c)}분 예시</div><h3>${c.title}</h3>
+<p>${c.description}</p><b>${c.result}</b>
+<div class="links"><a href="/courses/${c.id}">상세 커리큘럼 →</a><a href="#contact">이 과정 문의하기 ↗</a></div></div>
+<ol>${c.steps.map(([t, k]) => `<li>${k}<small>${t}분</small></li>`).join("")}</ol></article>`,
   )
-  .join("\n");
-
+  .join("");
+const processList = processSteps
+  .map(([k, v]) => `<li><b>${k}</b><p>${v}</p></li>`)
+  .join("");
 const options = [consultation, ...courses]
   .map(({ id, title }) => `<option value="${id}">${escape(title)}</option>`)
   .join("\n");
 
 const mark = read("src/components/mark.svg").trim();
 const slots: Record<string, string> = {
+  pdf,
+  profile,
+  processList,
   mark,
   favicon: encodeURIComponent(mark.replace("currentColor", "#293fe5")),
   filters,
@@ -58,25 +67,39 @@ const script =
   read("THIRD_PARTY_NOTICES.txt") +
   "*/\n" +
   (await bundle("src/client.ts", "iife"));
-const style = ["src/styles/tokens.css", "style.css", "glass.css"]
+const style = [
+  "src/styles/tokens.css",
+  "style.css",
+  "glass.css",
+  "src/styles/studio.css",
+]
   .map(read)
   .join("\n");
-const page = read("index.html")
-  .replace(/{{>(\w+)}}/g, (_, name) =>
-    read(`src/components/${name}.html`).trimEnd(),
-  )
-  .replace(/{{(\w+)}}/g, (_, key) => {
-    if (Object.hasOwn(slots, key)) return slots[key];
-    if (!Object.hasOwn(COMPANY, key))
-      throw Error("Unknown template slot " + key);
-    return escape(COMPANY[key as keyof typeof COMPANY]);
-  })
-  .replace("/*css*/", () => style)
-  .replace("/*js*/", () => script);
+const render = (template: string) =>
+  template
+    .replace(/{{>(\w+)}}/g, (_, name) =>
+      read(`src/components/${name}.html`).trimEnd(),
+    )
+    .replace(/{{(\w+)}}/g, (_, key) => {
+      if (Object.hasOwn(slots, key)) return slots[key];
+      if (!Object.hasOwn(COMPANY, key))
+        throw Error("Unknown template slot " + key);
+      return escape(COMPANY[key as keyof typeof COMPANY]);
+    })
+    .replace("/*css*/", () => style)
+    .replace("/*js*/", () => script);
 
+const page = render(read("index.html"));
+const pages = routes(
+  render(
+    "{{>hero}}{{>programs}}{{>method}}{{>instructor}}{{>process}}{{>faq}}",
+  ),
+);
 const hash = (source: string) =>
   createHash("sha256").update(source).digest("base64");
 const worker = await bundle("src/server/worker.ts", "es", {
+  PAGES: JSON.stringify(pages),
+  PDF64: JSON.stringify(readFileSync("PROVE-AI.pdf").toString("base64")),
   PAGE_HTML: JSON.stringify(page),
   STYLE_HASH: JSON.stringify(hash(style)),
   SCRIPT_HASH: JSON.stringify(hash(script)),

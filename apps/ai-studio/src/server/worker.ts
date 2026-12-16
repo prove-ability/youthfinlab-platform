@@ -1,6 +1,11 @@
 import { inquiryPath } from "../api/contract";
 import { educationDelivery } from "./education";
 import { handleInquiry } from "./inquiry";
+declare const PAGES: Record<
+  string,
+  { title: string; description: string; body: string }
+>;
+declare const PDF64: string;
 declare const PAGE_HTML: string;
 declare const STYLE_HASH: string;
 declare const SCRIPT_HASH: string;
@@ -17,8 +22,37 @@ const policy = [
 
 export async function handle(request: Request, send = fetch) {
   const url = new URL(request.url);
-  if (url.pathname === "/" && ["GET", "HEAD"].includes(request.method)) {
-    return new Response(request.method === "HEAD" ? null : PAGE_HTML, {
+  const path = url.pathname;
+  const read = ["GET", "HEAD"].includes(request.method);
+  const head = request.method === "HEAD";
+  if (read && path === "/PROVE-AI.pdf") {
+    return new Response(
+      head ? null : Uint8Array.from(atob(PDF64), (c) => c.charCodeAt(0)),
+      {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'attachment; filename="PROVE-AI.pdf"',
+          "X-Robots-Tag": "noindex, nofollow",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "public, max-age=300, must-revalidate",
+        },
+      },
+    );
+  }
+  if (read && Object.hasOwn(PAGES, path)) {
+    const page = PAGES[path];
+    const shell =
+      path === "/"
+        ? PAGE_HTML
+        : PAGE_HTML.replace(
+            /href="#(top|courses|instructor|faq|process)"/g,
+            'href="/#$1"',
+          );
+    const html = shell
+      .replace("__TITLE__", () => page.title + " | PROVE 프로브")
+      .replace("__DESCRIPTION__", () => page.description)
+      .replace("__CONTENT__", () => page.body);
+    return new Response(head ? null : html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Robots-Tag": "noindex, nofollow",

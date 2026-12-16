@@ -9,9 +9,9 @@ Node 20.6 이상에서 모노레포 루트의 TypeScript, tsx, Vite와 공용 CO
 - 직접 관리하는 실행 코드와 빌드·테스트 도구는 모두 TypeScript입니다. `dist/_worker.js`와 브라우저 스크립트는 빌드 산출물입니다.
 - `build.ts`와 `bundle.ts`가 앱을 빌드합니다. `checks.ts`는 빌드된 Worker를 검사하며, `browser-check.ts`는 `tests/`의 모의 전송 및 브라우저 검사를 묶습니다. 굴절 효과는 `src/ui/refraction.ts`에서 관리합니다.
 
-- `index.html`이 `src/components`의 섹션 9개를 조합합니다. 각 섹션의 동작은 `src/ui`에 두고 `src/client.ts`에서 연결합니다.
+- `index.html`이 `src/components`의 섹션를 조합합니다. 각 섹션의 동작은 `src/ui`에 두고 `src/client.ts`에서 연결합니다.
 - `src/styles/tokens.css`에서 색상, 글꼴, 모서리, 유리 효과 및 전환 값을 조정합니다. `style.css`와 `glass.css`가 이를 사용합니다.
-- 첫 화면의 LOOP, FLOW, WAVE 그래픽은 `src/ui/sculpture.ts`에서 그립니다. 회의록 실습지는 수업 예시 섹션에 있습니다.
+- 첫 화면의 LOOP, FLOW, WAVE 그래픽은 `src/ui/sculpture.ts`에서 그립니다. 카드뉴스 실습지는 수업 예시 섹션에 있습니다.
 - `src/domain`에 강의 목록, 예산, 입력 길이 제한, 전화번호 정규화와 검증을 둡니다. DOM과 전송처에 의존하지 않습니다.
 - `src/api`는 브라우저 전송 모듈과 요청 타입, 경로 및 결과를 정의합니다. `src/server/inquiry.ts`는 요청을 검사한 후 주입받은 전송 함수를 호출합니다.
 - 현재 전송처의 형식 변환과 전송은 `src/server/education.ts`에서만 합니다. 전송처를 교체할 때는 Deliver를 구현하고 `src/server/worker.ts`에서 연결합니다. 결과가 불확실하면 재시도하지 않습니다.
@@ -38,7 +38,7 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 ## 검증 범위
 
 - `pnpm --filter youthfinlab-ai check`로 빌드 후 배포 파일에서 입력 검증, 오류 응답, 과정 매핑, CSP 해시, 사업자 표시를 검사합니다.
-- `pnpm --filter youthfinlab-ai check:browser` 실행 뒤 `apps/ai-studio/dist-check/index.html`을 Chrome에서 열면 320, 390, 768, 1024, 1440px에서 테스트가 시작됩니다. 각 프레임 위에 PASS가 표시되는지 확인하세요. 테스트는 네트워크 요청을 차단하고 모의 응답으로 성공, 입력 오류, 전송 실패와 중복 클릭을 확인합니다.
+- `pnpm --filter youthfinlab-ai check:browser` 실행 뒤 `apps/ai-studio/dist-check/index.html`을 Chrome에서 열면 320, 390, 768, 1024, 1440px 홈과 375px 작업실에서 테스트가 시작됩니다. 각 프레임 위에 PASS가 표시되는지 확인하세요. 테스트는 네트워크 요청을 차단하고 모의 응답으로 성공, 입력 오류, 전송 실패와 중복 클릭을 확인합니다.
 - 문의 결과가 불명확하면 해당 화면에서 재제출을 막습니다. 새로고침이나 다른 기기에서 보낸 요청은 중복 제거하지 않습니다. 홈페이지 API에서 Notion 저장과 Slack 전송을 분리해 추적하기 전에는 실패한 문의를 자동으로 재전송하지 마세요.
 
 ## 화면 디자인과 접근성
@@ -51,6 +51,12 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 ## 접근성 회귀 점검
 
 - 첫 Tab에서 본문 바로가기가 보이고 Enter 후 다음 Tab으로 첫 상담 링크에 도착하는지 확인합니다.
-- 키보드로 상단 바이브 코딩 링크를 열면 해당 과정 버튼으로 초점이 이동해야 합니다. AI 교육으로 돌아가면 첫 과정이 선택됩니다.
+- 과정 상세의 뒤로 가기 링크는 홈의 해당 과정 버튼으로 초점을 이동합니다. 작업실에서 게임과 카드뉴스를 키보드로 조작할 수 있습니다.
 - 실습지 비교 버튼에서 초안과 수정 내용을 번갈아 표시하고 화면 낭독기에서 변경된 문장을 확인합니다.
 - 스테이지의 noindex는 의도한 설정입니다. Lighthouse 측정 시 SEO의 색인 항목과 성능의 네트워크 지연을 분리해서 기록합니다.
+
+## 과정과 작업실
+
+- `pages.ts`에서 홈, `/courses/vibe`, `/courses/video`, `/courses/instagram`, `/work`의 내용을 생성합니다. Worker는 요청한 경로의 본문만 공통 HTML에 삽입합니다. 문의 API는 별도 경로에 있습니다.
+- `src/ui/examples.ts`에서 세로형 모션 그래픽, 카드뉴스와 짝 맞추기 게임을 제어합니다. 인스타그램은 외부 계정 링크만 제공하고 추적 스크립트를 불러오지 않습니다.
+- 커리큘럼을 변경한 뒤 앱 디렉터리에서 `node --import tsx brochure.ts`를 실행하고 `dist-check/brochure.html`을 Chromium으로 엽니다. Noto Sans CJK KR을 설치하고 A4, 여백 없음, 배경 그래픽 켜기, 머리글과 바닥글 끄기로 PDF를 인쇄합니다. 5쪽의 페이지 나눔과 문의 이메일을 검수하고 `PROVE-AI.pdf`를 교체한 뒤 다시 빌드합니다.
