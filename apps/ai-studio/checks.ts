@@ -494,3 +494,40 @@ test("세 입문 수업의 첫 질문과 120분 실습이 홈, 과정, 소개서
     }
   }
 });
+
+test("공식 도메인만 운영 문구와 검색 허용, 두 스테이지는 검색 제외", async () => {
+  for (const host of [
+    "proveailab.dev",
+    "stage.proveailab.dev",
+    "ai-stage.youthfinlab.com",
+    "prove-ai-production.pages.dev",
+  ]) {
+    const origin = "https://" + host;
+    const live = host === "proveailab.dev";
+    const response = await handle(new Request(origin));
+    const html = await response.text();
+    assert.equal(html.includes("스테이지 미리보기"), !live);
+    assert.equal(html.includes("noindex"), !live);
+    assert.equal(
+      response.headers.get("x-robots-tag")?.includes("noindex"),
+      !live,
+    );
+    assert.ok(!html.includes("__STAGE_NOTICE__"));
+    assert.ok(html.includes("mailto:contact@proveailab.dev"));
+    let details = "";
+    const res = await handle(
+      new Request(origin + "/api/inquiry", {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify(valid),
+      }),
+      async (_, init) => {
+        details = JSON.parse(String(init?.body)).details;
+        return Response.json({ success: true });
+      },
+    );
+    assert.equal(res.status, 200);
+    assert.equal(details.includes("스테이지"), !live);
+    assert.ok(details.includes("PROVE AI 강의 문의"));
+  }
+});

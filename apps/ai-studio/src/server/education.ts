@@ -8,15 +8,18 @@ const escape = (value: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 
-function payloadFor({
-  program,
-  details,
-  organization,
-  name,
-  phoneNumber,
-  budget,
-  agreement,
-}: Inquiry) {
+function payloadFor(
+  {
+    program,
+    details,
+    organization,
+    name,
+    phoneNumber,
+    budget,
+    agreement,
+  }: Inquiry,
+  live: boolean,
+) {
   return {
     target: `🔵 PROVE AI 강의 | ${program.target}`,
     budget,
@@ -24,13 +27,13 @@ function payloadFor({
     organization: escape(organization),
     name: escape(name),
     phoneNumber,
-    details: `[PROVE AI 강의 문의 · 스테이지] ${"group" in program ? program.group : "맞춤 상담"}\n${program.title}\n${escape(details)}`,
+    details: `[PROVE AI 강의 문의${live ? "" : " · 스테이지"}] ${"group" in program ? program.group : "맞춤 상담"}\n${program.title}\n${escape(details)}`,
   };
 }
 
-export function educationDelivery(send: typeof fetch): Deliver {
+export function educationDelivery(send: typeof fetch, live = false): Deliver {
   return async (inquiry) => {
-    const payload = payloadFor(inquiry);
+    const payload = payloadFor(inquiry, live);
     if (payload.details.length > 2000) return "invalid";
     const response = await send(endpoint, {
       method: "POST",

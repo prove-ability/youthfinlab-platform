@@ -1,6 +1,6 @@
 # PROVE
 
-[고정 스테이지](https://ai-stage.youthfinlab.com) · [Pages](https://youthfinlab-ai-stage.pages.dev)
+[스테이지](https://stage.proveailab.dev) · [기존 주소](https://ai-stage.youthfinlab.com) · [Pages](https://youthfinlab-ai-stage.pages.dev)
 
 Node 20.6 이상에서 모노레포 루트의 TypeScript, tsx, Vite와 공용 COMPANY를 사용합니다. 루트에서 pnpm install 후 아래 명령을 실행합니다. Vite는 빌드에만 사용하며 배포 결과는 단일 Cloudflare Pages Worker입니다.
 
@@ -25,7 +25,7 @@ cd apps/ai-studio
 pnpm dlx wrangler@4 pages dev dist
 ```
 
-stage/ai-studio 브랜치에서 빌드 후 스테이지 전용 Pages 프로젝트에 직접 배포합니다. Git 푸시로 자동 배포되지 않습니다.
+stage/ai-studio 브랜치에서 빌드 후 스테이지 전용 Pages 프로젝트에 직접 배포합니다. 스테이지 브랜치 푸시만으로 배포되지 않습니다.
 
 ```sh
 pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --branch stage/ai-studio
@@ -60,3 +60,9 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 - `pages.ts`에서 홈, `/courses/vibe`, `/courses/video`, `/courses/instagram`, `/work`의 내용을 생성합니다. Worker는 요청한 경로의 본문만 공통 HTML에 삽입합니다. 문의 API는 별도 경로에 있습니다.
 - `src/ui/examples.ts`에서 세로형 모션 그래픽, 카드뉴스와 짝 맞추기 게임을 제어합니다. 인스타그램은 외부 계정 링크만 제공하고 추적 스크립트를 불러오지 않습니다.
 - 커리큘럼을 변경한 뒤 앱 디렉터리에서 `node --import tsx brochure.ts`를 실행하고 `dist-check/brochure.html`을 Chromium으로 엽니다. Noto Sans CJK KR을 설치하고 A4, 여백 없음, 배경 그래픽 켜기, 머리글과 바닥글 끄기로 PDF를 인쇄합니다. 5쪽의 페이지 나눔과 문의 이메일을 검수하고 `PROVE-AI.pdf`를 교체한 뒤 다시 빌드합니다.
+
+## 공식 사이트
+
+공식 주소는 https://proveailab.dev 이며 별도 Pages 프로젝트 prove-ai-production을 사용합니다. GitHub Actions에 계정의 Pages 편집 권한이 있는 CLOUDFLARE_API_TOKEN 시크릿을 등록하세요. main에 앱, 브랜드 또는 운영 워크플로 변경이 반영되면 prove-production.yml에서 검사 후 배포합니다. 수동 실행도 main으로 제한됩니다. 운영 전 개인정보 보유 기간과 안내문을 검토하세요.
+
+contact@proveailab.dev는 Cloudflare Email Routing 수신 전용입니다. 강사 이메일은 공개하지 않습니다. 공식 호스트 외에는 검색 제외와 문의의 스테이지 표시를 유지합니다.

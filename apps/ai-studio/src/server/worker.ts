@@ -23,6 +23,7 @@ const policy = [
 export async function handle(request: Request, send = fetch) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const live = url.hostname === "proveailab.dev";
   const read = ["GET", "HEAD"].includes(request.method);
   const head = request.method === "HEAD";
   if (read && path === "/PROVE-AI.pdf") {
@@ -49,13 +50,23 @@ export async function handle(request: Request, send = fetch) {
             'href="/#$1"',
           );
     const html = shell
+      .replace(
+        '<div class="wide notice">__STAGE_NOTICE__</div>',
+        live
+          ? ""
+          : '<div class="wide notice">스테이지 미리보기 · 이 양식으로 보내면 실제 문의가 접수됩니다.</div>',
+      )
+      .replace(
+        '<meta name="robots" content="noindex,nofollow">',
+        live ? "" : '<meta name="robots" content="noindex,nofollow">',
+      )
       .replace("__TITLE__", () => page.title + " | PROVE 프로브")
       .replace("__DESCRIPTION__", () => page.description)
       .replace("__CONTENT__", () => page.body);
     return new Response(head ? null : html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "X-Robots-Tag": "noindex, nofollow",
+        "X-Robots-Tag": live ? "index, follow" : "noindex, nofollow",
         "Content-Security-Policy": policy,
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -63,7 +74,7 @@ export async function handle(request: Request, send = fetch) {
     });
   }
   if (url.pathname === inquiryPath)
-    return handleInquiry(request, educationDelivery(send));
+    return handleInquiry(request, educationDelivery(send, live));
   return Response.json(
     { success: false },
     { status: 404, headers: { "Cache-Control": "no-store" } },
