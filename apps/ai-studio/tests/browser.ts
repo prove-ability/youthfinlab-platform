@@ -109,8 +109,9 @@ async function check(frame: HTMLIFrameElement) {
       "course selection",
     );
     const hours = find<HTMLSelectElement>("[name=hours]");
-    assert(!!hours.offsetWidth === (panel.id === "vibe"), "hours visibility");
-    if (panel.id === "vibe") hours.value = "16";
+    assert(!!hours.offsetWidth, "hours visibility");
+    assert(hours.value === "", "reset hours");
+    if (panel.id !== "instagram") hours.value = "16";
     if (panel.id === "vibe")
       assert(
         find<HTMLTextAreaElement>("textarea").placeholder.includes("웹페이지"),

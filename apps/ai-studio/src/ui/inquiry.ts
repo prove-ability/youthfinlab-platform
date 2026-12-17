@@ -30,8 +30,11 @@ export function mountInquiry() {
     custom:
       "예) AI를 처음 쓰는 15명이 2시간 동안 함께 만들 수 있는 수업을 찾고 있어요.",
   };
+  let lastProgram = program.value;
   function updateHint() {
-    timeLabel.hidden = program.value !== "vibe";
+    if (lastProgram !== program.value) hours.value = "";
+    lastProgram = program.value;
+    timeLabel.hidden = program.value === "custom";
     details.placeholder =
       Object.entries(hints).find(([id]) => id === program.value)?.[1] ??
       defaultHint;
@@ -101,7 +104,7 @@ export function mountInquiry() {
     }
     const data = new FormData(form);
     const value = (key: keyof InquiryRequest) => String(data.get(key) ?? "");
-    const prefix = program.value === "vibe" && hours.value ? `[희망 교육 시간: ${hours.value}시간]\n` : "";
+    const prefix = program.value !== "custom" && hours.value ? `[희망 교육 시간: ${hours.value}시간]\n` : "";
     if (prefix.length + details.value.length > details.maxLength) {
       announce(`문의 내용을 ${details.maxLength - prefix.length}자 이내로 줄여 주세요.`);
       return;

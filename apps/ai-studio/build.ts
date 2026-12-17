@@ -1,4 +1,4 @@
-import { formats } from "./src/domain/courses.ts";
+import { formats, programPlan } from "./src/domain/courses.ts";
 import { bundle } from "./bundle.ts";
 import { budgets, limits } from "./src/domain/inquiry.ts";
 import { inquiryPath } from "./src/api/contract.ts";
@@ -34,10 +34,10 @@ const panels = courses
   .map(
     (c) => `
 <article class="course" id="${c.id}" aria-label="${c.group}">
-<div><div class="byline">입문　/　${c.id === "vibe" ? "2시간 · 6시간 · 16시간" : duration(c)+"분 예시"}</div><h3>${c.title}</h3>
-<p>${c.description}</p><b>${c.id==="vibe" ? "2시간 · " + c.result + " / 6시간 · 웹사이트 / 16시간 · 신청 서비스" : c.result}</b>
+<div><div class="byline">입문　/　2시간 · 6시간 · 16시간</div><h3>${c.title}</h3>
+<p>${c.description}</p><b>2시간 · ${c.result} / 6시간 · ${programPlan(c.id).short[0]} / 16시간 · ${programPlan(c.id).short[1]}</b>
 <div class="links"><a href="/courses/${c.id}">수업 순서와 준비물 →</a><a href="#contact">이 과정 문의하기 ↗</a></div></div>
-<ol>${c.id==="vibe" ? "<li><b>모든 과정의 첫 2시간</b></li>" : ""}${c.steps.map(([t, k]) => `<li>${k}<small>${t}분</small></li>`).join("")}</ol></article>`,
+<ol><li><b>모든 과정의 첫 2시간</b></li>${c.steps.map(([t, k]) => `<li>${k}<small>${t}분</small></li>`).join("")}</ol></article>`,
   )
   .join("");
 const processList = processSteps
