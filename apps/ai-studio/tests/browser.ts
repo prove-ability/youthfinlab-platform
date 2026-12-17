@@ -1,4 +1,5 @@
 import type { InquiryRequest } from "../src/api/contract";
+import { checkSculptureMotion } from "./sculpture-motion";
 async function check(frame: HTMLIFrameElement) {
   const win = frame.contentWindow as
     | (Window & typeof globalThis & { calls: InquiryRequest[] })
@@ -75,44 +76,7 @@ async function check(frame: HTMLIFrameElement) {
     find<HTMLTextAreaElement>("textarea").blur();
     win.scrollTo({ top: 0, behavior: "instant" });
   }
-  const graphic = find<HTMLCanvasElement>(".sculpture canvas");
-  const output = find(".sculpture output");
-  const snapshot = () => graphic.toDataURL();
-  const settled = () =>
-    new Promise<void>((resolve, reject) => {
-      const deadline = performance.now() + 10000;
-      function check() {
-        if (!graphic.dataset.turning) resolve();
-        else if (performance.now() > deadline)
-          reject(Error("sculpture timeout"));
-        else requestAnimationFrame(check);
-      }
-      check();
-    });
-  const first = snapshot();
-  assert(
-    first.length > 20000 && output.textContent?.includes("LOOP"),
-    "initial sculpture",
-  );
-  const next = find('[aria-label="다음 그래픽"]');
-  const previous = find('[aria-label="이전 그래픽"]');
-  next.click();
-  assert(
-    Boolean(graphic.dataset.turning) ===
-      !win.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    "motion preference",
-  );
-  await settled();
-  assert(output.textContent?.includes("FLOW") && snapshot() !== first, "flow");
-  next.click();
-  assert(output.textContent?.includes("WAVE"), "wave");
-  next.click();
-  assert(output.textContent?.includes("LOOP"), "wrap forward");
-  previous.click();
-  assert(output.textContent?.includes("WAVE"), "wrap back");
-  next.click();
-  await settled();
-  assert(snapshot() === first, "return to original after rapid turns");
+  await checkSculptureMotion(frame);
   assert(doc.querySelectorAll("#filters button").length === 3, "three courses");
   const live = find("#draft").closest(
     '[aria-live="polite"][aria-atomic="true"]',
@@ -240,8 +204,11 @@ async function checkWork(frame: HTMLIFrameElement) {
   verify(doc.querySelectorAll("[data-state=down]").length === 8, "reset");
 }
 function mount([source, work]: [string, string]) {
-  for (const width of [320, 390, 768, 1024, 1440, 375]) {
-    const gallery = width === 375;
+  const motion = Number(new URLSearchParams(location.search).get("motion"));
+  const motionOnly = [320, 390, 768, 1024, 1440].includes(motion);
+  const widths = motionOnly ? [motion] : [320, 390, 768, 1024, 1440, 375];
+  for (const width of widths) {
+    const gallery = width === 375 && !motionOnly;
     const result = document.createElement("p");
     const frame = document.createElement("iframe");
     frame.width = String(width);
@@ -249,7 +216,10 @@ function mount([source, work]: [string, string]) {
     frame.onload = async () => {
       frame.onload = null;
       try {
-        if (gallery) await checkWork(frame);
+        if (motionOnly) {
+          const stats = await checkSculptureMotion(frame, true);
+          result.dataset.motion = JSON.stringify(stats);
+        } else if (gallery) await checkWork(frame);
         else await check(frame);
         result.textContent = width + " PASS";
       } catch (error) {

@@ -39,6 +39,7 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 
 - `pnpm --filter youthfinlab-ai check`로 빌드 후 배포 파일에서 입력 검증, 오류 응답, 과정 매핑, CSP 해시, 사업자 표시를 검사합니다.
 - `pnpm --filter youthfinlab-ai check:browser` 실행 뒤 `apps/ai-studio/dist-check/index.html`을 Chrome에서 열면 320, 390, 768, 1024, 1440px 홈과 375px 작업실에서 테스트가 시작됩니다. 각 프레임 위에 PASS가 표시되는지 확인하세요. 테스트는 네트워크 요청을 차단하고 모의 응답으로 성공, 입력 오류, 전송 실패와 중복 클릭을 확인합니다.
+- 모션 성능만 검사하려면 같은 로컬 테스트 페이지에 `?motion=390` (지원 폭: 320, 390, 768, 1024, 1440)을 붙여 단일 iframe으로 실행합니다. 결과 요소의 `data-motion`에 6회 전환의 RAF 간격 P95·최대값·첫 콜백 완료 시간·총 전환 시간·추정 누락 프레임이 JSON으로 기록됩니다. RAF 결과는 실제 화면 표시 시점이나 GPU 처리 시간과 동일하지 않습니다. 실제 Android/iOS 기기와 Safari에서도 확인하고, 동작 줄이기 설정에서는 측정이 생략되는지 확인합니다.
 - 문의 결과가 불명확하면 해당 화면에서 재제출을 막습니다. 새로고침이나 다른 기기에서 보낸 요청은 중복 제거하지 않습니다. 홈페이지 API에서 Notion 저장과 Slack 전송을 분리해 추적하기 전에는 실패한 문의를 자동으로 재전송하지 마세요.
 
 ## 화면 디자인과 접근성

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handle } from "./tests/artifact.ts";
+import "./tests/sculpture-unit.ts";
 
 const valid = {
   organization: "테스트",
