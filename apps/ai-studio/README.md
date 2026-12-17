@@ -46,7 +46,7 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 [Apple Design](https://github.com/dickwu/apple-design-skill)과 [Liquid Glass](https://github.com/jcm-developer/liquid-glass-components)를 참고해 기존 Loop AI의 파란색과 두 고리 로고, PROVE의 실습지 모티프에 맞췄습니다. 빌드와 실행에는 별도 스킬 설치가 필요 없습니다. 두 MIT 고지는 THIRD_PARTY_NOTICES.txt에서 관리하고 배포 스크립트에도 포함합니다.
 
 - 유리 효과는 상단 탐색과 모바일 하단 메뉴에 사용합니다. 굴절이 지원되지 않는 환경에서는 CSS로 흐림과 가장자리 반사를 표현합니다.
-- glass.css에서 다크 모드와 고대비, 투명도 및 동작 줄이기를 관리합니다. 변경 후 좁은 화면에서 과정 선택 표시와 문의 입력 중 하단 메뉴 동작도 확인하세요.
+- 시스템 다크 모드에서도 밝은 배경을 유지하며 tokens.css에서 흰색 밝기를 낮춥니다. glass.css에서 고대비, 투명도 및 동작 줄이기를 관리합니다. 변경 후 좁은 화면에서 과정 선택 표시와 문의 입력 중 하단 메뉴 동작도 확인하세요.
 
 ## 접근성 회귀 점검
 

@@ -34,7 +34,7 @@ button { border: 0; background: none }
   min-height: 56px;
 }
 .btn span { font: 21px Arial }
-.btn.small { min-height: 44px; padding: 0 19px; font-size: 15px; gap: 10px; background: var(--ink) }
+.btn.small { min-height: 44px; padding: 0 19px; font-size: 15px; gap: 10px; background: var(--brand) }
 .outline { background: transparent; color: var(--ink); border: 1px solid #bdc6dc }
 .btn:hover { background: #1823bc; color: white }
 .btn:disabled { background: #565969; cursor: default }
@@ -71,7 +71,7 @@ figure { width: min(89%, 490px); margin: auto; container-type: inline-size }
 .paperhead { margin: 0; letter-spacing: inherit; line-height: normal; border-bottom: 2px solid; padding-bottom: 4%; color: var(--loop-blue); font-size: .73em; font-weight: bold }
 .paperhead strong, .signature strong { display: inline-flex; align-items: center; gap: .26em }
 .paperhead svg, .signature svg { width: 1.38em; height: auto }
-.signature svg { color: var(--accent) }
+.signature svg { color: var(--brand) }
 .paperhead strong { font-size: 1.3em; letter-spacing: -.065em }
 .clip { position: absolute; width: 12%; left: 49%; top: -6%; transform: rotate(9deg); filter: drop-shadow(1px 3px 2px #14283648) }
 .sheet h3 { font-size: .78em; color: #535772; margin: 9% 0 2% }
@@ -123,8 +123,8 @@ input:not([type=checkbox]), textarea, select {
 input[type=checkbox] { accent-color: var(--loop-blue); width: 18px; height: 18px; vertical-align: middle }
 form p, footer p { font-size: 14px; margin-top: 0 }
 .notice, [role=status] { font-size: 15px; color: #203b95; line-height: 1.6 }
-footer { background: var(--navy); color: white; padding: 48px 0; font-size: 15px }
-footer p { color: #c7c9d5; margin: 18px 0 0 }
+footer { background: var(--paper); color: var(--ink); border-top: 1px solid var(--line); padding: 48px 0; font-size: 15px }
+footer p { color: var(--secondary); margin: 18px 0 0 }
 @media (max-width: 960px) {
   .btn { font-size: 14px; gap: 10px; padding: 0 16px; min-height: 50px }
   figure { width: 92% }
@@ -157,18 +157,18 @@ footer p { color: #c7c9d5; margin: 18px 0 0 }
   html { scroll-behavior: smooth }
 }
 .logo { font-weight: 900; letter-spacing: -.055em }
-#instructor { background: #152866; color: #f8faff }
+#instructor { background: var(--grouped); color: var(--ink) }
 .mentor { display: grid; grid-template-columns: 2fr 3fr; gap: 28px; align-items: center }
-.mentor p { color: #edf3ff; max-width: 590px }
+.mentor p { color: var(--secondary); max-width: 590px }
 .mentor h2 { margin: 10px 0 24px }
 .mentor small { font-size: 15px; letter-spacing: 0; font-weight: 500 }
-.mentor a, .role { font-weight: bold; color: var(--accent) }
+.mentor a, .role { font-weight: bold; color: var(--brand) }
 .mentor a { display: inline-block; padding: 12px 0 }
 .portrait { color: var(--navy); text-align: center }
 .portrait svg { width: min(88%, 300px); height: auto }
 form p a, footer a { text-decoration: underline; text-underline-offset: 3px }
 .signature { display: flex; align-items: baseline; gap: 16px; margin-bottom: 30px; font: 900 28px Arial; letter-spacing: -.06em }
-.signature span { font: italic 20px Georgia, serif; letter-spacing: -.02em; color: var(--accent) }
+.signature span { font: italic 20px Georgia, serif; letter-spacing: -.02em; color: var(--brand) }
 @media (max-width: 760px) {
   .mentor { grid-template-columns: 1fr; gap: 10px }
   .portrait svg { width: 160px }

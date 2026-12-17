@@ -5,9 +5,9 @@
   -webkit-font-smoothing: antialiased;
 }
 body {
-  background: radial-gradient(ellipse 42% 480px at 93% 180px,#83c8ff61,transparent),
-              radial-gradient(ellipse 46% 530px at 69% 345px,#b2baff63,transparent),
-              radial-gradient(ellipse 52% 410px at 14% 0,#d7e9ff75,transparent);
+  background: radial-gradient(ellipse 42% 480px at 93% 180px,#97d9ff4a,transparent),
+              radial-gradient(ellipse 46% 530px at 69% 345px,#c4ddff50,transparent),
+              radial-gradient(ellipse 52% 410px at 14% 0,#ddf2ff66,transparent);
 }
 header {
   position: sticky;
@@ -41,7 +41,7 @@ header {
 .bar nav a { font-size: 15px; border-radius: 14px }
 .logo { font-size: 24px; letter-spacing: -.06em; gap: 8px }
 .logo svg { width: 1.6em; height: auto }
-.btn.small { background: var(--ink); color: var(--paper); font-size: 14px }
+.btn.small { background: var(--action); color: white; font-size: 14px }
 .btn, #compare {
   font-weight: 650;
   position: relative;
@@ -121,7 +121,7 @@ figure { width: min(85%,455px) }
 .course li:last-child, details:last-child { border-bottom: 0 }
 summary:after { font-weight: 300 }
 #contact form { padding: clamp(20px,3vw,42px); border-radius: var(--radius-panel); background: var(--surface) }
-#instructor { background: radial-gradient(ellipse at 24% 80%, #2649bb, #101b48 74%) }
+#instructor { background: radial-gradient(ellipse at 24% 80%, #d9efff, transparent 62%), linear-gradient(110deg, var(--surface), var(--grouped)) }
 input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .92 }
 :where(a, button, summary, input, textarea, select):focus-visible,
 .dock a:focus-visible {
@@ -156,12 +156,6 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .9
   :root { scroll-padding-top: 8px }
   .dock { min-height: 50px }
   .dock svg { width: 19px; height: 19px }
-}
-@media(prefers-color-scheme: dark) {
-  body { background: radial-gradient(ellipse 55% 570px at 80% 235px,#193686,transparent) }
-  h1 em { background: none; color: var(--brand) }
-  .notice, [role=status] { color: var(--brand) }
-  .btn:disabled { color: white }
 }
 @media(prefers-reduced-motion: no-preference) {
   .dock.ready::before, #filters.ready::before {

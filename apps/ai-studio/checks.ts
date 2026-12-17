@@ -236,6 +236,8 @@ test("글라스 적용 영역과 접근성 대체 스타일", async () => {
     "prefers-contrast",
     "forced-colors",
     "prefers-color-scheme",
+    "color-scheme: only light",
+    '<meta name="color-scheme" content="light">',
   ]) {
     assert.ok(page.includes(setting), setting);
   }
