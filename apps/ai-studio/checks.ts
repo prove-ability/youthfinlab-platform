@@ -86,7 +86,6 @@ test("배포 HTML과 CSP 해시, 공용 사업자 정보, 검색 제외", async 
   assert.match(res.headers.get("x-robots-tag") ?? "", /noindex/);
   for (const field of [
     "email",
-    "name",
     "representative",
     "registrationNumber",
     "womenEnterpriseCertificate",
@@ -190,7 +189,6 @@ test("프로브 표기와 푸터 사업자 정보 분리", async () => {
   assert.ok(main.includes("LEO · 활동명"));
   assert.ok(main.includes('href="#business"'));
   for (const field of [
-    "name",
     "representative",
     "email",
     "registrationNumber",
@@ -439,9 +437,12 @@ test("모든 페이지에서 사업자 정보는 푸터에만 표시", async () 
     const html = await (await readPage(path)).text();
     const footer = html.match(/<footer id="business"[\s\S]*?<\/footer>/)?.[0];
     assert.ok(footer, path);
+    assert.ok(!html.includes(COMPANY.name), path);
+    assert.ok(footer.includes(COMPANY.email), path);
+    assert.ok(html.includes('<a href="#business">PROVE 운영 사업자'), path);
+    assert.ok(html.includes("견적과 계약은 별도로 진행합니다"), path);
     const outside = html.replace(footer, "");
     for (const field of [
-      "name",
       "representative",
       "registrationNumber",
       "address",
