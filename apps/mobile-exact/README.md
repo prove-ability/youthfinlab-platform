@@ -44,7 +44,7 @@ exact build ios --profile app-drop --plan
 
 ```sh
 python3 -B ios/host.py check
-rustup target add --toolchain 1.100.1 aarch64-apple-ios-sim aarch64-apple-ios
+rustup target add --toolchain 1.100.1 aarch64-apple-ios-sim aarch64-apple-ios wasm32-unknown-unknown
 xcrun simctl list devices available
 python3 -B ios/host.py simulator --out .exact/sim/YouthFinLab.app --udid "$SIMULATOR_UDID"
 python3 -B ios/host.py device --out .exact/device/YouthFinLab.app
@@ -53,3 +53,5 @@ python3 -B ios/host.py device --out .exact/device/YouthFinLab.app
 출력 경로는 매번 새 경로를 사용한다. SIMULATOR_UDID에 표준 글자 크기의 iPhone 15 이상 일반 화면 크기 시뮬레이터 ID를 지정하면 설치 및 실행 후 홈 화면 PNG에서 기업 심볼 세 개를 검사한다. 작은 화면이나 큰 글자 설정에서는 일부 심볼이 스크롤 아래에 위치할 수 있다. --udid 생략 시 시뮬레이터용 빌드와 번들 검증까지만 수행한다. 기기용 결과물은 미서명 .app이다. 실제 설치에는 com.youthfinlab.mobile에 맞는 개발 프로파일과 Apple 인증서가 필요하다.
 
 check는 호스트 단위 테스트, Rust 전체 테스트, iOS용으로 생성한 바이트코드 대조를 수행한다. 네이티브 빌드는 hello.plan, 12개 PNG, app.ibc를 검사하고 번들에서 읽은 모듈로 대조 테스트를 반복한다. 시뮬레이터에서는 차트 날짜 선택, 주문, 체결 표시, 세 번의 선택 후 리포트와 재시작도 직접 확인한다. 새싹테크 200주를 첫날 매수하고 다음 날 전량 매도하면 최종 자산은 10,180,000원이다.
+
+[Mac 자동 검증 및 TestFlight 배포 준비](ios/TESTFLIGHT.md)

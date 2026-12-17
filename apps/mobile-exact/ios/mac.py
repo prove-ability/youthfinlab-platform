@@ -1,5 +1,7 @@
 """Secret-free Mac verification. Never submits a build or imports credentials."""
 import argparse
+import datetime
+import shutil
 import json
 import plistlib
 import re
@@ -78,6 +80,36 @@ def metadata(info, version, build, sdk):
                 DTPlatformVersion=sdk, DTSDKName="iphoneos"+sdk, UIDeviceFamily=[1])
 
 
+def privacy_manifest():
+    # Exact ImageDiskCache checks its own files, ImageLoader times retry intervals.
+    return dict(NSPrivacyTracking=False, NSPrivacyTrackingDomains=[],
+                NSPrivacyCollectedDataTypes=[], NSPrivacyAccessedAPITypes=[
+                    dict(NSPrivacyAccessedAPIType="NSPrivacyAccessedAPICategory" + category,
+                         NSPrivacyAccessedAPITypeReasons=[reason])
+                    for category, reason in (("FileTimestamp", "C617.1"),
+                                             ("SystemBootTime", "35F9.1"))])
+
+
+def archive(bundle):
+    """Make a local, unsigned Xcode archive. No Apple account or upload step."""
+    info = plistlib.loads((bundle / "Info.plist").read_bytes())
+    dest = bundle.with_suffix(".xcarchive")
+    if dest.exists():
+        raise FileExistsError(dest)
+    properties = {key: info[key] for key in
+                  ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")}
+    properties.update(ApplicationPath="Applications/" + bundle.name, Architectures=["arm64"])
+    summary = dict(ArchiveVersion=2, Name="YouthFinLab", SchemeName="YouthFinLab",
+                   CreationDate=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
+                   ApplicationProperties=properties)
+    with tempfile.TemporaryDirectory(dir=bundle.parent) as tmp:
+        staged = Path(tmp) / dest.name
+        shutil.copytree(bundle, staged / "Products" / properties["ApplicationPath"], symlinks=True)
+        (staged / "Info.plist").write_bytes(plistlib.dumps(summary))
+        staged.rename(dest)
+    return dest
+
+
 def prepare(bundle, version, build):
     plist = bundle / "Info.plist"
     info = plistlib.loads(plist.read_bytes())
@@ -104,7 +136,11 @@ def prepare(bundle, version, build):
     if not (bundle / "Assets.car").is_file() or "CFBundleIcons" not in info:
         raise RuntimeError("missing icon catalog")
     plist.write_bytes(plistlib.dumps(info))
-    host.run(["plutil","-lint",plist])
+    privacy = bundle / "PrivacyInfo.xcprivacy"
+    if privacy.exists():
+        raise ValueError("Review SDK privacy declarations before merging")
+    privacy.write_bytes(plistlib.dumps(privacy_manifest()))
+    host.run(["plutil", "-lint", plist, privacy])
     host.run(["xcrun","lipo","-verify_arch","arm64",bundle / info["CFBundleExecutable"]])
     print("Unsigned device candidate", info["CFBundleIdentifier"],version,build, sdk)
 
@@ -120,7 +156,8 @@ def main():
         simulator(out)
     else:
         host.run([sys.executable, "-B", "ios/host.py","device","--out",out])
-        prepare(out,opts.version,opts.build)
+        prepare(out, opts.version, opts.build)
+        print("Unsigned archive", archive(out))
 
 
 if __name__ == "__main__":
