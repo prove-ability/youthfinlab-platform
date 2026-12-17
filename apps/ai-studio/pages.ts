@@ -100,20 +100,20 @@ ${courses.map((c) => sample(c, true)).join("")}`;
 export function routes(home: string) {
   return {
     "/": {
-      title: "처음 배우는 AI · 바이브 코딩과 콘텐츠 만들기",
+      title: "학교·기업·공공기관 AI 교육 | 바이브 코딩·AI 영상·인스타그램",
       description:
-        "AI 대화창에 한 줄을 쓰는 법부터 시작하는 학교·기업 입문 수업입니다. 웹사이트, 15초 영상, 인스타그램 카드뉴스 중 하나를 만들어 보세요.",
+        "AI가 처음인 분을 위한 학교·기업·공공기관 실습 교육입니다. 바이브 코딩, AI 영상, 인스타그램 카드뉴스 과정을 2시간 특강부터 16시간 프로젝트까지 선택하세요.",
       body: home,
     },
     "/work": {
-      title: "레오의 작업실",
+      title: "레오의 작업실 | AI 교육 실습 결과물과 제작 사례",
       description: "레오의 웹사이트, 미니 게임과 AI 실습 결과물을 살펴보세요.",
       body: work,
     },
     ...Object.fromEntries(
       courses.map((c) => [
         "/courses/" + c.id,
-        { title: c.title, description: c.description, body: detail(c) },
+        { title: c.group + " 교육 · " + c.title, description: c.description + " 2시간·6시간·16시간 과정별 실습 순서와 준비물을 확인하세요.", body: detail(c) },
       ]),
     ),
   };

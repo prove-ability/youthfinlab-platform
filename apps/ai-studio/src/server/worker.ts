@@ -1,3 +1,4 @@
+import { searchFile, structuredData } from "./seo";
 import { inquiryPath } from "../api/contract";
 import { educationDelivery, type InquiryStore } from "./education";
 import { handleInquiry } from "./inquiry";
@@ -28,6 +29,8 @@ export async function handle(request: Request, send = fetch, store?: InquiryStor
   const live = url.hostname === "proveailab.dev";
   const read = ["GET", "HEAD"].includes(request.method);
   const head = request.method === "HEAD";
+  if (read && (path === "/sitemap.xml" || path === "/robots.txt"))
+    return searchFile(path, Object.keys(PAGES), live, head);
   if (read && path === "/prove-share.png")
     return new Response(head ? null : Uint8Array.from(atob(SHARE64), c => c.charCodeAt(0)), {
       headers: {"Content-Type":"image/png","Cache-Control":"public, max-age=3600","X-Robots-Tag":"noindex"}
@@ -69,6 +72,7 @@ export async function handle(request: Request, send = fetch, store?: InquiryStor
       .replaceAll("__URL__", () => "https://proveailab.dev" + path)
       .replaceAll("__TITLE__", () => page.title + " | PROVE 프로브")
       .replaceAll("__DESCRIPTION__", () => page.description)
+      .replace("</head>", () => live ? `${path === "/" ? '<meta name="naver-site-verification" content="0fa78488af88b6fc5828b622669a5f23bc77c5b2" />' : ""}<script type="application/ld+json">${structuredData(path, page)}</script></head>` : "</head>")
       .replace("__CONTENT__", () => page.body);
     return new Response(head ? null : html, {
       headers: {
