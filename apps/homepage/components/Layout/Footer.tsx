@@ -1,3 +1,5 @@
+import AnalyticsChoice from "@/components/AnalyticsChoice";
+import { publicPaths } from "@/lib/public-paths";
 import { COMPANY } from "@repo/brand";
 import Link from "next/link";
 import { FC } from "react";
@@ -5,6 +7,8 @@ import Image from "next/image";
 
 import { BRAND } from "@/lib/brand";
 import { BadgeCheck, Instagram, ArrowUpRight, BookOpen } from "lucide-react";
+
+const measurementId = process.env.NEXT_PUBLIC_GA4_ID ?? "G-6T640C2X6Y";
 
 const Footer: FC = () => {
   return (
@@ -118,6 +122,9 @@ const Footer: FC = () => {
           </div>
         </div>
 
+        {/^G-[A-Z0-9]{6,16}$/.test(measurementId) && (
+          <AnalyticsChoice id={measurementId} paths={publicPaths} />
+        )}
         {/* 카피라이트 */}
         <div className="mt-12 pt-6 border-t border-neutral-700">
           <p className="text-sm text-neutral-400 text-center md:text-left">

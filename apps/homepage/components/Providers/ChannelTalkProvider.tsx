@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/lib/analytics";
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import sprout from "@repo/brand/assets/sprout-felt.webp";
@@ -47,11 +48,13 @@ export default function ChannelTalkProvider({
         <a
           href="/education-inquiry"
           onClick={(event) => {
-            if (!chatReady.current) return;
+            if (!chatReady.current) return track("inquiry_click");
             try {
               ChannelService.showMessenger();
               event.preventDefault();
+              track("contact_chat_click");
             } catch {
+              track("inquiry_click");
               chatReady.current = false;
             }
           }}

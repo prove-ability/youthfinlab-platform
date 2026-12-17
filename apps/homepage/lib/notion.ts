@@ -4,19 +4,40 @@ const notion = new Client({
   auth: process.env.NOTION_API_KEY,
 });
 
-export async function addToNotionDatabase(data: {
-  name: string;
-  organization: string;
-  phoneNumber: string;
-  budget: string;
-  target: string;
-  details: string;
-}) {
+export async function addToNotionDatabase(
+  data: {
+    name: string;
+    organization: string;
+    phoneNumber: string;
+    budget: string;
+    target: string;
+    details: string;
+  },
+  sourceLabel?: string
+) {
   try {
     const response = await notion.pages.create({
       parent: {
         database_id: process.env.NOTION_DATABASE_ID!,
       },
+      ...(sourceLabel
+        ? {
+            children: [
+              {
+                object: "block" as const,
+                type: "paragraph" as const,
+                paragraph: {
+                  rich_text: [
+                    {
+                      type: "text" as const,
+                      text: { content: "홈페이지 유입 · " + sourceLabel },
+                    },
+                  ],
+                },
+              },
+            ],
+          }
+        : {}),
       properties: {
         이름: {
           title: [
