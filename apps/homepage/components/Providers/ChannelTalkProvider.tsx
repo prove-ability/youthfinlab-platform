@@ -1,11 +1,18 @@
 "use client";
 
 import { track } from "@/lib/analytics";
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useState, useRef } from "react";
 import Image from "next/image";
 import sprout from "@repo/brand/assets/sprout-felt.webp";
 import * as ChannelService from "@channel.io/channel-web-sdk-loader";
 import Button from "../ui/Button";
+
+const Chat = createContext<{ open: () => void; pending: boolean } | null>(null);
+export function useChat() {
+  const chat = useContext(Chat);
+  if (!chat) throw Error("Missing ChannelTalkProvider");
+  return chat;
+}
 
 export default function ChannelTalkProvider({
   children,
@@ -13,31 +20,56 @@ export default function ChannelTalkProvider({
   children: React.ReactNode;
 }) {
   const chatReady = useRef(false);
-  useEffect(() => {
+
+  const loading = useRef(false);
+  const [pending, setPending] = useState(false);
+  function open() {
+    if (loading.current) return;
+    const start = location.href;
     const pluginKey = process.env.NEXT_PUBLIC_CHANNEL_PLUGIN_KEY;
-    if (!pluginKey) return;
-    let active = true;
+    function fallback() {
+      track("inquiry_click");
+      if (location.pathname === "/education-inquiry") {
+        document.getElementById("name")?.focus();
+      } else location.assign("/education-inquiry");
+    }
+    if (!pluginKey) return fallback();
+    track("contact_chat_click");
+    loading.current = true;
+    setPending(true);
+    let finished = false;
+    const timeout = window.setTimeout(() => finish(false), 6000);
+    function finish(ok: boolean) {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(timeout);
+      loading.current = false;
+      setPending(false);
+      chatReady.current = ok;
+      if (location.href !== start) return;
+      if (ok) {
+        try {
+          ChannelService.showMessenger();
+          return;
+        } catch {
+          chatReady.current = false;
+        }
+      }
+      fallback();
+    }
+    if (chatReady.current) return finish(true);
     try {
       ChannelService.loadScript();
       ChannelService.boot(
-        {
-          pluginKey,
-          hideChannelButtonOnBoot: true,
-        },
-        (error) => {
-          if (active) chatReady.current = !error;
-        }
+        { pluginKey, hideChannelButtonOnBoot: true },
+        (error) => finish(!error)
       );
     } catch {
-      chatReady.current = false;
+      finish(false);
     }
-    return () => {
-      active = false;
-      chatReady.current = false;
-    };
-  }, []);
+  }
   return (
-    <>
+    <Chat.Provider value={{ open, pending }}>
       {children}
       <Button
         asChild
@@ -47,16 +79,17 @@ export default function ChannelTalkProvider({
       >
         <a
           href="/education-inquiry"
+          aria-busy={pending}
           onClick={(event) => {
-            if (!chatReady.current) return track("inquiry_click");
-            try {
-              ChannelService.showMessenger();
-              event.preventDefault();
-              track("contact_chat_click");
-            } catch {
-              track("inquiry_click");
-              chatReady.current = false;
-            }
+            if (
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            event.preventDefault();
+            open();
           }}
         >
           <Image
@@ -71,10 +104,10 @@ export default function ChannelTalkProvider({
               <span className="absolute inline-flex h-full w-full animate-ping-slow rounded-full bg-destructive/50 opacity-75 [animation-duration:4s]"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-destructive"></span>
             </span>
-            1:1 교육문의
+            {pending ? "상담 연결 중…" : "1:1 교육문의"}
           </span>
         </a>
       </Button>
-    </>
+    </Chat.Provider>
   );
 }

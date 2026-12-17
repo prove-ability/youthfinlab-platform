@@ -5,7 +5,7 @@ import { COMPANY } from "@repo/brand";
 import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Accordion from "@/components/ui/Accordion";
-import * as ChannelService from "@channel.io/channel-web-sdk-loader";
+import { useChat } from "@/components/Providers/ChannelTalkProvider";
 import { ArrowRight, Phone, Mail, MessageCircle } from "lucide-react";
 
 const steps = [
@@ -28,6 +28,7 @@ const steps = [
 ] as const;
 
 export default function CustomerSupport() {
+  const { open, pending } = useChat();
   return (
     <main className="pt-24">
       {/* 문의 방법 Section - 상단 통합 */}
@@ -93,13 +94,11 @@ export default function CustomerSupport() {
                 <h3 className="font-bold text-foreground mb-2">채팅 상담</h3>
                 <button
                   type="button"
-                  onClick={() => {
-                    track("contact_chat_click");
-                    ChannelService.showMessenger();
-                  }}
+                  disabled={pending}
+                  onClick={open}
                   className="mb-1 inline-flex cursor-pointer items-center gap-1.5 rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 >
-                  실시간 상담하기
+                  {pending ? "상담 연결 중…" : "실시간 상담하기"}
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </button>
                 <p className="text-sm text-subtle-foreground">
