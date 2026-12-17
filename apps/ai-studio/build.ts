@@ -35,7 +35,7 @@ const panels = courses
 <article class="course" id="${c.id}" aria-label="${c.group}">
 <div><div class="byline">입문　/　${duration(c)}분 예시</div><h3>${c.title}</h3>
 <p>${c.description}</p><b>${c.result}</b>
-<div class="links"><a href="/courses/${c.id}">상세 커리큘럼 →</a><a href="#contact">이 과정 문의하기 ↗</a></div></div>
+<div class="links"><a href="/courses/${c.id}">수업 순서와 준비물 →</a><a href="#contact">이 과정 문의하기 ↗</a></div></div>
 <ol>${c.steps.map(([t, k]) => `<li>${k}<small>${t}분</small></li>`).join("")}</ol></article>`,
   )
   .join("");

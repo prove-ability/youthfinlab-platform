@@ -25,7 +25,8 @@ export function mountInquiry() {
     video: "소개할 주제, 영상 편집 경험, 인원과 희망 일정을 적어 주세요.",
     instagram:
       "게시물 주제, 디자인 도구 사용 경험, 인원과 희망 일정을 적어 주세요.",
-    custom: "원하는 교육 주제와 희망 일정을 적어 주세요.",
+    custom:
+      "예) AI를 처음 쓰는 15명이 2시간 동안 함께 만들 수 있는 수업을 찾고 있어요.",
   };
   function updateHint() {
     details.placeholder =

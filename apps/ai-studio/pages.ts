@@ -2,6 +2,7 @@ import {
   courses,
   duration,
   formatNote,
+  exampleNotice,
   type Course,
 } from "./src/domain/courses.ts";
 
@@ -34,15 +35,15 @@ const demos = {
 const caption = {
   vibe: "행사 페이지에서 프로그램을 펼쳐 시작 시간과 장소를 확인해 보세요.",
   video:
-    "브라우저에서 재생하는 무음 영상 예시입니다. 첫 3초는 질문, 다음 6초는 책 교환, 마지막 6초는 방문 안내에 씁니다.",
+    "재생 버튼을 눌러 소리 없는 영상을 보세요. 첫 3초는 질문, 다음 6초는 책 교환, 마지막 6초는 방문 안내에 씁니다.",
   instagram:
-    "게시용 캡션 예시　10월 9일 오후 4시부터 8시까지, 노을마당에서 해질녘 책시장이 열려요. 6시까지 다 읽은 책 한 권을 교환하고, 이어지는 야외 낭독회에서 좋아하는 문장을 들려주세요.",
+    "게시글 예시　10월 9일 오후 4시부터 8시까지, 노을마당에서 해질녘 책시장이 열려요. 6시까지 다 읽은 책 한 권을 교환하고, 이어지는 야외 낭독회에서 좋아하는 문장을 들려주세요.",
 };
 function sample(c: Course, gallery = false) {
   return `<section class="wrap block exhibit" id="sample-${c.id}">
 <div><div class="byline">실습 예시　/　가상 행사</div><h2>${c.result}</h2>
 <p>${caption[c.id]}</p>
-<b>레오의 검수 노트</b><p>${c.review}</p>
+<b>다 만들고 확인해 보세요</b><p>${c.review}</p>
 <div class="links">${gallery ? `<a href="/courses/${c.id}">${c.group} 수업 보기 →</a>` : '<a href="/work#samples">다른 실습 보기 →</a><a href="#contact">과정 문의하기 ↗</a>'}</div></div>
 <div class="demo">${demos[c.id]}</div></section>`;
 }
@@ -51,13 +52,14 @@ function detail(c: Course) {
 <div class="wrap block lead"><a class="byline" href="/#${c.id}">← 교육 과정　/　${c.group}</a>
 <h1>${c.title}</h1><p>${c.description}</p>
 <div class="links"><a class="btn" href="#sample-${c.id}">결과물 보기 ↓</a>${pdf}</div></div>
-<div class="band"><section class="wrap block split"><div><h2>상세 커리큘럼</h2>
+<div class="band"><section class="wrap block split"><div><h2>수업 순서와 준비물</h2>
 <b>${duration(c)}분 예시</b><p>${formatNote}</p>
 <dl>${[
     ["추천 대상", c.audience],
     ["준비물", c.prep],
     ["활용 도구 예시", c.tools],
     ["실습 결과물", c.result],
+    ["연습용 안내문", exampleNotice],
   ]
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
     .join("")}</dl></div>
@@ -78,25 +80,25 @@ const social = `<section id="social" class="wrap block exhibit">
 <a href="https://www.instagram.com/sogonsoop/" target="_blank" rel="noopener noreferrer"><small>한국어　↗</small><strong>소곤숲</strong><span>@sogonsoop</span></a>
 <a href="https://www.instagram.com/sogonsoop.storytime/" target="_blank" rel="noopener noreferrer" lang="en"><small>English　↗</small><strong>Storytime</strong><span>@sogonsoop.storytime</span></a></div></section>`;
 const game = `<section id="game" class="wrap block exhibit">
-<div><div class="byline">인터랙티브 데모　/　바이브 코딩</div>
+<div><div class="byline">직접 해 보기　/　바이브 코딩</div>
 <h2>노을빛 짝 맞추기</h2>
-<p>해질녘 책시장을 모티프로 만든 미니 게임입니다. 카드를 두 장씩 뒤집어 같은 그림 네 쌍을 찾아보세요.</p>
+<p>해질녘 책시장을 주제로 만든 미니 게임입니다. 카드를 두 장씩 뒤집어 같은 그림 네 쌍을 찾아보세요.</p>
 <p>“같은 그림은 그대로 두고, 다른 그림은 잠시 후 덮어 줘.” 한 문장을 실제 게임 규칙으로 옮긴 예시입니다.</p>
 <div class="links"><a href="/courses/vibe">바이브 코딩 과정 보기 →</a></div></div>
 <div class="game" hidden><div class="tiles"></div><div class="pager"><output aria-live="polite"></output><button type="button">다시 섞기</button></div></div><noscript>게임을 하려면 자바스크립트를 켜세요.</noscript></section>`;
 const work = `<div class="wrap block lead work-lead"><div class="byline">LEO　/　PROJECTS</div><h1>레오의 작업실</h1>
-<p>한·영 콘텐츠부터 웹사이트와 미니 게임까지, 레오의 작업과 수업 예시를 둘러보세요.</p>
+<p>먼저 미니 게임에서 카드 두 장을 뒤집어 보세요. 그다음 어떤 말로 AI에게 게임 규칙을 설명했는지 읽어 보세요.</p>
 <div class="links"><a href="#social">인스타그램 ↓</a><a href="#website">웹사이트 ↓</a><a href="#game">미니 게임 ↓</a><a href="#samples">실습 예시 ↓</a></div></div>
 ${social}<div class="band">${projects}</div>${game}
-<div class="band" id="samples"><div class="wrap block lead"><div class="byline">실습 결과물</div><h2>해질녘 책시장</h2><p>가상 행사 하나를 세 가지 형식으로 소개합니다. 수업 내용을 보여 주기 위해 만든 예시입니다.</p>
+<div class="band" id="samples"><div class="wrap block lead"><div class="byline">실습 결과물</div><h2>해질녘 책시장</h2><p>${exampleNotice} 이 가상 행사 안내문으로 만든 예시를 비교해 보세요.</p>
 <div class="links">${courses.map((c) => `<a href="#sample-${c.id}">${c.group} ↓</a>`).join("")}</div></div></div>
 ${courses.map((c) => sample(c, true)).join("")}`;
 export function routes(home: string) {
   return {
     "/": {
-      title: "AI 실습 교육 · 바이브 코딩",
+      title: "처음 배우는 AI · 바이브 코딩과 콘텐츠 만들기",
       description:
-        "학교와 기업을 위한 웹사이트, AI 영상, 인스타그램 콘텐츠 제작 워크숍",
+        "AI 대화창에 한 줄을 쓰는 법부터 시작하는 학교·기업 입문 수업입니다. 웹사이트, 15초 영상, 인스타그램 카드뉴스 중 하나를 만들어 보세요.",
       body: home,
     },
     "/work": {

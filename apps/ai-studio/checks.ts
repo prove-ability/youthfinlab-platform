@@ -363,7 +363,7 @@ test("상단 그래픽과 교육 과정만 표시하고 폐지된 자동화 요�
   assert.equal(calls, 0);
 });
 
-import { duration } from "./src/domain/courses.ts";
+import { duration, exampleNotice } from "./src/domain/courses.ts";
 import { readFileSync } from "node:fs";
 const readPage = (path: string, method = "GET") =>
   handle(new Request("https://example.org" + path, { method }));
@@ -459,4 +459,30 @@ test("소개서 원본에는 활동명과 교육 상담 이메일만 사용", ()
     "womenEnterpriseCertificate",
   ] as const)
     assert.ok(!brochure.includes(COMPANY[field]), field);
+});
+test("세 입문 수업의 첫 질문과 120분 실습이 홈, 과정, 소개서에서 일치", async () => {
+  const home = await (await readPage("/")).text();
+  for (const course of courses) {
+    const page = await (await readPage("/courses/" + course.id)).text();
+    assert.equal(duration(course), 120);
+    assert.match(course.steps[0][2], /AI 대화창.*“.+”/);
+    for (const text of [
+      course.title,
+      course.description,
+      course.result,
+      ...course.steps.map((s) => s[1]),
+    ])
+      assert.ok(home.includes(text), text);
+    for (const text of [
+      course.title,
+      course.prep,
+      course.tools,
+      course.review,
+      exampleNotice,
+      ...course.steps.flatMap(([, name, body]) => [name, body]),
+    ]) {
+      assert.ok(page.includes(text), text);
+      assert.ok(brochure.includes(text), text);
+    }
+  }
 });
