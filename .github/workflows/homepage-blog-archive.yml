@@ -1,18 +1,21 @@
-name: Archive new blog posts for review
+name: 유스핀랩 네이버 블로그 자동 발행
 on:
   schedule:
-    - cron: '17 23 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/homepage-blog-archive.yml']
 permissions:
   contents: write
-  pull-requests: write
 concurrency:
   group: blog-archive
   cancel-in-progress: false
 jobs:
   archive:
-    if: vars.HOMEPAGE_ARCHIVE_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.HOMEPAGE_ARCHIVE_ENABLED == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -22,23 +25,38 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm --filter youthfinlab-homepage sync:blog
-      - run: pnpm --filter youthfinlab-homepage check
-      - name: Open review PR (never merge or publish automatically)
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: pnpm --filter youthfinlab-homepage... install --frozen-lockfile --ignore-scripts
+      - name: 네이버 공개 글 수집
+        id: sync
         run: |
-          if git diff --quiet -- apps/homepage/data/blog-posts.json apps/homepage/data/blog-content.json; then exit 0; fi
-          branch="automation/blog-archive-${GITHUB_RUN_ID}"
-          if [ "$(gh pr list --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("automation/blog-archive-"))] | length')" != "0" ]; then
-            echo "Existing archive PR requires review; leaving it unchanged."
-            exit 0
+          pnpm --filter youthfinlab-homepage sync:blog
+          if ! git diff --quiet -- apps/homepage/data/blog-{posts,content}.json; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-          git switch -c "$branch"
+      - name: 기존 글 보존 및 새 글 검증
+        working-directory: apps/homepage
+        run: |
+          node scripts/check-blog-additions.mjs
+          node --test tests/*.test.mjs scripts/blog-source-fetch.node-test.mjs
+      - name: 홈페이지 검사 및 빌드
+        if: steps.sync.outputs.changed == 'true' || github.event_name != 'schedule'
+        working-directory: apps/homepage
+        run: |
+          pnpm exec next typegen
+          pnpm run check
+          pnpm run build
+          pnpm exec next start -H 127.0.0.1 -p 14365 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:14365/blog -o /dev/null
+          node scripts/check-rendered-pages.mjs
+      - name: 검증된 게시글만 main에 반영
+        if: steps.sync.outputs.changed == 'true'
+        working-directory: apps/homepage
+        run: |
+          node scripts/check-blog-additions.mjs
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add apps/homepage/data/blog-posts.json apps/homepage/data/blog-content.json
-          git -c core.hooksPath=/dev/null commit -m 'content: archive new YouthFinLab blog posts'
-          git push origin "$branch"
-          gh pr create --head "$branch" --title '새 블로그 글 보관 및 노출 검토' --body '네이버 RSS의 새 글과 공개 원문의 본문·사진 정보를 보관했습니다. 기존 주소·보관된 본문은 유지합니다. 원고와 링크 검토 후 별도 승인으로 병합·배포해주세요.'
+          git add -- data/blog-posts.json data/blog-content.json
+          git commit --only -m 'content: 네이버 블로그 새 글 자동 발행' -- data/blog-posts.json data/blog-content.json
+          git push origin HEAD:refs/heads/main
