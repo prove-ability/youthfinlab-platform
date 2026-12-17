@@ -32,3 +32,14 @@ Notion 저장 성공이 접수 기준이다. INQUIRY_SAVED_SLACK_FAILED가 있�
 ## 문의 이탈과 다른 연락 경로
 
 필수 항목 등 입력 검증 실패는 `inquiry_validation_error`로 구분한다. 고객지원 전화와 이메일 클릭은 `contact_phone_click`, `contact_email_click`, 채널톡 열기는 `contact_chat_click`으로 측정한다. 클릭만으로 실제 통화, 발송, 상담 여부를 알 수 없으므로 문의 전환에서 제외한다.
+
+## 네이버 블로그 게시용 링크
+
+외부 블로그에서 홈페이지로 연결할 때만 사용한다. 링크에는 개인 정보나 문의 내용을 넣지 않는다. 홈페이지 내부 링크, RSS, 사이트맵에는 원래 주소를 유지한다.
+
+- [프로필](https://www.youthfinlab.com/?utm_source=naver_blog&utm_medium=referral&utm_campaign=profile)
+- [청소년](https://www.youthfinlab.com/blog/topics/school?utm_source=naver_blog&utm_medium=referral&utm_campaign=school)
+- [청년](https://www.youthfinlab.com/blog/topics/young-adults?utm_source=naver_blog&utm_medium=referral&utm_campaign=young_adults)
+- [임직원](https://www.youthfinlab.com/blog/topics/workplace?utm_source=naver_blog&utm_medium=referral&utm_campaign=workplace)
+- [모의투자](https://www.youthfinlab.com/mock-investment?utm_source=naver_blog&utm_medium=referral&utm_campaign=investment)
+- [교육 문의](https://www.youthfinlab.com/education-inquiry?utm_source=naver_blog&utm_medium=referral&utm_campaign=education)

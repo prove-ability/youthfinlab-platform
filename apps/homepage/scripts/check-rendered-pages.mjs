@@ -107,3 +107,33 @@ for (const url of urls) {
   assert.equal(trail.itemListElement.at(-1).item, expected.href);
 }
 console.log("PASS SEO", urls.length, "URLs");
+
+const feed = await fetch(new URL("/rss.xml", origin));
+assert.equal(feed.status, 200);
+assert.match(feed.headers.get("content-type"), /application\/rss\+xml/);
+const rss = load(await feed.text(), { xml: true });
+const entries = rss("rss > channel > item");
+assert.equal(entries.length, posts.length);
+const expected = new Map(
+  posts.map((p) => [
+    "https://www.youthfinlab.com/blog/" + encodeURIComponent(p.slug),
+    p,
+  ])
+);
+for (const item of entries.toArray()) {
+  const field = (name) => rss(item).children(name).text();
+  const url = field("link"),
+    post = expected.get(url);
+  assert.ok(post, url);
+  assert.equal(field("guid"), url);
+  assert.equal(field("title"), post.title);
+  assert.equal(field("description"), post.description);
+  assert.equal(field("pubDate"), new Date(post.pubDate).toUTCString());
+  expected.delete(url);
+}
+const blogHead = load(await (await fetch(new URL("/blog", origin))).text());
+assert.equal(
+  blogHead('link[type="application/rss+xml"]').attr("href"),
+  "https://www.youthfinlab.com/rss.xml"
+);
+console.log("PASS RSS", entries.length);
