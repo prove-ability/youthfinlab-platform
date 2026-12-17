@@ -27,7 +27,7 @@ pnpm dlx wrangler@4 pages dev dist
 
 Cloudflare Pages Git 연동으로 stage에 푸시하면 prove-ai-git-stage에서 자동 빌드합니다. stage.proveailab.dev에서 최신 성공 배포를 확인합니다. 이전 ai-stage.youthfinlab.com은 기존 직접 업로드 프로젝트에 유지합니다. 미리보기 브랜치 배포는 꺼 둡니다.
 
-스테이지 주소는 공개되며 검색 제외를 요청합니다. DNS는 Vercel에서 ai-stage CNAME만 Pages로 연결합니다. 사이트의 실제 문의는 기존 홈페이지의 교육 문의 API를 통해 운영 Notion에 기록되고 Slack 알림으로 전달됩니다. 별도 시크릿은 필요 없습니다. 테스트는 모의 응답만 사용하며, 수동 전송은 승인된 테스트 데이터로만 진행하세요. Notion 저장 후 Slack 실패 가능성이 있어 재시도하지 않습니다.
+스테이지 주소는 공개되며 검색 제외를 요청합니다. DNS는 Vercel에서 ai-stage CNAME만 Pages로 연결합니다. 사이트의 문의 원문은 해당 환경의 KV에 저장하고 기존 홈페이지 API를 통해 접수번호와 과정 정보만 운영 Notion과 Slack에 전달합니다. 별도 시크릿은 필요 없습니다. 테스트는 모의 응답만 사용하며, 수동 전송은 승인된 테스트 데이터로만 진행하세요. Notion 저장 후 Slack 실패 가능성이 있어 재시도하지 않습니다.
 
 운영 전 강의 내용과 개인정보 보유 기간을 확인하고 스테이지 안내, 문의 접두어, 검색 제외 설정을 검토하세요.
 
@@ -56,7 +56,7 @@ Cloudflare Pages Git 연동으로 stage에 푸시하면 prove-ai-git-stage에서
 
 - `pages.ts`에서 홈, `/courses/vibe`, `/courses/video`, `/courses/instagram`, `/work`의 내용을 생성합니다. Worker는 요청한 경로의 본문만 공통 HTML에 삽입합니다. 문의 API는 별도 경로에 있습니다.
 - `src/ui/examples.ts`에서 세로형 모션 그래픽, 카드뉴스와 짝 맞추기 게임을 제어합니다. 인스타그램은 외부 계정 링크만 제공하고 추적 스크립트를 불러오지 않습니다.
-- 커리큘럼을 변경한 뒤 앱 디렉터리에서 `node --import tsx brochure.ts`를 실행하고 `dist-check/brochure.html`을 Chromium으로 엽니다. Noto Sans CJK KR을 설치하고 A4, 여백 없음, 배경 그래픽 켜기, 머리글과 바닥글 끄기로 PDF를 인쇄합니다. 5쪽의 페이지 나눔과 문의 이메일을 검수하고 `PROVE-AI.pdf`를 교체한 뒤 다시 빌드합니다.
+- 커리큘럼을 변경한 뒤 앱 디렉터리에서 `node --import tsx brochure.ts`를 실행하고 `dist-check/brochure.html`을 Chromium으로 엽니다. Noto Sans CJK KR을 설치하고 A4, 여백 없음, 배경 그래픽 켜기, 머리글과 바닥글 끄기로 PDF를 인쇄합니다. 8쪽의 페이지 나눔과 문의 이메일을 검수하고 `PROVE-AI.pdf`를 교체한 뒤 다시 빌드합니다.
 
 ## 공식 사이트
 
@@ -69,3 +69,6 @@ contact@proveailab.dev는 Cloudflare Email Routing 수신 전용입니다. 강�
 - stage 푸시 후 Cloudflare Pages의 prove-ai-git-stage에서 배포 커밋과 원격 stage의 SHA가 같은지 확인합니다. 수동 재배포는 자동 연동 검증에 포함하지 않습니다.
 - stage.proveailab.dev에서 검색 제외, 스테이지 안내, 대표 이메일 링크와 소개서 다운로드를 확인합니다. 실제 문의는 전송하지 않습니다.
 - 운영 배포는 main 반영 후 prove-ai-git-production에서 확인합니다. 검증 목적으로 main을 변경하지 않습니다.
+
+## PROVE 문의 보관
+Pages의 INQUIRIES 바인딩은 각각 prove-ai-inquiries-production, prove-ai-inquiries-stage를 사용한다. 원문은 KV에만 저장하고 접수 시각부터 2,592,000초 후 만료시킨다. 공개 조회 경로는 없다. Slack 또는 Notion의 접수번호 전체를 해당 Cloudflare KV에서 검색해 조회한다. 알림에 실패해도 원문이 저장될 수 있으므로 KV 목록을 확인한다. 이메일, 기존 기록, 별도로 복사한 자료는 자동 만료 대상이 아니다.

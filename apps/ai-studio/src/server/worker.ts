@@ -1,5 +1,5 @@
 import { inquiryPath } from "../api/contract";
-import { educationDelivery } from "./education";
+import { educationDelivery, type InquiryStore } from "./education";
 import { handleInquiry } from "./inquiry";
 declare const PAGES: Record<
   string,
@@ -21,7 +21,7 @@ const policy = [
   "base-uri 'none'",
 ].join("; ");
 
-export async function handle(request: Request, send = fetch) {
+export async function handle(request: Request, send = fetch, store?: InquiryStore) {
   const url = new URL(request.url);
   const path = url.pathname;
   const live = url.hostname === "proveailab.dev";
@@ -82,10 +82,10 @@ export async function handle(request: Request, send = fetch) {
     });
   }
   if (url.pathname === inquiryPath)
-    return handleInquiry(request, educationDelivery(send, live));
+    return handleInquiry(request, educationDelivery(send, live, store));
   return Response.json(
     { success: false },
     { status: 404, headers: { "Cache-Control": "no-store" } },
   );
 }
-export default { fetch: (request: Request) => handle(request) };
+export default { fetch: (request: Request, env?: { INQUIRIES?: InquiryStore }) => handle(request, fetch, env?.INQUIRIES) };

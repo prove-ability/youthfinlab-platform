@@ -25,6 +25,7 @@ function post(
       body: JSON.stringify(data),
     }),
     send,
+    { put: async () => {} },
   );
 }
 test("기존 교육 문의 API로 AI 접수 정보만 전달", async () => {
@@ -40,10 +41,10 @@ test("기존 교육 문의 API로 AI 접수 정보만 전달", async () => {
   assert.ok(captured);
   const [url, data] = captured;
   assert.equal(url, "https://www.youthfinlab.com/api/education-inquiry");
-  assert.equal(data.phoneNumber, "010-1234-5678");
+  assert.equal(data.phoneNumber, "비공개");
   assert.equal(data.target, "🔵 PROVE AI 강의 | 웹 제작 입문자");
   assert.match(data.details, /PROVE.*스테이지/);
-  assert.ok(data.details.includes("&lt;!channel&gt;"));
+  for (const v of [valid.organization, valid.name, valid.details, "010-1234-5678", valid.budget]) assert.ok(!JSON.stringify(data).includes(v));
   assert.ok(!("webhook" in data));
 });
 test("동의 누락·입력 오류·타 출처 요청 차단", async () => {
@@ -514,6 +515,7 @@ test("공식 도메인만 운영 문구와 검색 허용, 두 스테이지는 �
       response.headers.get("x-robots-tag")?.includes("noindex"),
       !live,
     );
+    assert.ok(html.includes("접수 시점부터 30일간 보관한 후 자동 파기"));
     assert.ok(!html.includes("__STAGE_NOTICE__"));
     assert.equal(response.headers.get("cache-control"), "no-transform");
     assert.ok(html.includes("mailto:contact@proveailab.dev"));
@@ -528,6 +530,7 @@ test("공식 도메인만 운영 문구와 검색 허용, 두 스테이지는 �
         details = JSON.parse(String(init?.body)).details;
         return Response.json({ success: true });
       },
+      { put: async () => {} },
     );
     assert.equal(res.status, 200);
     assert.equal(details.includes("스테이지"), !live);
@@ -557,4 +560,34 @@ test("공식 링크 미리보기와 과정별 대표 주소", async () => {
   assert.equal(image.headers.get("content-type"),"image/png");
   const bytes = new DataView(await image.arrayBuffer());
   assert.deepEqual([bytes.getUint32(16),bytes.getUint32(20)],[1200,630]);
+});
+
+test("운영 원문은 KV에만 30일 저장하고 알림에는 무작위 접수번호만 연결", async () => {
+  const origin="https://proveailab.dev";
+  const req=()=>new Request(origin+"/api/inquiry",{method:"POST",headers:{origin,"Content-Type":"application/json"},body:JSON.stringify(valid)});
+  let key="", calls=0;
+  const send: typeof fetch=async (_,init)=>{
+    calls++;
+    const body=String(init?.body);
+    assert.ok(key && body.includes(key) && body.includes("prove-ai-inquiries-production"));
+    assert.ok(!body.includes(valid.details));
+    return Response.json({success:true});
+  };
+  assert.equal((await handle(req(),send)).status,502);
+  assert.equal((await handle(req(),send,{put:async()=>{throw Error("storage")}})).status,502);
+  assert.equal(calls,0);
+  const now=Math.floor(Date.now()/1000);
+  const res=await handle(req(),send,{put:async(k,value,{expiration})=>{
+    key=k;
+    assert.match(k,/^\d{4}-\d{2}-\d{2}-[0-9a-f-]{36}$/);
+    const item=JSON.parse(value);
+    assert.equal(item.phoneNumber,"010-1234-5678");
+    assert.equal(item.details,valid.details);
+    assert.equal(Date.parse(item.expiresAt),expiration*1000);
+    assert.equal(Date.parse(item.receivedAt), (expiration-2592000)*1000);
+    assert.ok(expiration>=now+2592000 && expiration<=Math.floor(Date.now()/1000)+2592000);
+  }});
+  assert.equal(res.status,200);
+  assert.equal(calls,1);
+  assert.equal((await handle(new Request(origin+"/"+key))).status,404);
 });
