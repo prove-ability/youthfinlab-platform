@@ -16,11 +16,11 @@ button { border: 0; background: none }
 :focus-visible { outline: 3px solid var(--brand); outline-offset: 4px }
 .wrap { width: min(1160px, 88%); margin: auto }
 #method { border-bottom: 1px solid var(--line) }
-.bar, .logo, nav, .btn, .actions, #filters, summary, .paperhead {
+.bar, .logo, nav, .btn, .actions, #filters, summary {
   display: flex;
   align-items: center;
 }
-.bar, summary, .paperhead { justify-content: space-between }
+.bar, summary { justify-content: space-between }
 .logo { font-size: 30px; letter-spacing: -.07em; font-weight: 800; gap: 9px }
 .logo svg, em, nav a:hover, summary:after, .byline { color: var(--brand) }
 .btn {
@@ -51,45 +51,36 @@ p { font-size: 17px; color: var(--secondary); line-height: 1.75; margin: 16px 0 
 .intro p { font-size: clamp(16px, 1.4vw, 19px) }
 .actions { gap: 12px; margin-top: 36px }
 figure { width: min(89%, 490px); margin: auto; container-type: inline-size }
-.board {
+.signature strong { display: inline-flex; align-items: center; gap: .26em }
+#method figure {
+  width: min(100%, 480px);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.market-print {
   position: relative;
-  transform: rotate(4deg);
-  background: var(--board);
-  border-radius: 7% / 8%;
-  box-shadow: inset 1px 2px 3px #ffffffac, inset -2px -3px 6px #101f89a8,
-    0 3px 1px #152175, 0 26px 40px -12px #12339a40;
-  padding: 5% 5% 6% 7%;
+  background: #ffedd6;
+  color: #272c76;
+  padding: 8% 6%;
 }
-.sheet {
-  transform: rotate(-7deg);
-  border-radius: 3%;
-  padding: 7% 8%;
-  background: repeating-linear-gradient(white 0 1.83em, #dfe7f4 1.83em 1.89em);
-  font-size: 4.6cqw;
-  box-shadow: 0 2px 7px #12124a22, 3px 4px #e5e8ee, 6px 8px white;
-}
-.paperhead { margin: 0; letter-spacing: inherit; line-height: normal; border-bottom: 2px solid; padding-bottom: 4%; color: var(--loop-blue); font-size: .73em; font-weight: bold }
-.paperhead strong, .signature strong { display: inline-flex; align-items: center; gap: .26em }
-.paperhead svg, .signature svg { width: 1.38em; height: auto }
-.signature svg { color: var(--brand) }
-.paperhead strong { font-size: 1.3em; letter-spacing: -.065em }
-.clip { position: absolute; width: 12%; left: 49%; top: -6%; transform: rotate(9deg); filter: drop-shadow(1px 3px 2px #14283648) }
-.sheet h3 { font-size: .78em; color: #535772; margin: 9% 0 2% }
-.sheet p { font-size: 1em; color: var(--navy); font-weight: 650; line-height: 1.65; margin: 0 }
-mark, ins { position: relative; color: inherit; background: transparent }
-mark:after {
-  content: "";
-  position: absolute;
-  inset: -12% -8%;
-  border: .13em solid #e43923;
-  border-radius: 55% 45% 51% 48%;
-  transform: rotate(-6deg);
-}
-ins { text-decoration: underline 3px var(--loop-blue); text-underline-offset: .25em }
-.note { display: block; text-align: right; margin: 9% 0 2%; font-size: .88em; color: #bd321d; transform: rotate(-2deg) }
-#revision .note { color: var(--loop-blue) }
-figcaption { text-align: center; margin-top: 8% }
-#compare { font-size: 15px; font-weight: bold; padding: 13px; text-decoration: underline; text-underline-offset: 5px }
+.market-title h3 { font-size: clamp(1.45rem,7.4cqw,2.3rem); font-weight: 830 }
+.market-title span { display: block; margin-top: .5em; font-size: clamp(.88rem,3.8cqw,1.1rem); font-weight: 570 }
+.market-print svg { position: absolute; right: 0; bottom: 0; width: 46% }
+.market-hours { display: flex; padding: 5% 6%; border-bottom: 1px solid var(--line) }
+.market-hours span { flex: 1; color: var(--secondary); font-size: .9rem }
+.market-hours span + span { border-left: 1px solid var(--line); padding-left: 6% }
+.market-hours b { display: block; color: var(--navy); font-size: clamp(1rem,4.3cqw,1.27rem) }
+#method figcaption { padding: 5% 6% 0 }
+#method figcaption p { font-size: 1rem; margin: 0 }
+#method q { color: var(--ink); font-weight: 560; quotes: "“" "”" }
+#compare { border: 0; margin: 1.1rem 0 0; padding: 0; min-width: 0 }
+#compare legend { padding: 0; font-size: clamp(1.08rem,4.6cqw,1.4rem); font-weight: 720; letter-spacing: -.035em }
+#compare label { display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; padding-right: 1.45rem; font-size: 1rem; cursor: pointer; font-weight: 570 }
+#compare input { width: 18px; height: 18px; margin: 0; accent-color: var(--loop-blue); cursor: pointer }
+#method #revision { color: var(--brand); min-height: 4.6em; font-weight: 570; line-height: 1.45; padding-top: .4em }
+#revision:empty::before { content: "시간을 고르면 이유를 확인할 수 있어요."; color: var(--secondary); font-size: .9rem; font-weight: 440 }
 .block { padding: 84px 0 }
 #courses { background: var(--grouped) }
 h2 { margin-bottom: 30px }
@@ -109,7 +100,7 @@ details[open] summary:after { content: '−' }
 form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px }
 label { min-width: 0; font-size: 15px; font-weight: bold }
 .wide { grid-column: 1/-1 }
-input:not([type=checkbox]), textarea, select {
+form input:not([type=checkbox]), textarea, select {
   display: block;
   width: 100%;
   padding: 14px;
@@ -151,7 +142,7 @@ footer p { color: var(--secondary); margin: 18px 0 0 }
 @media (max-width: 410px) {
   .intro p br { display: none }
   .intro p { font-size: 15px }
-  .sheet { font-size: 4.9cqw }
+
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth }

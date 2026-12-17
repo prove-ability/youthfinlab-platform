@@ -26,7 +26,7 @@ export function trackSelection(group: HTMLElement, selector: string) {
 }
 export function mountHighlights() {
   for (const button of document.querySelectorAll<HTMLElement>(
-    ".btn, #compare",
+    ".btn",
   )) {
     button.addEventListener("pointerdown", (event) => {
       const rect = button.getBoundingClientRect();

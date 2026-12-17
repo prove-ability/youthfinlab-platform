@@ -2,7 +2,6 @@
   --loop-blue: #293fe5;
   --brand: var(--loop-blue);
   --navy: #101937;
-  --board: linear-gradient(145deg,#83baff,#395df6 31%,#1c2dab 80%,#496df6);
   --action: linear-gradient(155deg,#355afa,var(--loop-blue) 56%,#1d31c2);
   --headline: linear-gradient(112deg,#2531c9,var(--loop-blue) 45%,#1266d7);
   --selection: linear-gradient(135deg,#718aff2b,#7ec8ff33);
