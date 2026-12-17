@@ -1,3 +1,4 @@
+import { promptPages } from "./prompts/render.ts";
 import { formats, programPlan } from "./src/domain/courses.ts";
 import { bundle } from "./bundle.ts";
 import { budgets, limits } from "./src/domain/inquiry.ts";
@@ -102,6 +103,7 @@ const pages = routes(
 const hash = (source: string) =>
   createHash("sha256").update(source).digest("base64");
 const worker = await bundle("src/server/worker.ts", "es", {
+  PROMPTS: JSON.stringify(promptPages(hash)),
   PAGES: JSON.stringify(pages),
   SHARE64: JSON.stringify(readFileSync("prove-share.png").toString("base64")),
   PDF64: JSON.stringify(readFileSync("PROVE-AI.pdf").toString("base64")),

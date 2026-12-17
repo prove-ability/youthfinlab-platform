@@ -611,3 +611,18 @@ test("PROVE 운영 사이트맵과 검색 정보에 공개 경로만 사용",asy
   assert.equal((await read("/sitemap.xml","https://stage.proveailab.dev")).status,404);
   assert.doesNotMatch(xml,/stage|api|youthfinlab/);
 });
+
+test("프롬프트 단계별 복사와 TXT 다운로드",async()=>{
+  const url="https://proveailab.dev/prompts/wedding-invitation";
+  const read=(suffix="",method="GET")=>handle(new Request(url+suffix,{method}));
+  const res=await read(),html=await res.text();
+  assert.equal(res.status,200);
+  assert.equal(html.match(/data-source="p/g)?.length,5);
+  const txt=await read(".txt");
+  assert.match(txt.headers.get("content-disposition")!,/attachment/);
+  assert.ok(html.includes((await txt.text()).trim().replaceAll("&","&amp;")));
+  assert.equal(await (await read("","HEAD")).text(),"");
+  assert.equal((await read("/")).status,301);
+  assert.equal((await read("-unknown")).status,404);
+  assert.equal((await read("","POST")).status,404);
+});
