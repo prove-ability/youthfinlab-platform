@@ -95,5 +95,3 @@ class MacTest(unittest.TestCase):
             self.assertEqual((payload / "app.ibc").read_bytes(), b"carrier")
             with self.assertRaises(FileExistsError):
                 mac.archive(app)
-
-

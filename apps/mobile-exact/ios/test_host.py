@@ -117,4 +117,3 @@ class HostTest(unittest.TestCase):
         host.verify_payload(dst, self.stage)
         self.assertEqual(plistlib.loads((dst / "Info.plist").read_bytes())["CFBundleIdentifier"],
                          self.app["id"])
-

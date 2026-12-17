@@ -126,6 +126,11 @@ def main():
         rev = run(["git", "rev-parse", "HEAD"], cwd=SDK, stdout=subprocess.PIPE, text=True)
         if rev.stdout.strip() != REV:
             parser.error("Exact revision mismatch")
+        # Exact's native core archive uses cargo --offline. Its iOS-only dependencies
+        # are not necessarily present after compiling the macOS host tool.
+        triple = "aarch64-apple-ios-sim" if args.target == "simulator" else "aarch64-apple-ios"
+        run([*CARGO, "fetch", "--locked", "--target", triple,
+             "--target", "aarch64-apple-darwin"], cwd=SDK)
     run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "ios"])
     clean_env = os.environ.copy()
     clean_env.pop("YFL_IBC", None)

@@ -40,4 +40,3 @@ python3 -B ios/mac.py device --version 1.0.0 --build 1.1
 - 다시 시작하면 보유 수량이 0주로 초기화되는지 확인합니다. 작은 화면과 다크 모드에서 차트, 주문 금액, 하단 버튼이 잘 보이는지 확인합니다.
 
 [GitHub Actions 요금](https://docs.github.com/en/billing/concepts/product-billing/github-actions) · [Apple 제출 기준](https://developer.apple.com/support/upcoming-requirements/) · [Apple API 사용 사유](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) · [빌드 업로드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/)
-
