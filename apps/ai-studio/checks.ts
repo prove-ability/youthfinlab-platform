@@ -39,7 +39,7 @@ test("기존 교육 문의 API로 AI 접수 정보만 전달", async () => {
   const [url, data] = captured;
   assert.equal(url, "https://www.youthfinlab.com/api/education-inquiry");
   assert.equal(data.phoneNumber, "010-1234-5678");
-  assert.equal(data.target, "웹 제작 입문자");
+  assert.equal(data.target, "🔵 PROVE AI 강의 | 웹 제작 입문자");
   assert.match(data.details, /PROVE.*스테이지/);
   assert.ok(data.details.includes("&lt;!channel&gt;"));
   assert.ok(!("webhook" in data));
@@ -121,7 +121,12 @@ for (const item of [...courses, consultation]) {
     });
     assert.equal(res.status, 200);
     assert.ok(captured);
-    assert.equal(captured.target, item.target);
+    assert.equal(captured.target, `🔵 PROVE AI 강의 | ${item.target}`);
+    const category = "group" in item ? item.group : "맞춤 상담";
+    assert.equal(
+      captured.details.split("\n")[0],
+      `[PROVE AI 강의 문의 · 스테이지] ${category}`,
+    );
     assert.ok(captured.details.includes(item.title));
   });
 }

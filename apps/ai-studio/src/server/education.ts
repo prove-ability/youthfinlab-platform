@@ -18,13 +18,13 @@ function payloadFor({
   agreement,
 }: Inquiry) {
   return {
-    target: program.target,
+    target: `🔵 PROVE AI 강의 | ${program.target}`,
     budget,
     agreement,
     organization: escape(organization),
     name: escape(name),
     phoneNumber,
-    details: `[PROVE · 스테이지] ${program.title}\n${escape(details)}`,
+    details: `[PROVE AI 강의 문의 · 스테이지] ${"group" in program ? program.group : "맞춤 상담"}\n${program.title}\n${escape(details)}`,
   };
 }
 
