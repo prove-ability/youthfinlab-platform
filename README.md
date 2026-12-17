@@ -128,7 +128,7 @@ DB 변경은 별도로 검토합니다. `pnpm db:generate`는 마이그레이션
 
 ### 블로그 보관 자동화
 
-[GitHub Actions 워크플로](.github/workflows/homepage-blog-archive.yml)는 `HOMEPAGE_ARCHIVE_ENABLED=true`일 때 매일 한국시간 08:17 또는 수동 실행으로 새 글을 확인합니다. 변경이 있으면 검토용 PR을 만들며 자동 승인·병합하지 않습니다. 기존 보관 PR이 열려 있으면 새 PR을 중복 생성하지 않습니다.
+[GitHub Actions 워크플로](.github/workflows/homepage-blog-archive.yml)는 HOMEPAGE_ARCHIVE_ENABLED=true이면 매시 17분(실행 지연 가능)에 네이버 RSS를 확인합니다. 기존 글을 보존하고 새 글의 본문, 테스트, 빌드, 렌더링을 검증한 뒤 데이터 두 파일만 main에 자동 반영합니다. Vercel이 운영 배포를 담당합니다. 수동 실행은 main에서만 가능합니다.
 
 ## 상세 문서
 

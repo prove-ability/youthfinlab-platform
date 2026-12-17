@@ -1,3 +1,4 @@
+import { checkAdditions } from "../scripts/check-blog-additions.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { prepareArchive } from "../scripts/sync-blog.mjs";
@@ -143,4 +144,25 @@ test("an existing post cannot be silently dropped when its body is missing", asy
     ),
     /Missing archived body: 100/
   );
+});
+
+test("automatic publication permits only complete additions", () => {
+  const before = { posts: [oldPost], content: { 100: oldBody } };
+  const after = {
+    posts: [normalPost, oldPost],
+    content: { 100: oldBody, 200: oldBody },
+  };
+  checkAdditions(before, after);
+  for (const mutate of [
+    (a) => a.posts.pop(),
+    (a) => (a.posts[1].slug = "changed"),
+    (a) => (a.content[100] = { blocks: [{}] }),
+    (a) => delete a.content[200],
+    (a) => (a.content[200] = { blocks: [] }),
+    (a) => (a.posts[0].link = "https://example.com/200"),
+  ]) {
+    const copy = structuredClone(after);
+    mutate(copy);
+    assert.throws(() => checkAdditions(before, copy));
+  }
 });

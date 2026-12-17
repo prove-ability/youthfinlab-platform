@@ -43,6 +43,10 @@ export async function fetchPublicBody(
       const response = await request(url, {
         signal: AbortSignal.timeout(BODY_TIMEOUT_MS),
         redirect: "error",
+        headers: {
+          "User-Agent":
+            "YouthFinLab-Archive/1.0 (+https://www.youthfinlab.com/blog)",
+        },
       });
       if (response.ok) return await response.text();
       if (response.body) await response.body.cancel().catch(() => {});
