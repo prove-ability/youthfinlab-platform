@@ -11,6 +11,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/customer-support",
     "/education-inquiry",
     "/recruit",
+    "/blog/topics/school",
+    "/blog/topics/young-adults",
+    "/blog/topics/workplace",
   ].map((route) => ({
     url: BRAND.url + route,
     changeFrequency: "monthly",

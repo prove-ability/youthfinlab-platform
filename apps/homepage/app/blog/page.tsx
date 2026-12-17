@@ -1,3 +1,4 @@
+import { topics, excerpt } from "@/lib/blog-topics";
 import Typography from "@/components/ui/Typography";
 import Section from "@/components/ui/Section";
 import Link from "next/link";
@@ -10,7 +11,7 @@ const Blog = () => {
   const posts = getBlogPosts();
 
   return (
-    <main>
+    <main className="[overflow-wrap:anywhere]">
       <Section background="fade-from-brand" className="pt-24">
         <div className="max-w-3xl mx-auto">
           <Typography.H1 className="text-left text-foreground mb-6">
@@ -19,6 +20,20 @@ const Blog = () => {
           <Typography.P className="text-muted-foreground">
             유스핀랩의 금융교육 이야기를 만나보세요
           </Typography.P>
+          <nav
+            aria-label="대상별 금융교육 사례"
+            className="mt-6 flex flex-wrap gap-3"
+          >
+            {topics.map((t) => (
+              <Link
+                key={t.slug}
+                href={"/blog/topics/" + t.slug}
+                className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:underline"
+              >
+                {t.name}
+              </Link>
+            ))}
+          </nav>
         </div>
       </Section>
 
@@ -36,11 +51,12 @@ const Blog = () => {
                       {post.title}
                     </h2>
                     <Typography.P className="text-muted-foreground line-clamp-2 [&:not(:first-child)]:mt-0">
-                      {post.description}
+                      {excerpt(post)}
                     </Typography.P>
                     <Typography.Muted>
                       {new Date(post.pubDate)
                         .toLocaleDateString("ko-KR", {
+                          timeZone: "Asia/Seoul",
                           year: "numeric",
                           month: "2-digit",
                           day: "2-digit",

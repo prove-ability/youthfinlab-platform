@@ -49,3 +49,61 @@ assert.equal(
   404
 );
 console.log("PASS unknown article returns 404");
+
+const site = "https://www.youthfinlab.com";
+const xml = load(await (await fetch(new URL("/sitemap.xml", origin))).text(), {
+  xmlMode: true,
+});
+const urls = xml("loc")
+  .map((_, e) => xml(e).text())
+  .get();
+assert.equal(new Set(urls).size, posts.length + 10);
+const descriptions = new Set();
+for (const url of urls) {
+  const expected = new URL(url);
+  assert.equal(expected.origin, site);
+  const response = await fetch(new URL(expected.pathname, origin), {
+    redirect: "manual",
+  });
+  assert.equal(response.status, 200, url);
+  const $ = load(await response.text());
+  const canonical = $('head link[rel="canonical"]');
+  assert.equal(canonical.length, 1, url);
+  assert.equal(new URL(canonical.attr("href")).href, expected.href, url);
+  assert.equal(
+    new URL($('meta[property="og:url"]').attr("content")).href,
+    expected.href,
+    url
+  );
+  assert.doesNotMatch($("meta[name=robots]").attr("content") || "", /noindex/i);
+  const desc = $("meta[name=description]").attr("content");
+  assert.ok(desc, url);
+  if (
+    !expected.pathname.startsWith("/blog/") ||
+    expected.pathname.startsWith("/blog/topics/")
+  ) {
+    assert.ok(!descriptions.has(desc), url);
+    descriptions.add(desc);
+    continue;
+  }
+  const post = posts.find(
+    (p) => "/blog/" + encodeURIComponent(p.slug) === expected.pathname
+  );
+  const [article, trail] = JSON.parse(
+    $('main script[type="application/ld+json"]').text()
+  )["@graph"];
+  assert.equal(article["@type"], "BlogPosting");
+  assert.equal(article.headline, post.title);
+  assert.equal(article.datePublished, post.pubDate);
+  assert.equal(article.url, expected.href);
+  assert.equal(article.description, desc);
+  assert.equal(trail["@type"], "BreadcrumbList");
+  assert.deepEqual(
+    trail.itemListElement.map((i) => i.item),
+    $('nav[aria-label="현재 위치"] a')
+      .map((_, el) => new URL($(el).attr("href"), site).href)
+      .get()
+  );
+  assert.equal(trail.itemListElement.at(-1).item, expected.href);
+}
+console.log("PASS SEO", urls.length, "URLs");
