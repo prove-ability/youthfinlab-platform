@@ -73,7 +73,9 @@ test("a deferred post can be collected on a later RSS run", async () => {
     [oldPost],
     [failedPost],
     existingBodies,
-    mockFetch(async () => { throw timeout(); })
+    mockFetch(async () => {
+      throw timeout();
+    })
   );
   assert.deepEqual(first.posts, [oldPost]);
   assert.deepEqual(first.bodies, existingBodies);
@@ -91,7 +93,12 @@ test("a deferred post can be collected on a later RSS run", async () => {
 
 test("body parsing errors remain fatal", async () => {
   await assert.rejects(
-    prepareArchive([oldPost], [normalPost], existingBodies, async () => "<html>Invalid</html>"),
+    prepareArchive(
+      [oldPost],
+      [normalPost],
+      existingBodies,
+      async () => "<html>Invalid</html>"
+    ),
     /Public article body not found/
   );
 });
@@ -109,10 +116,15 @@ test("permanent source errors remain fatal without retry", async () => {
   for (const status of [403, 404, 429]) {
     let calls = 0;
     await assert.rejects(
-      prepareArchive([oldPost], [normalPost], existingBodies, mockFetch(async () => {
-        calls++;
-        return new Response(null, { status });
-      })),
+      prepareArchive(
+        [oldPost],
+        [normalPost],
+        existingBodies,
+        mockFetch(async () => {
+          calls++;
+          return new Response(null, { status });
+        })
+      ),
       new RegExp("HTTP " + status)
     );
     assert.equal(calls, 1);
@@ -121,7 +133,14 @@ test("permanent source errors remain fatal without retry", async () => {
 
 test("an existing post cannot be silently dropped when its body is missing", async () => {
   await assert.rejects(
-    prepareArchive([oldPost], [], {}, mockFetch(async () => { throw timeout(); })),
+    prepareArchive(
+      [oldPost],
+      [],
+      {},
+      mockFetch(async () => {
+        throw timeout();
+      })
+    ),
     /Missing archived body: 100/
   );
 });
