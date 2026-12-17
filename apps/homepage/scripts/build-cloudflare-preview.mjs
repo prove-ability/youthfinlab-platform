@@ -1,3 +1,4 @@
+import { thumbnails, staticFiles } from "./preview-assets.mjs";
 import {
   rmSync,
   cpSync,
@@ -45,6 +46,7 @@ try {
     map,
     readFileSync(map, "utf8") + '\nexport const dynamic="force-static";\n'
   );
+  await thumbnails(scratch);
   const env = { ...process.env };
   for (const key of Object.keys(env))
     if (key.startsWith("NEXT_PUBLIC_") || /^(NOTION_|SLACK_)/.test(key))
@@ -59,6 +61,7 @@ try {
   mkdirSync(dest, { recursive: true });
   rmSync(join(dest, "assets"), { recursive: true, force: true });
   cpSync(join(scratch, "out"), join(dest, "assets"), { recursive: true });
+  staticFiles(join(dest, "assets"));
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

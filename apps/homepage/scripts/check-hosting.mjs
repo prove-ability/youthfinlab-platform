@@ -16,7 +16,18 @@ if (base.endsWith(".workers.dev")) {
   });
   assert.equal(gate.status, 503);
   assert.deepEqual(await gate.json(), { success: false, preview: true });
-  console.log("PASS preview protections");
+  const prefetch = await fetch(
+    base + "/blog/topics/workplace/__next.blog.topics.txt"
+  );
+  assert.equal(prefetch.status, 200);
+  const markup = await (await fetch(base + "/blog")).text();
+  const thumbs = [...markup.matchAll(/src="(\/thumbs\/[a-f0-9]+\.webp)"/g)];
+  assert.ok(thumbs.length > 0);
+  const image = await fetch(base + thumbs[0][1]);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get("content-type"), "image/webp");
+  assert.match(image.headers.get("cache-control"), /immutable/);
+  console.log("PASS preview protections and static assets", thumbs.length);
 }
 const browser = await chromium.launch({ channel: "chrome" });
 try {
