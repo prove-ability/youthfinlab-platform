@@ -78,6 +78,17 @@ async function check(frame: HTMLIFrameElement) {
   const graphic = find<HTMLCanvasElement>(".sculpture canvas");
   const output = find(".sculpture output");
   const snapshot = () => graphic.toDataURL();
+  const settled = () =>
+    new Promise<void>((resolve, reject) => {
+      const deadline = performance.now() + 10000;
+      function check() {
+        if (!graphic.dataset.turning) resolve();
+        else if (performance.now() > deadline)
+          reject(Error("sculpture timeout"));
+        else requestAnimationFrame(check);
+      }
+      check();
+    });
   const first = snapshot();
   assert(
     first.length > 20000 && output.textContent?.includes("LOOP"),
@@ -86,6 +97,12 @@ async function check(frame: HTMLIFrameElement) {
   const next = find('[aria-label="다음 그래픽"]');
   const previous = find('[aria-label="이전 그래픽"]');
   next.click();
+  assert(
+    Boolean(graphic.dataset.turning) ===
+      !win.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    "motion preference",
+  );
+  await settled();
   assert(output.textContent?.includes("FLOW") && snapshot() !== first, "flow");
   next.click();
   assert(output.textContent?.includes("WAVE"), "wave");
@@ -94,6 +111,8 @@ async function check(frame: HTMLIFrameElement) {
   previous.click();
   assert(output.textContent?.includes("WAVE"), "wrap back");
   next.click();
+  await settled();
+  assert(snapshot() === first, "return to original after rapid turns");
   assert(doc.querySelectorAll("#filters button").length === 3, "three courses");
   const live = find("#draft").closest(
     '[aria-live="polite"][aria-atomic="true"]',
