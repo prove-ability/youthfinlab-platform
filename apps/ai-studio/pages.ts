@@ -1,4 +1,3 @@
-import { COMPANY } from "./brand.ts";
 import {
   courses,
   duration,
@@ -67,10 +66,10 @@ function detail(c: Course) {
 }
 const projects = `<section class="wrap block exhibit" id="website">
 <div><div class="byline">레오의 프로젝트　/　바이브 코딩</div>
-<h2>${COMPANY.name} 홈페이지</h2>
+<h2>금융 교육 홈페이지</h2>
 <p>금융 교육을 찾는 학교 담당자가 교육 내용을 살펴보고 강의를 문의할 수 있는 홈페이지입니다. AI와 함께 페이지를 만들고, 작은 화면에서도 과정 소개와 문의 양식이 자연스럽게 이어지도록 다듬었습니다.</p>
-<div class="links"><a href="${COMPANY.url}" target="_blank" rel="noopener noreferrer">실제 사이트 열기 ↗</a><a href="/courses/vibe">웹 제작 수업 보기 →</a></div></div>
-<a class="site-art" href="${COMPANY.url}" target="_blank" rel="noopener noreferrer" aria-label="유스핀랩 홈페이지 새 창에서 열기"><span>youthfinlab.com　↗</span><strong>Youth<br>FinLab</strong><i></i></a></section>`;
+<div class="links"><a href="/courses/vibe">웹 제작 수업 보기 →</a></div></div>
+<a class="site-art" href="/courses/vibe"><span>웹 제작 수업　→</span><strong>Finance<br>Class</strong><i></i></a></section>`;
 const social = `<section id="social" class="wrap block exhibit">
 <div><div class="byline">레오의 프로젝트　/　AI 콘텐츠</div>
 <h2>소곤숲</h2><p>한국어와 영어로 선보이는 인스타그램 이야기 프로젝트입니다. 언어에 따라 제목과 문장의 리듬이 어떻게 달라지는지 살펴보세요.</p>

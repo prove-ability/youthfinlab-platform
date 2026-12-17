@@ -395,7 +395,6 @@ test("과정별 독립 URL, 시간 합계, 실습과 문의 링크", async () =>
 test("작업실에 실제 작업과 데모를 구분해 표시", async () => {
   const html = await (await readPage("/work")).text();
   for (const link of [
-    COMPANY.url,
     "https://www.instagram.com/sogonsoop/",
     "https://www.instagram.com/sogonsoop.storytime/",
     ...courses.map((c) => "/courses/" + c.id),
@@ -418,4 +417,41 @@ test("소개서 파일과 배포된 PDF 바이트 일치", async () => {
     0,
   );
   assert.equal((await readPage(path, "POST")).status, 404);
+});
+test("모든 페이지에서 사업자 정보는 푸터에만 표시", async () => {
+  for (const path of [
+    "/",
+    "/work",
+    ...courses.map((c) => "/courses/" + c.id),
+  ]) {
+    const html = await (await readPage(path)).text();
+    const footer = html.match(/<footer id="business"[\s\S]*?<\/footer>/)?.[0];
+    assert.ok(footer, path);
+    const outside = html.replace(footer, "");
+    for (const field of [
+      "name",
+      "representative",
+      "registrationNumber",
+      "address",
+      "womenEnterpriseCertificate",
+    ] as const) {
+      assert.ok(footer.includes(COMPANY[field]), path + field);
+      assert.ok(!outside.includes(COMPANY[field]), path + field);
+    }
+    assert.ok(!outside.includes(COMPANY.url), path);
+    assert.doesNotMatch(outside, /youth(?:<br>|\s)*finlab/i);
+  }
+});
+import { html as brochure } from "./brochure.ts";
+test("소개서 원본에는 활동명과 교육 상담 이메일만 사용", () => {
+  assert.ok(brochure.includes("레오"));
+  assert.ok(brochure.includes(COMPANY.email));
+  for (const field of [
+    "name",
+    "representative",
+    "registrationNumber",
+    "address",
+    "womenEnterpriseCertificate",
+  ] as const)
+    assert.ok(!brochure.includes(COMPANY[field]), field);
 });
