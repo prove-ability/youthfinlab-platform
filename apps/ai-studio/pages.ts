@@ -1,3 +1,4 @@
+import { formats, extension, setupNote } from "./src/domain/courses.ts";
 import {
   courses,
   duration,
@@ -52,7 +53,8 @@ function detail(c: Course) {
 <div class="wrap block lead"><a class="byline" href="/#${c.id}">← 교육 과정　/　${c.group}</a>
 <h1>${c.title}</h1><p>${c.description}</p>
 <div class="links"><a class="btn" href="#sample-${c.id}">결과물 보기 ↓</a>${pdf}</div></div>
-<div class="band"><section class="wrap block split"><div><h2>수업 순서와 준비물</h2>
+${c.id === "vibe" ? `<section class="wrap block split"><div><h2>기관에 맞는 교육 시간</h2><p>어느 시간을 골라도 첫 질문부터 함께 시작해요.</p><div class="links"><a class="btn" href="#contact">시간 선택하고 문의하기 ↗</a></div></div><ol>${formats.map(([h,k,v])=>`<li><b>${h}시간 · ${k}</b><p>${v}</p></li>`).join("")}</ol></section>` : ""}
+<div class="band"><section class="wrap block split"><div><h2>${c.id==="vibe"?"공통 실습 · 첫 2시간":"수업 순서와 준비물"}</h2>
 <b>${duration(c)}분 예시</b><p>${formatNote}</p>
 <dl>${[
     ["추천 대상", c.audience],
@@ -64,7 +66,8 @@ function detail(c: Course) {
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
     .join("")}</dl></div>
 <ol>${c.steps.map(([t, k, v]) => `<li><b>${k}</b><small>${t}분</small><p>${v}</p></li>`).join("")}</ol>
-</section></div>${sample(c)}</div>`;
+</section></div>
+${c.id==="vibe" ? `<section class="wrap block split"><div><h2>6시간과 16시간은<br>이어서 만들어요</h2><p>${setupNote}</p></div><ol>${extension.map(([t,k,v],i)=>`<li><b>${i===0?"6·16시간 공통 · ":i===2?"16시간 첫날 · ":i===3?"둘째 날 · ":""}${k}</b><small>${t}시간</small><p>${v}</p></li>`).join("")}</ol></section>`:""}${sample(c)}</div>`;
 }
 const projects = `<section class="wrap block exhibit" id="website">
 <div><div class="byline">레오의 프로젝트　/　바이브 코딩</div>

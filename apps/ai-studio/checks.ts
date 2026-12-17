@@ -1,3 +1,4 @@
+import { formats, extension } from "./src/domain/courses.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { handle } from "./tests/artifact.ts";
@@ -532,4 +533,15 @@ test("공식 도메인만 운영 문구와 검색 허용, 두 스테이지는 �
     assert.equal(details.includes("스테이지"), !live);
     assert.ok(details.includes("PROVE AI 강의 문의"));
   }
+});
+
+test("기관 선택 시간은 입문 포함 2·6·16시간이며 상세와 PDF가 일치", async () => {
+  const page = await (await readPage("/courses/vibe")).text();
+  const total = (n:number) => duration(courses[0])/60 + extension.slice(0,n).reduce((a,[h])=>a+h,0);
+  assert.deepEqual([total(0), total(2), total(3), total(7)], [2,6,8,16]);
+  for(const [h,k,v] of formats) {
+    assert.ok(page.includes(`value="${h}">${h}시간 · ${k}`));
+    assert.ok(page.includes(v) && brochure.includes(v));
+  }
+  for(const [,k,v] of extension) assert.ok([page, brochure].every(x=>x.includes(k)&&x.includes(v)));
 });

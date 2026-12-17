@@ -235,3 +235,5 @@ form p a, footer a { text-decoration: underline; text-underline-offset: 3px }
   .dock a { min-height: 44px; gap: 2px; font-size: 11px }
   .dock svg { width: 19px; height: 19px }
 }
+
+#vibe-time[hidden]{display:none}

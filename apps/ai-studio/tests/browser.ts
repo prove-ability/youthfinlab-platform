@@ -108,6 +108,9 @@ async function check(frame: HTMLIFrameElement) {
       find<HTMLSelectElement>("[name=program]").value === panel.id,
       "course selection",
     );
+    const hours = find<HTMLSelectElement>("[name=hours]");
+    assert(!!hours.offsetWidth === (panel.id === "vibe"), "hours visibility");
+    if (panel.id === "vibe") hours.value = "16";
     if (panel.id === "vibe")
       assert(
         find<HTMLTextAreaElement>("textarea").placeholder.includes("웹페이지"),
@@ -152,11 +155,18 @@ async function check(frame: HTMLIFrameElement) {
   find("[name=agreement]").click();
   inquire("header", submit);
   assert(win.calls.length === 0, "focus only");
+  if (mobile) {
+    const choice = find<HTMLSelectElement>("[name=program]");
+    choice.value = "vibe";
+    choice.dispatchEvent(new win.Event("change"));
+    find<HTMLSelectElement>("[name=hours]").value = "16";
+  }
   submit.click();
   submit.click();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert(
-    win.calls.length === 1 && win.calls[0].program === "instagram",
+    win.calls.length === 1 && win.calls[0].program === (mobile ? "vibe" : "instagram") &&
+      win.calls[0].details === (mobile ? "[희망 교육 시간: 16시간]\n가상 수업" : "가상 수업"),
     "submission count or payload",
   );
   if (submit.disabled) inquire("header", find('[role="status"]'));

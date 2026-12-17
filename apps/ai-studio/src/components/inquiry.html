@@ -8,6 +8,7 @@
 <label>휴대전화 번호<input name="phoneNumber" required type="tel" maxlength="{{phoneNumberLimit}}" autocomplete="tel" placeholder="010-0000-0000"></label>
 <label>예상 예산<select name="budget">{{budgets}}</select></label>
 <label class="wide">관심 과정<select name="program">{{options}}</select></label>
+<label class="wide" id="vibe-time" hidden>희망 교육 시간<select name="hours"><option value="">시간 상담 후 결정</option>{{timeOptions}}</select></label>
 <label class="wide"><span id="details-label">문의 내용</span><small id="hint">고객 정보, 비밀번호, 사내 기밀은 적지 마세요.</small><textarea aria-labelledby="details-label" aria-describedby="hint" name="details" rows="4" required maxlength="{{detailsLimit}}" placeholder="희망 날짜, 장소, 예상 인원과 교육 목표를 적어 주세요."></textarea></label>
 <div class="wide"><p>이 양식은 교육 상담용이며 견적과 계약은 별도로 진행합니다. <a href="#business">PROVE 운영 사업자(사업자등록번호 및 대표자 확인)</a>가 상담 및 견적 안내를 위해 기관명, 담당자명, 연락처, 예산, 관심 과정과 문의 내용을 수집합니다. 동의를 거부하면 온라인 문의가 어렵습니다.</p>
 <label><input type="checkbox" name="agreement" required> 개인정보 수집 및 이용에 동의합니다 (필수)</label></div>

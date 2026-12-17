@@ -8,6 +8,8 @@ export function mountInquiry() {
   const submit = get<HTMLButtonElement>('button[type="submit"]');
   const details = get<HTMLTextAreaElement>('[name="details"]');
   const program = get<HTMLSelectElement>('[name="program"]');
+  const hours = get<HTMLSelectElement>('[name="hours"]');
+  const timeLabel = get("#vibe-time");
   const controls = Array.from(
     form.querySelectorAll<
       | HTMLInputElement
@@ -29,6 +31,7 @@ export function mountInquiry() {
       "예) AI를 처음 쓰는 15명이 2시간 동안 함께 만들 수 있는 수업을 찾고 있어요.",
   };
   function updateHint() {
+    timeLabel.hidden = program.value !== "vibe";
     details.placeholder =
       Object.entries(hints).find(([id]) => id === program.value)?.[1] ??
       defaultHint;
@@ -98,13 +101,18 @@ export function mountInquiry() {
     }
     const data = new FormData(form);
     const value = (key: keyof InquiryRequest) => String(data.get(key) ?? "");
+    const prefix = program.value === "vibe" && hours.value ? `[희망 교육 시간: ${hours.value}시간]\n` : "";
+    if (prefix.length + details.value.length > details.maxLength) {
+      announce(`문의 내용을 ${details.maxLength - prefix.length}자 이내로 줄여 주세요.`);
+      return;
+    }
     const values: InquiryRequest = {
       organization: value("organization"),
       name: value("name"),
       phoneNumber: value("phoneNumber"),
       budget: value("budget"),
       program: value("program"),
-      details: value("details"),
+      details: prefix + value("details"),
       agreement: value("agreement"),
     };
     controls.forEach((control) => (control.disabled = true));
@@ -121,6 +129,7 @@ export function mountInquiry() {
     }
     if (outcome === "accepted") {
       form.reset();
+      updateHint();
       submit.textContent = "문의 접수 완료";
       announce("문의가 접수되었습니다. 남겨주신 연락처로 답변드릴게요.");
     } else {
