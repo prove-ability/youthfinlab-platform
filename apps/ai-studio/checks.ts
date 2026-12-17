@@ -548,3 +548,13 @@ test("기관 선택 시간은 입문 포함 2·6·16시간이며 상세와 PDF�
   for(const [,k,v] of extension) assert.ok([page, brochure].every(x=>x.includes(k)&&x.includes(v)));
   }
 });
+
+test("공식 링크 미리보기와 과정별 대표 주소", async () => {
+  const page = await (await readPage("/courses/video")).text();
+  assert.ok(page.includes('rel="canonical" href="https://proveailab.dev/courses/video"'));
+  assert.ok(!/__URL__|__TITLE__|__DESCRIPTION__/.test(page));
+  const image = await readPage("/prove-share.png");
+  assert.equal(image.headers.get("content-type"),"image/png");
+  const bytes = new DataView(await image.arrayBuffer());
+  assert.deepEqual([bytes.getUint32(16),bytes.getUint32(20)],[1200,630]);
+});

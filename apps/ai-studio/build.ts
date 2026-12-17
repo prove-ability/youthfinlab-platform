@@ -102,6 +102,7 @@ const hash = (source: string) =>
   createHash("sha256").update(source).digest("base64");
 const worker = await bundle("src/server/worker.ts", "es", {
   PAGES: JSON.stringify(pages),
+  SHARE64: JSON.stringify(readFileSync("prove-share.png").toString("base64")),
   PDF64: JSON.stringify(readFileSync("PROVE-AI.pdf").toString("base64")),
   PAGE_HTML: JSON.stringify(page),
   STYLE_HASH: JSON.stringify(hash(style)),

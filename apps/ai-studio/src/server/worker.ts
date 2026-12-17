@@ -5,6 +5,7 @@ declare const PAGES: Record<
   string,
   { title: string; description: string; body: string }
 >;
+declare const SHARE64: string;
 declare const PDF64: string;
 declare const PAGE_HTML: string;
 declare const STYLE_HASH: string;
@@ -26,6 +27,10 @@ export async function handle(request: Request, send = fetch) {
   const live = url.hostname === "proveailab.dev";
   const read = ["GET", "HEAD"].includes(request.method);
   const head = request.method === "HEAD";
+  if (read && path === "/prove-share.png")
+    return new Response(head ? null : Uint8Array.from(atob(SHARE64), c => c.charCodeAt(0)), {
+      headers: {"Content-Type":"image/png","Cache-Control":"public, max-age=3600","X-Robots-Tag":"noindex"}
+    });
   if (read && path === "/PROVE-AI.pdf") {
     return new Response(
       head ? null : Uint8Array.from(atob(PDF64), (c) => c.charCodeAt(0)),
@@ -60,8 +65,9 @@ export async function handle(request: Request, send = fetch) {
         '<meta name="robots" content="noindex,nofollow">',
         live ? "" : '<meta name="robots" content="noindex,nofollow">',
       )
-      .replace("__TITLE__", () => page.title + " | PROVE 프로브")
-      .replace("__DESCRIPTION__", () => page.description)
+      .replaceAll("__URL__", () => "https://proveailab.dev" + path)
+      .replaceAll("__TITLE__", () => page.title + " | PROVE 프로브")
+      .replaceAll("__DESCRIPTION__", () => page.description)
       .replace("__CONTENT__", () => page.body);
     return new Response(head ? null : html, {
       headers: {
