@@ -43,3 +43,11 @@ Notion 저장 성공이 접수 기준이다. INQUIRY_SAVED_SLACK_FAILED가 있�
 - [임직원](https://www.youthfinlab.com/blog/topics/workplace?utm_source=naver_blog&utm_medium=referral&utm_campaign=workplace)
 - [모의투자](https://www.youthfinlab.com/mock-investment?utm_source=naver_blog&utm_medium=referral&utm_campaign=investment)
 - [교육 문의](https://www.youthfinlab.com/education-inquiry?utm_source=naver_blog&utm_medium=referral&utm_campaign=education)
+
+## 방문자 유형별 분석
+
+운영 주소 https://www.youthfinlab.com/analytics-device 에서 브라우저별로 내부 01 또는 내부 02를 선택한다. 개발 검증에는 개발·테스트를 선택한다. 등록 해제 시 일반 방문자로 돌아간다. 동일 브라우저 프로필을 공유하면 마지막 설정을 함께 사용한다. 다른 기기나 사이트 데이터 삭제 후에는 다시 등록한다.
+
+설정은 방문 분석 동의를 대신하지 않는다. 동의한 브라우저에서만 이벤트 범위 visitor_type에 external, internal_01, internal_02, test 중 하나를 전송한다. 공개 설정 페이지에서 직접 선택하는 분류이므로 본인 인증에 사용할 수 없다. 등록 페이지는 사이트맵과 분석 대상에서 제외한다.
+
+GA4 보고서에서 비교 추가 → 일반 방문자 · 내부 및 테스트 제외를 적용하고 모든 사용자 비교를 해제한다. 이벤트 이름별 이벤트 수에서 generate_lead는 저장에 성공한 문의 건수다. 내부 01과 내부 02를 비교에 추가하면 각 유형을 별도로 볼 수 있다. 유형이 없는 과거 이벤트도 일반 방문자 비교에서 빠진다. 필터링은 기존 기록을 지우지 않는다.

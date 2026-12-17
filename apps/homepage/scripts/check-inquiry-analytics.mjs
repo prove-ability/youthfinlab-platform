@@ -38,6 +38,24 @@ import assert from "node:assert/strict";
       });
       p.on("pageerror", (e) => console.log("error", e.message.slice(0, 100)));
       const base = "http://127.0.0.1:14365";
+      await p.goto(base + "/analytics-device");
+      await p.getByRole("button", { name: "내부 01" }).click();
+      await p.reload();
+      await p.getByText("현재 유형 · 내부 01").waitFor();
+      for (const [label, value] of [
+        ["개발·테스트", "test"],
+        ["등록 해제", "external"],
+        ["내부 02", "internal_02"],
+      ]) {
+        await p.getByRole("button", { name: label }).click();
+        assert.equal(
+          await p.evaluate(
+            () => localStorage.getItem("yfl-visitor-v1") || "external"
+          ),
+          value
+        );
+      }
+      assert.equal(tags, 0);
       await p.goto(
         base + "/blog?utm_source=instagram&utm_campaign=profile&contact=PRIVATE"
       );
@@ -73,6 +91,8 @@ import assert from "node:assert/strict";
       events = await p.evaluate(() =>
         Array.from(window.dataLayer || [], (x) => Array.from(x))
       );
+      for (const event of events.filter((x) => x[0] === "event"))
+        assert.equal(event[2].visitor_type, "internal_02");
       console.log({
         allow,
         tags,

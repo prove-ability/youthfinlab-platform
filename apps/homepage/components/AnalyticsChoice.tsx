@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { disable, preference, track, view } from "@/lib/analytics";
+import {
+  disable,
+  preference,
+  track,
+  view,
+  visitorKey,
+  refreshVisitor,
+} from "@/lib/analytics";
 type Choice = "yes" | "no" | "ask";
 export default function AnalyticsChoice({
   id,
@@ -32,6 +39,7 @@ export default function AnalyticsChoice({
       setChoice(value === "yes" || value === "no" ? value : "ask");
     }
     function changed(e: StorageEvent) {
+      if (e.key === visitorKey) refreshVisitor();
       if (e.key === preference || e.key === null) {
         if (e.newValue !== "yes") {
           disable();
