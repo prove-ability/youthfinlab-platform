@@ -1,3 +1,4 @@
+declare const PROMPTS: Record<string,{html:string;raw:string;css:string;js:string}>;
 import { searchFile, structuredData } from "./seo";
 import { inquiryPath } from "../api/contract";
 import { educationDelivery, type InquiryStore } from "./education";
@@ -29,6 +30,22 @@ export async function handle(request: Request, send = fetch, store?: InquiryStor
   const live = url.hostname === "proveailab.dev";
   const read = ["GET", "HEAD"].includes(request.method);
   const head = request.method === "HEAD";
+  if (read && path.startsWith("/prompts/")) {
+    const key = path.replace(/(\.txt|\/)$/, "");
+    if (Object.hasOwn(PROMPTS,key)) {
+      if (path.endsWith("/")) return Response.redirect(new URL(key,url),301);
+      const item=PROMPTS[key], download=path.endsWith(".txt");
+      const headers=new Headers({
+        "Content-Type":download?"text/plain; charset=utf-8":"text/html; charset=utf-8",
+        "X-Robots-Tag":"noindex, nofollow",
+        "Content-Security-Policy":policy.replace(STYLE_HASH,item.css).replace(SCRIPT_HASH,item.js),
+        "X-Content-Type-Options":"nosniff",
+        "Cache-Control":"no-transform, max-age=60"
+      });
+      if(download)headers.set("Content-Disposition",'attachment; filename="'+path.split("/").pop()+'"');
+      return new Response(head?null:download?item.raw:item.html,{headers});
+    }
+  }
   if (read && (path === "/sitemap.xml" || path === "/robots.txt"))
     return searchFile(path, Object.keys(PAGES), live, head);
   if (read && path === "/prove-share.png")

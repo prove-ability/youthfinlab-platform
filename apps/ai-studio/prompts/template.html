@@ -1,0 +1,64 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>__TITLE__ | PROVE</title><link rel="canonical" href="https://proveailab.dev__PATH__"><style>*{box-sizing:border-box}
+body{margin:0;background:#faf8f2;color:#27352b;font:16px/1.8 system-ui;word-break:keep-all}
+main{max-width:640px;margin:auto;padding:9vh 6% 80px;width:100%}
+@media(min-width:650px){main{padding-inline:24px}
+}
+b{letter-spacing:.1em;color:#2543d8}
+h1{font:normal clamp(30px,8vw,46px)/1.4 Georgia,serif;letter-spacing:-.04em}
+a,button{font:600 16px system-ui;text-decoration:none;display:block;border:1px solid #334631;padding:16px;width:100%;margin:10px 0;text-align:center;border-radius:9px;cursor:pointer}
+a{background:#334631;color:white}
+button{background:none;color:#334631}
+
+summary{cursor:pointer;padding:18px 0;font-size:1.12rem;font-weight:700}
+
+section{background:#101112;color:white;border-radius:16px;padding:0 clamp(15px,4vw,24px) 22px;margin:20px 0}
+
+header{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #404144;padding:12px 0}
+
+h2{font-size:1.04rem;line-height:1.5;margin:0}
+
+h2 span{color:#acbdff;font-variant-numeric:tabular-nums;margin-right:5px}
+
+header button{display:flex;align-items:center;gap:7px;width:auto;margin:0;padding:0 12px;min-height:44px;flex:none;color:white;background:#28292c;border-color:#555;font-size:.91rem}
+
+button[data-ok]{background:#e1ecff;color:#15274a}
+
+section p,aside{white-space:pre-wrap;overflow-wrap:anywhere}
+
+section p{margin:18px 0 0;line-height:1.85;user-select:text}
+
+output{display:block;font-size:.94rem;color:inherit}
+output:not(:empty){padding-top:10px}
+
+aside{font-size:.97rem}
+aside:last-child{padding-top:12px}
+
+:focus-visible{outline:3px solid #6e90ff;outline-offset:3px}
+
+</style><main><b>PROVE</b>　AI 실습<h1>__TITLE__</h1><p>총 __COUNT__단계입니다. AI 코딩 도구에 01번부터 하나씩 붙여 넣으세요.</p><a href="__PATH__.txt" download>프롬프트 다운로드 · TXT</a><button type="button" data-source="all">전체 복사</button><output role="status"></output><details><summary>여기서 바로 읽기</summary><aside>__INTRO__</aside>__BODY__</details><div hidden id="all">__ALL__</div><a href="/">PROVE 교육 문의</a></main>
+<script>
+for(const button of document.querySelectorAll('[data-source]')){
+ const source=document.getElementById(button.dataset.source)
+ const status=button.closest('section,main').querySelector('output')
+ let timer
+ button.onclick=async()=>{
+  clearTimeout(timer)
+  status.textContent=''
+  delete button.dataset.ok
+  try{
+   await navigator.clipboard.writeText(source.textContent)
+   button.dataset.ok='1'
+   status.textContent=source.id==='all'?'✓ 전체를 복사했습니다.':'✓ '+source.id.slice(1)+'단계 프롬프트를 복사했습니다.'
+   timer=setTimeout(()=>{status.textContent='';delete button.dataset.ok},2600)
+  } catch{
+   if(source.id==='all')document.querySelector('details').open=true
+   else {const range=document.createRange();range.selectNodeContents(source);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range)}
+
+   status.textContent='자동 복사가 제한돼 있어요. 아래 글을 길게 눌러 복사해 주세요.'
+  }
+
+ }
+
+}
+
+</script></html>

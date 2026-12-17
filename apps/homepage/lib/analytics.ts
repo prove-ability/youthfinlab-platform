@@ -1,5 +1,25 @@
 import { classify, parseVisit, type Visit } from "./attribution";
 export const preference = "yfl-analysis-v1";
+export const visitorKey = "yfl-visitor-v1";
+export const visitorLabels = {
+  external: "일반 방문자",
+  internal_01: "내부 01",
+  internal_02: "내부 02",
+  test: "개발·테스트",
+};
+export type Visitor = keyof typeof visitorLabels;
+export function visitorType(): Visitor {
+  try {
+    const key = localStorage.getItem(visitorKey);
+    if (key && Object.hasOwn(visitorLabels, key)) return key as Visitor;
+  } catch {
+    // Storage may be unavailable.
+  }
+  return "external";
+}
+export function refreshVisitor() {
+  send("set", { visitor_type: visitorType() });
+}
 const storageKey = "yfl-visit-v1";
 const ttl = 30 * 60 * 1000;
 let visit: Visit | null = null;
@@ -72,6 +92,7 @@ export function track(
   if (!v) return;
   send("event", name, {
     send_to: tagId,
+    visitor_type: visitorType(),
     page_location: location.origin + encodeURI(path()),
     page_referrer:
       previous === location.origin + encodeURI(path()) ? "" : previous,
@@ -103,6 +124,7 @@ export function view(id: string, allowed: readonly string[]) {
     });
     // Apply URL filtering before the tag initializes its first page view.
     send("set", {
+      visitor_type: visitorType(),
       send_page_view: false,
       page_location: url,
       page_referrer: "",

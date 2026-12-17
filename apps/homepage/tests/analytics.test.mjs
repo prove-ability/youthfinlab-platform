@@ -99,3 +99,38 @@ test("no analytics consent leaves the normal inquiry unchanged", async (t) => {
   })({ json: async () => ({}) });
   assert.equal(label, undefined);
 });
+
+test("visitor labels are allowlisted and fail safely", () => {
+  const a = load("lib/analytics.ts", { "./attribution": attr });
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  try {
+    for (const key of [
+      null,
+      "external",
+      "internal_01",
+      "internal_02",
+      "test",
+      "constructor",
+      "private@example.org",
+    ]) {
+      Object.defineProperty(globalThis, "localStorage", {
+        configurable: true,
+        value: { getItem: () => key },
+      });
+      assert.equal(
+        a.visitorType(),
+        ["internal_01", "internal_02", "test"].includes(key) ? key : "external"
+      );
+    }
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw Error("blocked");
+      },
+    });
+    assert.equal(a.visitorType(), "external");
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "localStorage", saved);
+    else delete globalThis.localStorage;
+  }
+});
