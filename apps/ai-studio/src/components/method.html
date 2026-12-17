@@ -1,0 +1,39 @@
+<section class="wrap split block" id="method">
+  <div><h2>같은 행사, <br>세 가지 소개 방법</h2>
+  <p>가상의 ‘해질녘 책시장’ 안내문으로 연습해요. AI도 시간을 잘못 쓸 수 있어요. 실습지에서 책 교환이 몇 시에 끝나는지 먼저 찾아보세요.</p>
+  <details open><summary>웹사이트에서 일정을 찾으려면?</summary><p>방문자가 원하는 프로그램을 눌러 시간을 확인할 수 있게 만듭니다.</p></details>
+  <details><summary>영상 첫 장면에는 어떤 말을 쓸까요?</summary><p>“다 읽은 책, 어디로 갈까요?”로 시작해요. 다음 두 장면에서 책을 바꿀 수 있는 시간과 장소를 알려 줘요.</p></details>
+  <details><summary>카드뉴스 한 장에는 무엇을 담을까요?</summary><p>한 장에 한 가지 정보만 남겨 보세요. 마감 시간과 행사 종료 시간이 바뀌지 않았는지도 확인합니다.</p></details>
+  <div class="links"><a href="/work#samples">세 가지 결과물 체험하기 ↗</a></div>
+  </div>
+<figure aria-label="카드뉴스 실습 예시">
+  <div class="board">
+    <div class="sheet">
+      <h2 class="paperhead"><strong>{{mark}}PROVE</strong> 카드뉴스 실습지</h2>
+      <h3>행사 안내문</h3>
+      <p>책 교환은 오후 6시까지.<br>책시장은 오후 8시까지 열려요.</p>
+      <div aria-live="polite" aria-atomic="true">
+      <div id="draft">
+        <h3>AI가 쓴 초안</h3>
+        <p>책 교환은 <mark>오후 8시까지.</mark></p>
+        <strong class="note">책 교환이 끝나는 시간이 맞나요?</strong>
+      </div>
+      <div id="revision" hidden>
+        <h3>다시 쓴 문장</h3>
+        <p>책 교환은 <ins>오후 6시까지.</ins></p>
+        <strong class="note">책시장은 오후 8시까지 열려요.</strong>
+      </div>
+      </div>
+    </div>
+    <svg class="clip" aria-hidden="true" viewBox="0 0 64 120" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round">
+      <defs><linearGradient id="steel" x2="1" y2=".4">
+        <stop stop-color="#526168"/><stop offset=".26" stop-color="#fdfefe"/>
+        <stop offset=".54" stop-color="#849598"/><stop offset=".8" stop-color="#e2eded"/>
+        <stop offset="1" stop-color="#627677"/>
+      </linearGradient></defs>
+      <path d="M53 38V90a21 21 0 0 1-42 0V21a15 15 0 0 1 30 0v65a9 9 0 0 1-18 0V35"/>
+    </svg>
+  </div>
+  <figcaption><button type="button" aria-controls="draft revision" id="compare" hidden>고쳐 쓴 문장 보기 ↻</button></figcaption>
+</figure>
+</section>

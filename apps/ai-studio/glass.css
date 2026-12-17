@@ -1,0 +1,243 @@
+/* PROVE surfaces. Adapted from apple-design and Liquid Glass Components.
+   See THIRD_PARTY_NOTICES.txt for both MIT licenses. */
+:root {
+  scroll-padding-top: var(--bar-space);
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  background: radial-gradient(ellipse 42% 480px at 93% 180px,#97d9ff4a,transparent),
+              radial-gradient(ellipse 46% 530px at 69% 345px,#c4ddff50,transparent),
+              radial-gradient(ellipse 52% 410px at 14% 0,#ddf2ff66,transparent);
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  pointer-events: none;
+}
+.bar {
+  pointer-events: auto;
+  min-height: 66px;
+  padding: 9px 11px 9px 24px;
+  border-radius: var(--radius-pill);
+}
+.bar, .dock {
+  isolation: isolate;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 1px 1px 1px var(--rim), inset -1px -1px 1px #ffffff78,
+    inset 0 0 0 1px #ffffff45, 0 0 0 .5px #15275919, var(--cast);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .bar, .dock {
+    background: linear-gradient(155deg,#ffffff29,transparent 48%,#ffffff0d), var(--tint);
+    -webkit-backdrop-filter: saturate(165%) blur(22px);
+    backdrop-filter: saturate(165%) blur(22px);
+  }
+}
+.bar nav { gap: clamp(16px,2vw,32px); font-weight: 550 }
+.bar nav a, .logo { min-height: 44px; display: flex; align-items: center }
+.bar nav a { font-size: 15px; border-radius: 14px }
+.logo { font-size: 24px; letter-spacing: -.06em; gap: 8px }
+.logo svg { width: 1.6em; height: auto }
+.btn.small { background: var(--action); color: white; font-size: 14px }
+.btn, #compare {
+  font-weight: 650;
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px #ffffff52, inset 0 -1px 1px #00000022, 0 5px 12px -6px #10299044;
+}
+.btn.outline, #compare {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+#compare { border-radius: var(--radius-pill); text-decoration: none; padding: 12px 20px; min-height: 46px }
+.actions .btn:first-child { background: var(--action); color: white }
+.actions .btn:hover, #compare:hover { filter: brightness(.95) }
+.btn::after, #compare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--px,50%) var(--py,50%),#ffffff52,transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+}
+.btn:active::after, #compare:active::after { opacity: 1 }
+h1 { margin: 22px 0; font-size: clamp(38px,5vw,68px); line-height: 1.16; letter-spacing: -.073em; font-weight: 800 }
+h1 em { background: var(--headline); color: transparent; background-clip: text; -webkit-background-clip: text }
+.byline { font-weight: 600; letter-spacing: -.025em }
+.intro p { line-height: 1.62; text-wrap: pretty }
+figure { width: min(85%,455px) }
+#courses { border-radius: 44px 44px 0 0 }
+#courses .wrap { text-align: center }
+#filters {
+  display: inline-flex;
+  max-width: 100%;
+  position: relative;
+  background: var(--track);
+  border-radius: 30px;
+  padding: 5px;
+  gap: 2px;
+  isolation: isolate;
+}
+#filters button {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0 clamp(12px,1.55vw,22px);
+  min-height: 46px;
+  border-radius: 26px;
+}
+#filters [aria-pressed=true], .dock [aria-current] { color: var(--brand); background: var(--lens) }
+#filters.ready [aria-pressed=true], .dock.ready [aria-current] { background: transparent }
+#filters::before, .dock::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  width: var(--w,0);
+  height: var(--h,0);
+  transform: translate3d(var(--x,0),var(--y,0),0);
+  background: var(--lens);
+  border-radius: 28px;
+  box-shadow: inset 1px 1px 1px var(--rim), inset -1px -1px 1px #ffffff54,
+    0 1px 3px #101f5014, 0 3px 12px #101f5012;
+}
+.dock::before { background: var(--selection), var(--lens) }
+.dock a { letter-spacing: -.04em; font-weight: 650 }
+.dock [aria-current] { font-weight: 750 }
+.course {
+  text-align: left;
+  margin-top: 36px;
+  padding: clamp(30px,4vw,56px);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  align-items: center;
+  box-shadow: 0 16px 36px -24px #143d8824;
+}
+.course p { text-wrap: pretty }
+.course li:last-child, details:last-child { border-bottom: 0 }
+summary:after { font-weight: 300 }
+#contact form { padding: clamp(20px,3vw,42px); border-radius: var(--radius-panel); background: var(--surface) }
+#instructor { background: radial-gradient(ellipse at 24% 80%, #d9efff, transparent 62%), linear-gradient(110deg, var(--surface), var(--grouped)) }
+input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .92 }
+:where(a, button, summary, input, textarea, select):focus-visible,
+.dock a:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #fff;
+}
+@media(max-width: 1024px), (pointer: coarse) and (max-width: 1366px) {
+  .bar { min-height: 58px; padding: 7px 8px 7px 18px }
+  .dock { gap: 0; min-height: 68px }
+  .dock a { font-size: clamp(11px,3.1vw,14px) }
+  .dock svg { width: 24px; height: 24px }
+}
+@media(max-width: 760px) {
+  header { padding-top: calc(10px + env(safe-area-inset-top,0px)) }
+  .bar.wrap { width: 94% }
+  .logo { font-size: 21px }
+  .hero { text-align: center; padding-top: 50px; gap: 10px }
+  h1 { font-size: clamp(34px,10.5vw,60px); margin: 16px 0 20px }
+  .intro p { max-width: 26em; margin: auto; text-wrap: balance }
+  .actions { margin: 26px auto 0; max-width: 380px }
+  #courses { border-radius: 28px 28px 0 0 }
+  #filters { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); border-radius: 25px }
+  #filters button { padding: 0; font-size: clamp(13px,3.65vw,16px) }
+  .course { padding: 24px; margin-top: 24px; border-radius: 24px }
+  #contact form { padding: 0; background: transparent }
+  .mentor { text-align: center }
+  .mentor p { margin: 18px auto }
+}
+@media(max-height:480px) {
+  header { position: relative }
+  :root { scroll-padding-top: 8px }
+  .dock { min-height: 50px }
+  .dock svg { width: 19px; height: 19px }
+}
+@media(prefers-reduced-motion: no-preference) {
+  .dock.ready::before, #filters.ready::before {
+    transition: transform 600ms var(--spring), width 600ms var(--spring), height 600ms var(--spring);
+  }
+  .btn, #compare, .dock a, #filters button, .dock svg {
+    transition: scale 600ms var(--spring), color 160ms ease-out;
+  }
+  .btn:active, #compare:active, .dock a:active, #filters button:active { scale: 1.035; transition-duration: 100ms }
+  .dock [aria-current] svg { scale: 1.06 }
+  .btn::after, #compare::after { transition: opacity 180ms }
+  .course:not([hidden]), .sheet.show-revision #revision { animation: reveal .32s ease-out both }
+  @keyframes reveal { from { opacity: .45; translate: 0 6px } }
+}
+@media(prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important }
+}
+@media(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .bar, .dock, #filters, #filters::before, .dock::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--surface);
+    box-shadow: none;
+    outline: 1px solid var(--line);
+  }
+  .dock::before, #filters::before { background: var(--ink) }
+  .dock.ready [aria-current], #filters.ready [aria-pressed=true] { color: var(--paper) }
+  .btn::after { display: none }
+}
+@media(prefers-contrast: more), (forced-colors: active) {
+  .bar, .dock, #filters, .btn, #compare { outline: 2px solid currentColor }
+  .dock [aria-current], #filters [aria-pressed=true] { text-decoration: underline }
+  h1 em { background: none; color: inherit }
+  :root { --secondary: var(--ink) }
+}
+@media(forced-colors: active) {
+  .bar, .dock, #filters { background: Canvas; color: CanvasText }
+  .dock::before, #filters::before { background: Highlight; forced-color-adjust: none }
+  .dock.ready [aria-current], #filters.ready [aria-pressed=true] { color: HighlightText; forced-color-adjust: none }
+}
+
+.skip {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 5%;
+  z-index: 20;
+  padding: 14px 22px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--paper);
+}
+.skip:not(:focus) { transform: translateY(calc(-100% - 32px - env(safe-area-inset-top, 0px))) }
+#main:focus { outline: none }
+#contact form p a, footer a { text-decoration: underline; text-underline-offset: .2em }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .dock.ready::before, #filters.ready::before { transition: none }
+}
+
+.hero .sculpture { width: min(100%, 550px); margin: auto }
+.sculpture canvas { display: block; width: 100%; height: auto }
+.sculpture figcaption {
+  display: flex; align-items: center; justify-content: space-between;
+  position: relative; margin: -4% 8% 0;
+}
+.sculpture output { font: 600 12px ui-monospace, monospace; letter-spacing: .07em; color: var(--secondary) }
+.sculpture figcaption div { display: flex; gap: 8px }
+.sculpture button {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  background: var(--tint); border: 1px solid var(--line); border-radius: 50%;
+  box-shadow: inset 1px 1px 1px var(--rim), 0 4px 12px #10299012;
+}
+.sculpture button:hover { color: var(--brand); background: var(--surface) }
+.sculpture button:active { transform: scale(.96) }
+.sculpture svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+#method { align-items: center; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6% }
+#method figure { width: min(90%,420px) }
+@media(max-width:760px) {
+  #method { grid-template-columns: 1fr; gap: 56px }
+  .hero .sculpture { width: min(100%,440px) }
+  .sculpture figcaption { margin: -3% 2% 0 }
+  .hero .intro { padding-bottom: 14px }
+}
+@media(prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  .sculpture button { background: var(--surface); border-color: currentColor }
+}

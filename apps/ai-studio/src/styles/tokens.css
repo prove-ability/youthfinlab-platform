@@ -1,0 +1,46 @@
+:root {
+  --loop-blue: #293fe5;
+  --brand: var(--loop-blue);
+  --navy: #101937;
+  --board: linear-gradient(145deg,#83baff,#395df6 31%,#1c2dab 80%,#496df6);
+  --action: linear-gradient(155deg,#355afa,var(--loop-blue) 56%,#1d31c2);
+  --headline: linear-gradient(112deg,#2531c9,var(--loop-blue) 45%,#1266d7);
+  --selection: linear-gradient(135deg,#718aff2b,#7ec8ff33);
+  --line: #d9dfeb;
+  --ink: #172a46;
+  --paper: #ffffff;
+  color-scheme: light;
+  color-scheme: only light;
+  --secondary: #415775;
+  --grouped: #f0f7ff;
+  --surface: #fff;
+  --lens: #ffffffde;
+  --tint: rgba(250, 252, 255, .72);
+  --rim: rgba(255, 255, 255, .96);
+  --cast: 0 2px 5px #1326550b, 0 12px 34px -10px #1e509323;
+  --track: #12265810;
+  --glass-saturation: 155;
+  --glass-blur: 7;
+  --glass-refraction: 24;
+  --glass-bezel: 12;
+  --glass-chroma: 0.3;
+  --spring: cubic-bezier(.2,.92,.28,1.06);
+  --bar-space: calc(102px + env(safe-area-inset-top, 0px));
+  --radius-pill: 999px;
+  --radius-panel: 32px;
+  --accent: #a5d5ff;
+  --font-body: 16px -apple-system, BlinkMacSystemFont, system-ui, Pretendard, "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, .07 3%, .29 8%, .64 15%, .88 22%, .995 31%, 1.018 39%, 1 63%, 1) }
+}
+@media(max-width:760px) {
+  :root { --bar-space: calc(84px + env(safe-area-inset-top,0px)) }
+}
+@media(prefers-color-scheme: dark) {
+  :root {
+    --paper: #f5f8fc;
+    --surface: #fafcff;
+    --grouped: #eaf3fc;
+  }
+}

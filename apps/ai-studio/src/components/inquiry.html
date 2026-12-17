@@ -1,0 +1,17 @@
+<section id="contact"><div class="wrap split block">
+<div><h2>교육 문의</h2><p>과정을 고르기 어려우면 ‘맞춤 교육 상담’을 선택하세요. 참여 인원과 AI를 써 본 정도를 알려 주시면 수업을 함께 정할게요.</p><a href="#business">사업자 정보 및 이메일 확인 ↓</a></div>
+<noscript>온라인 문의에는 자바스크립트가 필요합니다. 하단 이메일로도 문의할 수 있습니다.</noscript>
+<form hidden action="{{inquiryPath}}" method="post">
+<div class="wide notice">__STAGE_NOTICE__</div>
+<label>기관명<input name="organization" maxlength="{{organizationLimit}}" autocomplete="organization" required placeholder="학교 또는 회사명"></label>
+<label>담당자명<input name="name" maxlength="{{nameLimit}}" autocomplete="name" required placeholder="성함"></label>
+<label>휴대전화 번호<input name="phoneNumber" required type="tel" maxlength="{{phoneNumberLimit}}" autocomplete="tel" placeholder="010-0000-0000"></label>
+<label>예상 예산<select name="budget">{{budgets}}</select></label>
+<label class="wide">관심 과정<select name="program">{{options}}</select></label>
+<label class="wide" id="vibe-time" hidden>희망 교육 시간<select name="hours"><option value="">시간 상담 후 결정</option>{{timeOptions}}</select></label>
+<label class="wide"><span id="details-label">문의 내용</span><small id="hint">고객 정보, 비밀번호, 사내 기밀은 적지 마세요.</small><textarea aria-labelledby="details-label" aria-describedby="hint" name="details" rows="4" required maxlength="{{detailsLimit}}" placeholder="희망 날짜, 장소, 예상 인원과 교육 목표를 적어 주세요."></textarea></label>
+<div class="wide"><p>이 양식은 교육 상담용이며 견적과 계약은 별도로 진행합니다. <a href="#business">PROVE 운영 사업자(사업자등록번호 및 대표자 확인)</a>가 상담 및 견적 안내를 위해 기관명, 담당자명, 연락처, 예산, 관심 과정, 희망 교육 시간(선택)과 문의 내용을 수집합니다. 입력한 개인정보는 접수 시점부터 30일간 보관한 후 자동 파기합니다. 동의를 거부하면 온라인 문의가 어렵습니다.</p>
+<label><input type="checkbox" name="agreement" required> 개인정보 수집 및 이용에 동의합니다 (필수)</label></div>
+<button type="submit" class="wide btn">문의 보내기 <span aria-hidden="true">↗</span></button>
+<div class="wide" role="status" tabindex="-1"></div>
+</form></div></section>
