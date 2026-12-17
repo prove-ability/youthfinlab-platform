@@ -8,6 +8,8 @@ import Image from "next/image";
 import { BRAND } from "@/lib/brand";
 import { BadgeCheck, Instagram, ArrowUpRight, BookOpen } from "lucide-react";
 
+const measurementId = process.env.NEXT_PUBLIC_GA4_ID ?? "G-6T640C2X6Y";
+
 const Footer: FC = () => {
   return (
     <footer className="bg-surface-inverse text-on-surface-inverse py-16">
@@ -120,11 +122,8 @@ const Footer: FC = () => {
           </div>
         </div>
 
-        {/^G-[A-Z0-9]{6,16}$/.test(process.env.NEXT_PUBLIC_GA4_ID ?? "") && (
-          <AnalyticsChoice
-            id={process.env.NEXT_PUBLIC_GA4_ID!}
-            paths={publicPaths}
-          />
+        {/^G-[A-Z0-9]{6,16}$/.test(measurementId) && (
+          <AnalyticsChoice id={measurementId} paths={publicPaths} />
         )}
         {/* 카피라이트 */}
         <div className="mt-12 pt-6 border-t border-neutral-700">
