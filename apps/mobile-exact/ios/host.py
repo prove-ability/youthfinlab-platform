@@ -1,6 +1,7 @@
 """Build YouthFinLab's standalone Exact Apple Core host. Python 3.9+."""
 import argparse
 import json
+import hashlib
 import os
 from pathlib import Path
 import plistlib
@@ -73,16 +74,27 @@ def configure_identity(bundle, target, app):
     plist.write_bytes(plistlib.dumps(info))
 
 
-def build(target, stage, identity, destination, udid):
+def guard_ios_colours(path):
+    # Exact's scene/build.rs excludes ColourRole on iOS. Neither terminal drawing
+    # nor canvas drawing is linked for this game's Apple Core plan.
+    data = path.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(data).hexdigest() != "5876496ba7dc4f27f30c906faba5db579c75fc1a18fb6ce938953bfefb8c21e0":
+        raise ValueError("review Exact iOS colour guard against the new SDK")
+    for indent, name in [(b"", b"fn contrast_ink("), (b"    ", b"pub fn neutral_role(")]:
+        data = data.replace(indent + name, indent + b'#[cfg(not(target_os = "ios"))]\n' + indent + name)
+    path.write_bytes(data)
+
+
+def build(target, stage, identity, destination, udid, sdk=SDK):
     if destination.exists():
         raise FileExistsError(destination)
     try:
-        result = run(apple_args(target, stage), cwd=SDK, stdout=subprocess.PIPE, text=True)
+        result = run(apple_args(target, stage), cwd=sdk, stdout=subprocess.PIPE, text=True)
     except subprocess.CalledProcessError as error:
         print(error.stdout, file=sys.stderr)
         raise
     product = json.loads(result.stdout)["result"]
-    source = SDK / product["bundle"]
+    source = sdk / product["bundle"]
     verify_payload(source, stage)
     parity(source / "app.ibc")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -142,7 +154,12 @@ def main():
         run(CARGO + ["run", *MANIFEST, "--example", "package", "--", "--emit-ibc", ibc])
         parity(ibc)
         if args.target != "check":
-            build(args.target, stage, identity, args.out.resolve(), args.udid)
+            # Patch an isolated checkout, never the shared SDK or the Android build.
+            sdk = Path(tmp) / "exact"
+            run(["git", "clone", "--quiet", "--shared", "--no-checkout", SDK, sdk])
+            run(["git", "checkout", "--quiet", "--detach", REV], cwd=sdk)
+            guard_ios_colours(sdk / "engine/core-engine/src/terminal_companion.rs")
+            build(args.target, stage, identity, args.out.resolve(), args.udid, sdk)
 
 
 if __name__ == "__main__":

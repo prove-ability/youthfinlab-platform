@@ -117,3 +117,17 @@ class HostTest(unittest.TestCase):
         host.verify_payload(dst, self.stage)
         self.assertEqual(plistlib.loads((dst / "Info.plist").read_bytes())["CFBundleIdentifier"],
                          self.app["id"])
+
+    def test_exact_patch_is_ios_only_and_rejects_drift(self):
+        path = self.stage / "terminal_companion.rs"
+        shutil.copyfile(host.SDK / "engine/core-engine/src/terminal_companion.rs", path)
+        original = path.read_text()
+        host.guard_ios_colours(path)
+        patched = path.read_text()
+        guard = '#[cfg(not(target_os = "ios"))]'
+        self.assertIn(guard + "\n    pub fn neutral_role(", patched)
+        self.assertIn(guard + "\nfn contrast_ink(", patched)
+        self.assertEqual(patched.replace(guard + "\n    pub fn", "pub fn")
+                         .replace(guard + "\nfn", "fn"), original)
+        with self.assertRaises(ValueError):
+            host.guard_ios_colours(path)
