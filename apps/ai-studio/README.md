@@ -25,11 +25,7 @@ cd apps/ai-studio
 pnpm dlx wrangler@4 pages dev dist
 ```
 
-stage/ai-studio 브랜치에서 빌드 후 스테이지 전용 Pages 프로젝트에 직접 배포합니다. 스테이지 브랜치 푸시만으로 배포되지 않습니다.
-
-```sh
-pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --branch stage/ai-studio
-```
+Cloudflare Pages Git 연동으로 stage에 푸시하면 prove-ai-git-stage에서 자동 빌드합니다. 두 스테이지 주소는 같은 배포를 사용합니다. 미리보기 브랜치 배포는 꺼 둡니다.
 
 스테이지 주소는 공개되며 검색 제외를 요청합니다. DNS는 Vercel에서 ai-stage CNAME만 Pages로 연결합니다. 사이트의 실제 문의는 기존 홈페이지의 교육 문의 API를 통해 운영 Notion에 기록되고 Slack 알림으로 전달됩니다. 별도 시크릿은 필요 없습니다. 테스트는 모의 응답만 사용하며, 수동 전송은 승인된 테스트 데이터로만 진행하세요. Notion 저장 후 Slack 실패 가능성이 있어 재시도하지 않습니다.
 
@@ -64,6 +60,6 @@ pnpm dlx wrangler@4 pages deploy dist --project-name youthfinlab-ai-stage --bran
 
 ## 공식 사이트
 
-공식 주소는 https://proveailab.dev 이며 별도 Pages 프로젝트 prove-ai-production을 사용합니다. GitHub Actions에 계정의 Pages 편집 권한이 있는 CLOUDFLARE_API_TOKEN 시크릿을 등록하세요. main에 앱, 브랜드 또는 운영 워크플로 변경이 반영되면 prove-production.yml에서 검사 후 배포합니다. 수동 실행도 main으로 제한됩니다. 운영 전 개인정보 보유 기간과 안내문을 검토하세요.
+공식 주소는 https://proveailab.dev 이며 별도 Pages 프로젝트 prove-ai-git-production에서 main 변경만 자동 배포합니다. GitHub Actions 토큰은 사용하지 않습니다. 두 프로젝트 모두 저장소 루트에서 Node 24, pnpm 9.15.9로 pnpm --filter youthfinlab-ai check를 실행하고 apps/ai-studio/dist를 게시합니다. 운영 전 개인정보 보유 기간과 안내문을 검토하세요.
 
 contact@proveailab.dev는 Cloudflare Email Routing 수신 전용입니다. 강사 이메일은 공개하지 않습니다. 공식 호스트 외에는 검색 제외와 문의의 스테이지 표시를 유지합니다.
