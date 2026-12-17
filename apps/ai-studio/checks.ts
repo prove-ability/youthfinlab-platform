@@ -592,3 +592,22 @@ test("운영 원문은 KV에만 30일 저장하고 알림에는 무작위 접수
   assert.equal(calls,1);
   assert.equal((await handle(new Request(origin+"/"+key))).status,404);
 });
+
+test("PROVE 운영 사이트맵과 검색 정보에 공개 경로만 사용",async()=>{
+  const base="https://proveailab.dev";
+  const read=(path:string,origin=base)=>handle(new Request(origin+path));
+  const xml=await (await read("/sitemap.xml")).text();
+  assert.equal(xml.match(/<loc>/g)?.length,5);
+  for(const path of ["/","/work",...courses.map(c=>"/courses/"+c.id)]){
+    assert.ok(xml.includes("<loc>"+base+path+"</loc>"));
+    const html=await (await read(path+"?name=private_test")).text();
+    assert.equal(html.includes("naver-site-verification"), path === "/");
+    const schema=JSON.parse(html.split('<script type="application/ld+json">')[1].split('</script>')[0]);
+    assert.equal(schema.url,base+path);
+    assert.equal(schema["@type"],path.startsWith("/courses/")?"Course":path==="/"?"WebSite":"CollectionPage");
+    assert.doesNotMatch(html,/private_test|googletagmanager|google-analytics\.com/);
+  }
+  assert.ok((await (await read("/robots.txt")).text()).includes("Sitemap: "+base+"/sitemap.xml"));
+  assert.equal((await read("/sitemap.xml","https://stage.proveailab.dev")).status,404);
+  assert.doesNotMatch(xml,/stage|api|youthfinlab/);
+});
