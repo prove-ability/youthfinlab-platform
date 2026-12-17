@@ -52,35 +52,6 @@ p { font-size: 17px; color: var(--secondary); line-height: 1.75; margin: 16px 0 
 .actions { gap: 12px; margin-top: 36px }
 figure { width: min(89%, 490px); margin: auto; container-type: inline-size }
 .signature strong { display: inline-flex; align-items: center; gap: .26em }
-#method figure {
-  width: min(100%, 480px);
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  overflow: hidden;
-}
-.market-print {
-  position: relative;
-  background: #ffedd6;
-  color: #272c76;
-  padding: 8% 6%;
-}
-.market-title h3 { font-size: clamp(1.45rem,7.4cqw,2.3rem); font-weight: 830 }
-.market-title span { display: block; margin-top: .5em; font-size: clamp(.88rem,3.8cqw,1.1rem); font-weight: 570 }
-.market-print svg { position: absolute; right: 0; bottom: 0; width: 46% }
-.market-hours { display: flex; padding: 5% 6%; border-bottom: 1px solid var(--line) }
-.market-hours span { flex: 1; color: var(--secondary); font-size: .9rem }
-.market-hours span + span { border-left: 1px solid var(--line); padding-left: 6% }
-.market-hours b { display: block; color: var(--navy); font-size: clamp(1rem,4.3cqw,1.27rem) }
-#method figcaption { padding: 5% 6% 0 }
-#method figcaption p { font-size: 1rem; margin: 0 }
-#method q { color: var(--ink); font-weight: 560; quotes: "“" "”" }
-#compare { border: 0; margin: 1.1rem 0 0; padding: 0; min-width: 0 }
-#compare legend { padding: 0; font-size: clamp(1.08rem,4.6cqw,1.4rem); font-weight: 720; letter-spacing: -.035em }
-#compare label { display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; padding-right: 1.45rem; font-size: 1rem; cursor: pointer; font-weight: 570 }
-#compare input { width: 18px; height: 18px; margin: 0; accent-color: var(--loop-blue); cursor: pointer }
-#method #revision { color: var(--brand); min-height: 4.6em; font-weight: 570; line-height: 1.45; padding-top: .4em }
-#revision:empty::before { content: "시간을 고르면 이유를 확인할 수 있어요."; color: var(--secondary); font-size: .9rem; font-weight: 440 }
 .block { padding: 84px 0 }
 #courses { background: var(--grouped) }
 h2 { margin-bottom: 30px }

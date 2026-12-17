@@ -1,7 +1,7 @@
 import { get } from "./dom";
 import { trackSelection } from "./glass";
 export function mountDock() {
-  // The worksheet explanation belongs to Programs, the business footer to Contact.
+  // The course examples section belongs to Programs, the business footer to Contact.
   const dock = get(".dock");
   const dockLinks = [...dock.querySelectorAll("a")];
   const sections = dockLinks.map((link) =>

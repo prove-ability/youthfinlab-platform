@@ -233,7 +233,7 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: .9
 #method { align-items: center; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6% }
 
 @media(max-width:760px) {
-  #method { grid-template-columns: 1fr; gap: 56px }
+  #method { grid-template-columns: 1fr; gap: 18px }
   .hero .sculpture { width: min(100%,440px) }
   .sculpture figcaption { margin: -3% 2% 0 }
   .hero .intro { padding-bottom: 14px }
