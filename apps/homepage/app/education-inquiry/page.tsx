@@ -129,7 +129,9 @@ export default function EducationInquiry() {
                 locked.current = false;
               }
             }}
-            onSubmit={handleSubmit(onSubmit)}
+            onSubmit={handleSubmit(onSubmit, () =>
+              track("inquiry_validation_error")
+            )}
             noValidate
             className="divide-y divide-border border-t border-border"
           >

@@ -50,6 +50,7 @@ import assert from "node:assert/strict";
       await consent.click();
       await p.locator('footer a[href="/education-inquiry"]').click();
       await p.waitForURL("**/education-inquiry");
+      await p.locator("form button[type=submit]").click();
       await p.locator("#name").fill("PRIVATE");
       await p.locator("#organization").fill("ORGPRIVATE");
       await p.locator("#phoneNumber").fill("01000000000");
@@ -78,7 +79,27 @@ import assert from "node:assert/strict";
         events: events.map((x) => x[1]).filter((x) => typeof x === "string"),
         visit: payloads[1].visit,
       });
+      for (const name of [
+        "inquiry_click",
+        "inquiry_validation_error",
+        "inquiry_start",
+        "inquiry_submit",
+      ])
+        assert.equal(
+          events.filter((x) => x[1] === name).length,
+          +allow * (name === "inquiry_submit" ? 2 : 1),
+          name
+        );
+      assert.equal(payloads.length, 2);
       assert.equal(tags, +allow);
+      if (allow) {
+        const init = events.findIndex(([name]) => name === "set");
+        assert.ok(
+          init >= 0 && init < events.findIndex(([name]) => name === "js")
+        );
+        assert.equal(events[init][1].page_location, base + "/blog");
+        assert.equal(events[init][1].send_page_view, false);
+      }
       assert.equal(
         events.filter((x) => x[1] === "generate_lead").length,
         +allow
@@ -96,6 +117,30 @@ import assert from "node:assert/strict";
         /PRIVATE|SECRETVALUE|0100000|utm_source/
       );
       assert.equal(payloads[1].visit?.source, allow ? "instagram" : undefined);
+      await p.goto(base + "/customer-support");
+      await p.waitForLoadState("networkidle");
+      for (const [protocol, name] of [
+        ["tel", "contact_phone_click"],
+        ["mailto", "contact_email_click"],
+      ]) {
+        await p
+          .locator('a[href^="' + protocol + ':"]')
+          .first()
+          .evaluate((a) => {
+            a.addEventListener("click", (e) => e.preventDefault(), {
+              once: true,
+            });
+            a.click();
+          });
+        assert.equal(
+          await p.evaluate(
+            (n) => (window.dataLayer || []).filter((x) => x[1] === n).length,
+            name
+          ),
+          +allow,
+          name
+        );
+      }
       if (allow) {
         await p.getByRole("button", { name: "방문 분석 설정" }).click();
         await p.getByRole("button", { name: "거부", exact: true }).click();

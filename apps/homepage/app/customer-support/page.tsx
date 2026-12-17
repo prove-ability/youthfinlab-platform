@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { COMPANY } from "@repo/brand";
 
 import Link from "next/link";
@@ -50,7 +51,12 @@ export default function CustomerSupport() {
                 </div>
                 <h3 className="font-bold text-foreground mb-2">전화 문의</h3>
                 <p className="text-primary font-semibold text-lg mb-1">
-                  <a href="tel:07080983703">070-8098-3703</a>
+                  <a
+                    onClick={() => track("contact_phone_click")}
+                    href="tel:07080983703"
+                  >
+                    070-8098-3703
+                  </a>
                 </p>
                 <p className="text-sm text-subtle-foreground">
                   평일 10:00 - 20:00
@@ -64,7 +70,12 @@ export default function CustomerSupport() {
                 </div>
                 <h3 className="font-bold text-foreground mb-2">이메일 문의</h3>
                 <p className="text-primary font-semibold mb-1">
-                  <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
+                  <a
+                    onClick={() => track("contact_email_click")}
+                    href={`mailto:${COMPANY.email}`}
+                  >
+                    {COMPANY.email}
+                  </a>
                 </p>
                 <p className="text-sm text-subtle-foreground">
                   24시간 접수 가능
@@ -82,7 +93,10 @@ export default function CustomerSupport() {
                 <h3 className="font-bold text-foreground mb-2">채팅 상담</h3>
                 <button
                   type="button"
-                  onClick={() => ChannelService.showMessenger()}
+                  onClick={() => {
+                    track("contact_chat_click");
+                    ChannelService.showMessenger();
+                  }}
                   className="mb-1 inline-flex cursor-pointer items-center gap-1.5 rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 >
                   실시간 상담하기

@@ -58,6 +58,10 @@ export function attribution() {
 export function track(
   name:
     | "inquiry_click"
+    | "contact_chat_click"
+    | "contact_phone_click"
+    | "contact_email_click"
+    | "inquiry_validation_error"
     | "inquiry_start"
     | "inquiry_submit"
     | "generate_lead"
@@ -96,6 +100,12 @@ export function view(id: string, allowed: readonly string[]) {
       ad_storage: "denied",
       ad_user_data: "denied",
       ad_personalization: "denied",
+    });
+    // Apply URL filtering before the tag initializes its first page view.
+    send("set", {
+      send_page_view: false,
+      page_location: url,
+      page_referrer: "",
     });
     send("js", new Date());
     send("config", id, {

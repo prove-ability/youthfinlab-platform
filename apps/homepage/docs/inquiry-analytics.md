@@ -28,3 +28,7 @@ URL에는 이름, 연락처, 기관명 등 개인정보를 넣지 않는다. 내
 홈페이지 디렉터리에서 NEXT_PUBLIC_GA4_TEST=local 및 NEXT_PUBLIC_GA4_ID=G-TEST000000을 로컬 빌드에만 지정한다. pnpm run build 후 pnpm exec next start -H 127.0.0.1 -p 14365로 서버를 실행하고 별도 터미널에서 node scripts/check-inquiry-analytics.mjs를 실행한다. Chrome과 저장소 루트 Playwright 의존성이 필요하다. 이 테스트는 문의 API와 Google 스크립트를 가로채며 실제 문의를 전송하지 않는다.
 
 Notion 저장 성공이 접수 기준이다. INQUIRY_SAVED_SLACK_FAILED가 있으면 Notion에 저장된 문의를 확인하고 Slack 웹훅을 점검한다. 저장 확인 실패는 INQUIRY_SAVE_FAILED로 구분한다. 서버 응답이 유실되거나 다른 탭에서 재시도한 경우까지 중복 제거하지는 않는다. 실제 접수 총계는 Notion에서 테스트와 중복을 제외해 집계한다. 전화, 채널톡 상담과 계약 체결은 이 지표에 포함되지 않는다.
+
+## 문의 이탈과 다른 연락 경로
+
+필수 항목 등 입력 검증 실패는 `inquiry_validation_error`로 구분한다. 고객지원 전화와 이메일 클릭은 `contact_phone_click`, `contact_email_click`, 채널톡 열기는 `contact_chat_click`으로 측정한다. 클릭만으로 실제 통화, 발송, 상담 여부를 알 수 없으므로 문의 전환에서 제외한다.
