@@ -1,6 +1,6 @@
 # PROVE
 
-[스테이지](https://stage.proveailab.dev) · [기존 주소](https://ai-stage.youthfinlab.com) · [Pages](https://youthfinlab-ai-stage.pages.dev)
+[스테이지](https://stage.proveailab.dev) · [기존 주소](https://ai-stage.youthfinlab.com) · [Pages](https://prove-ai-git-stage.pages.dev)
 
 Node 20.6 이상에서 모노레포 루트의 TypeScript, tsx, Vite와 공용 COMPANY를 사용합니다. 루트에서 pnpm install 후 아래 명령을 실행합니다. Vite는 빌드에만 사용하며 배포 결과는 단일 Cloudflare Pages Worker입니다.
 
@@ -25,7 +25,7 @@ cd apps/ai-studio
 pnpm dlx wrangler@4 pages dev dist
 ```
 
-Cloudflare Pages Git 연동으로 stage에 푸시하면 prove-ai-git-stage에서 자동 빌드합니다. 두 스테이지 주소는 같은 배포를 사용합니다. 미리보기 브랜치 배포는 꺼 둡니다.
+Cloudflare Pages Git 연동으로 stage에 푸시하면 prove-ai-git-stage에서 자동 빌드합니다. stage.proveailab.dev에서 최신 성공 배포를 확인합니다. 이전 ai-stage.youthfinlab.com은 기존 직접 업로드 프로젝트에 유지합니다. 미리보기 브랜치 배포는 꺼 둡니다.
 
 스테이지 주소는 공개되며 검색 제외를 요청합니다. DNS는 Vercel에서 ai-stage CNAME만 Pages로 연결합니다. 사이트의 실제 문의는 기존 홈페이지의 교육 문의 API를 통해 운영 Notion에 기록되고 Slack 알림으로 전달됩니다. 별도 시크릿은 필요 없습니다. 테스트는 모의 응답만 사용하며, 수동 전송은 승인된 테스트 데이터로만 진행하세요. Notion 저장 후 Slack 실패 가능성이 있어 재시도하지 않습니다.
 
