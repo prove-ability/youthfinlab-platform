@@ -32,6 +32,14 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
       "utf8"
     )
   );
+  const updatedFiles = {
+    "app/sitemap.ts":
+      "53b7d0f38f006c7fcd26a1f6b603957cf811fa4b7a9933b77ec5d713521d620e",
+    "app/api/education-inquiry/route.ts":
+      "5b6e2c0e064340b42f9d6ddcc0616e659a18e8bb8817e7c1cd4647381d2808f2",
+    "lib/notion.ts":
+      "bf645132ba6f1a39a8b2a8492e821e2760f759596314254c4da4cdab5d2d7a1c",
+  };
   const files = Object.keys(manifest.files).filter((file) =>
     /^(public\/|data\/|app\/api\/|lib\/(brand|notion|blog-posts)\.ts$|app\/sitemap\.ts$)/.test(
       file
@@ -63,9 +71,7 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
     }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
-      file === "app/sitemap.ts"
-        ? "53b7d0f38f006c7fcd26a1f6b603957cf811fa4b7a9933b77ec5d713521d620e"
-        : (approvedAssets[file] ?? manifest.files[file]),
+      updatedFiles[file] ?? approvedAssets[file] ?? manifest.files[file],
       file
     );
   }

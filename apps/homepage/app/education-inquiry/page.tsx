@@ -4,7 +4,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import Button from "@/components/ui/Button";
-import { useState } from "react";
+import { attribution, track } from "@/lib/analytics";
+import { useRef, useState } from "react";
 import FormField from "@/components/form/FormField";
 import RadioGroup from "@/components/form/RadioGroup";
 import { formatPhoneNumber } from "@/utils/format";
@@ -71,8 +72,14 @@ export default function EducationInquiry() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const started = useRef(false);
+  const locked = useRef(false);
+  const [sent, setSent] = useState(false);
   const onSubmit = async (data: FormValues) => {
+    if (locked.current) return;
+    locked.current = true;
     setIsSubmitting(true);
+    track("inquiry_submit");
 
     try {
       const response = await fetch("/api/education-inquiry", {
@@ -80,17 +87,19 @@ export default function EducationInquiry() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, visit: attribution() }),
       });
 
-      if (!response.ok) {
+      if (!response.ok || (await response.json()).success !== true) {
         throw new Error("문의 전송에 실패했습니다.");
       }
 
-      // 성공 처리 (예: 알림 표시, 페이지 이동 등)
+      setSent(true);
+      track("generate_lead");
       alert("문의가 성공적으로 전송되었습니다.");
-    } catch (error) {
-      console.error("Error:", error);
+    } catch {
+      locked.current = false;
+      track("inquiry_error");
       alert("문의 전송 중 오류가 발생했습니다.");
     } finally {
       setIsSubmitting(false);
@@ -110,6 +119,16 @@ export default function EducationInquiry() {
             </p>
           </header>
           <form
+            onInput={() => {
+              if (!started.current) {
+                started.current = true;
+                track("inquiry_start");
+              }
+              if (sent) {
+                setSent(false);
+                locked.current = false;
+              }
+            }}
             onSubmit={handleSubmit(onSubmit)}
             noValidate
             className="divide-y divide-border border-t border-border"
@@ -275,10 +294,11 @@ export default function EducationInquiry() {
               </FormField>
               <Button
                 type="submit"
+                disabled={sent || isSubmitting}
                 isLoading={isSubmitting}
                 className="min-h-12 w-full bg-primary px-8 hover:bg-primary/90 sm:w-auto"
               >
-                문의하기
+                {sent ? "접수 완료" : "문의하기"}
               </Button>
             </div>
           </form>
