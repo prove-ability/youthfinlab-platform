@@ -27,3 +27,15 @@ Next.js 정적 내보내기는 별도 임시 디렉터리를 사용하고 dist/c
 ## Free 운영 원칙
 
 /api/*에만 Worker 우선 실행을 적용한다. 페이지와 정적 파일은 Assets가 직접 응답하며 _headers에서 검색 제외와 해시 파일 캐시를 설정한다. Next.js가 미리 불러오는 경로도 빌드 때 생성한다. 유료 이미지 변환이나 KV를 사용하지 않는다. Workers 무료 한도는 계정의 다른 Worker와 공유하므로 실제 API 호출량과 CPU 사용량을 전환 전에 확인한다.
+
+## 운영 전환 전 검증
+
+운영 빌드에는 NEXT_PUBLIC_CHANNEL_PLUGIN_KEY가 필요하다. NEXT_PUBLIC_GA4_ID는 기존 홈페이지 기본값을 사용한다. 미리보기와 출력 디렉터리를 분리한다.
+
+    node scripts/build-cloudflare-preview.mjs --production
+    pnpm dlx wrangler@4.174.0 deploy --config wrangler.live.json --dry-run --outdir dist/live-test
+    node scripts/check-cloudflare-live.mjs
+
+마지막 검사는 Node에서 번들의 fetch를 대체해 외부 전송 없이 Notion 저장과 Slack 호출 순서를 확인한다. 실서비스에서는 Worker에 NOTION_API_KEY, NOTION_DATABASE_ID, SLACK_WEBHOOK_URL을 비밀값으로 등록해야 한다. 누락 시 문의 API는 503을 반환한다.
+
+운영 라우팅과 자동 배포는 아직 연결하지 않았다. DNS 위임 후 메일과 수업용 호스트를 점검한다. 운영 전환 전에 www 전용 도메인과 루트 주소의 경로·쿼리를 보존하는 308 리디렉션, 네이버 자동 수집 성공 후 최신 main 재빌드를 준비한다. 문제가 생기면 기존 Vercel 프로젝트의 www와 루트 DNS 대상을 복원한다.

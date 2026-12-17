@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
+const production = process.argv[2] === "--production";
 const scratch = mkdtempSync(join(tmpdir(), "youthfinlab-preview-"));
 try {
   for (const file of [
@@ -51,17 +52,22 @@ try {
   for (const key of Object.keys(env))
     if (key.startsWith("NEXT_PUBLIC_") || /^(NOTION_|SLACK_)/.test(key))
       delete env[key];
-  env.NEXT_PUBLIC_CF_PREVIEW = "1";
+  if (production) {
+    const key = process.env.NEXT_PUBLIC_CHANNEL_PLUGIN_KEY;
+    if (!key) throw Error("Missing NEXT_PUBLIC_CHANNEL_PLUGIN_KEY");
+    env.NEXT_PUBLIC_CHANNEL_PLUGIN_KEY = key;
+    env.NEXT_PUBLIC_GA4_ID = process.env.NEXT_PUBLIC_GA4_ID || "G-6T640C2X6Y";
+  } else env.NEXT_PUBLIC_CF_PREVIEW = "1";
   execFileSync(
     process.execPath,
     [require.resolve("next/dist/bin/next"), "build", "--webpack"],
     { cwd: scratch, stdio: "inherit", env }
   );
-  const dest = resolve("dist/cloudflare");
+  const dest = resolve(production ? "dist/cloudflare-live" : "dist/cloudflare");
   mkdirSync(dest, { recursive: true });
   rmSync(join(dest, "assets"), { recursive: true, force: true });
   cpSync(join(scratch, "out"), join(dest, "assets"), { recursive: true });
-  staticFiles(join(dest, "assets"));
+  staticFiles(join(dest, "assets"), production);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

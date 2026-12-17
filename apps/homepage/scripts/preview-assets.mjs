@@ -64,9 +64,13 @@ export async function thumbnails(root) {
   );
 }
 
-export function staticFiles(out) {
-  writeFileSync(join(out, "robots.txt"), "User-agent: *\nDisallow: /\n");
-  copyFileSync("cloudflare/_headers", join(out, "_headers"));
+export function staticFiles(out, production = false) {
+  if (!production)
+    writeFileSync(join(out, "robots.txt"), "User-agent: *\nDisallow: /\n");
+  copyFileSync(
+    production ? "cloudflare/live-headers" : "cloudflare/_headers",
+    join(out, "_headers")
+  );
   // Next 16 emits nested files but its client requests dot-separated segments.
   for (const file of readdirSync(out, { recursive: true })) {
     const path = file.replaceAll("\\", "/");
