@@ -347,11 +347,12 @@ test("번들에 두 MIT 고지를 포함하고 모의 전송 코드는 제외", 
 test("PROVE 로고와 하단 메뉴에 루프 블루 테마 적용", async () => {
   const html = await (await handle(new Request("https://example.org/"))).text();
   const header = html.split("<header>")[1].split("</header>")[0];
-  assert.equal(header.match(/<ellipse /g)?.length, 2);
+  assert.ok(header.includes('src="/assets/prove.svg"'));
   assert.match(header, /aria-label="PROVE 프로브 홈"/);
   assert.match(html, /--loop-blue: #293fe5/);
   assert.doesNotMatch(html, /--green:|#00634c|#dcfa73/i);
-  assert.match(html, /href="data:image\/svg\+xml,%3Csvg/);
+  assert.ok(html.includes('href="/assets/prove.svg"'));
+  assert.ok(html.includes("PretendardVariable.woff2") && html.includes("font-display: swap"));
 });
 
 test("상단 그래픽과 교육 과정만 표시하고 폐지된 자동화 요청은 거절", async () => {

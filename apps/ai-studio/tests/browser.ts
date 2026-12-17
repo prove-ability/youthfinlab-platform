@@ -78,13 +78,9 @@ async function check(frame: HTMLIFrameElement) {
   }
   await checkSculptureMotion(frame);
   assert(doc.querySelectorAll("#filters button").length === 3, "three courses");
-  const live = find("#draft").closest(
-    '[aria-live="polite"][aria-atomic="true"]',
-  );
-  assert(live?.contains(find("#revision")), "both worksheet states announced");
-  find("#compare").click();
-  assert(!find("#revision").hidden && find("#draft").hidden, "revision");
-  find("#compare").click();
+  assert(!doc.querySelector("#method figure, #compare"), "no worksheet");
+  assert(doc.querySelectorAll("#method details").length === 3, "course examples");
+  assert(!!doc.querySelector('#method a[href="/work#samples"]'), "samples link");
   for (const button of doc.querySelectorAll<HTMLButtonElement>(
     "#filters button",
   )) {

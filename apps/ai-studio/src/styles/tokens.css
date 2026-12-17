@@ -2,7 +2,6 @@
   --loop-blue: #293fe5;
   --brand: var(--loop-blue);
   --navy: #101937;
-  --board: linear-gradient(145deg,#83baff,#395df6 31%,#1c2dab 80%,#496df6);
   --action: linear-gradient(155deg,#355afa,var(--loop-blue) 56%,#1d31c2);
   --headline: linear-gradient(112deg,#2531c9,var(--loop-blue) 45%,#1266d7);
   --selection: linear-gradient(135deg,#718aff2b,#7ec8ff33);
@@ -29,7 +28,6 @@
   --radius-pill: 999px;
   --radius-panel: 32px;
   --accent: #a5d5ff;
-  --font-body: 16px -apple-system, BlinkMacSystemFont, system-ui, Pretendard, "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
 }
 @supports (transition-timing-function: linear(0, 1)) {
   :root { --spring: linear(0, .07 3%, .29 8%, .64 15%, .88 22%, .995 31%, 1.018 39%, 1 63%, 1) }
