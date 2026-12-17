@@ -29,7 +29,6 @@
   --radius-pill: 999px;
   --radius-panel: 32px;
   --accent: #a5d5ff;
-  --font-body: 16px -apple-system, BlinkMacSystemFont, system-ui, Pretendard, "Apple SD Gothic Neo", "Noto Sans CJK KR", sans-serif;
 }
 @supports (transition-timing-function: linear(0, 1)) {
   :root { --spring: linear(0, .07 3%, .29 8%, .64 15%, .88 22%, .995 31%, 1.018 39%, 1 63%, 1) }

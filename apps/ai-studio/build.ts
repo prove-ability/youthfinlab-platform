@@ -3,7 +3,7 @@ import { bundle } from "./bundle.ts";
 import { budgets, limits } from "./src/domain/inquiry.ts";
 import { inquiryPath } from "./src/api/contract.ts";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { COMPANY } from "./brand.ts";
 import { routes, pdf } from "./pages.ts";
 import {
@@ -47,13 +47,13 @@ const options = [consultation, ...courses]
   .map(({ id, title }) => `<option value="${id}">${escape(title)}</option>`)
   .join("\n");
 
-const mark = read("src/components/mark.svg").trim();
+const mark = '<img src="/assets/prove.svg" width="40" height="40" alt="">';
 const slots: Record<string, string> = {
   pdf,
   profile,
   processList,
   mark,
-  favicon: encodeURIComponent(mark.replace("currentColor", "#293fe5")),
+
   filters,
   panels,
   options,
@@ -75,6 +75,7 @@ const style = [
   "style.css",
   "glass.css",
   "src/styles/studio.css",
+  "src/styles/typography.css",
 ]
   .map(read)
   .join("\n");
@@ -110,3 +111,9 @@ const worker = await bundle("src/server/worker.ts", "es", {
 });
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/_worker.js", worker);
+
+mkdirSync("dist/assets", {recursive:true});
+for (const file of ["PretendardVariable.woff2","LICENSE.txt"])
+  copyFileSync("assets/"+file,"dist/assets/"+file);
+copyFileSync("src/components/mark.svg","dist/assets/prove.svg");
+writeFileSync("dist/_routes.json",JSON.stringify({version:1,include:["/*"],exclude:["/assets/*"]}));
