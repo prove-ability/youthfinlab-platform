@@ -13,7 +13,8 @@ import {
   duration,
 } from "./src/domain/courses.ts";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) =>
+  readFileSync(path, "utf8").replace(/\r\n?/g, "\n");
 const escape = (value: string) =>
   value
     .replaceAll("&", "&amp;")

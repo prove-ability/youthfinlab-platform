@@ -101,6 +101,11 @@ test("배포 HTML과 CSP 해시, 공용 사업자 정보, 검색 제외", async 
   for (const tag of ["script", "style"]) {
     const content = html.split("<" + tag + ">")[1].split("</" + tag + ">")[0];
     assert.ok(content.length > 100);
+    assert.doesNotMatch(
+      content,
+      /\r/,
+      "브라우저의 HTML 줄바꿈 정규화와 CSP 해시 일치",
+    );
     assert.ok(
       csp.includes(createHash("sha256").update(content).digest("base64")),
     );
