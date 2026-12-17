@@ -63,3 +63,9 @@ Cloudflare Pages Git 연동으로 stage에 푸시하면 prove-ai-git-stage에서
 공식 주소는 https://proveailab.dev 이며 별도 Pages 프로젝트 prove-ai-git-production에서 main 변경만 자동 배포합니다. GitHub Actions 토큰은 사용하지 않습니다. 두 프로젝트 모두 저장소 루트에서 Node 24, pnpm 9.15.9로 pnpm --filter youthfinlab-ai check를 실행하고 apps/ai-studio/dist를 게시합니다. 운영 전 개인정보 보유 기간과 안내문을 검토하세요.
 
 contact@proveailab.dev는 Cloudflare Email Routing 수신 전용입니다. 강사 이메일은 공개하지 않습니다. 공식 호스트 외에는 검색 제외와 문의의 스테이지 표시를 유지합니다.
+
+### 배포 확인
+
+- stage 푸시 후 Cloudflare Pages의 prove-ai-git-stage에서 배포 커밋과 원격 stage의 SHA가 같은지 확인합니다. 수동 재배포는 자동 연동 검증에 포함하지 않습니다.
+- stage.proveailab.dev에서 검색 제외, 스테이지 안내, 대표 이메일 링크와 소개서 다운로드를 확인합니다. 실제 문의는 전송하지 않습니다.
+- 운영 배포는 main 반영 후 prove-ai-git-production에서 확인합니다. 검증 목적으로 main을 변경하지 않습니다.
