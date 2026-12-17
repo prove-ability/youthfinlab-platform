@@ -37,3 +37,11 @@ Initial backfill: all 59 public articles; 2,816 nonempty source paragraphs/capti
 The hourly sync now collects missing full bodies before writing archive files. Exhausted transient body-fetch retries defer only new posts without a complete snapshot; other posts can still be collected. Deferred IDs appear in Actions warnings and are retried while present in RSS. A non-transient fetch failure, missing public article container, unsupported component or missing existing body stops the run before any files are written. Deferred posts are not persisted separately, so RSS rollover may require manual recovery. Existing content snapshots and slugs are never silently refreshed/deleted; source corrections require reviewed updates.
 
 Validation: homepage lint (two pre-existing configuration warnings), typecheck, 16 regression tests and production build passed. All 59 local article URLs returned 200 with server-rendered bodies; an unknown slug returned 404. Five representative articles (latest, table, place, caption, oldest) were checked at 320/390/1024/1440px in light/dark modes (40 combinations): no horizontal overflow, missing sample images or page execution errors. No real inquiry submissions; no production deployment. Mobile tests are Chromium emulation, not physical-device certification.
+
+## 2026-12-17 검색 색인 개선
+
+12월 14일 Search Console 도메인 보고서에는 발견 후 미색인 46건, 크롤링 후 미색인 4건이 있었다. 표본에서 블로그 주소를 확인했으나 Google의 개별 제외 원인은 확정할 수 없다. 과거 404 여섯 주소는 12월 17일 운영 검사에서 모두 200이었다.
+
+- 기존 보관 자료 → 제목 기반 대상 분류 → 주제별 안내와 사례 목록 → 글별 탐색 경로·관련 사례 및 구조화 데이터 → 사이트맵·렌더링 검사 순서로 연결한다. 분류되지 않은 글도 전체 목록과 사이트맵에 유지한다.
+- 네이버 원문과 슬러그를 유지한다. 홈페이지 전용 요약은 lib/blog-topics.ts에서 원문 ID로 관리한다. 본문 변경 시 요약도 대조한다.
+- 로컬 프로덕션 빌드에서 40개 테스트 및 75개 URL 검사 통과. Chrome 320·390·1440px에서 목록·세 주제·상세 표본의 가로 넘침을 확인했다. 색인 증가 여부는 배포 후 Search Console에서 사이트맵 재수집과 개별 URL의 Google 선택 표준 주소를 확인하고 이전 28일과 비교한다.

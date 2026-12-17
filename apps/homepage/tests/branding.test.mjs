@@ -93,8 +93,8 @@ test("sitemap includes every persisted post without a network dependency", async
       throw Error("offline");
     };
     const result = await sitemapModule.default();
-    assert.equal(result.length, 7 + archive.length);
-    assert.ok(result.slice(0, 7).every((r) => !r.lastModified));
+    assert.equal(result.length, 10 + archive.length);
+    assert.ok(result.slice(0, 10).every((r) => !r.lastModified));
     for (const post of archive)
       assert.ok(
         result.some(
@@ -120,5 +120,24 @@ test("all static page canonicals and article override are explicit", async () =>
   assert.match(
     await read("app/blog/[slug]/page.tsx"),
     /canonical:.*encodeURIComponent\(post.slug\)/
+  );
+});
+
+const topicModule = await loadTs("lib/blog-topics.ts");
+test("topic pages have examples and related links never point to themselves", async () => {
+  const urls = new Set((await sitemapModule.default()).map((r) => r.url));
+  for (const topic of topicModule.topics) {
+    assert.ok(urls.has(BRAND.url + "/blog/topics/" + topic.slug));
+    assert.ok(archive.some((p) => topicModule.topicFor(p) === topic));
+  }
+  for (const p of archive) {
+    const ids = topicModule.related(p, archive).map((r) => r.id);
+    assert.equal(new Set(ids).size, 3);
+    assert.ok(!ids.includes(p.id));
+    assert.doesNotMatch(topicModule.excerpt(p), /<img\b/i);
+  }
+  assert.equal(
+    topicModule.topicFor({ title: "임직원 금융연수 사회초년생" }).slug,
+    "workplace"
   );
 });

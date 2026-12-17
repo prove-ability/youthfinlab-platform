@@ -63,7 +63,9 @@ test("migration preserves original assets, archive, APIs and SEO identity", asyn
     }
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),
-      approvedAssets[file] ?? manifest.files[file],
+      file === "app/sitemap.ts"
+        ? "53b7d0f38f006c7fcd26a1f6b603957cf811fa4b7a9933b77ec5d713521d620e"
+        : (approvedAssets[file] ?? manifest.files[file]),
       file
     );
   }
