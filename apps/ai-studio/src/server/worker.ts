@@ -66,6 +66,8 @@ export async function handle(request: Request, send = fetch) {
     return new Response(head ? null : html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        // Keep the public mailto link intact under the hash-only CSP.
+        "Cache-Control": "no-transform",
         "X-Robots-Tag": live ? "index, follow" : "noindex, nofollow",
         "Content-Security-Policy": policy,
         "X-Content-Type-Options": "nosniff",

@@ -513,6 +513,7 @@ test("공식 도메인만 운영 문구와 검색 허용, 두 스테이지는 �
       !live,
     );
     assert.ok(!html.includes("__STAGE_NOTICE__"));
+    assert.equal(response.headers.get("cache-control"), "no-transform");
     assert.ok(html.includes("mailto:contact@proveailab.dev"));
     let details = "";
     const res = await handle(
