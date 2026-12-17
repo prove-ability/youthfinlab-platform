@@ -19,6 +19,16 @@ function classify(error) {
   return null;
 }
 
+export class BlogSourceError extends Error {
+  constructor(message, { postId, kind, retryable }) {
+    super(message);
+    this.name = "BlogSourceError";
+    this.postId = postId;
+    this.kind = kind;
+    this.retryable = retryable;
+  }
+}
+
 export async function fetchPublicBody(
   post,
   { request = globalThis.fetch, wait = delay, warn = console.warn } = {}
@@ -45,7 +55,16 @@ export async function fetchPublicBody(
       failure = { kind: kind ?? "request error", retryable: kind !== null };
     }
     const info = `Naver article ${id}: ${failure.kind} (attempt ${attempt}/2)`;
-    if (!failure.retryable || attempt === 2) throw new Error(info);
+    if (!failure.retryable || attempt === 2) {
+      if (failure.retryable) {
+        throw new BlogSourceError(info, {
+          postId: id,
+          kind: failure.kind,
+          retryable: true,
+        });
+      }
+      throw new Error(info);
+    }
     warn(info + "; retrying once");
     await wait(RETRY_DELAY_MS);
   }

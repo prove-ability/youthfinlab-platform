@@ -71,6 +71,29 @@ export async function parseFeed(xml) {
   });
 }
 
+export async function prepareArchive(
+  existing,
+  incoming,
+  existingBodies,
+  fetchHtml = fetchPublicBody
+) {
+  const merged = mergePosts(existing, incoming);
+  const deferred = [];
+  const bodies = await collectBodies(merged, existingBodies, fetchHtml, {
+    onDeferred: (failure) => deferred.push(failure),
+  });
+  const existingIds = new Set(existing.map((post) => post.id));
+  const posts = merged.filter(
+    (post) => existingIds.has(post.id) || Object.hasOwn(bodies, post.id)
+  );
+  for (const post of posts) {
+    if (!Object.hasOwn(bodies, post.id) || !bodies[post.id]) {
+      throw new Error(`Missing archived body: ${post.id}`);
+    }
+  }
+  return { posts, bodies, deferred };
+}
+
 async function main() {
   const existing = JSON.parse(await readFile(archiveUrl, "utf8"));
   const response = await fetch("https://rss.blog.naver.com/youthfinlab.xml", {
@@ -78,15 +101,22 @@ async function main() {
   });
   if (!response.ok) throw new Error(`RSS HTTP ${response.status}`);
   const incoming = await parseFeed(await response.text());
-  const merged = mergePosts(existing, incoming);
   const bodyUrl = new URL("../data/blog-content.json", import.meta.url);
   const existingBodies = JSON.parse(await readFile(bodyUrl, "utf8"));
-  // Finish all remote reads before changing either archive. Failure keeps prior files.
-  const bodies = await collectBodies(merged, existingBodies, fetchPublicBody);
+  // Finish remote reads before writing either archive. Only transient
+  // failures for new posts may be deferred; incomplete existing archives fail.
+  const { posts, bodies, deferred } = await prepareArchive(
+    existing,
+    incoming,
+    existingBodies
+  );
+  for (const failure of deferred) {
+    console.warn(`::warning title=Blog archive deferred::${failure.message}`);
+  }
   await writeFile(bodyUrl, JSON.stringify(bodies, null, 2) + "\n");
-  await writeFile(archiveUrl, JSON.stringify(merged, null, 2) + "\n");
+  await writeFile(archiveUrl, JSON.stringify(posts, null, 2) + "\n");
   console.log(
-    `Archive: ${existing.length} → ${merged.length} posts. Review the diff before publishing.`
+    `Archive: ${existing.length} → ${posts.length} posts; ${deferred.length} deferred. Review the diff before publishing.`
   );
 }
 
