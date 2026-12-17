@@ -33,6 +33,31 @@ const post = () =>
   });
 assert.equal((await worker.fetch(new Request(url), env)).status, 405);
 assert.equal((await worker.fetch(post(), {})).status, 503);
+assert.equal(
+  (
+    await worker.fetch(
+      new Request("https://preview.invalid/api/education-inquiry", {
+        method: "POST",
+      }),
+      env
+    )
+  ).status,
+  403
+);
+assert.equal(
+  await (
+    await worker.fetch(
+      new Request(
+        "https://www.youthfinlab.com/naver2f3493dfa37c34f5bc9f90bf8ee78c42.html"
+      ),
+      env
+    )
+  ).text(),
+  readFileSync(
+    "public/naver2f3493dfa37c34f5bc9f90bf8ee78c42.html",
+    "utf8"
+  ).trim()
+);
 assert.deepEqual(calls, []);
 assert.equal((await worker.fetch(post(), env)).status, 200);
 assert.deepEqual(calls, ["api.notion.com", "mock.invalid"]);
