@@ -37,7 +37,7 @@ export const getOrCreateSimulation = withAuth(async (user) => {
     };
   }
 
-  const [newSim] = await dbWithTransaction
+  const [newSim] = await db
     .insert(financeSimulations)
     .values({
       guestId: user.id,

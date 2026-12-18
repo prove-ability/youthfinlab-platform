@@ -1,13 +1,20 @@
 import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 const production = Boolean(process.env.YFL_PRODUCTION_WORKER);
 const suffix = production ? "production" : "trial";
+const workers = {
+  "apps/admin": "yfl-admin-",
+  "apps/stock-sim": "yfl-stock-",
+  "apps/finance-sim": "yfl-finance-",
+};
 const target = process.env.YFL_PRODUCTION_WORKER ?? process.env.YFL_TRIAL_WORKER;
 if (
   (production && process.env.YFL_TRIAL_WORKER) ||
-  !["yfl-admin-" + suffix, "yfl-stock-" + suffix].includes(target)
+  !(production ? Object.values(workers) : ["yfl-admin-", "yfl-stock-"]).some(
+    (prefix) => prefix + suffix === target,
+  )
 )
   throw Error("Use a disposable CI checkout");
-for (const app of [".", "apps/admin", "apps/stock-sim"]) {
+for (const app of [".", ...Object.keys(workers)]) {
   const path = app + "/package.json";
   const pkg = JSON.parse(readFileSync(path));
   pkg.dependencies.next = "16.5.3";
@@ -23,7 +30,7 @@ for (const app of [".", "apps/admin", "apps/stock-sim"]) {
       declarationMap: false,
     });
     writeFileSync(tsPath, JSON.stringify(ts, null, 2));
-    const name = (app.endsWith("admin") ? "yfl-admin-" : "yfl-stock-") + suffix;
+    const name = workers[app] + suffix;
     writeFileSync(
       app + "/open-next.config.ts",
       'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig({});\n',
