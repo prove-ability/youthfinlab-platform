@@ -7,6 +7,9 @@ case "${1:-}:${YFL_PRODUCTION_WORKER:-}" in
     : "${NEXT_PUBLIC_FINANCE_SIM_APP_URL:?Missing finance URL}"
     [[ "${NEXT_PUBLIC_WEB_APP_URL%/}" == "https://invest-game.youthfinlab.com" ]]
     ;;
+  finance-sim:yfl-finance-production)
+    [[ "${NEXT_PUBLIC_FINANCE_SIM_APP_URL%/}" == "https://finance-sim.youthfinlab.com" ]]
+    ;;
   stock-sim:yfl-stock-production) ;;
   *) echo "Unexpected production Worker" >&2; exit 1 ;;
 esac

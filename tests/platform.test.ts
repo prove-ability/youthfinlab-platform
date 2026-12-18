@@ -142,6 +142,7 @@ it("saves each finance stage and reloads the completed report", async () => {
   );
   const initial = await finance.getOrCreateSimulation();
   expect(initial.currentStep).toBe(1);
+  expect((await finance.getOrCreateSimulation()).id).toBe(initial.id);
   await expect(finance.saveInvestmentTendency({})).rejects.toThrow();
   await finance.saveProfile({
     age: 20,

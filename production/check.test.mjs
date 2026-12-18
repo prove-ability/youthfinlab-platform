@@ -6,13 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-for (const app of ["admin", "stock-sim"]) {
+for (const app of ["admin", "stock-sim", "finance-sim"]) {
   test(app + " production deployment isolation", (t) => {
     const cwd = mkdtempSync(join(tmpdir(), "yfl-"));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     const dir = join(cwd, "apps", app);
     mkdirSync(dir, { recursive: true });
-    const name = app === "admin" ? "yfl-admin-production" : "yfl-stock-production";
+    const name = "yfl-" + app.replace("-sim", "") + "-production";
     const config = {
       name, workers_dev: false, preview_urls: false,
       vars: { YFL_WORKER_TRIAL: "1" },
