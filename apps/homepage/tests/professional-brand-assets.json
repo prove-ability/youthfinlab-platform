@@ -1,11 +1,11 @@
 {
-  "public/android-chrome-512x512.png": "e5281e11f325052c63bf3353172df140eedd9beb7ab6c6193978ebc1b28a9670",
-  "public/android-chrome-192x192.png": "3920c62081c45aad4dbb4fff479e22f881ea2e1c20b630af78f832e2eb8ff4e8",
-  "public/apple-touch-icon.png": "1cf5f3cb25272f1b8e57de38ee0963edb011fcf7c6811f19aff86a6d409fc7d0",
-  "public/favicon-16x16.png": "fed2f70585fa96d49b180abb99c10009ea99eee5e5f6472476bffbc98880199e",
-  "public/favicon-32x32.png": "75cb155d2a538876117361b2c2d357d13f98966baedda92632164f22613f2c9f",
-  "public/favicon.ico": "71e3eb74f4ee95e81758848d49112c6d6def18df845e57ccafc153809823ec85",
-  "public/icon.svg": "ebdc7bf6bfe03c4b4cfe95a7226d33b2750c1d1d584398f2c68484862491f0ba",
+  "public/android-chrome-512x512.png": "70212594a3343b50f1386815b6491b35bba2cfd79e78c3ed783e57dcbdb8482a",
+  "public/android-chrome-192x192.png": "bb7ace372a1ea4be0254ae3e7922d95a95e059c498b88b7ab5a7844ca394f7b1",
+  "public/apple-touch-icon.png": "b71840c9e29f57e7f246255ed869c90e04531b6fa0e663edcfe7974fca0daf49",
+  "public/favicon-16x16.png": "53a6f8c6e5bd6f2fb65b3e8b7a0dfde9c9e78019bc7e804d78a991db995a9e8d",
+  "public/favicon-32x32.png": "4776ce11af0256904125f946576b5354158e0c84bc6776d11b83cb780c38071e",
+  "public/favicon.ico": "d771c51849b5b038cc7946458dc47157c97ec31cb3e593c73b5feb8f74c2ff12",
+  "public/icon.svg": "332ae4b9c0872ced2a9548bc7940d7a72116c4c8234cfcb54e21a5c204da4928",
   "public/brand/social-card.png": "856b6020813b468fdd5ead634f7e88bd4dfd75d08e1d716a30e4c1a5cc117c8a",
   "public/site.webmanifest": "8175aeb7b075564b38b55fd46e8647f464246f9e9e90931c341852e4f84d4ae2"
 }
