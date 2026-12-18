@@ -35,14 +35,14 @@ export function educationDelivery(send: typeof fetch, live: boolean, store?: Inq
         "접수 후 30일 동안 조회 가능",
       ].join("\n"),
     };
-    const response = await send(endpoint, {
+    try { const response = await send(endpoint, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!response.ok) return "unknown";
+    if (!response.ok) throw Error("status-"+response.status);
     const json: unknown = await response.json();
     return json &&
       typeof json === "object" &&
@@ -50,5 +50,6 @@ export function educationDelivery(send: typeof fetch, live: boolean, store?: Inq
       json.success === true
       ? "accepted"
       : "unknown";
+  } catch(e){throw e}
   };
 }
