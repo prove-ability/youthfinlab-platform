@@ -643,13 +643,16 @@ export default function InvestPage() {
         )}
 
         {/* Trade Bottom Sheet */}
-        <TradeBottomSheet
-          stock={selectedStock}
-          balance={balance}
-          currentDay={currentDay}
-          onClose={() => setSelectedStock(null)}
-          onTradeSuccess={handleTradeSuccess}
-        />
+        {selectedStock && (
+          <TradeBottomSheet
+            key={selectedStock.id}
+            stock={selectedStock}
+            balance={balance}
+            currentDay={currentDay}
+            onClose={() => setSelectedStock(null)}
+            onTradeSuccess={handleTradeSuccess}
+          />
+        )}
 
         {/* Stock News Sheet */}
         {newsStock && (

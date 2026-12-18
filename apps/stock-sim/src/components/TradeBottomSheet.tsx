@@ -18,7 +18,7 @@ interface Stock {
 }
 
 interface TradeBottomSheetProps {
-  stock: Stock | null;
+  stock: Stock;
   balance: number;
   currentDay: number;
   onClose: () => void;
@@ -93,9 +93,9 @@ export default function TradeBottomSheet({
     },
   });
 
-  if (!stock) return null;
-
-  const amount = Number(quantity);
+  const emptySale = tradeType === "sell" && !stock.holdingQuantity;
+  const orderQuantity = emptySale ? "0" : quantity;
+  const amount = Number(orderQuantity);
   const maxQuantity =
     tradeType === "buy"
       ? stock.currentPrice > 0 ? Math.floor(balance / stock.currentPrice) : 0
@@ -186,7 +186,7 @@ export default function TradeBottomSheet({
 
   return (
     <BottomSheet
-      isOpen={!!stock}
+      isOpen
       onClose={onClose}
       headerContent={headerContent}
       orderSheet
@@ -253,9 +253,10 @@ export default function TradeBottomSheet({
               id="trade-quantity"
               type="number"
               inputMode="numeric"
-              min="1"
+              min={emptySale ? 0 : 1}
               max={maxQuantity}
-              value={quantity}
+              disabled={emptySale}
+              value={orderQuantity}
               onFocus={(event) => event.currentTarget.select()}
               onChange={(event) => updateQuantity(event.target.value)}
               className="h-12 min-w-0 flex-1 rounded-xl border border-gray-300 text-center text-lg font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -279,7 +280,7 @@ export default function TradeBottomSheet({
               최대
             </button>
           </div>
-          {amount > maxQuantity && (
+          {(emptySale || amount > maxQuantity) && (
             <p role="status" className="mt-1 text-sm text-red-700">
               {tradeType === "buy" ? "매수" : "매도"} 가능 수량은 {maxQuantity.toLocaleString()}주예요.
             </p>
@@ -328,14 +329,14 @@ export default function TradeBottomSheet({
           onClick={handleTradeClick}
           disabled={
             tradeMutation.isPending ||
-            !quantity ||
+            !orderQuantity ||
             amount <= 0 ||
             (tradeType === "buy" && !canAfford) ||
             (tradeType === "sell" && !canSell)
           }
           className={`w-full py-4 rounded-2xl font-bold text-[17px] ${
             tradeMutation.isPending ||
-            !quantity ||
+            !orderQuantity ||
             amount <= 0 ||
             (tradeType === "buy" && !canAfford) ||
             (tradeType === "sell" && !canSell)

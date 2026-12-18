@@ -63,7 +63,7 @@ afterAll(async () => {
   await engine.close();
 });
 
-async function seedCourse(days: number, selectedStockIds?: string[]) {
+async function seedCourse(days: number, selectedStockIds?: string[], code = "FLOW" + days) {
   const [client] = await db
     .insert(schema.clients)
     .values({ name: "교육기관", createdBy: admin.id })
@@ -72,7 +72,6 @@ async function seedCourse(days: number, selectedStockIds?: string[]) {
     .insert(schema.managers)
     .values({ name: "강사", createdBy: admin.id, clientId: client.id })
     .returning();
-  const code = "FLOW" + days;
   const [course] = await db
     .insert(schema.classes)
     .values({
@@ -88,8 +87,8 @@ async function seedCourse(days: number, selectedStockIds?: string[]) {
   return course;
 }
 
-async function seed(days: number) {
-  const course = await seedCourse(days);
+async function seed(days: number, classCode?: string) {
+  const course = await seedCourse(days, undefined, classCode);
   await configureMarketScenario({ classId: course.id, difficulty: "normal" });
   if (days === 6) {
     const record = await db.query.classMarketScenarios.findFirst({
@@ -320,6 +319,61 @@ it.each([6, 10])(
     }
   },
 );
+
+it("resets the order after selling all shares and reopening the same stock", async () => {
+  const code = await seed(10, "RESET");
+  const student = await browser.newContext(ios ? devices["iPhone 13"] : devices["Pixel 7"]);
+  try {
+    await connect(student, {
+      login: submitLogin, getStocksForInvest, getTransactionHistory,
+      getStockHistory, buyStock, sellStock, getStudentMarketScenario,
+    });
+    const page = await student.newPage();
+    await page.goto(origin + "/tests/class-flow/index.html");
+    await page.getByLabel("수업 코드").fill(code);
+    await page.getByLabel("아이디").fill("student");
+    await page.getByLabel("비밀번호", { exact: true }).fill("class-password");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("로그인하기").click();
+    const stock = page.getByRole("heading", { name: "새싹테크", exact: true });
+    const quantity = page.getByRole("spinbutton");
+    const total = page.getByText("총 금액", { exact: true }).locator("..");
+    await stock.click();
+    await quantity.fill("2");
+    await button("살래요!").click();
+    await button("확인").click();
+    await ui(page.getByText("매수 완료!", { exact: true })).toBeVisible();
+    await ui(quantity).toHaveCount(0);
+
+    await stock.click();
+    await button("팔래요").click();
+    await quantity.fill("1");
+    await button("최대").click();
+    await ui(quantity).toHaveValue("2");
+    await ui(total).toHaveText("총 금액20,000원");
+    await button("팔래요!").click();
+    await button("확인").click();
+    await ui(page.getByText("매도 완료!", { exact: true })).toBeVisible();
+    await ui(quantity).toHaveCount(0);
+    await ui(page.locator("#root").getByText("100,000원", { exact: true })).toBeVisible();
+
+    await stock.click();
+    await ui(quantity).toHaveValue("1");
+    await ui(button("살래요")).toHaveAttribute("aria-pressed", "true");
+    await ui(total).toHaveText("총 금액10,000원");
+    await button("팔래요").click();
+    await ui(quantity).toHaveValue("0");
+    await ui(quantity).toBeDisabled();
+    await ui(total).toHaveText("총 금액0원");
+    for (const name of ["최대", "1주 늘리기", "1주 줄이기", "팔래요!"])
+      await ui(button(name)).toBeDisabled();
+    await button("살래요").click();
+    await ui(quantity).toHaveValue("1");
+    await ui(button("살래요!")).toBeEnabled();
+  } finally {
+    await student.close();
+  }
+});
 
 it("renders all 20 selected stocks on the student investment screen on Days 1 and 2", async () => {
   const catalog = await db.insert(schema.stocks).values(
