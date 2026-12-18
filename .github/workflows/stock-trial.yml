@@ -43,8 +43,7 @@ jobs:
           CLASS_FLOW_BROWSER=chromium pnpm exec vitest run --config tests/class-flow/vitest.config.mts
       - working-directory: apps/${{ matrix.app }}
         run: |
-          pnpm build
-          pnpm exec opennextjs-cloudflare build --skipNextBuild
+          pnpm exec opennextjs-cloudflare build
           pnpm exec wrangler deploy --dry-run
           pnpm exec wrangler dev --local --port 8787 --var DATABASE_URL:$DATABASE_URL --var STACK_SECRET_SERVER_KEY:$STACK_SECRET_SERVER_KEY &
           trap 'kill $! || true' EXIT
