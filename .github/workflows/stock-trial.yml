@@ -39,8 +39,8 @@ jobs:
       - run: pnpm run test:stock
       - if: matrix.app == 'stock-sim'
         run: |
-          pnpm exec playwright install --with-deps webkit
-          CLASS_FLOW_BROWSER=webkit pnpm exec vitest run --config tests/class-flow/vitest.config.mts
+          google-chrome --version
+          CLASS_FLOW_BROWSER=chromium pnpm exec vitest run --config tests/class-flow/vitest.config.mts
       - working-directory: apps/${{ matrix.app }}
         run: |
           pnpm build

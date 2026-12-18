@@ -6,6 +6,10 @@ for(const app of ['.', 'apps/admin','apps/stock-sim']){
   pkg.dependencies.next='16.5.3';
   if(app!=='.'){
     Object.assign(pkg.devDependencies,{'@opennextjs/cloudflare':'1.21.1',wrangler:'4.176.0'});
+    const tsPath=app+'/tsconfig.json';
+    const ts=JSON.parse(readFileSync(tsPath));
+    Object.assign(ts.compilerOptions,{declaration:false,declarationMap:false});
+    writeFileSync(tsPath,JSON.stringify(ts,null,2));
     const name = app.endsWith('admin')?'yfl-admin-trial':'yfl-stock-trial';
     writeFileSync(app+'/open-next.config.ts', 'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig({});\n');
     writeFileSync(app+'/wrangler.json',JSON.stringify({
