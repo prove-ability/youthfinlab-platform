@@ -33,7 +33,8 @@ test("기존 교육 문의 API로 AI 접수 정보만 전달", async () => {
   const response = await post(
     { ...valid, webhook: "ignore" },
     async (url, options) => {
-      captured = [String(url), JSON.parse(String(options?.body))];
+      assert.equal(options?.redirect, "manual");
+        captured = [String(url), JSON.parse(String(options?.body))];
       return Response.json({ success: true });
     },
   );
@@ -625,4 +626,15 @@ test("프롬프트 단계별 복사와 TXT 다운로드",async()=>{
   assert.equal((await read("/")).status,301);
   assert.equal((await read("-unknown")).status,404);
   assert.equal((await read("","POST")).status,404);
+});
+
+test("교육 중계 리디렉션은 따라가지 않고 실패로 처리", async () => {
+  let calls = 0;
+  const response = await post(valid, async (_, options) => {
+    calls++;
+    if (options?.redirect !== "manual") return Response.json({success:true});
+    return Response.redirect("https://example.org/",307);
+  });
+  assert.equal(calls,1);
+  assert.equal(response.status,502);
 });

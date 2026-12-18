@@ -57,8 +57,7 @@ export async function handleInquiry(request: Request, deliver: Deliver) {
     return result(
       outcome === "accepted" ? 200 : outcome === "invalid" ? 400 : 502,
     );
-  } catch (e) {
-    if(url.host==="stage.proveailab.dev"){const r=result(424);r.headers.set("x-relay",String(e).replace(/[^a-zA-Z0-9 :-]/g,"").slice(0,90));return r;}
+  } catch {
     return result(502);
   }
 }
