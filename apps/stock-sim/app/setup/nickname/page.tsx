@@ -48,8 +48,8 @@ export default function NicknameSetupPage() {
   };
 
   return (
-    <div className="h-screen flex items-center justify-center">
-      <div className="w-full max-w-md space-y-8">
+    <div className="min-h-screen px-5 flex items-center justify-center">
+      <div className="w-full max-w-md space-y-6 bg-white rounded-3xl p-5">
         <div>
           <h2 className="text-left text-3xl font-bold tracking-tight text-gray-900">
             어떤 닉네임으로
@@ -78,7 +78,7 @@ export default function NicknameSetupPage() {
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
               maxLength={10}
-              className="block w-full rounded-md border-0 py-3 px-4 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
+              className="block w-full rounded-md border-0 py-3 px-4 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-emerald-700 sm:text-sm sm:leading-6"
               placeholder="닉네임을 입력하세요"
             />
             <p className="mt-1 text-xs text-gray-500">{nickname.length}/10자</p>
@@ -94,7 +94,7 @@ export default function NicknameSetupPage() {
             <button
               type="submit"
               disabled={isLoading || !nickname.trim()}
-              className="group relative flex w-full justify-center rounded-md bg-indigo-600 py-3 px-4 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="group relative flex w-full justify-center rounded-xl bg-emerald-700 py-3 px-4 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isLoading ? "설정 중…" : "닉네임 설정하기"}
             </button>

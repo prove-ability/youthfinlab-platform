@@ -83,7 +83,7 @@ export default function RankingPage() {
 
         {/* 내 순위 표시 (상위 10위 밖일 경우) */}
         {myRanking && myRanking.rank > 10 && (
-          <div className="mb-4 p-4 bg-emerald-50 border-2 border-emerald-300 rounded-2xl">
+          <div className="mb-4 p-4 bg-emerald-50 border-2 border-emerald-700 rounded-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="text-base font-semibold text-emerald-900">
@@ -108,7 +108,7 @@ export default function RankingPage() {
         )}
 
         {/* Top 10 Rankings */}
-        <div id="ranking-list" className="space-y-3">
+        <div id="ranking-list" className="space-y-2">
           {top10.length === 0 ? (
             <EmptyState
               icon={<Users className="h-16 w-16" />}
@@ -123,7 +123,7 @@ export default function RankingPage() {
                 <div
                   key={entry.guestId}
                   ref={isMe ? myRankRef : null}
-                  className={`rounded-2xl transition-all p-4 ${
+                  className={`rounded-2xl p-4 ${
                     isMe
                       ? "bg-emerald-50 border-2 border-emerald-300"
                       : "bg-white border border-yfl-divider"
@@ -132,7 +132,7 @@ export default function RankingPage() {
                   <div className="flex items-center justify-between">
                     {/* 왼쪽: 순위와 닉네임 */}
                     <div className="flex items-center gap-3">
-                      <div className="text-xl font-semibold text-gray-700">
+                      <div className="min-w-8 text-lg font-bold text-slate-700">
                         {entry.rank === 1 && <span className="mr-2">🥇</span>}
                         {entry.rank === 2 && <span className="mr-2">🥈</span>}
                         {entry.rank === 3 && <span className="mr-2">🥉</span>}
@@ -152,17 +152,17 @@ export default function RankingPage() {
                           )}
                         </div>
                         {entry.rank === 1 && (
-                          <div className="text-xs text-emerald-600 mt-0.5 font-medium">
+                          <div className="text-xs text-emerald-800 mt-0.5 font-medium">
                             TOP 3 달성! 축하해요!
                           </div>
                         )}
                         {entry.rank === 2 && (
-                          <div className="text-xs text-emerald-600 mt-0.5 font-medium">
+                          <div className="text-xs text-emerald-800 mt-0.5 font-medium">
                             TOP 3 달성! 축하해요!
                           </div>
                         )}
                         {entry.rank === 3 && (
-                          <div className="text-xs text-emerald-600 mt-0.5 font-medium">
+                          <div className="text-xs text-emerald-800 mt-0.5 font-medium">
                             TOP 3 달성! 축하해요!
                           </div>
                         )}

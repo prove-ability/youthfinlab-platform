@@ -4,6 +4,7 @@ import { useState } from "react";
 import { buyStock, sellStock } from "@/actions/trades";
 import { useToast } from "@/contexts/ToastContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import TradePriceChart from './TradePriceChart';
 import BottomSheet from "@/components/BottomSheet";
 
 interface Stock {
@@ -94,12 +95,26 @@ export default function TradeBottomSheet({
 
   if (!stock) return null;
 
-  const totalPrice = stock.currentPrice * parseInt(quantity || "0");
-  const canAfford = totalPrice <= balance;
-  const canSell = (stock.holdingQuantity || 0) >= parseInt(quantity || "0");
+  const amount = Number(quantity);
+  const maxQuantity =
+    tradeType === "buy"
+      ? stock.currentPrice > 0 ? Math.floor(balance / stock.currentPrice) : 0
+      : stock.holdingQuantity ?? 0;
+  const totalPrice = stock.currentPrice * amount;
+  const canAfford = stock.currentPrice > 0 && totalPrice <= balance;
+  const canSell = (stock.holdingQuantity ?? 0) >= amount;
+  const stepStyle =
+    "h-12 w-12 rounded-xl bg-emerald-50 text-2xl font-semibold text-emerald-800 active:bg-emerald-100 disabled:bg-gray-100 disabled:text-gray-600";
+
+  const updateQuantity = (value: string) => {
+    if (/^\d*$/.test(value) && Number.isSafeInteger(Number(value))) {
+      setQuantity(value);
+      setMessage(null);
+    }
+  };
 
   const handleTradeClick = () => {
-    const qty = parseInt(quantity);
+    const qty = amount;
     if (!qty || qty <= 0) {
       setMessage({ type: "error", text: "수량을 입력해주세요." });
       return;
@@ -126,7 +141,7 @@ export default function TradeBottomSheet({
   };
 
   const handleConfirmTrade = () => {
-    const qty = parseInt(quantity);
+    const qty = amount;
 
     // Optimistic Updates 실행
     tradeMutation.mutate({
@@ -144,18 +159,18 @@ export default function TradeBottomSheet({
 
   const headerContent = (
     <div>
-      <h3 className="font-bold text-lg text-white mb-2">{stock.name}</h3>
-      <div className="flex items-baseline gap-2">
-        <span className="text-xl font-bold text-white">
+      <h3 className="font-semibold text-base text-slate-600 mb-0.5">{stock.name}</h3>
+      <div className="flex items-baseline flex-wrap gap-x-2">
+        <span className="text-2xl font-bold text-slate-950 tracking-tight">
           {stock.currentPrice.toLocaleString()}원
         </span>
         <span
           className={`text-sm font-medium ${
             stock.changeRate === 0
-              ? "text-emerald-200"
+              ? "text-slate-600"
               : stock.changeRate > 0
-                ? "text-red-300"
-                : "text-blue-300"
+                ? "text-rose-700"
+                : "text-blue-700"
           }`}
         >
           {stock.changeRate === 0 ? "-" : stock.changeRate > 0 ? "▲" : "▼"}{" "}
@@ -174,27 +189,30 @@ export default function TradeBottomSheet({
       isOpen={!!stock}
       onClose={onClose}
       headerContent={headerContent}
-      maxHeight="66.67vh"
+      orderSheet
     >
       <div className="px-0">
+        <TradePriceChart key={stock.id + ":" + currentDay} stockId={stock.id} currentDay={currentDay} />
         {/* Buy/Sell Tabs */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex gap-1 mb-4 rounded-2xl bg-slate-100 p-1">
           <button
+            aria-pressed={tradeType === "buy"}
             onClick={() => setTradeType("buy")}
-            className={`flex-1 py-3 rounded-xl font-bold transition-all ${
+            className={`flex-1 py-2 rounded-xl font-semibold ${
               tradeType === "buy"
-                ? "bg-emerald-700 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                ? "bg-white text-emerald-800 shadow-sm"
+                : "text-slate-600"
             }`}
           >
             살래요
           </button>
           <button
+            aria-pressed={tradeType === "sell"}
             onClick={() => setTradeType("sell")}
-            className={`flex-1 py-3 rounded-xl font-bold transition-all ${
+            className={`flex-1 py-2 rounded-xl font-semibold ${
               tradeType === "sell"
-                ? "bg-emerald-700 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                ? "bg-white text-emerald-800 shadow-sm"
+                : "text-slate-600"
             }`}
           >
             팔래요
@@ -202,7 +220,7 @@ export default function TradeBottomSheet({
         </div>
 
         {/* Balance/Holdings Info */}
-        <div className="mb-4 p-3 bg-yfl-canvas rounded-lg text-sm">
+        <div className="mb-3 text-[15px]">
           {tradeType === "buy" ? (
             <div className="flex justify-between">
               <span className="text-gray-600">지금 가진 돈</span>
@@ -218,21 +236,58 @@ export default function TradeBottomSheet({
 
         {/* Quantity Input */}
         <div className="mb-4">
-          <label className="block text-sm text-gray-600 mb-2">
+          <label htmlFor="trade-quantity" className="block text-[15px] text-gray-600 mb-2">
             {tradeType === "buy" ? "사고 싶은" : "팔고 싶은"} 수량
           </label>
-          <input
-            type="number"
-            min="1"
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            placeholder="수량 입력"
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="1주 줄이기"
+              disabled={amount <= 1}
+              onClick={() => updateQuantity(String(amount - 1))}
+              className={stepStyle}
+            >
+              −
+            </button>
+            <input
+              id="trade-quantity"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max={maxQuantity}
+              value={quantity}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => updateQuantity(event.target.value)}
+              className="h-12 min-w-0 flex-1 rounded-xl border border-gray-300 text-center text-lg font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              placeholder="수량 입력"
+            />
+            <button
+              type="button"
+              aria-label="1주 늘리기"
+              disabled={amount >= maxQuantity}
+              onClick={() => updateQuantity(String(amount + 1))}
+              className={stepStyle}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              disabled={maxQuantity <= 0 || amount === maxQuantity}
+              onClick={() => updateQuantity(String(maxQuantity))}
+              className="h-12 rounded-xl bg-emerald-50 px-3 text-sm font-bold text-emerald-800 active:bg-emerald-100 disabled:bg-gray-100 disabled:text-gray-600"
+            >
+              최대
+            </button>
+          </div>
+          {amount > maxQuantity && (
+            <p role="status" className="mt-1 text-sm text-red-700">
+              {tradeType === "buy" ? "매수" : "매도"} 가능 수량은 {maxQuantity.toLocaleString()}주예요.
+            </p>
+          )}
         </div>
 
         {/* Total Price */}
-        <div className="mb-4 p-3 bg-emerald-50 border border-emerald-100 rounded-lg">
+        <div className="mb-3 p-3 bg-slate-50 rounded-2xl">
           <div className="flex justify-between text-sm mb-1">
             <span className="text-gray-600">총 금액</span>
             <span className="font-bold text-lg text-gray-900">
@@ -240,13 +295,13 @@ export default function TradeBottomSheet({
             </span>
           </div>
           {tradeType === "buy" && (
-            <div className="flex justify-between text-xs text-gray-600">
+            <div className="flex justify-between text-sm text-gray-600">
               <span>구매 후 잔액</span>
               <span
                 className={
                   canAfford
                     ? "text-emerald-700 font-bold"
-                    : "text-red-600 font-bold"
+                    : "text-red-700 font-bold"
                 }
               >
                 {(balance - totalPrice).toLocaleString()}원
@@ -274,18 +329,18 @@ export default function TradeBottomSheet({
           disabled={
             tradeMutation.isPending ||
             !quantity ||
-            parseInt(quantity) <= 0 ||
+            amount <= 0 ||
             (tradeType === "buy" && !canAfford) ||
             (tradeType === "sell" && !canSell)
           }
-          className={`w-full py-4 rounded-xl font-bold text-white transition-all ${
+          className={`w-full py-4 rounded-2xl font-bold text-[17px] ${
             tradeMutation.isPending ||
             !quantity ||
-            parseInt(quantity) <= 0 ||
+            amount <= 0 ||
             (tradeType === "buy" && !canAfford) ||
             (tradeType === "sell" && !canSell)
-              ? "bg-gray-300 cursor-not-allowed"
-              : "bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98]"
+              ? "bg-gray-200 text-gray-600 cursor-not-allowed"
+              : "bg-emerald-700 text-white hover:bg-emerald-800"
           }`}
         >
           {tradeMutation.isPending
@@ -335,13 +390,13 @@ export default function TradeBottomSheet({
               <div className="flex gap-3">
                 <button
                   onClick={handleCancelConfirm}
-                  className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 transition-colors"
+                  className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200 "
                 >
                   취소
                 </button>
                 <button
                   onClick={handleConfirmTrade}
-                  className="flex-1 py-3 bg-emerald-700 text-white rounded-xl font-bold hover:bg-emerald-800 transition-colors"
+                  className="flex-1 py-3 bg-emerald-700 text-white rounded-xl font-bold hover:bg-emerald-800 "
                 >
                   확인
                 </button>
@@ -358,7 +413,7 @@ export default function TradeBottomSheet({
                 {/* Success Icon */}
                 <div className="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mb-6">
                   <svg
-                    className="w-12 h-12 text-emerald-600"
+                    className="w-12 h-12 text-emerald-700"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -381,7 +436,7 @@ export default function TradeBottomSheet({
                   {stock.name}
                 </p>
 
-                <p className="text-2xl font-bold text-emerald-600 mb-6">
+                <p className="text-2xl font-bold text-emerald-700 mb-6">
                   {quantity}주 · {totalPrice.toLocaleString()}원
                 </p>
 

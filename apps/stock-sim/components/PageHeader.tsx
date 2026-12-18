@@ -16,7 +16,7 @@ export default function PageHeader({
 }: PageHeaderProps) {
   return (
     <motion.header
-      className="mb-8 pb-5 border-b border-yfl-divider"
+      className="game-heading mb-5 pt-2"
       role="banner"
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -34,12 +34,12 @@ export default function PageHeader({
               {icon}
             </motion.div>
           )}
-          <h1 className="text-2xl leading-snug font-bold text-[var(--yfl-forest)]">{title}</h1>
+          <h1 className="text-2xl leading-snug font-bold text-slate-950">{title}</h1>
         </div>
       </div>
       {description && (
         <motion.p
-          className="text-sm text-[var(--yfl-muted)] mt-2 leading-relaxed"
+          className="text-sm text-slate-600 mt-1 leading-relaxed"
           role="doc-subtitle"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

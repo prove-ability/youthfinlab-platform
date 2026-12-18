@@ -149,8 +149,8 @@ export default function InvestPage() {
         <InvestGuidance currentDay={currentDay} totalDays={totalDays} placement="top" hasStocks={stocks.length > 0} hasHoldings={holdingStocks.length > 0} />
 
         {/* Portfolio Summary */}
-        <div className="mb-6">
-          <div className="bg-white rounded-3xl p-5 shadow-sm border border-yfl-divider">
+        <div className="mb-4">
+          <div className="game-portfolio bg-white rounded-3xl p-5 shadow-sm border border-yfl-divider">
             <div className="mb-4">
               <p className="text-xs text-gray-600 mb-1.5">남은 현금</p>
               <p className="text-xl font-bold text-gray-900">
@@ -196,23 +196,25 @@ export default function InvestPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex gap-1 mb-3 rounded-2xl bg-slate-200 p-1">
           <button
+            aria-pressed={activeTab === "stocks"}
             onClick={() => setActiveTab("stocks")}
-            className={`flex-1 py-3 rounded-xl font-bold transition-all ${
+            className={`flex-1 py-2 rounded-xl font-bold ${
               activeTab === "stocks"
-                ? "bg-emerald-700 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                ? "bg-white text-emerald-800 shadow-sm"
+                : "text-slate-600"
             }`}
           >
             투자 종목
           </button>
           <button
+            aria-pressed={activeTab === "history"}
             onClick={() => setActiveTab("history")}
-            className={`flex-1 py-3 rounded-xl font-bold transition-all ${
+            className={`flex-1 py-2 rounded-xl font-bold ${
               activeTab === "history"
-                ? "bg-emerald-700 text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                ? "bg-white text-emerald-800 shadow-sm"
+                : "text-slate-600"
             }`}
           >
             거래내역
@@ -222,9 +224,9 @@ export default function InvestPage() {
         {/* Filter Toggle - 투자 종목 탭에서만 표시 */}
         {activeTab === "stocks" && (
           <>
-            <div className="mb-4 bg-yfl-canvas rounded-lg p-3 space-y-2">
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2 cursor-pointer">
+            <div className="mb-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-x-3">
+                <label className="flex min-h-11 items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showOnlyHoldings}
@@ -241,7 +243,7 @@ export default function InvestPage() {
                   )}
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer">
+                <label className="flex min-h-11 items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showOnlyNews}
@@ -359,7 +361,7 @@ export default function InvestPage() {
                         return (
                           <div
                             key={tx.id}
-                            className={`rounded-lg p-4 shadow hover:shadow-md transition-shadow border-l-4 ${
+                            className={`rounded-2xl p-4 border-l-4 ${
                               isBenefit
                                 ? "bg-yfl-canvas border-gray-300"
                                 : "bg-white border-yfl-divider"
@@ -530,7 +532,7 @@ export default function InvestPage() {
                   key={stock.id}
                   id={index === 0 ? "first-stock-card" : undefined}
                   onClick={() => !isLastDay && setSelectedStock(stock)}
-                  className={`bg-white rounded-3xl p-5 shadow-sm transition-all duration-200 border border-yfl-divider relative group ${
+                  className={`bg-white rounded-3xl p-5 shadow-sm transition-transform duration-200 border border-yfl-divider relative group ${
                     isLastDay 
                       ? "cursor-not-allowed" 
                       : "hover:shadow-lg hover:border-emerald-200 cursor-pointer"
@@ -551,7 +553,7 @@ export default function InvestPage() {
                   )}
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
                         <h3 className="font-semibold text-base">
                           {stock.name}
                         </h3>
@@ -569,7 +571,7 @@ export default function InvestPage() {
                                 name: stock.name,
                               });
                             }}
-                            className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold hover:bg-emerald-100 active:scale-95 transition-all"
+                            className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold hover:bg-emerald-100 active:scale-95 transition-transform"
                           >
                             <span>뉴스</span>
                             <span className="text-emerald-500">›</span>
@@ -594,7 +596,7 @@ export default function InvestPage() {
                               : "text-blue-600"
                         }`}
                       >
-                        <span className="text-xs opacity-70 mr-1">오늘</span>
+                        <span className="text-xs mr-1">오늘</span>
                         {stock.changeRate > 0 ? "+" : ""}
                         {stock.changeRate.toFixed(2)}%
                       </p>
@@ -604,7 +606,7 @@ export default function InvestPage() {
                   {/* Holdings Info */}
                   {isHolding && (
                     <div className="mt-3 pt-3 border-t border-yfl-divider">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap gap-1 items-center justify-between">
                         <div className="text-sm text-gray-600">
                           <span className="font-medium text-gray-900">
                             {stock.holdingQuantity}주
@@ -620,12 +622,12 @@ export default function InvestPage() {
                               profitLoss > 0 ? "text-red-600" : "text-blue-600"
                             }`}
                           >
-                            <span className="text-xs opacity-70 mr-1">
+                            <span className="text-xs mr-1">
                               내 수익
                             </span>
                             {profitLoss > 0 ? "+" : ""}
                             {profitLoss.toLocaleString()}원
-                            <span className="text-xs ml-1 opacity-70">
+                            <span className="text-xs ml-1">
                               ({profitLossRate > 0 ? "+" : ""}
                               {profitLossRate.toFixed(1)}%)
                             </span>

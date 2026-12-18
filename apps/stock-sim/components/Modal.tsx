@@ -27,7 +27,7 @@ export default function Modal({
   maxWidth = "lg",
   minHeight = "400px",
   showHeader = true,
-  headerClassName = "bg-gradient-to-br from-emerald-600 to-teal-700",
+  headerClassName = "bg-gradient-to-br from-emerald-800 to-teal-900",
 }: ModalProps) {
   // 배경 스크롤 막기
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function Modal({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 z-[9998] transition-opacity"
+        className="order-dimmer fixed inset-0 z-[9998] transition-opacity"
         onClick={onClose}
       />
 
@@ -92,8 +92,9 @@ export default function Modal({
         {showHeader && (
           <div className={`relative p-5 ${headerClassName}`}>
             <button
+              aria-label="닫기"
               onClick={onClose}
-              className="absolute top-3 right-3 p-2 hover:bg-white/20 rounded-full transition-colors"
+              className="absolute top-2 right-2 size-11 grid place-items-center hover:bg-white/20 rounded-full transition-colors"
             >
               <X className="w-5 h-5 text-white" />
             </button>
@@ -115,7 +116,7 @@ export default function Modal({
           className="p-6 overflow-y-auto"
           style={{
             maxHeight: showHeader ? "calc(85vh - 120px)" : "calc(85vh - 24px)",
-            minHeight,
+            minHeight: `min(${minHeight}, 55vh)`,
           }}
         >
           {children}

@@ -14,14 +14,14 @@ export default function InfoBanner({
   onClose,
 }: InfoBannerProps) {
   return (
-    <div className="bg-[#f3f6f5] border-l-4 border-[var(--yfl-forest)] rounded-r-lg p-4 mb-6">
+    <div className="game-tip rounded-2xl bg-emerald-50 px-4 py-3 mb-4">
       <div className="flex items-start gap-3">
-        <div className="text-2xl flex-shrink-0">{icon}</div>
+        <div className="text-lg flex-shrink-0">{icon}</div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-[var(--yfl-forest)] mb-1">
+          <p className="text-sm font-semibold text-emerald-900">
             {title}
           </p>
-          <p className="text-sm leading-relaxed text-[var(--yfl-muted)]">
+          <p className="text-sm leading-relaxed text-slate-600">
             {description}
           </p>
         </div>
