@@ -9,7 +9,7 @@ import { beforeAll, afterAll, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
-import { student } from "./identity";
+import { admin, student } from "./identity";
 import * as clients from "../apps/admin/src/actions/clientActions";
 import * as managers from "../apps/admin/src/actions/managerActions";
 import * as classes from "../apps/admin/src/actions/classActions";
@@ -403,6 +403,30 @@ it("connects roster, account login, market information, ranking, allowance and s
   ).toMatchObject({ gameProgress: { totalPrices: 2 } });
   await adminNews.deleteNews(article.id);
   expect(await adminNews.getNewsByClassAndDay(classId, 1)).toHaveLength(0);
+});
+
+it("isolates finance classes, summaries and student results by creator", async () => {
+  const id = await course("finance_sim");
+  const token = await classes.generateQRToken(id);
+  await financeQR.verifyQRToken(token.qrToken, id);
+  expect((await financeQR.createQRGuestSession(id, "QAowner")).success).toBe(true);
+  const sim = await finance.getOrCreateSimulation();
+  const owner = admin.id;
+  try {
+    admin.id = crypto.randomUUID();
+    expect.soft(await reports.getFinanceSimClasses()).toEqual([]);
+    await expect.soft(reports.getClassSimulationSummary(id)).rejects.toThrow("Class not found");
+    expect.soft(await reports.getClassSimulationDetails(id)).toEqual([]);
+    expect.soft(await reports.getStudentSimulation(sim.id)).toBeNull();
+  } finally {
+    admin.id = owner;
+  }
+  expect(await reports.getStudentSimulation(sim.id)).toMatchObject({ id: sim.id });
+});
+
+it("excludes the owner's non-finance classes from finance summaries", async () => {
+  const id = await course("stock_game");
+  await expect(reports.getClassSimulationSummary(id)).rejects.toThrow("Class not found");
 });
 
 it("filters admin finance reports by class", async () => {
