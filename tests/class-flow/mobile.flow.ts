@@ -28,7 +28,7 @@ import {
   getMarketScenarioAdmin,
 } from "../../apps/admin/src/actions/marketScenarioActions";
 import { getGameManagementData } from "../../apps/admin/src/actions/gameActions";
-import { incrementDayAndPayAllowance } from "../../apps/admin/src/actions/classActions";
+import { incrementDayAndPayAllowance, updateClassCurrentDay } from "../../apps/admin/src/actions/classActions";
 import { generateGameData } from "../../apps/admin/src/actions/gameDataActions";
 import { updateClassStatus } from "../../apps/admin/src/actions/classActions";
 
@@ -128,9 +128,19 @@ async function seedStudent(classId: string) {
       grade: "",
     })
     .returning();
-  await db
+  const [wallet] = await db
     .insert(schema.wallets)
-    .values({ guestId: guest.id, balance: "100000" });
+    .values({ guestId: guest.id, balance: "100000" })
+    .returning();
+  await db.insert(schema.transactions).values({
+    classId,
+    walletId: wallet.id,
+    type: "deposit",
+    subType: "benefit",
+    day: 1,
+    price: wallet.balance,
+    quantity: 0,
+  });
 }
 
 async function submitLogin(fields: Record<string, string>) {
@@ -345,10 +355,14 @@ it("renders all 20 selected stocks on the student investment screen on Days 1 an
   const teacher = await browser.newContext(device);
   try {
     await connect(student, { login: submitLogin, getStocksForInvest, getTransactionHistory, getStockHistory, getStudentMarketScenario });
-    await connect(teacher, { getGameManagementData, getMarketScenarioAdmin, incrementDayAndPayAllowance });
+    await connect(teacher, { getGameManagementData, getMarketScenarioAdmin, incrementDayAndPayAllowance, updateClassCurrentDay });
     const page = await student.newPage();
     const control = await teacher.newPage();
-    control.on("dialog", (dialog) => dialog.accept());
+    const alerts: string[] = [];
+    control.on("dialog", async (dialog) => {
+      alerts.push(dialog.message());
+      await dialog.accept();
+    });
     const url = origin + "/tests/class-flow/index.html";
     await page.goto(url);
     await page.getByLabel("수업 코드").fill(course.code);
@@ -363,7 +377,13 @@ it("renders all 20 selected stocks on the student investment screen on Days 1 an
         await ui(progress.getByText(course.name, { exact: true })).toBeVisible();
         await progress.getByRole("button", { name: "Day +1 · 용돈 지급" }).click();
         await ui(progress.getByText("Day 2", { exact: true })).toBeVisible();
+        await progress.getByRole("button", { name: "Day −1" }).click();
+        await ui(progress.getByText("Day 1", { exact: true })).toBeVisible();
+        await progress.getByRole("button", { name: "Day +1 · 용돈 지급" }).click();
+        await ui(progress.getByText("Day 2", { exact: true })).toBeVisible();
+        await ui.poll(() => alerts.join(" ")).toContain("다시 지급하지 않았습니다");
         await page.reload();
+        await ui(page.getByText("200,000원", { exact: true })).toBeVisible();
       }
       await ui(page.getByRole("button", { name: "투자 종목", exact: true })).toBeVisible();
       for (const [i, stock] of selected.entries()) {

@@ -419,6 +419,8 @@ export const updateClassCurrentDay = withAuth(
         });
         if (event)
           throw new Error("이벤트 수업은 Day +1로만 진행할 수 있습니다.");
+        if (!Number.isInteger(currentDay) || currentDay < 1 || currentDay > course.totalDays)
+          throw new Error("수업 기간 안에서 Day를 선택해 주세요.");
         await tx
           .update(classes)
           .set({ currentDay })
@@ -495,7 +497,7 @@ export const incrementDayAndPayAllowance = withAuth(
   async (
     user,
     classId: string,
-    expectedCurrentDay?: number,
+    expectedCurrentDay: number,
     allowUnwritten = false,
   ) => {
     try {
@@ -509,22 +511,25 @@ export const incrementDayAndPayAllowance = withAuth(
         const event = await tx.query.classMarketScenarios.findFirst({
           where: eq(classMarketScenarios.classId, classId),
         });
-        if (
-          event &&
-          (!classInfo ||
-            classInfo.status !== "active" ||
-            classInfo.currentDay >= event.scenario.days.length)
-        )
-          throw new Error(
-            "진행 중인 이벤트 수업의 마지막 Day 전까지만 다음 Day로 이동할 수 있습니다.",
-          );
-
-        if (!classInfo) {
-          throw new Error("클래스 정보를 찾을 수 없습니다.");
-        }
-
-        if (event && expectedCurrentDay !== classInfo.currentDay)
+        if (!classInfo) throw new Error("클래스를 찾을 수 없습니다.");
+        if (classInfo.status !== "active")
+          throw new Error("진행 중인 수업에서만 Day를 변경할 수 있습니다.");
+        // 잠금을 얻은 뒤 요청 시점의 Day와 비교해 재시도와 동시 진행을 차단한다.
+        if (expectedCurrentDay !== classInfo.currentDay)
           throw new Error("수업 Day가 이미 변경되었습니다. 새로고침해 주세요.");
+        const lastDay = event?.scenario.days.length ?? classInfo.totalDays;
+        if (classInfo.currentDay >= lastDay)
+          throw new Error("마지막 Day에는 더 이상 진행할 수 없습니다.");
+        if (!event) {
+          const nextPrice = await tx.query.classStockPrices.findFirst({
+            where: and(
+              eq(classStockPrices.classId, classId),
+              eq(classStockPrices.day, classInfo.currentDay + 1),
+            ),
+            columns: { id: true },
+          });
+          if (!nextPrice) throw new Error("다음 Day의 주가가 준비되지 않았습니다.");
+        }
         if (event) {
           const participants = await tx.query.guests.findMany({
             where: eq(guests.classId, classId),
@@ -656,17 +661,38 @@ export const incrementDayAndPayAllowance = withAuth(
           };
         }
 
-        // 5. SQL로 모든 지갑 잔액 일괄 업데이트 (100,000원 추가, 소수점 2자리로 제한)
+        // Day를 되돌려도 지급 기록은 남는다. 그 사이 합류한 학생만 새로 지급한다.
+        const payments = await tx.query.transactions.findMany({
+          where: and(
+            eq(transactions.classId, classId),
+            eq(transactions.day, newDay),
+            eq(transactions.type, "deposit"),
+            eq(transactions.subType, "benefit"),
+          ),
+          columns: { walletId: true },
+        });
+        const paid = new Set(payments.map((payment) => payment.walletId));
+        const unpaid = allWallets.filter((wallet) => !paid.has(wallet.id));
+        if (!unpaid.length) {
+          return {
+            success: true,
+            message: `Day ${newDay}로 이동했습니다. 이미 지급한 용돈은 다시 지급하지 않았습니다.`,
+            newDay,
+            paidCount: 0,
+          };
+        }
+
+        // 잔액과 거래내역에 동일한 지급 대상을 사용한다.
         const allowanceAmount = 100000;
         await tx
           .update(wallets)
           .set({
             balance: sql`ROUND(CAST(COALESCE(${wallets.balance}, '0') AS NUMERIC) + ${allowanceAmount}, 2)`,
           })
-          .where(inArray(wallets.guestId, guestIds));
+          .where(inArray(wallets.id, unpaid.map((wallet) => wallet.id)));
 
         // 6. 거래내역 일괄 삽입
-        const transactionValues = allWallets.map((wallet) => ({
+        const transactionValues = unpaid.map((wallet) => ({
           walletId: wallet.id,
           stockId: null,
           type: "deposit",
@@ -679,7 +705,7 @@ export const incrementDayAndPayAllowance = withAuth(
 
         await tx.insert(transactions).values(transactionValues);
 
-        const paidCount = allWallets.length;
+        const paidCount = unpaid.length;
 
         return {
           success: true,

@@ -142,7 +142,7 @@ export default function GameManagementPage() {
       await queryClient.invalidateQueries({
         queryKey: ["market-scenario-admin", selectedClass],
       });
-      alert(`Day ${newDay}로 진행되었으며, 용돈이 지급되었습니다.`);
+      alert(("message" in result && result.message) || `Day ${newDay}로 이동했습니다.`);
     } catch (error) {
       console.error("Day 증가 실패:", error);
       await Promise.all([

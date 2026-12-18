@@ -5,6 +5,7 @@
 ```sh
 pnpm install --frozen-lockfile
 pnpm test
+pnpm run test:stock
 pnpm exec playwright install webkit
 pnpm test:browser
 pnpm test:hydration
@@ -21,3 +22,7 @@ Playwright는 모바일 크기의 WebKit에서 관리자 수업 생성, 실패 �
 - 여러 클래스를 가진 관리자의 개별 통계, 최근 학생, 최근 설문 조회와 대시보드 통합 조회를 검증합니다.
 - 같은 일차의 같은 종목 가격을 다시 저장하면 기존 가격 행과 연결된 뉴스가 유지되는지 확인합니다.
 - 초기 자본 거래가 있는 학생의 단건 삭제와 클래스 내 선택 삭제를 각각 검증합니다.
+
+## 모의투자 PR 검사
+
+모든 PR에서 `pnpm run test:stock`으로 계정 생성, 초기 지원금, 기본·이벤트 수업 진행, 매매, 순위, 세션과 정적 파일을 검사합니다. Android Chrome과 iPhone WebKit에서는 수업 안내 및 학생·강사 연동 시나리오를 실행합니다. 기본 수업에서 같은 Day를 다시 방문할 때 이미 지급받은 학생에게는 재지급하지 않으며, 그 사이 합류한 학생에게만 지급합니다. 이 검사는 운영 데이터베이스를 사용하지 않습니다.
