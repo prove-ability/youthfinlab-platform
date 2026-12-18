@@ -1,0 +1,49 @@
+name: Cloudflare stock trial
+on:
+  push:
+    branches: [main, codex/cloudflare-trial]
+    paths: ['apps/admin/**','apps/stock-sim/**','packages/**','trial/**','tests/**','pnpm-lock.yaml','package.json','.github/workflows/stock-trial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stock-trial-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [stock-sim, admin]
+    env:
+      APP: ${{ matrix.app }}
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_WEB_APP_URL: https://yfl-stock-trial.sudoku.workers.dev
+      NEXT_PUBLIC_STACK_PROJECT_ID: ${{ secrets.TRIAL_STACK_PROJECT_ID || '00000000-0000-0000-0000-000000000001' }}
+      NEXT_PUBLIC_STACK_PUBLISHABLE_CLIENT_KEY: ${{ secrets.TRIAL_STACK_PUBLISHABLE_CLIENT_KEY || 'pck_trial' }}
+      DATABASE_URL: postgresql://trial:trial@trial.invalid/trial
+      STACK_SECRET_SERVER_KEY: ssk_trial
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check available bindings
+        run: echo 'CF=${{ secrets.CLOUDFLARE_API_TOKEN != '' }} DB=${{ secrets.TRIAL_DATABASE_URL != '' }} Stack=${{ secrets.TRIAL_STACK_SECRET_SERVER_KEY != '' && secrets.TRIAL_STACK_PUBLISHABLE_CLIENT_KEY != '' && secrets.TRIAL_STACK_PROJECT_ID != '' }}'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node trial/prepare.mjs && pnpm install --frozen-lockfile
+      - run: pnpm run test:stock
+      - working-directory: apps/${{ matrix.app }}
+        run: |
+          pnpm build
+          pnpm exec opennextjs-cloudflare build --skipNextBuild
+          pnpm exec wrangler deploy --dry-run
+          pnpm exec wrangler dev --local --port 8787 --var DATABASE_URL:$DATABASE_URL --var STACK_SECRET_SERVER_KEY:$STACK_SECRET_SERVER_KEY &
+          trap 'kill $! || true' EXIT
+          curl -sS --retry 15 --retry-delay 2 --retry-connrefused http://localhost:8787/ -o /dev/null
+          node ../../trial/smoke.mjs http://localhost:8787 "$APP"
+

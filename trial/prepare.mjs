@@ -1,0 +1,21 @@
+import {readFileSync,writeFileSync,copyFileSync} from 'node:fs';
+if (process.env.GITHUB_ACTIONS !== 'true') throw Error('Use a disposable CI checkout');
+for(const app of ['.', 'apps/admin','apps/stock-sim']){
+  const path = app+'/package.json';
+  const pkg = JSON.parse(readFileSync(path));
+  pkg.dependencies.next='16.5.3';
+  if(app!=='.'){
+    Object.assign(pkg.devDependencies,{'@opennextjs/cloudflare':'1.21.1',wrangler:'4.176.0'});
+    const name = app.endsWith('admin')?'yfl-admin-trial':'yfl-stock-trial';
+    writeFileSync(app+'/open-next.config.ts', 'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig({});\n');
+    writeFileSync(app+'/wrangler.json',JSON.stringify({
+      name,main:'.open-next/worker.js',workers_dev:true,preview_urls:false,
+      compatibility_date:'2026-09-01',compatibility_flags:['nodejs_compat','global_fetch_strictly_public'],
+      assets:{directory:'.open-next/assets',binding:'ASSETS'},
+      services:[{binding:'WORKER_SELF_REFERENCE',service:name}],
+      images:{binding:'IMAGES'},minify:true
+    }));
+  }
+  writeFileSync(path,JSON.stringify(pkg,null,2));
+}
+copyFileSync('trial/pnpm-lock.yaml','pnpm-lock.yaml');
