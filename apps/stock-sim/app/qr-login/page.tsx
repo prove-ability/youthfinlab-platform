@@ -126,7 +126,7 @@ function QRLoginContent() {
 
           <button
             onClick={() => router.push("/login")}
-            className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-xl transition-colors"
+            className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-medium rounded-xl transition-colors"
           >
             로그인 페이지로 이동
           </button>
@@ -182,7 +182,7 @@ function QRLoginContent() {
           <button
             type="submit"
             disabled={isSubmitting || !nickname.trim()}
-            className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-colors"
+            className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-colors"
           >
             {isSubmitting ? "접속 중..." : "게임 시작하기"}
           </button>

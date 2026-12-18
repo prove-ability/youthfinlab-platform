@@ -90,7 +90,7 @@ export default function NewsPage() {
           <div id="news-list" className="space-y-4">
             {sortedDays.map((day) => (
               <div key={day} className="space-y-3">
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-2 mb-2">
                   <div className="flex-1 h-px bg-gray-200"></div>
                   <span className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-bold rounded-full">
                     Day {day}
@@ -109,14 +109,14 @@ export default function NewsPage() {
                           onClick={() =>
                             setSelectedStock({ id: stock.id, name: stock.name })
                           }
-                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg hover:bg-emerald-100 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 text-xs font-bold rounded-lg hover:bg-emerald-100 active:scale-95 transition-transform cursor-pointer flex items-center gap-1.5"
                         >
                           <span>{stock.name}</span>
                           <span className="text-emerald-500">›</span>
                         </button>
                       ))}
                     </div>
-                    <h4 className="font-bold text-gray-900 text-base mb-2">
+                    <h4 className="font-bold text-slate-950 text-lg leading-snug mb-2">
                       {newsItem.title}
                     </h4>
                     <p className="text-sm text-gray-600 whitespace-pre-wrap leading-relaxed">

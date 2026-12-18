@@ -75,7 +75,7 @@ export default function Home() {
         <HomeGuidance currentDay={dashboardData.currentDay} totalDays={dashboardData.totalDays} />
 
         {/* 진행 상황 */}
-        <div className="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-3xl p-5 shadow-sm border border-emerald-100">
+        <div className="game-progress bg-emerald-50 rounded-3xl p-5 shadow-sm border border-emerald-100">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-bold text-gray-900">
               {dashboardData.className}
@@ -186,7 +186,7 @@ export default function Home() {
         {/* 내 순위 */}
         {dashboardData.myRank && (
           <Link href="/ranking">
-            <div className="bg-white rounded-3xl p-5 shadow-sm border border-yfl-divider hover:border-yfl-divider active:scale-[0.98] transition-all cursor-pointer mb-5">
+            <div className="bg-white rounded-3xl p-5 shadow-sm border border-yfl-divider hover:border-yfl-divider active:scale-[0.98] transition-transform cursor-pointer mb-5">
               <div className="flex items-center justify-between">
                 <div className="flex-1">
                   <h3 className="text-xs font-semibold text-gray-600 mb-1.5">

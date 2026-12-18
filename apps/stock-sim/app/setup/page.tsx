@@ -145,7 +145,7 @@ export default function SetupPage() {
               className={`w-8 h-8 rounded-full flex items-center justify-center ${
                 step === "nickname"
                   ? "bg-[var(--yfl-forest)] text-white"
-                  : "bg-green-600 text-white"
+                  : "bg-emerald-800 text-white"
               }`}
             >
               {step === "nickname" ? "1" : "✓"}
@@ -256,7 +256,7 @@ export default function SetupPage() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-600 focus:outline-none transition-colors"
+                    className="absolute right-0 grid place-items-center top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-600 focus:outline-none transition-colors"
                     aria-label={
                       showNewPassword ? "비밀번호 숨기기" : "비밀번호 보기"
                     }
@@ -291,7 +291,7 @@ export default function SetupPage() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-600 focus:outline-none transition-colors"
+                    className="absolute right-0 grid place-items-center top-1/2 -translate-y-1/2 text-gray-400 hover:text-emerald-600 focus:outline-none transition-colors"
                     aria-label={
                       showConfirmPassword ? "비밀번호 숨기기" : "비밀번호 보기"
                     }

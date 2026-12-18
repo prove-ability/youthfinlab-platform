@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 interface BottomSheetProps {
@@ -12,6 +12,7 @@ interface BottomSheetProps {
   headerContent?: ReactNode;
   children: ReactNode;
   maxHeight?: string;
+  orderSheet?: boolean;
   showHeader?: boolean;
 }
 
@@ -24,8 +25,31 @@ export default function BottomSheet({
   headerContent,
   children,
   maxHeight = "80vh",
+  orderSheet = false,
   showHeader = true,
 }: BottomSheetProps) {
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const element = sheet.current;
+    if (!isOpen || !orderSheet || !viewport || !element) return;
+    const sync = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      element.style.setProperty("--keyboard", inset + "px");
+      element.style.setProperty("--visible-height", viewport.height + "px");
+      if (document.activeElement instanceof HTMLInputElement && element.contains(document.activeElement)) {
+        document.activeElement.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+    };
+  }, [isOpen, orderSheet]);
+
   // 배경 스크롤 막기
   useEffect(() => {
     if (isOpen) {
@@ -51,7 +75,7 @@ export default function BottomSheet({
     <>
       {/* Overlay - 뷰포트 전체 */}
       <div
-        className="fixed inset-0 bg-black/50 transition-opacity"
+        className={orderSheet ? "fixed inset-0 order-dimmer" : "fixed inset-0 bg-black/50 transition-opacity"}
         style={{ zIndex: 9998 }}
         onClick={onClose}
       />
@@ -59,9 +83,11 @@ export default function BottomSheet({
       {/* Bottom Sheet - 최상위 z-index */}
       <div
         id="trade-modal"
+        ref={sheet}
+        data-order={orderSheet || undefined}
         className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-xl flex flex-col animate-slide-up"
         style={{ 
-          maxHeight,
+          maxHeight: orderSheet ? undefined : maxHeight,
           zIndex: 9999,
           maxWidth: "640px",
           margin: "0 auto",
@@ -82,6 +108,7 @@ export default function BottomSheet({
               </div>
             )}
             <button
+              aria-label="닫기"
               onClick={onClose}
               className="p-2 hover:bg-white/20 rounded-full transition-colors"
             >

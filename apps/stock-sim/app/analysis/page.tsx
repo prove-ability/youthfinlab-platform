@@ -138,7 +138,7 @@ export default function AnalysisPage() {
                 </div>
 
                 {/* 어제 뉴스 & 피드백 */}
-                <div className="bg-yfl-canvas rounded-2xl p-4 border border-yfl-divider">
+                <div className="bg-slate-50 rounded-2xl p-4">
                   {(newsData[stock.stockId]?.length ?? 0) > 0 ? (
                     <div className="space-y-2 mb-3">
                       {newsData[stock.stockId]?.map((news, idx) => (
@@ -217,7 +217,7 @@ export default function AnalysisPage() {
           {/* 홈으로 돌아가기 */}
           <Link
             href="/"
-            className="block bg-gray-100 text-gray-700 text-center py-3 rounded-xl text-sm font-bold hover:bg-gray-200 active:scale-95 transition-all"
+            className="block bg-white text-emerald-800 text-center py-3 rounded-xl text-sm font-bold hover:bg-emerald-50 active:scale-95 transition-all"
           >
             ← 홈으로 돌아가기
           </Link>

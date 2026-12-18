@@ -16,6 +16,7 @@ import { admin } from "../identity";
 import { requestCookies } from "./cookies";
 import { login } from "../../apps/stock-sim/actions/auth";
 import { getStocksForInvest } from "../../apps/stock-sim/actions/stocks";
+import { getStockHistory } from "../../apps/stock-sim/actions/stockHistory";
 import { getTransactionHistory } from "../../apps/stock-sim/actions/transactions";
 import { buyStock, sellStock } from "../../apps/stock-sim/actions/trades";
 import {
@@ -187,6 +188,7 @@ it.each([6, 10])(
         login: submitLogin,
         getStocksForInvest,
         getTransactionHistory,
+        getStockHistory,
         buyStock,
         sellStock,
         getStudentMarketScenario,
@@ -218,7 +220,20 @@ it.each([6, 10])(
         exact: true,
       });
       await stock.click();
-      await page.getByRole("spinbutton").fill("2");
+      const quantity = page.getByRole("spinbutton");
+      const max = page.getByRole("button", { name: "최대", exact: true });
+      const minus = page.getByLabel("1주 줄이기");
+      const plus = page.getByLabel("1주 늘리기");
+      await ui(minus).toBeDisabled();
+      await max.click();
+      await ui(quantity).toHaveValue("10");
+      await ui(plus).toBeDisabled();
+      await ui(max).toBeDisabled();
+      await minus.click();
+      await ui(quantity).toHaveValue("9");
+      await plus.click();
+      await ui(quantity).toHaveValue("10");
+      await quantity.fill("2");
       await page.getByRole("button", { name: "살래요!", exact: true }).click();
       await page.getByRole("button", { name: "확인", exact: true }).click();
       await ui(page.getByText("매수 완료!", { exact: true })).toBeVisible();
@@ -231,7 +246,11 @@ it.each([6, 10])(
       ).toBeVisible();
       await stock.click();
       await page.getByRole("button", { name: "팔래요", exact: true }).click();
-      await page.getByRole("spinbutton").fill("1");
+      await quantity.fill("1");
+      await max.click();
+      await ui(quantity).toHaveValue("2");
+      await ui(plus).toBeDisabled();
+      await quantity.fill("1");
       await page.getByRole("button", { name: "팔래요!", exact: true }).click();
       await page.getByRole("button", { name: "확인", exact: true }).click();
       await ui(page.getByText("매도 완료!", { exact: true })).toBeVisible();
@@ -325,7 +344,7 @@ it("renders all 20 selected stocks on the student investment screen on Days 1 an
   const student = await browser.newContext(device);
   const teacher = await browser.newContext(device);
   try {
-    await connect(student, { login: submitLogin, getStocksForInvest, getTransactionHistory, getStudentMarketScenario });
+    await connect(student, { login: submitLogin, getStocksForInvest, getTransactionHistory, getStockHistory, getStudentMarketScenario });
     await connect(teacher, { getGameManagementData, getMarketScenarioAdmin, incrementDayAndPayAllowance });
     const page = await student.newPage();
     const control = await teacher.newPage();
@@ -354,6 +373,12 @@ it("renders all 20 selected stocks on the student investment screen on Days 1 an
       await ui(page.getByRole("heading", { name: /^브라우저 종목 / })).toHaveCount(20);
       await ui(page.getByRole("heading", { name: catalog[0].name, exact: true })).toHaveCount(0);
     }
+    await page.getByRole("heading", { name: selected[0]!.name, exact: true }).click();
+    const slider = page.getByRole("slider", { name: "날짜별 주가" });
+    await ui(slider).toHaveAttribute("aria-valuetext", "Day 2 · 20,000원");
+    await slider.press("Home");
+    await ui(slider).toHaveAttribute("aria-valuetext", "Day 1 · 10,000원");
+    await ui(page.getByText("총 금액", { exact: true }).locator("..")).toContainText("20,000원");
   } finally {
     await Promise.all([student.close(), teacher.close()]);
   }

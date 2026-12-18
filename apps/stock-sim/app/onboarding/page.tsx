@@ -93,7 +93,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-teal-50 to-emerald-100 flex flex-col">
       {/* 메인 콘텐츠 */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 pb-24">
+      <div className="flex-1 flex flex-col items-center justify-center px-5 py-8">
         <div className="w-full max-w-md">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
@@ -166,10 +166,10 @@ export default function OnboardingPage() {
       </div>
 
       {/* 하단 네비게이션 */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-yfl-divider p-6">
+      <div className="guide-footer sticky bottom-0 bg-white border-t border-yfl-divider px-5 pb-4">
         <div className="max-w-md mx-auto">
           {/* 인디케이터 */}
-          <div className="flex justify-center gap-2 mb-6">
+          <div className="flex justify-center mb-1">
             {slides.map((_, index) => (
               <button
                 key={index}
@@ -177,11 +177,9 @@ export default function OnboardingPage() {
                   setDirection(index > currentSlide ? 1 : -1);
                   setCurrentSlide(index);
                 }}
-                className={`h-2 rounded-full transition-all ${
-                  index === currentSlide
-                    ? "w-8 bg-[var(--yfl-forest)]"
-                    : "w-2 bg-gray-300"
-                }`}
+                aria-label={`안내 ${index + 1}페이지`}
+                aria-current={index === currentSlide ? "step" : undefined}
+                className="guide-dot grid place-items-center"
               />
             ))}
           </div>
@@ -191,7 +189,7 @@ export default function OnboardingPage() {
             <button
               onClick={handlePrev}
               className={`flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-emerald-200 text-gray-700 font-semibold hover:bg-emerald-50 transition-all ${
-                currentSlide > 0 ? "opacity-100 visible" : "opacity-0 invisible"
+                currentSlide > 0 ? "opacity-100 visible" : "hidden"
               }`}
             >
               <ChevronLeft className="w-5 h-5" />
