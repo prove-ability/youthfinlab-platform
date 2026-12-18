@@ -1,6 +1,10 @@
 import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
+const production = Boolean(process.env.YFL_PRODUCTION_WORKER);
+const suffix = production ? "production" : "trial";
+const target = process.env.YFL_PRODUCTION_WORKER ?? process.env.YFL_TRIAL_WORKER;
 if (
-  !["yfl-admin-trial", "yfl-stock-trial"].includes(process.env.YFL_TRIAL_WORKER)
+  (production && process.env.YFL_TRIAL_WORKER) ||
+  !["yfl-admin-" + suffix, "yfl-stock-" + suffix].includes(target)
 )
   throw Error("Use a disposable CI checkout");
 for (const app of [".", "apps/admin", "apps/stock-sim"]) {
@@ -19,7 +23,7 @@ for (const app of [".", "apps/admin", "apps/stock-sim"]) {
       declarationMap: false,
     });
     writeFileSync(tsPath, JSON.stringify(ts, null, 2));
-    const name = app.endsWith("admin") ? "yfl-admin-trial" : "yfl-stock-trial";
+    const name = (app.endsWith("admin") ? "yfl-admin-" : "yfl-stock-") + suffix;
     writeFileSync(
       app + "/open-next.config.ts",
       'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig({});\n',
@@ -29,7 +33,7 @@ for (const app of [".", "apps/admin", "apps/stock-sim"]) {
       JSON.stringify({
         name,
         main: ".open-next/worker.js",
-        workers_dev: true,
+        workers_dev: !production,
         preview_urls: false,
         compatibility_date: "2026-09-01",
         compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
