@@ -13,10 +13,21 @@ import {
 import { eq, and, count, avg, sql, inArray, isNotNull } from "drizzle-orm";
 import { withAuth } from "@/lib/safe-action";
 
+function ownedFinance(userId: string) {
+  return and(eq(classes.programType, "finance_sim"), eq(classes.createdBy, userId));
+}
+
+function ownedSimulation(userId: string) {
+  return inArray(
+    financeSimulations.classId,
+    db.select({ id: classes.id }).from(classes).where(ownedFinance(userId)),
+  );
+}
+
 // 재무 시뮬레이션 수업 목록
-export const getFinanceSimClasses = withAuth(async (_user) => {
+export const getFinanceSimClasses = withAuth(async (user) => {
   const result = await db.query.classes.findMany({
-    where: eq(classes.programType, "finance_sim"),
+    where: ownedFinance(user.id),
     with: {
       client: true,
       manager: true,
@@ -63,10 +74,10 @@ export const getFinanceSimClasses = withAuth(async (_user) => {
 
 // 수업별 결과 요약 집계
 export const getClassSimulationSummary = withAuth(
-  async (_user, classId: string) => {
+  async (user, classId: string) => {
     // 기본 수업 정보
     const classData = await db.query.classes.findFirst({
-      where: eq(classes.id, classId),
+      where: and(eq(classes.id, classId), ownedFinance(user.id)),
       with: { client: true, manager: true },
     });
 
@@ -253,9 +264,9 @@ export const getClassSimulationSummary = withAuth(
 
 // 개별 학생 결과 목록
 export const getClassSimulationDetails = withAuth(
-  async (_user, classId: string) => {
+  async (user, classId: string) => {
     const simulations = await db.query.financeSimulations.findMany({
-      where: eq(financeSimulations.classId, classId),
+      where: and(eq(financeSimulations.classId, classId), ownedSimulation(user.id)),
       with: {
         guest: true,
         profile: true,
@@ -272,9 +283,9 @@ export const getClassSimulationDetails = withAuth(
 
 // 학생 개별 시뮬레이션 상세 조회
 export const getStudentSimulation = withAuth(
-  async (_user, simulationId: string) => {
+  async (user, simulationId: string) => {
     const simulation = await db.query.financeSimulations.findFirst({
-      where: eq(financeSimulations.id, simulationId),
+      where: and(eq(financeSimulations.id, simulationId), ownedSimulation(user.id)),
       with: {
         guest: true,
         class: true,
