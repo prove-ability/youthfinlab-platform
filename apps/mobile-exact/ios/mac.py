@@ -110,6 +110,10 @@ def archive(bundle):
     return dest
 
 
+def verify_arm64(binary):
+    host.run(["xcrun", "lipo", binary, "-verify_arch", "arm64"])
+
+
 def prepare(bundle, version, build):
     plist = bundle / "Info.plist"
     info = plistlib.loads(plist.read_bytes())
@@ -141,7 +145,7 @@ def prepare(bundle, version, build):
         raise ValueError("Review SDK privacy declarations before merging")
     privacy.write_bytes(plistlib.dumps(privacy_manifest()))
     host.run(["plutil", "-lint", plist, privacy])
-    host.run(["xcrun","lipo","-verify_arch","arm64",bundle / info["CFBundleExecutable"]])
+    verify_arm64(bundle / info["CFBundleExecutable"])
     print("Unsigned device candidate", info["CFBundleIdentifier"],version,build, sdk)
 
 

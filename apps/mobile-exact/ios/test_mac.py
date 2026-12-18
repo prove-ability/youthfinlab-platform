@@ -20,6 +20,12 @@ DEVICES = {RUNTIME: [phone("iPhone-17-Pro-Max"), phone("iPhone-17")]}
 
 
 class MacTest(unittest.TestCase):
+    def test_lipo_input_precedes_architecture_list(self):
+        binary = Path("YouthFinLab.app/Hello")
+        with patch.object(mac.host, "run") as run:
+            mac.verify_arm64(binary)
+        run.assert_called_once_with(["xcrun", "lipo", binary, "-verify_arch", "arm64"])
+
     def test_runtime_order_is_numeric(self):
         devices = {**DEVICES, RUNTIME + "0": [phone("iPhone-17-Pro-Max")],
                    RUNTIME + "1": [phone("iPhone-17-Pro-Max", False)]}
