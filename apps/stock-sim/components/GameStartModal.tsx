@@ -64,7 +64,7 @@ export default function GameStartModal() {
                 3
               </div>
               <div>
-                <p className="text-sm font-semibold text-gray-900">내일 오전 9시에 결과와 랭킹 확인하기</p>
+                <p className="text-sm font-semibold text-gray-900">선생님이 다음 Day로 진행하면 결과와 랭킹 확인하기</p>
                 <p className="text-xs text-gray-600">주가 변동과 내 순위를 확인해보세요</p>
               </div>
             </div>

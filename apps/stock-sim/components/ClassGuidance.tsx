@@ -31,6 +31,7 @@ function useGuidance({ currentDay, totalDays }: Props) {
 export function HomeGuidance(props: Props) {
   const { ready, event, day, last } = useGuidance(props);
   if (!ready) return null;
+  if (!event && last) return <InfoBanner icon="🏁" title="최종 투자 결과" description="수업이 끝났어요. 내 자산과 순위를 확인하고 투자 결정을 돌아보세요." />;
   if (!event)
     return (
       <>
@@ -125,7 +126,6 @@ export function InvestGuidance(
       />
     );
   }
-  // Basic-mode copy and visibility remain unchanged.
   if (props.placement === "top")
     return (
       <>
@@ -152,12 +152,13 @@ export function InvestGuidance(
         )}
       </>
     );
+  if (last) return null;
   if (day === 1)
     return (
       <InfoBanner
         icon="🎉"
         title="첫날입니다!"
-        description="뉴스를 읽고 주식을 사보세요. 내일 결과를 확인할 수 있어요!"
+        description="뉴스를 읽고 주식을 사보세요. 선생님이 다음 Day로 진행하면 결과를 확인할 수 있어요."
       />
     );
   return day >= 2 && props.hasHoldings ? (

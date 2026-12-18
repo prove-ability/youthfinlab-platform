@@ -1,3 +1,4 @@
+import GameEndModal from "../../apps/stock-sim/components/GameEndModal";
 import { HomeGuidance, InvestGuidance, InvestPageHeader } from "../../apps/stock-sim/components/ClassGuidance";
 import GameManagementPage from "../../apps/admin/app/protected/game-management/page";
 import { CreateClassModal } from "../../apps/admin/app/protected/classes/components/create-class-modal";
@@ -28,7 +29,9 @@ function Preview() {
   const [failSave, setFailSave] = useState(false);
   const [failRead, setFailRead] = useState(false);
   const refresh = () => client.invalidateQueries();
-  if (view === "guidance") return <main><InvestPageHeader currentDay={day} totalDays={scenario.days.length} /><HomeGuidance currentDay={day} totalDays={scenario.days.length} /><InvestGuidance currentDay={day} totalDays={scenario.days.length} placement="top" hasStocks hasHoldings /><InvestGuidance currentDay={day} totalDays={scenario.days.length} placement="day" hasStocks hasHoldings /></main>;
+  if (view === "completion") return <GameEndModal currentDay={5} totalDays={5} completionKey="trial" />;
+  const total = Number(new URLSearchParams(location.search).get("total")) || scenario.days.length;
+  if (view === "guidance") return <main><InvestPageHeader currentDay={day} totalDays={total} /><HomeGuidance currentDay={day} totalDays={total} /><InvestGuidance currentDay={day} totalDays={total} placement="top" hasStocks hasHoldings /><InvestGuidance currentDay={day} totalDays={total} placement="day" hasStocks hasHoldings /></main>;
   return (
     <>
       <aside className="preview-toolbar">

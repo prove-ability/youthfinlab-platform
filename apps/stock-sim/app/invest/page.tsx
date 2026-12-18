@@ -507,9 +507,9 @@ export default function InvestPage() {
               showOnlyHoldings && showOnlyNews
                 ? "내가 가진 주식 중 오늘 뉴스가 있는 종목이 없어요."
                 : showOnlyHoldings
-                  ? "아직 투자한 주식이 없습니다. 주식을 사서 포트폴리오를 만들어보세요!"
+                  ? isLastDay ? "보유한 주식이 없습니다." : "아직 투자한 주식이 없습니다. 주식을 사서 포트폴리오를 만들어보세요!"
                   : showOnlyNews
-                    ? "오늘은 뉴스가 발표된 주식이 없습니다. 내일을 기대해주세요!"
+                    ? "오늘은 뉴스가 발표된 주식이 없습니다."
                     : "관리자가 주식을 등록하면 여기에 표시됩니다."
             }
           />
