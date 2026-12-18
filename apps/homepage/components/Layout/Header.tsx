@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useTheme } from "next-themes";
 import { COMPANY } from "@repo/brand";
 import { BRAND } from "@/lib/brand";
@@ -41,13 +40,6 @@ const Header = () => {
             aria-label="youthfinlab 유스핀랩 홈"
             href="/"
           >
-            <Image
-              src="/android-chrome-192x192.png"
-              alt=""
-              width={28}
-              height={28}
-              className="h-7 w-7"
-            />
             <span
               className="font-bold"
               style={{ fontFamily: "RixYeoljeongdo_Regular" }}

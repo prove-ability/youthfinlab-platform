@@ -1,3 +1,4 @@
+import CarouselGroup from "./CarouselGroup";
 import { Star } from "lucide-react";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
@@ -41,14 +42,14 @@ export default function Reviews() {
       </div>
       <div className="editorial-reviews" role="region" aria-label="수강생 후기">
         {[false, true].map((isCopy) => (
-          <ul
+          <CarouselGroup
             key={String(isCopy)}
             role="list"
             aria-hidden={isCopy || undefined}
-            className="animate-scroll-slow flex shrink-0 gap-6 pr-6 motion-reduce:animate-scroll-slow!"
+            className="animate-scroll flex shrink-0 gap-6 pr-6 motion-reduce:animate-none"
           >
             {cards}
-          </ul>
+          </CarouselGroup>
         ))}
       </div>
     </Section>

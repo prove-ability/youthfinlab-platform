@@ -32,3 +32,6 @@ Validation: lint, TypeScript (rerun after generated build types settled), nine e
 ## Professional homepage direction (2026-11-30)
 
 The latest approved direction supersedes the homepage-only mascot treatment above: restore the pre-character symbol and retain the felt character only for 1:1 inquiry. Instagram, Studio and game identities remain unchanged. See professional-refresh.md for scope, checks and content caveats.
+
+## 2026-12-18 homepage feedback
+Header retains wordmark only. Icons use supplied logo. Both strips measure their repeat width at 32 CSS px/s with reduced motion disabled for animation. Chrome desktop 2080/65 and 4896/153, mobile 1920/60 and 3735/116.713. Brand suite 45 passed, Next webpack build passed. Self-reviewed.

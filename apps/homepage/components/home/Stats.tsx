@@ -1,3 +1,4 @@
+import CarouselGroup from "./CarouselGroup";
 import Image from "next/image";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
@@ -48,11 +49,11 @@ export default function Stats() {
         </h3>
         <div className="partner-carousel-window mt-6 flex overflow-hidden">
           {[false, true].map((isCopy) => (
-            <ul
+            <CarouselGroup
               key={String(isCopy)}
               role="list"
               aria-hidden={isCopy || undefined}
-              className="partner-carousel-group animate-scroll flex shrink-0 gap-8 pr-8 whitespace-nowrap motion-reduce:animate-scroll!"
+              className="partner-carousel-group animate-scroll flex shrink-0 gap-8 pr-8 whitespace-nowrap motion-reduce:animate-none"
             >
               {LECTURE_LOCATION.map((name) => (
                 <li
@@ -69,7 +70,7 @@ export default function Stats() {
                   />
                 </li>
               ))}
-            </ul>
+            </CarouselGroup>
           ))}
         </div>
       </div>
