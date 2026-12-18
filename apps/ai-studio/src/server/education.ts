@@ -37,7 +37,8 @@ export function educationDelivery(send: typeof fetch, live: boolean, store?: Inq
     };
     const response = await send(endpoint, {
       method: "POST",
-      redirect: "error",
+      // Workers supports manual mode. Reject redirects via response.ok below.
+      redirect: "manual",
       signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
