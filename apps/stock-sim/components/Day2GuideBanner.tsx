@@ -31,7 +31,7 @@ export default function Day2GuideBanner({ currentDay }: Day2GuideBannerProps) {
         <div className="flex items-start gap-3">
           <span className="bg-emerald-600 text-white rounded-lg w-6 h-6 flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5">4</span>
           <div className="text-sm text-gray-900 font-bold">
-            <span className="text-emerald-700">내일 오전 9시</span>에 결과와 랭킹 확인하기
+            선생님이 다음 Day로 진행하면 결과와 랭킹 확인하기
           </div>
         </div>
       </div>

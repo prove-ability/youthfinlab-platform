@@ -3,6 +3,7 @@
 import {
   db,
   wallets,
+  surveys,
   holdings,
   transactions,
   classStockPrices,
@@ -22,23 +23,25 @@ export const getGameProgress = withAuth(async (user) => {
     where: eq(classes.id, user.classId),
     columns: {
       currentDay: true,
+      totalDays: true,
     },
   });
 
   if (!classInfo || classInfo.currentDay === null) {
-    return { currentDay: 0, totalDays: 0 };
+    return { currentDay: 0, totalDays: 0, completionKey: undefined };
   }
 
-  // 최대 Day 조회
-  const maxDayResult = await db.query.classStockPrices.findMany({
-    where: eq(classStockPrices.classId, user.classId),
-    orderBy: (classStockPrices, { desc }) => [desc(classStockPrices.day)],
-    limit: 1,
-  });
+  // A student who already answered on another device should not be prompted again.
+  const answered = classInfo.currentDay >= classInfo.totalDays &&
+    await db.query.surveys.findFirst({
+      where: and(eq(surveys.classId, user.classId), eq(surveys.guestId, user.id)),
+      columns: { id: true },
+    });
 
   return {
     currentDay: classInfo.currentDay,
-    totalDays: maxDayResult[0]?.day || 0,
+    totalDays: classInfo.totalDays,
+    completionKey: answered ? undefined : user.classId + ":" + user.id,
   };
 });
 
@@ -120,14 +123,7 @@ export const getDashboardData = withAuth(async (user) => {
     const balance = parseFloat(wallet?.balance || "0");
 
     // 병렬로 추가 데이터 조회
-    const [maxDayResult, benefitSum, currentPrices, rankingData, latestBenefitTx] = await Promise.all([
-      // 4. 최대 Day 조회
-      db.query.classStockPrices.findMany({
-        where: eq(classStockPrices.classId, user.classId),
-        orderBy: (classStockPrices, { desc }) => [desc(classStockPrices.day)],
-        limit: 1,
-      }),
-
+    const [benefitSum, currentPrices, rankingData, latestBenefitTx] = await Promise.all([
       // 5. 초기 자본 계산 (한 번에 집계)
       wallet
         ? db
@@ -177,7 +173,7 @@ export const getDashboardData = withAuth(async (user) => {
         : Promise.resolve(null),
     ]);
 
-    const totalDays = maxDayResult[0]?.day || 0;
+    const totalDays = classInfo.totalDays;
     const initialCapital = parseFloat(benefitSum[0]?.total || "0");
 
     // 현재가 Map 생성 (빠른 조회)

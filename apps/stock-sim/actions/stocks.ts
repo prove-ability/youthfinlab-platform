@@ -160,7 +160,7 @@ export const getStocksForInvest = withAuth(async (user) => {
     // 클래스 정보 및 현재 Day 조회
     const classInfo = await db.query.classes.findFirst({
       where: eq(classes.id, user.classId),
-      columns: { currentDay: true },
+      columns: { currentDay: true, totalDays: true },
     });
 
     if (!classInfo || classInfo.currentDay === null) {
@@ -169,13 +169,7 @@ export const getStocksForInvest = withAuth(async (user) => {
 
     const currentDay = classInfo.currentDay;
 
-    // 최대 Day 조회 (totalDays)
-    const maxDayResult = await db.query.classStockPrices.findMany({
-      where: eq(classStockPrices.classId, user.classId),
-      orderBy: (classStockPrices, { desc }) => [desc(classStockPrices.day)],
-      limit: 1,
-    });
-    const totalDays = maxDayResult[0]?.day || 0;
+    const totalDays = classInfo.totalDays;
 
     // 현재 Day의 가격 조회 (캐싱 적용 - Day별 가격은 변경되지 않음)
     const currentPrices = await unstable_cache(

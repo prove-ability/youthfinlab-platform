@@ -387,18 +387,22 @@ export async function getGameManagementData(params?: {
       });
     }
 
+    const selected = userClasses.find((course) => course.id === selectedClassId);
+    const event = selected && await db.query.classMarketScenarios.findFirst({
+      where: eq(classMarketScenarios.classId, selected.id),
+      columns: { scenario: true },
+    });
+    // Event stocks are fixed by the scenario. Basic classes without a selection
+    // still need the full catalog to add their first price.
+    const ids = event
+      ? event.scenario.stocks.map((item) => item.stockId)
+      : selected?.selectedStockIds?.length ? selected.selectedStockIds : null;
     return {
       classes: userClasses,
-      stocks: allStocks,
+      stocks: ids ? allStocks.filter((stock) => ids.includes(stock.id)) : allStocks,
       gameProgress,
       prices: pricesData,
-      eventMode: !!(
-        selectedClassId &&
-        userClassIds.includes(selectedClassId) &&
-        (await db.query.classMarketScenarios.findFirst({
-          where: eq(classMarketScenarios.classId, selectedClassId),
-        }))
-      ),
+      eventMode: Boolean(event),
     };
   } catch (error) {
     throw new Error(

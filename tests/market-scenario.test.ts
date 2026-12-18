@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, it, expect } from "vitest";
+import { beforeAll, afterAll, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -25,15 +25,19 @@ import {
   updateClass,
 } from "../apps/admin/src/actions/classActions";
 import {
+  getGameManagementData,
   createStockPrice,
   updateStockPrice,
   deleteStockPrice,
   createGameDay,
 } from "../apps/admin/src/actions/gameActions";
 import { createNews, deleteNews } from "../apps/admin/src/actions/newsActions";
+import { getGameProgress } from "../apps/stock-sim/actions/dashboard";
+import { getStocksForInvest } from "../apps/stock-sim/actions/stocks";
 import { getNewsByDay } from "../apps/stock-sim/actions/news";
 import { getStockHistory } from "../apps/stock-sim/actions/stockHistory";
 import { buyStock, sellStock } from "../apps/stock-sim/actions/trades";
+vi.mock("../apps/stock-sim/lib/session", () => import("./identity"));
 const { generateDrizzleJson, generateMigration } = createRequire(
   import.meta.url,
 )("drizzle-kit/api");
@@ -743,4 +747,31 @@ it("publishes only the configured companies and explains their stored price move
       }
     }
   }
+});
+
+it("limits management to the configured event stocks even when the teacher owns other stocks", async () => {
+  const basic = await fixture(false);
+  const event = await fixture();
+  const data = await getGameManagementData({selectedClassId:event.course.id,selectedDay:2});
+  expect(data.eventMode).toBe(true);
+  const ids = (rows: {id:string}[]) => rows.map(row=>row.id).sort();
+  expect(ids(data.stocks)).toEqual(ids(event.stocks));
+  const other = await getGameManagementData({selectedClassId: basic.course.id});
+  expect(ids(other.stocks)).toEqual(expect.arrayContaining(ids(basic.stocks)));
+  const selected = basic.stocks[0].id;
+  await db.update(schema.classes).set({selectedStockIds:[selected]}).where(eq(schema.classes.id,basic.course.id));
+  const scoped = await getGameManagementData({selectedClassId:basic.course.id});
+  expect(ids(scoped.stocks)).toEqual([selected]);
+});
+
+it("uses the configured final day even without a full price history and scopes survey completion",async()=>{
+  const {course} = await fixture(false);
+  const {guest}=await studentFor(course.id);
+  expect(await getGameProgress()).toMatchObject({currentDay:1,totalDays:8});
+  expect(await getStocksForInvest()).toMatchObject({currentDay:1,totalDays:8});
+  await db.update(schema.classes).set({currentDay:8}).where(eq(schema.classes.id,course.id));
+  await db.insert(schema.surveys).values({classId:course.id,guestId:guest.id,rating:8});
+  expect((await getGameProgress()).completionKey).toBeUndefined();
+  const other=await studentFor(course.id,"다른 학생");
+  expect((await getGameProgress()).completionKey).toBe(course.id+":"+other.guest.id);
 });

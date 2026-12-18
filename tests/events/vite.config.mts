@@ -15,6 +15,8 @@ export default defineConfig({
   resolve: {
     dedupe: ["react", "react-dom"],
     alias: {
+      "next/navigation": resolve("tests/events/completion.ts"),
+      "@/actions/survey": resolve("tests/events/completion.ts"),
       "next/link": resolve("tests/events/link.tsx"),
       "@/actions/classActions": resolve("tests/events/admin-fixtures.ts"),
       "@/actions/gameActions": resolve("tests/events/admin-fixtures.ts"),

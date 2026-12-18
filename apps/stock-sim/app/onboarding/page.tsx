@@ -34,8 +34,8 @@ const slides = [
       },
       { text: "뉴스를 읽고 주식을 사거나 팔아요", highlight: ["뉴스"] },
       {
-        text: "투자 결과는 다음날 오전 9시에 확인해요",
-        highlight: ["다음날 오전 9시"],
+        text: "선생님이 다음 Day로 진행하면 투자 결과를 확인해요",
+        highlight: ["다음 Day"],
       },
       { text: "랭킹에서 친구들과 겨뤄봐요", highlight: ["랭킹"] },
     ],
