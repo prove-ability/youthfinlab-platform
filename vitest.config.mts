@@ -16,6 +16,8 @@ export default defineConfig({
     },
   ],
   resolve: {
+    // Trial builds use different Next versions across apps. Share the mocked headers module.
+    dedupe: ['next'],
     alias: [
       { find: "@repo/db/crisis-engine", replacement: local("packages/db/src/crisis-engine.ts") },
       { find: "@repo/db/market-scenario", replacement: local("packages/db/src/market-scenario.ts") },

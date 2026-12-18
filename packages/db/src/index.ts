@@ -17,8 +17,27 @@ const httpClient = neon(connectionString);
 export const db = drizzleHttp(httpClient, { schema });
 
 // WebSocket 모드: 트랜잭션 지원 (복잡한 WRITE 작업용)
-const pool = new Pool({ connectionString });
-/** @remarks 사용 앱: admin, stock-sim, finance-sim (서버). 실제 import 기준이며 패키지 선언만으로 판단하지 않음. */
-export const dbWithTransaction = drizzleServerless(pool, { schema });
+function connect(pool: Pool) {
+  return drizzleServerless(pool, { schema });
+}
+
+type Database = ReturnType<typeof connect>;
+
+// Workers cannot share WebSocket connections between requests.
+const isolated: Pick<Database, "transaction"> = {
+  async transaction(callback, config) {
+    const pool = new Pool({ connectionString });
+    try {
+      return await connect(pool).transaction(callback, config);
+    } finally {
+      await pool.end();
+    }
+  },
+};
+
+export const dbWithTransaction =
+  process.env.YFL_WORKER_TRIAL === "1"
+    ? isolated
+    : connect(new Pool({ connectionString }));
 
 export * from "./schema";

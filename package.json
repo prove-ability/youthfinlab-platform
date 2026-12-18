@@ -17,7 +17,9 @@
     "test:loading": "playwright test -c playwright.loading.config.ts",
     "preview:loading": "node tests/loading/build.cjs && node tests/loading/serve.cjs",
     "test:events": "playwright test -c playwright.events.config.ts",
-    "preview:events": "vite --config tests/events/vite.config.mts --host 127.0.0.1 --port 14313 --strictPort"
+    "preview:events": "vite --config tests/events/vite.config.mts --host 127.0.0.1 --port 14313 --strictPort",
+    "prepare": "husky",
+    "test:pre-push": "node trial/pre-push.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.16",
@@ -37,7 +39,8 @@
     "turbo": "^2.5.8",
     "typescript": "5.8.2",
     "vite": "6.4.1",
-    "vitest": "3.2.6"
+    "vitest": "3.2.6",
+    "husky": "9.1.7"
   },
   "packageManager": "pnpm@9.15.9",
   "pnpm": {
