@@ -32,7 +32,8 @@ import { incrementDayAndPayAllowance, updateClassCurrentDay } from "../../apps/a
 import { generateGameData } from "../../apps/admin/src/actions/gameDataActions";
 import { updateClassStatus } from "../../apps/admin/src/actions/classActions";
 
-const ios = process.env.CLASS_FLOW_BROWSER === "webkit";
+const useWebKit = process.env.CLASS_FLOW_BROWSER === "webkit";
+const ios = useWebKit || process.env.CLASS_FLOW_BROWSER === "iphone-chrome";
 let browser: Browser;
 let site: ViteDevServer;
 let origin: string;
@@ -52,7 +53,7 @@ beforeAll(async () => {
   });
   await site.listen();
   origin = site.resolvedUrls!.local[0]!.replace(/\/$/, "");
-  browser = ios
+  browser = useWebKit
     ? await webkit.launch()
     : await chromium.launch({ channel: "chrome" });
 });
