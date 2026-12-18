@@ -36,7 +36,7 @@ jobs:
         with:
           node-version: 22
       - run: node trial/prepare.mjs && pnpm install --frozen-lockfile
-      - run: pnpm run test:stock
+      - run: pnpm run test:stock && pnpm exec vitest run tests/worker-pool.test.ts
       - if: matrix.app == 'stock-sim'
         run: |
           google-chrome --version

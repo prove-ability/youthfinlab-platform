@@ -15,6 +15,7 @@ for(const app of ['.', 'apps/admin','apps/stock-sim']){
     writeFileSync(app+'/wrangler.json',JSON.stringify({
       name,main:'.open-next/worker.js',workers_dev:true,preview_urls:false,
       compatibility_date:'2026-09-01',compatibility_flags:['nodejs_compat','global_fetch_strictly_public'],
+      vars:{YFL_WORKER_TRIAL:'1'},
       assets:{directory:'.open-next/assets',binding:'ASSETS'},
       services:[{binding:'WORKER_SELF_REFERENCE',service:name}],
       images:{binding:'IMAGES'},minify:true
