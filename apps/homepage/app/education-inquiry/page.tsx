@@ -70,13 +70,14 @@ export default function EducationInquiry() {
     },
   });
 
+  const preview = process.env.NEXT_PUBLIC_CF_PREVIEW === "1";
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const started = useRef(false);
   const locked = useRef(false);
   const [sent, setSent] = useState(false);
   const onSubmit = async (data: FormValues) => {
-    if (locked.current) return;
+    if (preview || locked.current) return;
     locked.current = true;
     setIsSubmitting(true);
     track("inquiry_submit");
@@ -115,7 +116,9 @@ export default function EducationInquiry() {
               교육 문의하기
             </h1>
             <p className="text-muted-foreground">
-              금융역량을 강화하는 최고의 파트너
+              {preview
+                ? "미리보기 페이지입니다. 실제 문의는 유스핀랩 공식 홈페이지에서 접수해 주세요."
+                : "금융역량을 강화하는 최고의 파트너"}
             </p>
           </header>
           <form
@@ -296,7 +299,7 @@ export default function EducationInquiry() {
               </FormField>
               <Button
                 type="submit"
-                disabled={sent || isSubmitting}
+                disabled={preview || sent || isSubmitting}
                 isLoading={isSubmitting}
                 className="min-h-12 w-full bg-primary px-8 hover:bg-primary/90 sm:w-auto"
               >
