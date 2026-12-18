@@ -2,7 +2,7 @@ name: Cloudflare stock trial
 on:
   push:
     branches: [main, codex/cloudflare-trial]
-    paths: ['apps/admin/**','apps/stock-sim/**','packages/**','trial/**','tests/**','pnpm-lock.yaml','package.json','.github/workflows/stock-trial.yml']
+    paths: ['apps/admin/**','apps/stock-sim/**','packages/**','trial/**','tests/**','vitest.config.mts','pnpm-lock.yaml','package.json','.github/workflows/stock-trial.yml']
   workflow_dispatch:
 permissions:
   contents: read
