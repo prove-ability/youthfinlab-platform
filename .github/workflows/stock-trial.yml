@@ -37,6 +37,10 @@ jobs:
           node-version: 22
       - run: node trial/prepare.mjs && pnpm install --frozen-lockfile
       - run: pnpm run test:stock
+      - if: matrix.app == 'stock-sim'
+        run: |
+          pnpm exec playwright install --with-deps webkit
+          CLASS_FLOW_BROWSER=webkit pnpm exec vitest run --config tests/class-flow/vitest.config.mts
       - working-directory: apps/${{ matrix.app }}
         run: |
           pnpm build
@@ -44,6 +48,6 @@ jobs:
           pnpm exec wrangler deploy --dry-run
           pnpm exec wrangler dev --local --port 8787 --var DATABASE_URL:$DATABASE_URL --var STACK_SECRET_SERVER_KEY:$STACK_SECRET_SERVER_KEY &
           trap 'kill $! || true' EXIT
-          curl -sS --retry 15 --retry-delay 2 --retry-connrefused http://localhost:8787/ -o /dev/null
-          node ../../trial/smoke.mjs http://localhost:8787 "$APP"
+          curl -sS --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:8787/ -o /dev/null
+          node ../../trial/smoke.mjs http://127.0.0.1:8787 "$APP"
 
