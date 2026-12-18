@@ -64,7 +64,11 @@ function form(values) {
     data.set(key, String(value));
   return data;
 }
-async function course(programType, selectedStockIds: string[] = []) {
+async function course(
+  programType,
+  selectedStockIds: string[] = [],
+  loginMethod: "account" | "qr" = "qr",
+) {
   const client = await clients.createClientAction(
     form({ name: "테스트 고객사" }),
   );
@@ -79,7 +83,7 @@ async function course(programType, selectedStockIds: string[] = []) {
       managerId: manager.data.id,
       clientId: client.data.id,
       programType,
-      loginMethod: "qr",
+      loginMethod,
       totalDays: 2,
     });
   for (const id of selectedStockIds) fields.append("selectedStockIds", id);
@@ -628,3 +632,58 @@ it.each([
   await expect(actions.logout()).rejects.toThrow("NEXT_REDIRECT");
   expect(student).toBeNull();
 });
+
+it.each(["account", "bulk", "qr"])(
+  "creates one wallet and one Day 1 grant per stock student via %s",
+  async (method) => {
+    const classId = await course("stock_game", [], method === "qr" ? "qr" : "account");
+    if (method === "qr") {
+      await classes.generateQRToken(classId);
+      const result = await stockQR.createQRGuestSession(classId, "QR학생");
+      expect(result.success).toBe(true);
+    } else if (method === "bulk") {
+      const result = await users.bulkCreateUsers(
+        ["일괄학생A", "일괄학생B"].map((name) => ({
+          name,
+          mobilePhone: "01000000000",
+          grade: "1",
+          affiliation: "학교",
+          classId,
+        })),
+      );
+      expect(result).toMatchObject({ successCount: 2, failureCount: 0 });
+    } else {
+      const result = await users.createUser(
+        form({
+          name: "개별학생",
+          phone: "01000000000",
+          grade: "1",
+          school_name: "학교",
+          class_id: classId,
+        }),
+      );
+      expect(result.success).toBe(true);
+    }
+
+    const guests = await db.query.guests.findMany({
+      where: eq(schema.guests.classId, classId),
+    });
+    expect(guests).toHaveLength(method === "bulk" ? 2 : 1);
+    for (const guest of guests) {
+      const wallets = await db.query.wallets.findMany({
+        where: eq(schema.wallets.guestId, guest.id),
+      });
+      expect(wallets).toHaveLength(1);
+      const wallet = wallets[0]!;
+      expect(Number(wallet.balance)).toBe(2_000_000);
+
+      const entries = await db.query.transactions.findMany({
+        where: eq(schema.transactions.walletId, wallet.id),
+      });
+      const grants = entries.filter((entry) => entry.subType === "benefit");
+      expect(grants).toHaveLength(1);
+      expect(grants[0]).toMatchObject({ classId, day: 1, type: "deposit" });
+      expect(Number(grants[0]!.price)).toBe(2_000_000);
+    }
+  },
+);
