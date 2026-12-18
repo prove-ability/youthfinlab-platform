@@ -68,6 +68,7 @@ async function course(
   programType,
   selectedStockIds: string[] = [],
   loginMethod: "account" | "qr" = "qr",
+  totalDays = 2,
 ) {
   const client = await clients.createClientAction(
     form({ name: "테스트 고객사" }),
@@ -84,7 +85,7 @@ async function course(
       clientId: client.data.id,
       programType,
       loginMethod,
-      totalDays: 2,
+      totalDays,
     });
   for (const id of selectedStockIds) fields.append("selectedStockIds", id);
   const result = await classes.createClass(fields);
@@ -356,7 +357,8 @@ it("connects roster, account login, market information, ranking, allowance and s
   expect((await getStocksForInvest()).stocks).toHaveLength(1);
   expect((await getDashboardData()).currentDay).toBe(1);
   expect((await getClassRanking()).rankings).toHaveLength(1);
-  expect((await classes.incrementDayAndPayAllowance(classId)).success).toBe(
+  await game.createStockPrice({ classId, day: 2, stockId: stock.id, price: "5000" });
+  expect((await classes.incrementDayAndPayAllowance(classId, 1)).success).toBe(
     true,
   );
   expect(
@@ -397,7 +399,7 @@ it("connects roster, account login, market information, ranking, allowance and s
       selectedClassId: classId,
       selectedDay: 1,
     }),
-  ).toMatchObject({ gameProgress: { totalPrices: 1 } });
+  ).toMatchObject({ gameProgress: { totalPrices: 2 } });
   await adminNews.deleteNews(article.id);
   expect(await adminNews.getNewsByClassAndDay(classId, 1)).toHaveLength(0);
 });
@@ -687,3 +689,171 @@ it.each(["account", "bulk", "qr"])(
     }
   },
 );
+
+async function basicStockClass() {
+  const id = await course("stock_game", [], "qr", 5);
+  const asset = await stocks.createStock({
+    name: "기준종목" + id.slice(0, 5),
+    industrySector: "IT",
+    marketCountryCode: "KR",
+  });
+  for (let day = 1; day <= 5; day++)
+    await game.createStockPrice({
+      classId: id,
+      day,
+      stockId: asset.id,
+      price: "10000",
+    });
+  return id;
+}
+
+it("uses the same nickname tie-break on the dashboard and ranking page", async () => {
+  const id = await basicStockClass();
+  for (const n of ["하늘", "가람"])
+    expect((await stockQR.createQRGuestSession(id, n)).success).toBe(true);
+  const dashboard = await getDashboardData(),
+    { rankings } = await getClassRanking();
+  const rank = rankings.find((x) => x.isCurrentUser)?.rank;
+  expect(rank).toBe(1);
+  expect(rankings.map((r) => r.nickname)).toEqual(["가람", "하늘"]);
+  expect(dashboard.myRank).toBe(rank);
+});
+
+it("keeps weighted cost, profit and assets consistent across a Day change and full sale", async () => {
+  const classId = await basicStockClass();
+  await stockQR.createQRGuestSession(classId, "일반학생");
+  const stock = await stocks.createStock({
+    name: "수익검증",
+    industrySector: "IT",
+    marketCountryCode: "KR",
+  });
+  const stockId = stock.id;
+  for (const day of [1, 2])
+    await game.createStockPrice({
+      classId,
+      day,
+      stockId,
+      price: day === 1 ? "10000" : "13000",
+    });
+  expect((await buyStock(stockId, 201, "10000", 1)).success).toBe(false);
+  expect((await getStocksForInvest()).balance).toBe(2_000_000);
+  expect((await buyStock(stockId, 2, "10000", 1)).success).toBe(true);
+  expect((await classes.incrementDayAndPayAllowance(classId, 1)).success).toBe(
+    true,
+  );
+  expect((await buyStock(stockId, 1, "13000", 2)).success).toBe(true);
+  expect(
+    (await getStocksForInvest()).stocks.find((s) => s.id === stockId)
+      .averagePurchasePrice,
+  ).toBe(11000);
+  expect((await sellStock(stockId, 3, "13000", 2)).success).toBe(true);
+  const dashboard = await getDashboardData();
+  const portfolio = await getStocksForInvest();
+  const [ranking] = (await getClassRanking()).rankings;
+  for (const row of [dashboard, portfolio, ranking])
+    expect(row).toMatchObject({
+      profit: 6000,
+      initialCapital: 2_100_000,
+      totalAssets: 2_106_000,
+    });
+  expect(dashboard.holdingStocks).toHaveLength(0);
+  expect(
+    (await getTransactionHistory()).filter((x) => x.subType === "benefit"),
+  ).toHaveLength(2);
+});
+
+it("same teacher Day retry must not double-pay in basic mode", async () => {
+  const id = await basicStockClass();
+  await stockQR.createQRGuestSession(id, "지원금학생");
+  expect((await getDashboardData()).totalDays).toBe(5);
+  const first = await classes.incrementDayAndPayAllowance(id, 1);
+  expect(first.success).toBe(true);
+  const second = await classes.incrementDayAndPayAllowance(id, 1);
+  const actual = await getDashboardData();
+  expect(second.success).toBe(false);
+  expect(actual).toMatchObject({
+    currentDay: 2,
+    initialCapital: 2_100_000,
+    balance: 2_100_000,
+  });
+});
+
+it("basic mode final day should stop", async () => {
+  const id = await basicStockClass();
+  await stockQR.createQRGuestSession(id, "마지막학생");
+  for (let i = 1; i < 5; i++)
+    expect((await classes.incrementDayAndPayAllowance(id, i)).success).toBe(
+      true,
+    );
+  expect((await getDashboardData()).totalDays).toBe(5);
+  const end = await classes.incrementDayAndPayAllowance(id, 5);
+  const actual = await getDashboardData();
+  expect(end.success).toBe(false);
+  expect(actual.balance).toBe(2_400_000);
+  await expect(classes.updateClassCurrentDay(id, 6)).rejects.toThrow(
+    "수업 기간",
+  );
+  expect(actual.currentDay).toBe(5);
+});
+
+it("rewind and re-enter Day 2 should not duplicate an allowance", async () => {
+  const id = await basicStockClass();
+  await stockQR.createQRGuestSession(id, "되돌리기학생");
+  await classes.incrementDayAndPayAllowance(id, 1);
+  await classes.updateClassCurrentDay(id, 1);
+  expect((await getDashboardData()).currentDay).toBe(1);
+  const replay = await classes.incrementDayAndPayAllowance(id, 1);
+  expect(replay).toMatchObject({ success: true, paidCount: 0, newDay: 2 });
+  const txs = (await getTransactionHistory()).filter(
+    (t) => t.day === 2 && t.subType === "benefit",
+  );
+  expect((await getDashboardData()).balance).toBe(2_100_000);
+  expect(txs).toHaveLength(1);
+});
+
+it("rejects oversized orders and permits exact balance and full sale", async () => {
+  const id = await basicStockClass();
+  await stockQR.createQRGuestSession(id, "전량학생");
+  const sid = (await getStocksForInvest()).stocks[0].id;
+  expect((await buyStock(sid, 200, "10000", 1)).success).toBe(true);
+  expect((await getDashboardData()).balance).toBe(0);
+  expect((await buyStock(sid, 1, "10000", 1)).success).toBe(false);
+  expect((await sellStock(sid, 201, "10000", 1)).success).toBe(false);
+  expect((await sellStock(sid, 200, "10000", 1)).success).toBe(true);
+  expect((await getDashboardData()).balance).toBe(2_000_000);
+  expect(await getTransactionHistory()).toHaveLength(3);
+});
+
+it("pays only late arrivals when revisiting a previously paid Day", async () => {
+  const id = await basicStockClass();
+  await stockQR.createQRGuestSession(id, "첫학생");
+  await classes.incrementDayAndPayAllowance(id, 1);
+  await classes.updateClassCurrentDay(id, 1);
+  await stockQR.createQRGuestSession(id, "새학생");
+  expect(await classes.incrementDayAndPayAllowance(id, 1)).toMatchObject({
+    success: true,
+    paidCount: 1,
+    newDay: 2,
+  });
+  const { rankings } = await getClassRanking();
+  expect(rankings).toHaveLength(2);
+  for (const row of rankings) {
+    expect(row).toMatchObject({
+      initialCapital: 2_100_000,
+      totalAssets: 2_100_000,
+      profit: 0,
+    });
+  }
+});
+
+it("does not advance or pay when the next Day has no price data", async () => {
+  const id = await course("stock_game");
+  await stockQR.createQRGuestSession(id, "빈시세");
+  expect((await classes.incrementDayAndPayAllowance(id, 1)).success).toBe(
+    false,
+  );
+  expect(await getDashboardData()).toMatchObject({
+    currentDay: 1,
+    balance: 2_000_000,
+  });
+});

@@ -1,4 +1,4 @@
-name: Financial crisis class guidance
+name: Stock game regression tests
 
 on: pull_request
 
@@ -10,6 +10,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  stock-regression:
+    name: Stock game accounts, grants, trading and rankings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:stock
+
   guidance:
     strategy:
       fail-fast: false

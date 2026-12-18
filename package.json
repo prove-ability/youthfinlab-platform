@@ -11,6 +11,7 @@
     "db:migrate": "tsx ./packages/db/src/migrate.ts",
     "db:debug": "tsx ./debug-env.ts",
     "test": "vitest run",
+    "test:stock": "vitest run tests/platform.test.ts tests/market-scenario.test.ts tests/session.test.ts tests/stock-public-assets.test.ts",
     "test:browser": "playwright test",
     "test:hydration": "playwright test -c playwright.hydration.config.ts",
     "test:loading": "playwright test -c playwright.loading.config.ts",

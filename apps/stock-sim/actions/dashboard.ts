@@ -2,7 +2,6 @@
 
 import {
   db,
-  guests,
   wallets,
   holdings,
   transactions,
@@ -10,6 +9,7 @@ import {
   classes,
 } from "@repo/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
+import { calculateRankingData } from "../lib/class-ranking";
 import { withAuth } from "@/lib/with-auth";
 import { checkClassStatus } from "@/lib/class-status";
 
@@ -161,7 +161,7 @@ export const getDashboardData = withAuth(async (user) => {
         : Promise.resolve([]),
 
       // 7. 랭킹 정보 (단일 복잡한 쿼리로 최적화)
-      calculateClassRanking(user.classId, currentDay),
+      calculateRankingData(user.classId, currentDay),
 
       // 8. 최근 지원금 조회
       wallet
@@ -255,107 +255,3 @@ export const getDashboardData = withAuth(async (user) => {
     throw error;
   }
 });
-
-// 랭킹 계산 최적화 - 단일 복잡한 쿼리 대신 효율적인 방식
-async function calculateClassRanking(classId: string, currentDay: number) {
-  // 1. 클래스의 모든 학생 ID 조회
-  const classGuests = await db.query.guests.findMany({
-    where: eq(guests.classId, classId),
-    columns: { id: true },
-  });
-
-  if (classGuests.length === 0) return [];
-
-  const guestIds = classGuests.map((g) => g.id);
-
-  // 2. 모든 학생의 지갑 정보 일괄 조회
-  const allWallets = await db.query.wallets.findMany({
-    where: inArray(wallets.guestId, guestIds),
-  });
-
-  const walletMap = new Map(allWallets.map((w) => [w.guestId, w]));
-
-  // 3. 모든 학생의 보유 주식 일괄 조회
-  const allHoldings = await db.query.holdings.findMany({
-    where: and(
-      inArray(holdings.guestId, guestIds),
-      eq(holdings.classId, classId)
-    ),
-  });
-
-  // 4. 필요한 모든 주식 ID 추출
-  const stockIds = [
-    ...new Set(
-      allHoldings.map((h) => h.stockId).filter((id): id is string => id !== null)
-    ),
-  ];
-
-  // 5. 모든 주식의 현재가 일괄 조회
-  const allPrices =
-    stockIds.length > 0
-      ? await db.query.classStockPrices.findMany({
-          where: and(
-            eq(classStockPrices.classId, classId),
-            inArray(classStockPrices.stockId, stockIds),
-            eq(classStockPrices.day, currentDay)
-          ),
-        })
-      : [];
-
-  const priceMap = new Map(
-    allPrices.map((p) => [p.stockId, parseFloat(p.price || "0")])
-  );
-
-  // 6. 모든 학생의 지원금 합계 일괄 조회
-  const walletIds = allWallets.map((w) => w.id);
-  const benefitSums =
-    walletIds.length > 0
-      ? await db
-          .select({
-            walletId: transactions.walletId,
-            total: sql<string>`COALESCE(SUM(CAST(${transactions.price} AS NUMERIC)), 0)`,
-          })
-          .from(transactions)
-          .where(
-            and(
-              inArray(transactions.walletId, walletIds),
-              eq(transactions.type, "deposit"),
-              eq(transactions.subType, "benefit")
-            )
-          )
-          .groupBy(transactions.walletId)
-      : [];
-
-  const benefitMap = new Map(
-    benefitSums.map((b) => [b.walletId, parseFloat(b.total || "0")])
-  );
-
-  // 7. 각 학생별 자산 및 수익률 계산
-  const rankings = classGuests.map((guest) => {
-    const wallet = walletMap.get(guest.id);
-    const balance = parseFloat(wallet?.balance || "0");
-
-    // 보유 주식 평가액 계산
-    const guestHoldings = allHoldings.filter((h) => h.guestId === guest.id);
-    let holdingValue = 0;
-
-    for (const holding of guestHoldings) {
-      if (!holding.stockId) continue;
-      const price = priceMap.get(holding.stockId) || 0;
-      holdingValue += price * (holding.quantity || 0);
-    }
-
-    const initialCapital = wallet ? benefitMap.get(wallet.id) || 0 : 0;
-    const totalAssets = balance + holdingValue;
-    const profit = totalAssets - initialCapital;
-    const profitRate = initialCapital > 0 ? (profit / initialCapital) * 100 : 0;
-
-    return {
-      guestId: guest.id,
-      profitRate,
-    };
-  });
-
-  // 수익률 내림차순 정렬
-  return rankings.sort((a, b) => b.profitRate - a.profitRate);
-}
