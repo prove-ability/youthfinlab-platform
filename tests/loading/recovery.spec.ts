@@ -164,3 +164,25 @@ for (const screen of [
     }
   });
 }
+
+test("profile save drops the empty simulation before snapshot navigation", async ({ page }) => {
+  await page.goto("/profile.html?mode=success");
+  await page.locator("form select").selectOption({ index: 1 });
+  const fields = page.locator('form input[type="number"]');
+  for (const [index, value] of ["25", "300", "150", "1000"].entries()) {
+    await fields.nth(index).fill(value);
+  }
+  expect(await page.evaluate(() => (window as any).queryClient.getQueryData(["simulation"])))
+    .toMatchObject({ profile: null });
+  await page.evaluate(() => {
+    const preview = window as any;
+    const request = preview.loadingRequest;
+    preview.loadingRequest = (name: string, args: unknown[]) =>
+      name === "saveProfile" ? Promise.resolve({ success: true }) : request(name, args);
+  });
+  await page.locator('form button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).loadingTest.navigation))
+    .toBe("/simulation/snapshot");
+  expect(await page.evaluate(() => (window as any).queryClient.getQueryData(["simulation"])))
+    .toBeUndefined();
+});

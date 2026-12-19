@@ -48,10 +48,10 @@ export function ClassSurveyView({ classId }: ClassSurveyViewProps) {
   const renderStars = (rating: number) => {
     return (
       <div className="flex gap-1">
-        {[1, 2, 3, 4, 5].map((star) => (
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((star) => (
           <Star
             key={star}
-            className={`w-5 h-5 ${
+            className={`w-4 h-4 ${
               star <= rating
                 ? "fill-yellow-400 text-yellow-400"
                 : "text-gray-300"
@@ -142,7 +142,7 @@ export function ClassSurveyView({ classId }: ClassSurveyViewProps) {
             <h3 className="text-sm font-medium text-green-900">만족도</h3>
           </div>
           <p className="text-4xl font-bold text-green-600">
-            {Math.round((statistics.averageRating / 5) * 100)}
+            {statistics.satisfaction}
             <span className="text-lg ml-1">%</span>
           </p>
         </div>
@@ -155,7 +155,7 @@ export function ClassSurveyView({ classId }: ClassSurveyViewProps) {
           <h3 className="text-lg font-semibold text-gray-900">평점 분포</h3>
         </div>
         <div className="space-y-3">
-          {statistics.ratingDistribution.reverse().map((item: { rating: number; count: number }) => {
+          {statistics.ratingDistribution.slice().reverse().map((item: { rating: number; count: number }) => {
             const percentage =
               statistics.total > 0 ? (item.count / statistics.total) * 100 : 0;
             return (
