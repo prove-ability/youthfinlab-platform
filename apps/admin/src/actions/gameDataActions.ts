@@ -247,7 +247,7 @@ export const generateGameData = withAuth(
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: process.env.OPENAI_GAME_MODEL || "gpt-4.1-mini",
+            model: process.env.OPENAI_GAME_MODEL || "gpt-6-luna",
             messages: [
               {
                 role: "user",
