@@ -43,6 +43,12 @@ const cases = {
         loader: "tsx",
       },
       bundle: true,
+      loader: { ".webp": "dataurl" },
+      // Shared packages and the renderer must use the same React dispatcher.
+      alias: {
+        react: path.dirname(appRequire.resolve("react/package.json")),
+        "react-dom": path.dirname(appRequire.resolve("react-dom/package.json")),
+      },
       jsx: "automatic",
       outfile: path.join(out, name + ".js"),
       define: { "process.env.NODE_ENV": '"production"' },

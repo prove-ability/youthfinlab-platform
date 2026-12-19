@@ -214,13 +214,22 @@ function mount([source, work]: [string, string]) {
   const motion = Number(new URLSearchParams(location.search).get("motion"));
   const motionOnly = [320, 390, 768, 1024, 1440].includes(motion);
   const widths = motionOnly ? [motion] : [320, 390, 768, 1024, 1440, 375];
+  // Each canvas needs a real intermediate frame before its 760 ms turn ends.
+  // Keep all result slots visible while running one viewport at a time.
+  let queue = Promise.resolve();
   for (const width of widths) {
     const gallery = width === 375 && !motionOnly;
     const result = document.createElement("p");
     const frame = document.createElement("iframe");
     frame.width = String(width);
     frame.height = "850";
-    frame.onload = async () => {
+    document.body.append(result);
+    queue = queue.then(async () => {
+      await new Promise<void>((resolve) => {
+        frame.onload = () => resolve();
+        frame.srcdoc = gallery ? work : source;
+        result.after(frame);
+      });
       frame.onload = null;
       try {
         if (motionOnly) {
@@ -233,9 +242,7 @@ function mount([source, work]: [string, string]) {
         result.textContent = width + " FAIL " + String(error);
       }
       frame.contentWindow?.scrollTo({ top: 0, behavior: "instant" });
-    };
-    frame.srcdoc = gallery ? work : source;
-    document.body.append(result, frame);
+    });
   }
 }
 

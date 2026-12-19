@@ -77,12 +77,9 @@ test("workspace graph includes all brand consumers without coupling homepage to 
     "youthfinlab-homepage",
   ])
     expect(dependsOn(app, "@repo/brand")).toBe(true);
-  for (const gamePackage of [
-    "@repo/db",
-    "@repo/ui",
-    "@repo/utils",
-    "@repo/hooks",
-  ])
+  // The homepage shares cn with the other apps. Keep game-only modules out.
+  expect(dependsOn("youthfinlab-homepage", "@repo/utils")).toBe(true);
+  for (const gamePackage of ["@repo/db", "@repo/ui", "@repo/hooks"])
     expect(dependsOn("youthfinlab-homepage", gamePackage)).toBe(false);
   expect(manifest("packages/brand").dependencies).toBeUndefined();
 });
