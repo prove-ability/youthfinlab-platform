@@ -236,12 +236,20 @@ it("rejects unknown AI stock IDs and stores a retried generation once", async ()
     .mockResolvedValueOnce(response("invalid"))
     .mockResolvedValueOnce(response(stock.id));
   vi.stubEnv("OPENAI_API_KEY", "test");
+  vi.stubEnv("OPENAI_GAME_MODEL", undefined);
   vi.stubGlobal("fetch", fetch);
   try {
     expect((await generateGameData(params)).success).toBe(false);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      model: "gpt-6-luna",
+      response_format: { type: "json_schema", json_schema: { strict: true } },
+      store: false,
+    });
+    vi.stubEnv("OPENAI_GAME_MODEL", "gpt-6-sol");
     expect((await generateGameData(params)).success).toBe(true);
     expect((await generateGameData(params)).success).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).model).toBe("gpt-6-sol");
     expect(
       await db
         .select()
