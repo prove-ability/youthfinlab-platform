@@ -375,8 +375,18 @@ it("connects roster, account login, market information, ranking, allowance and s
       (tx) => tx.day === 2 && tx.subType === "benefit",
     ),
   ).toBe(true);
-  await submitSurvey({ rating: 4, feedback: "의견" });
-  expect((await surveys.getSurveysByClass(classId)).success).toBe(true);
+  await submitSurvey({ rating: 8, feedback: "의견" });
+  const report = await surveys.getSurveysByClass(classId);
+  expect(report).toMatchObject({
+    success: true,
+    data: { statistics: { averageRating: 8, satisfaction: 80 } },
+  });
+  expect(report.data?.statistics.ratingDistribution).toEqual(
+    Array.from({ length: 10 }, (_, i) => ({
+      rating: i + 1,
+      count: i === 7 ? 1 : 0,
+    }))
+  );
 
   for (const entries of [
     await marketNews.getNewsByDay(1),
@@ -398,7 +408,7 @@ it("connects roster, account login, market information, ranking, allowance and s
   expect(await studentProgress()).toMatchObject({ currentDay: 2 });
   expect(await checkNeedsSetup()).toMatchObject({ needsSetup: false });
   expect(await surveys.getSurveyByGuest(student.id)).toMatchObject({
-    data: { rating: 4 },
+    data: { rating: 8 },
   });
   expect(await users.getStudentGameHistory(student.id)).toMatchObject({
     data: { currentDay: 2 },

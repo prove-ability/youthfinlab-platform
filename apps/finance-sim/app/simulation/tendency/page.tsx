@@ -1,4 +1,5 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -138,6 +139,7 @@ function RiskMeter({ level }: { level: number }) {
 
 export default function TendencyPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [showResult, setShowResult] = useState(false);
@@ -176,6 +178,7 @@ export default function TendencyPage() {
         totalScore,
         tendencyType,
       });
+      queryClient.removeQueries({ queryKey: ["simulation"], exact: true });
       router.push("/simulation/report");
     } catch {
       alert("저장에 실패했습니다.");

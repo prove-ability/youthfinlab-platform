@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import StepProgress from "@/components/StepProgress";
 import { savePensionResult, getOrCreateSimulation } from "@/actions/simulation";
 import {
@@ -29,6 +29,7 @@ const START_OPTIONS = [
 
 export default function PensionPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
 
   const { data: simulation } = useQuery({
@@ -96,6 +97,7 @@ export default function PensionPage() {
         estimatedAssetAtRetirement: nowScenario.estimatedAssetAtRetirement,
         estimatedMonthlyPension: nowScenario.estimatedMonthlyPension,
       });
+      queryClient.removeQueries({ queryKey: ["simulation"], exact: true });
       router.push("/simulation/tendency");
     } catch {
       alert("저장에 실패했습니다.");

@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import StepProgress from "@/components/StepProgress";
 import { saveProfile, getOrCreateSimulation } from "@/actions/simulation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const STATUS_OPTIONS = [
   { value: "employed", label: "재직 중" },
@@ -58,6 +58,7 @@ function clearDraft(simulationId: string) {
 
 function ProfilePageContent() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const isEditMode = searchParams.get("edit") === "true";
 
@@ -164,6 +165,7 @@ function ProfilePageContent() {
       });
 
       if (simulationId) clearDraft(simulationId);
+      queryClient.removeQueries({ queryKey: ["simulation"], exact: true });
       router.push("/simulation/snapshot");
     } catch {
       alert("저장에 실패했습니다. 다시 시도해주세요.");

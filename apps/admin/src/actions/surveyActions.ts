@@ -47,7 +47,7 @@ export const getSurveysByClass = withAuth(async (user, classId: string) => {
         : 0;
 
     // 평점 분포
-    const ratingDistribution = [1, 2, 3, 4, 5].map((rating) => ({
+    const ratingDistribution = Array.from({ length: 10 }, (_, index) => index + 1).map((rating) => ({
       rating,
       count: data.filter((s) => s.rating === rating).length,
     }));
@@ -59,6 +59,7 @@ export const getSurveysByClass = withAuth(async (user, classId: string) => {
         statistics: {
           total: totalSurveys,
           averageRating: Math.round(averageRating * 10) / 10,
+          satisfaction: Math.round(averageRating * 10),
           ratingDistribution,
         },
       },

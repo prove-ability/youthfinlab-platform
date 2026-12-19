@@ -1,4 +1,5 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ const RETURN_RATES = [4, 6, 8];
 
 export default function InvestmentPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
 
   const [monthlyAmount, setMonthlyAmount] = useState(30);
@@ -75,6 +77,7 @@ export default function InvestmentPage() {
         finalSavingsAmount: result.finalSavingsAmount,
         finalInvestmentAmount: result.finalInvestmentAmount,
       });
+      queryClient.removeQueries({ queryKey: ["simulation"], exact: true });
       router.push("/simulation/pension");
     } catch {
       alert("저장에 실패했습니다.");
