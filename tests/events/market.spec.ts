@@ -102,11 +102,6 @@ test("hard mode is opt-in and shows its own news and retrospective", async ({
   await page.getByLabel("금융 위기 이벤트 · 10일 체험").check();
   await expect(page.getByLabel("보통 · 뚜렷한 위기와 반등 체험")).toBeChecked();
   await page.getByLabel("어려움 · 복합 정보와 큰 충격·재하락").check();
-  await page.getByText("고급 설정 · 종목 직접 수정", { exact: true }).click();
-  await page.getByLabel("직접 구성 사용", { exact: true }).check();
-  await page.getByLabel("새싹테크", { exact: true }).check();
-  await page.getByLabel("온기생활", { exact: true }).check();
-  await page.getByLabel("가상 기업 특성").nth(1).selectOption("defensive");
   await page.getByRole("button", { name: "금융 위기 모드로 확정" }).click();
   await expect(
     page.getByText("어려움 · 복합 정보 판단", { exact: true }),
@@ -119,9 +114,46 @@ test("hard mode is opt-in and shows its own news and retrospective", async ({
   await page.getByRole("button", { name: "선택 이유 저장" }).click();
   await expect(page.getByRole("status")).toContainText("저장했어요");
   await page.getByLabel("진행 Day").selectOption("5");
+  await expect(page.getByText("같은 시장 속보 속에서도")).toBeVisible();
+  await page.getByLabel("진행 Day").selectOption("10");
   await expect(
-    page.getByText("같은 시장 속보 속에서도", { exact: false }),
+    page.getByRole("button", { name: "선택 이유 저장" }),
+  ).toHaveCount(0);
+});
+
+test("custom hard mode shows market headlines and selected company signals", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "새 수업 설정 체험" }).click();
+  await page.getByLabel("금융 위기 이벤트 · 10일 체험").check();
+  await page.getByLabel("어려움 · 복합 정보와 큰 충격·재하락").check();
+  await page.getByText("고급 설정 · 종목 직접 수정", { exact: true }).click();
+  await page.getByLabel("직접 구성 사용", { exact: true }).check();
+  await page.getByLabel("새싹테크", { exact: true }).check();
+  await page.getByLabel("온기생활", { exact: true }).check();
+  await page.getByLabel("가상 기업 특성").nth(1).selectOption("defensive");
+  await page.getByRole("button", { name: "금융 위기 모드로 확정" }).click();
+  await expect(
+    page.getByText("어려움 · 복합 정보 판단", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "학생 화면", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "자금 조달 불안, 시장 전반으로 확산" }),
+  ).toBeVisible();
+  const bulletin = page.locator(".event-bulletin-copy");
+  await expect(bulletin).toContainText(
+    "새싹테크 · 은행과 대출 연장을 협의 중입니다.",
+  );
+  await expect(bulletin).toContainText("온기생활 · 공급 계약을 맺었지만");
+  await page.getByLabel("정보가 부족해서 더 지켜보려 해요").check();
+  await page.getByRole("button", { name: "선택 이유 저장" }).click();
+  await expect(page.getByRole("status")).toContainText("저장했어요");
+  await page.getByLabel("진행 Day").selectOption("5");
+  const review = page.locator("details").filter({ hasText: "Day 4 → 5" });
+  await expect(
+    review.getByText(/새싹테크 · .*다음 날 가격은 5,900원에서 7,500원/),
+  ).toBeVisible();
+  await expect(review).toContainText("온기생활 · 공급 계약을 맺었지만");
   await page.getByLabel("진행 Day").selectOption("10");
   await expect(
     page.getByRole("button", { name: "선택 이유 저장" }),
@@ -240,7 +272,11 @@ test("first-use guide, fixed path and recording counts are visible to the teache
   await page
     .getByText("처음 사용하는 강사를 위한 진행 안내", { exact: true })
     .click();
-  await expect(page.getByText("새 수업을 만들 때 금융 위기 이벤트와 난이도를 고릅니다.", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("새 수업을 만들 때 금융 위기 이벤트와 난이도를 고릅니다.", {
+      exact: false,
+    }),
+  ).toBeVisible();
   await page.getByLabel("진행 Day").selectOption("10");
   await expect(
     page.getByText("최종 회고 Day입니다.", { exact: false }),
