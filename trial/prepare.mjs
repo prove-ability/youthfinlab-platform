@@ -48,6 +48,9 @@ for (const app of [".", ...Object.keys(workers)]) {
         assets: { directory: ".open-next/assets", binding: "ASSETS" },
         services: [{ binding: "WORKER_SELF_REFERENCE", service: name }],
         images: { binding: "IMAGES" },
+        // next-themes and Stack serialize functions for inline scripts. Wrangler's
+        // name-preservation helper lives in the Worker, outside those scripts.
+        ...(app === "apps/admin" ? { keep_names: false } : {}),
         minify: true,
       }),
     );
