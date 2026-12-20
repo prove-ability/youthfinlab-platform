@@ -13,7 +13,7 @@
 
 새싹 원본은 이 패키지에서 수정합니다. 홈페이지 public/brand/sprout-felt-v1.webp는 이미 배포된 URL 호환을 위한 기존 파일이며 현재 컴포넌트는 패키지 자산을 import합니다. public/brand/sprout-a.webp와 기존 favicon/OG 주소는 이력/호환성을 위해 유지합니다. 캐릭터 변경 시 파생물·기존 URL 처리와 회귀 테스트를 함께 검토하세요.
 
-사용처 변경 시 src/index.ts JSDoc과 이 표를 갱신하세요. 실제로 소비하는 앱/패키지의 package.json에 workspace 의존성을 선언해야 Vercel이 변경 영향을 계산할 수 있습니다.
+사용처 변경 시 src/index.ts JSDoc과 이 표를 갱신하세요. 실제로 소비하는 앱/패키지의 package.json에 workspace 의존성을 선언해야 워크스페이스에서 변경 영향을 추적할 수 있습니다.
 
 ## 검증
 
@@ -24,4 +24,4 @@
 - 영향 분석: turbo run build --filter=...@repo/db --dry=json → 관리자·두 게임, 홈페이지 제외
 - 영향 분석: turbo run build --filter=youthfinlab-homepage --dry=json → 홈페이지
 
-관리자 빌드는 기존 Stack Auth 환경이 필요합니다. 더미 인증키나 운영 DB를 로컬 테스트에 넣지 않습니다. 배포 단위는 네 Vercel 프로젝트 그대로이며 운영 병합·배포는 별도 승인 대상입니다.
+관리자 빌드는 기존 Stack Auth 환경이 필요합니다. 더미 인증키나 운영 DB를 로컬 테스트에 넣지 않습니다. 배포 단위는 앱별 Cloudflare Worker이며 운영 병합·배포는 별도 승인 대상입니다.

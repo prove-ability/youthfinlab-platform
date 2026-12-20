@@ -1,6 +1,6 @@
 # YouthFinLab · 유스핀랩
 
-금융교육 홈페이지, 수업 관리자, 학생용 주식 투자 게임·재무 시뮬레이션을 함께 관리하는 모노레포입니다. 코드는 한 저장소에서 관리하고, 네 앱은 각각의 Vercel 프로젝트로 배포합니다.
+금융교육 홈페이지, 수업 관리자, 학생용 주식 투자 게임·재무 시뮬레이션을 함께 관리하는 모노레포입니다. 코드는 한 저장소에서 관리하고, 네 앱은 각각 Cloudflare Workers로 배포합니다.
 
 기존 `prove-ability/youthfinlab-homepage`의 홈페이지는 `apps/homepage`로 이전했습니다. 홈페이지 수정과 블로그 보관 자동화는 이 저장소에서 진행하며 기존 도메인과 블로그 URL을 유지합니다.
 
@@ -111,11 +111,11 @@ DB 변경은 별도로 검토합니다. `pnpm db:generate`는 마이그레이션
 ## PR과 배포
 
 1. 작업 브랜치에서 수정하고 변경 범위에 맞는 검사를 수행합니다.
-2. PR의 Vercel 프리뷰에서 화면·기능을 확인합니다. UI 변경은 모바일·데스크톱·라이트/다크 모드도 확인합니다.
+2. 변경한 커밋과 일치하는 로컬 또는 별도 미리보기 환경에서 화면·기능을 확인합니다. UI 변경은 모바일·데스크톱·라이트/다크 모드도 확인합니다.
 3. 승인 후 `main`에 병합합니다. 별도 `stage` 브랜치를 필수 경로로 사용하지 않습니다.
 4. 영향받는 프로젝트의 운영 배포 완료와 실제 운영 URL을 확인합니다. 병합 성공과 배포 성공은 별개입니다.
 
-네 Vercel 프로젝트는 각각 `apps/<앱>`을 루트로 사용하며 **변경 없는 프로젝트 배포 건너뛰기**를 설정했습니다. 앱 변경뿐 아니라 workspace 의존 관계도 고려합니다.
+네 앱은 Cloudflare Workers Builds에서 `main` 브랜치에 연결됩니다. 홈페이지는 `apps/homepage/wrangler.live.json`을 사용합니다. 관리자·주식·재무 앱은 `production/deploy.sh`에서 대상 Worker와 바인딩을 검사한 뒤 배포합니다. 아래 표는 검증 범위이며 실제 빌드 여부는 각 Worker의 빌드 기록에서 확인합니다.
 
 | 변경 범위 | 영향받는 앱 |
 | --- | --- |
@@ -124,11 +124,11 @@ DB 변경은 별도로 검토합니다. `pnpm db:generate`는 마이그레이션
 | `@repo/db`, `@repo/ui` | 관리자·주식 게임·재무 시뮬레이션 |
 | 루트 설정·의존성 변경 | 영향 분석 필요; 여러 앱 배포 가능 |
 
-설정 이력은 [선택적 배포](apps/homepage/docs/selective-deployments.md), 브랜드 의존 관계는 [@repo/brand](packages/brand/README.md)를 참고합니다. 홈페이지 canonical은 `https://www.youthfinlab.com`이며 기존 블로그 slug와 정상 404 응답을 유지합니다.
+이전 호스팅 설정 이력은 [선택적 배포](apps/homepage/docs/selective-deployments.md), 브랜드 의존 관계는 [@repo/brand](packages/brand/README.md)를 참고합니다. 홈페이지 canonical은 `https://www.youthfinlab.com`이며 기존 블로그 slug와 정상 404 응답을 유지합니다.
 
 ### 블로그 보관 자동화
 
-[GitHub Actions 워크플로](.github/workflows/homepage-blog-archive.yml)는 HOMEPAGE_ARCHIVE_ENABLED=true이면 매시 17분(실행 지연 가능)에 네이버 RSS를 확인합니다. 기존 글을 보존하고 새 글의 본문, 테스트, 빌드, 렌더링을 검증한 뒤 데이터 두 파일만 main에 자동 반영합니다. Vercel이 운영 배포를 담당합니다. 수동 실행은 main에서만 가능합니다.
+[GitHub Actions 워크플로](.github/workflows/homepage-blog-archive.yml)는 HOMEPAGE_ARCHIVE_ENABLED=true이면 매시 17분(실행 지연 가능)에 네이버 RSS를 확인합니다. 기존 글을 보존하고 새 글의 본문, 테스트, 빌드, 렌더링을 검증한 뒤 데이터 두 파일만 main에 자동 반영합니다. Cloudflare Workers Builds가 main 변경을 감지해 홈페이지를 배포합니다. 수동 실행은 main에서만 가능합니다.
 
 ## 상세 문서
 
