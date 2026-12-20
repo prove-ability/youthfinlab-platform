@@ -1,6 +1,6 @@
 # 유스핀랩 홈페이지
 
-[www.youthfinlab.com](https://www.youthfinlab.com/)의 소스입니다. 이전 독립 저장소에서 이 모노레포의 `apps/homepage`로 이관했으며 별도 Vercel 프로젝트에서 운영합니다. 앱 간 구성과 배포 흐름은 [루트 README](../../README.md)를 참고합니다.
+[www.youthfinlab.com](https://www.youthfinlab.com/)의 소스입니다. 이전 독립 저장소에서 이 모노레포의 `apps/homepage`로 이관했으며 Cloudflare Workers에서 운영합니다. 앱 간 구성과 배포 흐름은 [루트 README](../../README.md)를 참고합니다.
 
 ## 구성
 
@@ -41,14 +41,14 @@ NEXT_PUBLIC_CHANNEL_PLUGIN_KEY=
 - 기존 교육 문구·수치·후기·폼 동작과 블로그 URL은 요청 범위에 따라 유지합니다.
 - 기존 자료의 출처와 정확성은 디자인 검증과 별개입니다. `app/constants/reviews.ts`의 예시 후기 표시는 실제 출처 확인이 필요한 상태입니다.
 - 모바일·데스크톱, 라이트·다크, 메뉴와 외부 링크를 브라우저에서 확인합니다.
-- 원문 보관 자동화는 루트 `.github/workflows/homepage-blog-archive.yml`에서 실행합니다. HOMEPAGE_ARCHIVE_ENABLED=true이면 매시 17분(실행 지연 가능)에 네이버 RSS를 확인합니다. 기존 글을 보존하고 새 글의 본문, 테스트, 빌드, 렌더링을 검증한 뒤 데이터 두 파일만 main에 자동 반영합니다. Vercel이 운영 배포를 담당합니다. 수동 실행은 main에서만 가능합니다. 수동 동기화 명령은 `pnpm --filter youthfinlab-homepage sync:blog`입니다.
-- 새 글 자동 발행 외의 변경은 PR 프리뷰 확인과 승인 후 `main` 병합·운영 배포를 진행합니다. 도메인은 `www.youthfinlab.com`과 기존 apex 리다이렉트를 유지합니다.
+- 원문 보관 자동화는 루트 `.github/workflows/homepage-blog-archive.yml`에서 실행합니다. HOMEPAGE_ARCHIVE_ENABLED=true이면 매시 17분(실행 지연 가능)에 네이버 RSS를 확인합니다. 기존 글을 보존하고 새 글의 본문, 테스트, 빌드, 렌더링을 검증한 뒤 데이터 두 파일만 main에 자동 반영합니다. Cloudflare Workers Builds가 main 변경을 감지해 홈페이지를 배포합니다. 수동 실행은 main에서만 가능합니다. 수동 동기화 명령은 `pnpm --filter youthfinlab-homepage sync:blog`입니다.
+- 새 글 자동 발행 외의 변경은 변경 커밋 검증과 승인 후 `main` 병합·운영 배포를 진행합니다. 도메인은 `www.youthfinlab.com`과 기존 apex 리다이렉트를 유지합니다.
 
 ## 작업 기록
 
 - [전문적인 홈페이지 디자인](docs/professional-refresh.md)
 - [브랜드 개편 이력](docs/brand-refresh.md)
-- [선택적 배포 설정](docs/selective-deployments.md)
+- [이전 호스팅 설정 이력](docs/selective-deployments.md)
 - [모노레포 이전 기록](../../docs/homepage-migration/README.md)
 
 과거 기록은 당시 검증 결과이며 현재 상태는 루트 README와 최신 코드·배포 결과를 함께 확인합니다.

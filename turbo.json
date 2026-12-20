@@ -69,8 +69,7 @@
         "NOTION_API_KEY",
         "NOTION_DATABASE_ID",
         "SLACK_WEBHOOK_URL",
-        "NEXT_PUBLIC_CHANNEL_PLUGIN_KEY",
-        "VERCEL_ENV"
+        "NEXT_PUBLIC_CHANNEL_PLUGIN_KEY"
       ]
     }
   }

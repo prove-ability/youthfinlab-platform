@@ -1,4 +1,6 @@
-# Homepage migration
+# Homepage migration (historical)
+
+For current Cloudflare deployment instructions see the [root README](../../README.md).
 
 ## Scope and gates
 
