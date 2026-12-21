@@ -23,12 +23,9 @@ export function mountInquiry() {
   if (course) program.value = course;
   const defaultHint = details.placeholder;
   const hints: Partial<Record<(typeof programs)[number]["id"], string>> = {
-    vibe: "만들고 싶은 웹페이지, 참여 인원, 코딩 경험과 희망 일정을 적어 주세요.",
-    video: "소개할 주제, 영상 편집 경험, 인원과 희망 일정을 적어 주세요.",
-    instagram:
-      "게시물 주제, 디자인 도구 사용 경험, 인원과 희망 일정을 적어 주세요.",
-    custom:
-      "예) AI를 처음 쓰는 15명이 2시간 동안 함께 만들 수 있는 수업을 찾고 있어요.",
+    vibe: "예) 도서관 이용자 15명, 처음으로 웹페이지를 만들어 보고 싶습니다.",
+    video: "예) 복지관 어르신 12명, 사진으로 짧은 영상을 만들고 싶습니다.",
+    instagram: "예) 지역 상인 10명, 가게 홍보용 카드뉴스를 만들고 싶습니다.",
   };
   let lastProgram = program.value;
   function updateHint() {

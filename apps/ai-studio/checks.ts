@@ -197,7 +197,7 @@ test("프로브 표기와 푸터 사업자 정보 분리", async () => {
     "email",
     "registrationNumber",
   ] as const) {
-    assert.ok(!main.includes(COMPANY[field]));
+    assert.ok(!main.replace('href="mailto:' + COMPANY.email + '?subject=', '').includes(COMPANY[field]));
     assert.ok(footer.includes(COMPANY[field]));
   }
   assert.doesNotMatch(html, /Loop AI|금융교육 홈페이지/i);
@@ -445,6 +445,9 @@ test("모든 페이지에서 사업자 정보는 푸터에만 표시", async () 
     assert.ok(!html.includes(COMPANY.name), path);
     assert.ok(footer.includes(COMPANY.email), path);
     assert.ok(html.includes('<a href="#business">PROVE 운영 사업자'), path);
+    assert.ok(html.includes("교육 대상과 예상 인원"), path);
+    assert.ok(html.includes("mailto:contact@proveailab.dev?subject="), path);
+    assert.ok(html.includes("견적 요청 보내기"), path);
     assert.ok(html.includes("견적과 계약은 별도로 진행합니다"), path);
     const outside = html.replace(footer, "");
     for (const field of [
