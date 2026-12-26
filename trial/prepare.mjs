@@ -5,11 +5,12 @@ const workers = {
   "apps/admin": "yfl-admin-",
   "apps/stock-sim": "yfl-stock-",
   "apps/finance-sim": "yfl-finance-",
+  "apps/metaverse": "yfl-metaverse-",
 };
 const target = process.env.YFL_PRODUCTION_WORKER ?? process.env.YFL_TRIAL_WORKER;
 if (
   (production && process.env.YFL_TRIAL_WORKER) ||
-  !(production ? Object.values(workers) : ["yfl-admin-", "yfl-stock-"]).some(
+  !(production ? Object.values(workers) : ["yfl-admin-", "yfl-stock-", "yfl-metaverse-"]).some(
     (prefix) => prefix + suffix === target,
   )
 )

@@ -1,0 +1,656 @@
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import * as schema from "../packages/db/src/schema";
+import { db, engine } from "./database";
+import { admin, deleteSession } from "./identity";
+import * as clients from "../apps/admin/src/actions/clientActions";
+import * as managers from "../apps/admin/src/actions/managerActions";
+import * as classes from "../apps/admin/src/actions/classActions";
+import * as adminUsers from "../apps/admin/src/actions/userActions";
+import * as adminMetaverse from "../apps/admin/src/actions/metaverseActions";
+import * as financeQR from "../apps/finance-sim/actions/qr-auth";
+import * as metaverseQR from "../apps/metaverse/actions/qr-auth";
+import * as metaverseAuth from "../apps/metaverse/actions/auth";
+import * as metaverseGame from "../apps/metaverse/actions/game";
+import { verifyCredentials as verifyMetaverseAccount } from "../apps/metaverse/lib/auth";
+import {
+  GOLDEN_PIGGYBANK_ITEM_ID,
+  INSURANCE_ITEM_ID,
+  NEWSPAPER_ITEM_ID,
+} from "@repo/utils/metaverse";
+
+const { generateDrizzleJson, generateMigration } = createRequire(
+  import.meta.url,
+)("drizzle-kit/api");
+
+beforeAll(async () => {
+  const ddl = await generateMigration(
+    generateDrizzleJson({}),
+    generateDrizzleJson(schema),
+  );
+  for (const statement of ddl) await engine.exec(statement);
+});
+
+afterAll(async () => {
+  await engine.close();
+});
+
+function form(values: Record<string, string | number>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    data.set(key, String(value));
+  }
+  return data;
+}
+
+async function createActiveMetaverseClass(name = "유스핀랩 용돈 메타버스반") {
+  const client = await clients.createClientAction(
+    form({ name: "서울테스트초등학교" }),
+  );
+  expect(client.success).toBe(true);
+  const manager = await managers.createManager(
+    client.data.id,
+    form({ name: "김강사", mobile_phone: "", email: "" }),
+  );
+  expect(manager.success).toBe(true);
+
+  const created = await classes.createClass(
+    form({
+      name,
+      managerId: manager.data.id,
+      clientId: client.data.id,
+      programType: "metaverse",
+      loginMethod: "qr",
+      totalDays: 1,
+      difficulty: "normal",
+    }),
+  );
+  expect(created.data?.id).toBeDefined();
+  expect(created.data?.programType).toBe("metaverse");
+
+  const statusRes = await classes.updateClassStatus(created.data!.id, "active");
+  expect(statusRes.success).toBe(true);
+
+  return {
+    id: created.data!.id,
+    code: created.data!.code,
+  };
+}
+
+describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () => {
+  it("integrates metaverse class creation, QR verification, custom quiz CRUD, anti-cheat game loop, and admin analytics", async () => {
+    // 1. 어드민: 메타버스 수업 생성 & QR 토큰 발급
+    const mvClass = await createActiveMetaverseClass();
+    const qrRes = await classes.generateQRToken(mvClass.id);
+    expect(qrRes.success).toBe(true);
+    expect(qrRes.qrToken).toBeDefined();
+
+    // QR 검증: metaverse 앱은 통과, finance-sim 앱은 차단, 오답 토큰 차단
+    expect(
+      (await metaverseQR.verifyQRToken(qrRes.qrToken!, mvClass.id)).success,
+    ).toBe(true);
+    expect(
+      (await financeQR.verifyQRToken(qrRes.qrToken!, mvClass.id)).success,
+    ).toBe(false);
+    expect((await metaverseQR.verifyQRToken("bad-token", mvClass.id)).success).toBe(
+      false,
+    );
+
+    // 2. 어드민: 기본 45문항 시드 및 커스텀 퀴즈 CRUD
+    const initialQuizzes = await adminMetaverse.getMetaverseQuizzes();
+    expect(Array.isArray(initialQuizzes)).toBe(true);
+    if (!Array.isArray(initialQuizzes)) throw new Error("Expected quiz array");
+    expect(initialQuizzes).toHaveLength(45);
+
+    // 잘못된 OX 정답 거부
+    const invalidOx = await adminMetaverse.createMetaverseQuiz({
+      gradeTrack: "elementary",
+      quizType: "ox",
+      category: "saving",
+      prompt: "테스트 잘못된 OX 문제입니다",
+      acceptedAnswersRaw: "Z",
+      explanation: "O 또는 X만 허용해야 합니다.",
+      rewardAmount: 500,
+    });
+    expect(invalidOx.success).toBe(false);
+
+    // 커스텀 단답형 퀴즈 등록 (초성 힌트 자동 생성 확인)
+    const createdQuiz = await adminMetaverse.createMetaverseQuiz({
+      gradeTrack: "elementary",
+      quizType: "short",
+      category: "allowance",
+      prompt: "내가 받은 용돈과 쓴 돈을 기록하는 노트를 무엇이라 할까요?",
+      acceptedAnswersRaw: "용돈기입장, 용돈 기입장, 가계부",
+      explanation: "용돈기입장을 쓰면 낭비를 줄이고 계획적으로 소비할 수 있어요.",
+      rewardAmount: 1500,
+      classId: mvClass.id,
+    });
+    expect(createdQuiz.success).toBe(true);
+    if (!createdQuiz.success || !createdQuiz.data) throw new Error("Quiz creation failed");
+    expect(createdQuiz.data.hintText).toBe("ㅇㄷㄱㅇㅈ");
+
+    // 커스텀 퀴즈 수정
+    const updatedQuiz = await adminMetaverse.updateMetaverseQuiz(
+      createdQuiz.data.id,
+      {
+        gradeTrack: "elementary",
+        quizType: "short",
+        category: "allowance",
+        prompt: "내가 받은 용돈과 지출을 기록하는 공책의 이름은?",
+        acceptedAnswersRaw: "용돈기입장, 가계부",
+        explanation: "용돈기입장 기록은 합리적 소비의 첫걸음입니다.",
+        rewardAmount: 1800,
+        classId: mvClass.id,
+      },
+    );
+    expect(updatedQuiz.success).toBe(true);
+    if (!updatedQuiz.success || !updatedQuiz.data) throw new Error("Quiz update failed");
+    expect(updatedQuiz.data.rewardAmount).toBe(1800);
+
+    // 기본 시드 퀴즈 삭제 차단 확인
+    const seedQuiz = initialQuizzes.find((q) => !q.isCustom)!;
+    const deleteSeed = await adminMetaverse.deleteMetaverseQuiz(seedQuiz.id);
+    expect(deleteSeed.success).toBe(false);
+
+    // 3. 학생 QR 입장 + 중복 닉네임 방어
+    const joinRes = await metaverseQR.createQRGuestSession(
+      mvClass.id,
+      "초등민수",
+      "elementary",
+      "#10b981",
+    );
+    expect(joinRes.success).toBe(true);
+
+    const dupJoin = await metaverseQR.createQRGuestSession(
+      mvClass.id,
+      "초등민수",
+      "elementary",
+    );
+    expect(dupJoin.success).toBe(false);
+
+    // 세션 확인 및 초기 타운 상태 검증
+    const state0 = await metaverseGame.getTownState();
+    expect(state0.nickname).toBe("초등민수");
+    expect(state0.gradeTrack).toBe("elementary");
+    expect(state0.cash).toBe(2000);
+    expect(state0.savings).toBe(0);
+    expect(state0.virtualDay).toBe(1);
+
+    // 4. 서버 권위형 퀴즈 출제 — 정답/해설/힌트 절대 미노출 검증!
+    const nextShort = await metaverseGame.getNextQuiz("short");
+    expect(nextShort).not.toBeNull();
+    expect(nextShort!.id).toBe(createdQuiz.data.id); // 커스텀 문제 우선 출제
+    expect("acceptedAnswers" in nextShort!).toBe(false);
+    expect("acceptedAnswersJson" in nextShort!).toBe(false);
+    expect("explanation" in nextShort!).toBe(false);
+    expect("hintText" in nextShort!).toBe(false);
+
+    // 경제신문 미보유 상태에서 힌트 사용 거부
+    const hintFail = await metaverseGame.useNewspaperHint(nextShort!.id);
+    expect(hintFail.success).toBe(false);
+
+    // 경제신문(600원) 구매 후 힌트 사용 성공 & 1장 소모 검증
+    const buyPaper = await metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID);
+    expect(buyPaper.success).toBe(true);
+    if (!buyPaper.success) throw new Error("Failed buying paper");
+    expect(buyPaper.state.cash).toBe(1400);
+
+    const hintOk = await metaverseGame.useNewspaperHint(nextShort!.id);
+    expect(hintOk.success).toBe(true);
+    if (hintOk.success) {
+      expect(hintOk.hintText).toBe("ㅇㄷㄱㅇㅈ");
+      expect(hintOk.remainingNewspapers).toBe(0);
+    }
+
+    // 5. 단답형 정답 제출 (공백 포함 답안 정규화 채점)
+    const submit1 = await metaverseGame.submitQuizAnswer({
+      quizId: nextShort!.id,
+      answer: "  용돈 기입장! ",
+      usedHint: true,
+    });
+    expect(submit1.success).toBe(true);
+    if (!submit1.success) throw new Error("Submit failed");
+    expect(submit1.isCorrect).toBe(true);
+    expect(submit1.rewardEarned).toBe(1800);
+    expect(submit1.state.cash).toBe(3200);
+    expect(submit1.state.streak).toBe(1);
+    expect(submit1.state.quizzesSinceDay).toBe(1);
+
+    // 6. 같은 문제 재풀이(무한 파밍 방어 → 20% 복습 보상, 스트릭 미증가)
+    const submitRepeat = await metaverseGame.submitQuizAnswer({
+      quizId: nextShort!.id,
+      answer: "가계부",
+    });
+    expect(submitRepeat.success).toBe(true);
+    if (!submitRepeat.success) throw new Error("Repeat submit failed");
+    expect(submitRepeat.isCorrect).toBe(true);
+    expect(submitRepeat.isReviewReward).toBe(true);
+    expect(submitRepeat.rewardEarned).toBe(400); // 1800 * 0.2 = 360 -> 400원 반올림
+    expect(submitRepeat.state.streak).toBe(1);
+    expect(submitRepeat.state.quizzesSinceDay).toBe(2);
+
+    // 7. 은행 입출금 검증 & 치팅 방어
+    expect(
+      (await metaverseGame.bankTransfer({ action: "deposit", amount: -500 })).success,
+    ).toBe(false);
+    expect(
+      (await metaverseGame.bankTransfer({ action: "deposit", amount: 999999 })).success,
+    ).toBe(false);
+
+    const depRes = await metaverseGame.bankTransfer({
+      action: "deposit",
+      amount: 2000,
+    });
+    expect(depRes.success).toBe(true);
+    if (!depRes.success) throw new Error("Deposit failed");
+    expect(depRes.state.savings).toBe(2000);
+    expect(depRes.state.cash).toBe(1600);
+
+    // 8. 생활 보험권(1,000원) 구매 후 3번째 퀴즈 풀이 → 가상 하루(Day 2) 정산 + 이자 지급!
+    const buyIns = await metaverseGame.buyShopItem(INSURANCE_ITEM_ID);
+    expect(buyIns.success).toBe(true);
+
+    const nextOx = await metaverseGame.getNextQuiz("ox");
+    expect(nextOx).not.toBeNull();
+    const submit3 = await metaverseGame.submitQuizAnswer({
+      quizId: nextOx!.id,
+      answer: "O",
+    });
+    expect(submit3.success).toBe(true);
+    if (!submit3.success) throw new Error("3rd quiz submit failed");
+    expect(submit3.dayAdvance).not.toBeNull();
+    expect(submit3.dayAdvance!.newVirtualDay).toBe(2);
+    // 초등 단리 5% * 2,000원 = 100원 이자 지급 검증!
+    expect(submit3.dayAdvance!.interestEarned).toBe(100);
+    expect(submit3.state.virtualDay).toBe(2);
+    expect(submit3.state.quizzesSinceDay).toBe(0);
+    expect(submit3.state.savings).toBe(2100);
+
+    // 9. 미보유 아이템 장착/배치 치팅 차단 검증
+    const cheatEquip = await metaverseGame.saveAvatarAndRoom({
+      equipped: { hat: "hat-crown" },
+    });
+    expect(cheatEquip.success).toBe(false);
+
+    const cheatFurniture = await metaverseGame.saveAvatarAndRoom({
+      roomLayout: [{ itemId: "furn-trophy", col: 0, row: 0 }],
+    });
+    expect(cheatFurniture.success).toBe(false);
+
+    // 현금 출금 후 치장/가구 구매 → 정상 장착/배치 + 영구 아이템 중복 구매 차단 검증
+    await metaverseGame.bankTransfer({ action: "withdraw", amount: 2100 });
+    const buyCap = await metaverseGame.buyShopItem("hat-cap"); // 1200원
+    expect(buyCap.success).toBe(true);
+    // 영구 아이템 재구매 차단
+    const buyCapAgain = await metaverseGame.buyShopItem("hat-cap");
+    expect(buyCapAgain.success).toBe(false);
+
+    const saveValid = await metaverseGame.saveAvatarAndRoom({
+      avatarColor: "#8b5cf6",
+      equipped: { hat: "hat-cap" },
+    });
+    expect(saveValid.success).toBe(true);
+    if (saveValid.success) {
+      expect(saveValid.state.equipped.hat).toBe("hat-cap");
+    }
+
+    // 10. 서버 발급 반짝 세일 응답 테스트 (저항/절제)
+    await db
+      .update(schema.metaverseProfiles)
+      .set({
+        pendingFlashSaleJson: {
+          itemId: "furn-plant",
+          itemName: "몬스테라 화분",
+          originalPrice: 1400,
+          salePrice: 1100,
+          discountPercent: 20,
+          headline: "반짝 특가!",
+          emoji: "🪴",
+        },
+      })
+      .where(eq(schema.metaverseProfiles.id, state0.profileId));
+
+    const resistRes = await metaverseGame.respondToFlashSale("resist");
+    expect(resistRes.success).toBe(true);
+    if (resistRes.success) {
+      expect(resistRes.state.pendingFlashSale).toBeNull();
+      expect(resistRes.state.report.resistedImpulseCount).toBe(1);
+    }
+    // 세일 종료 후 재응답 차단
+    expect((await metaverseGame.respondToFlashSale("buy")).success).toBe(false);
+
+    // 11. 어드민 대시보드 & 학생 상세 리포트 & CSV 내보내기 검증
+    const mvClasses = await adminMetaverse.getMetaverseClasses();
+    expect(Array.isArray(mvClasses)).toBe(true);
+    if (Array.isArray(mvClasses)) {
+      const target = mvClasses.find((c) => c.id === mvClass.id);
+      expect(target).toBeDefined();
+      expect(target!.participantCount).toBe(1);
+    }
+
+    const summary = await adminMetaverse.getMetaverseClassSummary(mvClass.id);
+    if ("success" in summary) throw new Error("Expected summary object");
+    expect(summary.participantCount).toBe(1);
+    expect(summary.students[0]!.nickname).toBe("초등민수");
+    expect(summary.csvContent.startsWith("\uFEFF")).toBe(true);
+    expect(summary.csvContent).toContain("초등민수");
+
+    const detail = await adminMetaverse.getMetaverseStudentDetail(state0.profileId);
+    expect(detail).not.toBeNull();
+    if (detail && !("success" in detail)) {
+      expect(detail.nickname).toBe("초등민수");
+      expect(detail.ledgerEntries.length).toBeGreaterThanOrEqual(4);
+      expect(detail.recentAttempts).toHaveLength(3);
+    }
+
+    // 12. 커스텀 퀴즈 삭제 정리
+    const delCustom = await adminMetaverse.deleteMetaverseQuiz(createdQuiz.data.id);
+    expect(delCustom.success).toBe(true);
+  });
+
+  it("supports quickJoinMetaverse into OPEN demo class and grade track switching", async () => {
+    const res = await metaverseAuth.quickJoinMetaverse({
+      nickname: "고등지민",
+      gradeTrack: "high",
+      classCode: "",
+      avatarColor: "#7c3aed",
+    });
+    expect(res.success).toBe(true);
+
+    const state = await metaverseGame.getTownState();
+    expect(state.nickname).toBe("고등지민");
+    expect(state.classCode).toBe("OPEN");
+    expect(state.gradeTrack).toBe("high");
+    expect(state.cash).toBe(5000);
+    expect(state.interestRate).toBe(0.08);
+
+    // 황금 저금통(3,500원) 구매 → 이자율 8% -> 11% 영구 상승 검증!
+    const buyPiggy = await metaverseGame.buyShopItem(GOLDEN_PIGGYBANK_ITEM_ID);
+    expect(buyPiggy.success).toBe(true);
+    if (buyPiggy.success) {
+      expect(buyPiggy.state.interestRate).toBe(0.11);
+      expect(buyPiggy.state.cash).toBe(1500);
+    }
+
+    // 존재하지 않는 수업 코드 거부
+    const badCode = await metaverseAuth.quickJoinMetaverse({
+      nickname: "테스트",
+      gradeTrack: "middle",
+      classCode: "NOPE99",
+    });
+    expect(badCode.success).toBe(false);
+    await deleteSession();
+  });
+
+  it("blocks cross-track quiz farming, cross-instructor tampering, ended-class writes, and validates room/flash-sale/account/cascade flows", async () => {
+    const originalAdminId = admin.id;
+    const mvClass = await createActiveMetaverseClass("보안검증 메타버스반");
+
+    // 1. 강사 A 커스텀 문제 생성
+    const quizA = await adminMetaverse.createMetaverseQuiz({
+      gradeTrack: "elementary",
+      quizType: "ox",
+      category: "saving",
+      prompt: "강사 A 전용 테스트 OX 문제입니다.",
+      acceptedAnswersRaw: "O",
+      explanation: "강사 A 해설입니다.",
+      rewardAmount: 1000,
+      classId: mvClass.id,
+    });
+    expect(quizA.success).toBe(true);
+    if (!quizA.success || !quizA.data) throw new Error("quizA failed");
+
+    // 2. 강사 B로 전환 → 강사 A 퀴즈 수정/삭제 및 강사 A 수업에 문제 주입 시도 모두 차단!
+    const instructorBId = randomUUID();
+    admin.id = instructorBId;
+    try {
+      const hijackUpdate = await adminMetaverse.updateMetaverseQuiz(quizA.data.id, {
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "탈취 시도 문제입니다.",
+        acceptedAnswersRaw: "X",
+        explanation: "탈취 시도 해설",
+        rewardAmount: 9999,
+      });
+      expect(hijackUpdate.success).toBe(false);
+
+      const hijackDelete = await adminMetaverse.deleteMetaverseQuiz(quizA.data.id);
+      expect(hijackDelete.success).toBe(false);
+
+      const injectIntoClassA = await adminMetaverse.createMetaverseQuiz({
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "타 강사 수업 주입 시도 문제입니다.",
+        acceptedAnswersRaw: "O",
+        explanation: "차단되어야 함",
+        rewardAmount: 500,
+        classId: mvClass.id,
+      });
+      expect(injectIntoClassA.success).toBe(false);
+
+      // 강사 B가 자기 커스텀 문제를 만든 뒤 updateMetaverseQuiz로 강사 A classId 주입 시도 → 차단!
+      const quizB = await adminMetaverse.createMetaverseQuiz({
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "강사 B 정상 커스텀 문제입니다.",
+        acceptedAnswersRaw: "O",
+        explanation: "강사 B 해설",
+        rewardAmount: 500,
+      });
+      expect(quizB.success).toBe(true);
+      if (!quizB.success || !quizB.data) throw new Error("quizB failed");
+
+      const moveToClassA = await adminMetaverse.updateMetaverseQuiz(quizB.data.id, {
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "강사 B가 강사 A 반으로 옮기려는 문제",
+        acceptedAnswersRaw: "O",
+        explanation: "차단되어야 함",
+        rewardAmount: 500,
+        classId: mvClass.id,
+      });
+      expect(moveToClassA.success).toBe(false);
+    } finally {
+      admin.id = originalAdminId;
+    }
+
+    // 3. 초등 학생 입장 후 타 학년(고등 트랙 2,800원) 퀴즈 직접 제출/힌트 차단!
+    const joinRes = await metaverseQR.createQRGuestSession(
+      mvClass.id,
+      "보안테스터",
+      "elementary",
+    );
+    expect(joinRes.success).toBe(true);
+
+    const allQuizzes = await adminMetaverse.getMetaverseQuizzes();
+    if (!Array.isArray(allQuizzes)) throw new Error("Expected quiz list");
+    const highQuiz = allQuizzes.find((q) => q.gradeTrack === "high");
+    expect(highQuiz).toBeDefined();
+
+    const farmAttempt = await metaverseGame.submitQuizAnswer({
+      quizId: highQuiz!.id,
+      answer: highQuiz!.acceptedAnswers[0]!,
+    });
+    expect(farmAttempt.success).toBe(false);
+
+    const farmHint = await metaverseGame.useNewspaperHint(highQuiz!.id);
+    expect(farmHint.success).toBe(false);
+
+    // 4. 학년 트랙 전환 + 목표 저축 유효성 + 마이룸 잘못된 슬롯/중복 칸 차단 + 반짝 세일 구매
+    const switchRes = await metaverseGame.switchGradeTrack("middle");
+    expect(switchRes.success).toBe(true);
+    if (switchRes.success) {
+      expect(switchRes.state.gradeTrack).toBe("middle");
+      expect(switchRes.state.interestRate).toBe(0.06);
+    }
+
+    expect(
+      (await metaverseGame.updateSavingsGoal({ label: "", amount: 1000 })).success,
+    ).toBe(false);
+    expect(
+      (await metaverseGame.updateSavingsGoal({ label: "자전거", amount: 100 })).success,
+    ).toBe(false);
+    const validGoal = await metaverseGame.updateSavingsGoal({
+      label: "게이밍 의자",
+      amount: 7500,
+    });
+    expect(validGoal.success).toBe(true);
+
+    // 반짝 세일 구매 경로 테스트
+    const stateBeforeSale = await metaverseGame.getTownState();
+    await db
+      .update(schema.metaverseProfiles)
+      .set({
+        pendingFlashSaleJson: {
+          itemId: "furn-plant",
+          itemName: "몬스테라 화분",
+          originalPrice: 1400,
+          salePrice: 1100,
+          discountPercent: 20,
+          headline: "반짝 20% 세일!",
+          emoji: "🪴",
+        },
+      })
+      .where(eq(schema.metaverseProfiles.id, stateBeforeSale.profileId));
+
+    const buySale = await metaverseGame.respondToFlashSale("buy");
+    expect(buySale.success).toBe(true);
+    if (buySale.success) {
+      expect(buySale.state.cash).toBe(900); // 2000 - 1100
+      expect(buySale.state.report.impulseBuyCount).toBe(1);
+      expect(buySale.state.pendingFlashSale).toBeNull();
+    }
+
+    // 마이룸 범위 초과 / 잘못된 슬롯 차단 vs 정상 배치 성공
+    expect(
+      (
+        await metaverseGame.saveAvatarAndRoom({
+          roomLayout: [{ itemId: "furn-plant", col: 6, row: 0 }],
+        })
+      ).success,
+    ).toBe(false);
+    expect(
+      (
+        await metaverseGame.saveAvatarAndRoom({
+          equipped: { hat: "furn-plant" },
+        })
+      ).success,
+    ).toBe(false);
+    const validPlace = await metaverseGame.saveAvatarAndRoom({
+      roomLayout: [{ itemId: "furn-plant", col: 2, row: 1 }],
+    });
+    expect(validPlace.success).toBe(true);
+    if (validPlace.success) {
+      expect(validPlace.state.roomLayout).toEqual([
+        { itemId: "furn-plant", col: 2, row: 1 },
+      ]);
+    }
+
+    // 5. 수업 종료(ended) 후 신규 QR 입장 & 모든 쓰기 거래 차단 + 리포트 조회는 허용!
+    expect((await classes.updateClassStatus(mvClass.id, "ended")).success).toBe(
+      true,
+    );
+    expect(
+      (await metaverseQR.createQRGuestSession(mvClass.id, "지각생", "middle"))
+        .success,
+    ).toBe(false);
+    expect(
+      (await metaverseGame.bankTransfer({ action: "deposit", amount: 500 }))
+        .success,
+    ).toBe(false);
+    expect((await metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID)).success).toBe(
+      false,
+    );
+    expect((await metaverseGame.submitQuizAnswer({ quizId: quizA.data.id, answer: "O" })).success).toBe(
+      false,
+    );
+    expect(await metaverseGame.getNextQuiz("ox")).toBeNull();
+
+    const endedReadState = await metaverseGame.getTownState();
+    expect(endedReadState.classStatus).toBe("ended");
+    expect(endedReadState.report.totalAssets).toBe(900);
+
+    // 6. 수업 삭제 시 메타버스 관련 모든 테이블 Cascade 정리 확인
+    const delRes = await classes.deleteClass(mvClass.id);
+    expect(delRes.success).toBe(true);
+    const orphanProfiles = await db.query.metaverseProfiles.findMany({
+      where: eq(schema.metaverseProfiles.classId, mvClass.id),
+    });
+    expect(orphanProfiles).toHaveLength(0);
+
+    // 7. 계정 로그인 방식 메타버스 수업 verifyCredentials & 교차 프로그램 차단 검증
+    const client = await clients.createClientAction(form({ name: "계정테스트기관" }));
+    const manager = await managers.createManager(
+      client.data.id,
+      form({ name: "이강사", mobile_phone: "", email: "" }),
+    );
+    const acctClass = await classes.createClass(
+      form({
+        name: "계정형 메타버스반",
+        managerId: manager.data.id,
+        clientId: client.data.id,
+        programType: "metaverse",
+        loginMethod: "account",
+        totalDays: 1,
+        difficulty: "normal",
+      }),
+    );
+    await classes.updateClassStatus(acctClass.data!.id, "active");
+    const createdGuest = await adminUsers.createUser(
+      form({
+        name: "김계정",
+        phone: "010-0000-0000",
+        school_name: "테스트중",
+        grade: "2학년",
+        class_id: acctClass.data!.id,
+      }),
+    );
+    expect("error" in createdGuest ? createdGuest.error : undefined).toBeUndefined();
+    const guestRow = await db.query.guests.findFirst({
+      where: eq(schema.guests.classId, acctClass.data!.id),
+    });
+    expect(guestRow).toBeDefined();
+
+    // QR 가입은 account 방식 수업에서 차단
+    expect(
+      (
+        await metaverseQR.createQRGuestSession(
+          acctClass.data!.id,
+          "QR침입자",
+          "middle",
+        )
+      ).success,
+    ).toBe(false);
+
+    // 정상 계정 검증 & 오답 비밀번호 차단
+    const goodAuth = await verifyMetaverseAccount(
+      guestRow!.loginId,
+      guestRow!.password,
+      acctClass.data!.code,
+    );
+    expect(goodAuth.success).toBe(true);
+
+    const badAuth = await verifyMetaverseAccount(
+      guestRow!.loginId,
+      "wrong-pw",
+      acctClass.data!.code,
+    );
+    expect(badAuth.success).toBe(false);
+
+    const loginOk = await metaverseAuth.loginWithAccount({
+      loginId: guestRow!.loginId,
+      password: guestRow!.password,
+      classCode: acctClass.data!.code,
+      gradeTrack: "middle",
+    });
+    expect(loginOk.success).toBe(true);
+
+    await deleteSession();
+  });
+});

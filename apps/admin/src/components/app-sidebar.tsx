@@ -3,10 +3,12 @@
 import {
   IconCalculator,
   IconChartLine,
+  IconChecklist,
   IconDashboard,
   IconFileAi,
   IconInnerShadowTop,
   IconListDetails,
+  IconMap2,
   IconUsers,
 } from "@tabler/icons-react";
 import { UserButton } from "@stackframe/stack";
@@ -64,6 +66,21 @@ const navGroups = [
         title: "시뮬레이션 관리",
         url: "protected/finance-sim",
         icon: IconCalculator,
+      },
+    ],
+  },
+  {
+    label: "용돈 메타버스",
+    items: [
+      {
+        title: "메타버스 수업 관리",
+        url: "protected/metaverse",
+        icon: IconMap2,
+      },
+      {
+        title: "메타버스 퀴즈 관리",
+        url: "protected/metaverse/quizzes",
+        icon: IconChecklist,
       },
     ],
   },

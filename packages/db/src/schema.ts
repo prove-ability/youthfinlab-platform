@@ -6,6 +6,7 @@
 import type { CrisisScenario, DecisionReason, PortfolioReview } from "./market-scenario";
 import {
   pgTable,
+  index,
   uniqueIndex,
   text,
   uuid,
@@ -42,6 +43,7 @@ export const loginMethodEnum = pgEnum("login_method", [
 export const programTypeEnum = pgEnum("program_type", [
   "stock_game", // 주식 투자 게임
   "finance_sim", // 재무 시뮬레이션
+  "metaverse", // 용돈 교육 메타버스
 ]);
 export const difficultyEnum = pgEnum("difficulty", [
   "normal", // 보통 (중학생 이상)
@@ -499,3 +501,303 @@ export const marketPortfolioReviews = pgTable("market_portfolio_reviews", {
   snapshot: jsonb("snapshot").$type<PortfolioReview>().notNull(),
   createdAt: timestamp("created_at", {withTimezone:true}).defaultNow().notNull(),
 }, table => [uniqueIndex("market_portfolio_guest_day").on(table.classId,table.guestId,table.day)]);
+
+// ================================
+// 용돈 교육 메타버스 (YouthFin Town) 테이블
+// ================================
+
+export const metaverseGradeTrackEnum = pgEnum("metaverse_grade_track", [
+  "elementary",
+  "middle",
+  "high",
+]);
+
+export const metaverseQuizTypeEnum = pgEnum("metaverse_quiz_type", [
+  "ox",
+  "short",
+]);
+
+export const metaverseQuizCategoryEnum = pgEnum("metaverse_quiz_category", [
+  "allowance",
+  "saving",
+  "spending",
+  "credit",
+  "investing",
+]);
+
+export const metaverseLedgerTypeEnum = pgEnum("metaverse_ledger_type", [
+  "quiz_reward",
+  "deposit",
+  "withdraw",
+  "interest",
+  "buy_want",
+  "buy_asset",
+  "impulse_buy",
+  "unexpected_expense",
+  "insurance_saved",
+]);
+
+export interface MetaversePendingFlashSale {
+  itemId: string;
+  itemName: string;
+  originalPrice: number;
+  salePrice: number;
+  discountPercent: number;
+  headline: string;
+  emoji: string;
+}
+
+export interface MetaverseEquippedCosmetics {
+  hat?: string;
+  eyewear?: string;
+  outfit?: string;
+  pet?: string;
+}
+
+export interface MetaverseRoomPlacement {
+  itemId: string;
+  col: number;
+  row: number;
+}
+
+export const metaverseProfiles = pgTable(
+  "metaverse_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guestId: uuid("guest_id")
+      .references((): AnyPgColumn => guests.id, { onDelete: "cascade" })
+      .notNull()
+      .unique(),
+    classId: uuid("class_id")
+      .references((): AnyPgColumn => classes.id, { onDelete: "cascade" })
+      .notNull(),
+    gradeTrack: metaverseGradeTrackEnum("grade_track")
+      .default("elementary")
+      .notNull(),
+    cash: integer("cash").default(2000).notNull(),
+    savings: integer("savings").default(0).notNull(),
+    principalDeposited: integer("principal_deposited").default(0).notNull(),
+    savingsGoalAmount: integer("savings_goal_amount").default(5000).notNull(),
+    savingsGoalLabel: text("savings_goal_label")
+      .default("목표 아이템 모으기")
+      .notNull(),
+    virtualDay: integer("virtual_day").default(1).notNull(),
+    quizzesSinceDay: integer("quizzes_since_day").default(0).notNull(),
+    streak: integer("streak").default(0).notNull(),
+    impulseBuyCount: integer("impulse_buy_count").default(0).notNull(),
+    resistedImpulseCount: integer("resisted_impulse_count").default(0).notNull(),
+    avatarColor: text("avatar_color").default("#3b82f6").notNull(),
+    equippedJson: jsonb("equipped_json")
+      .$type<MetaverseEquippedCosmetics>()
+      .default({})
+      .notNull(),
+    roomLayoutJson: jsonb("room_layout_json")
+      .$type<MetaverseRoomPlacement[]>()
+      .default([])
+      .notNull(),
+    pendingFlashSaleJson: jsonb("pending_flash_sale_json").$type<MetaversePendingFlashSale | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_profiles_class_updated_idx").on(
+      table.classId,
+      table.updatedAt,
+    ),
+  ],
+);
+
+export const metaverseQuizzes = pgTable(
+  "metaverse_quizzes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    classId: uuid("class_id").references((): AnyPgColumn => classes.id, {
+      onDelete: "cascade",
+    }),
+    createdBy: uuid("created_by"),
+    slug: text("slug").unique(),
+    gradeTrack: metaverseGradeTrackEnum("grade_track").notNull(),
+    quizType: metaverseQuizTypeEnum("quiz_type").notNull(),
+    category: metaverseQuizCategoryEnum("category")
+      .default("allowance")
+      .notNull(),
+    prompt: text("prompt").notNull(),
+    acceptedAnswersJson: jsonb("accepted_answers_json")
+      .$type<string[]>()
+      .notNull(),
+    hintText: text("hint_text").default("").notNull(),
+    explanation: text("explanation").notNull(),
+    rewardAmount: integer("reward_amount").default(1000).notNull(),
+    isCustom: boolean("is_custom").default(false).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_quizzes_lookup_idx").on(
+      table.gradeTrack,
+      table.quizType,
+      table.isActive,
+    ),
+    index("metaverse_quizzes_class_idx").on(table.classId),
+    index("metaverse_quizzes_creator_idx").on(table.createdBy),
+  ],
+);
+
+export const metaverseQuizAttempts = pgTable(
+  "metaverse_quiz_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .references((): AnyPgColumn => metaverseProfiles.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    quizId: uuid("quiz_id")
+      .references((): AnyPgColumn => metaverseQuizzes.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    submittedAnswer: text("submitted_answer").notNull(),
+    isCorrect: boolean("is_correct").notNull(),
+    rewardEarned: integer("reward_earned").default(0).notNull(),
+    usedHint: boolean("used_hint").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_attempts_profile_quiz_correct_idx").on(
+      table.profileId,
+      table.quizId,
+      table.isCorrect,
+    ),
+    index("metaverse_attempts_profile_created_idx").on(
+      table.profileId,
+      table.createdAt,
+    ),
+  ],
+);
+
+export const metaverseItems = pgTable(
+  "metaverse_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .references((): AnyPgColumn => metaverseProfiles.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    itemId: text("item_id").notNull(),
+    quantity: integer("quantity").default(1).notNull(),
+    purchasedAt: timestamp("purchased_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("metaverse_item_profile_item").on(
+      table.profileId,
+      table.itemId,
+    ),
+  ],
+);
+
+export const metaverseLedgerEntries = pgTable(
+  "metaverse_ledger_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .references((): AnyPgColumn => metaverseProfiles.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    entryType: metaverseLedgerTypeEnum("entry_type").notNull(),
+    amount: integer("amount").notNull(),
+    balanceAfter: integer("balance_after").notNull(),
+    description: text("description").notNull(),
+    virtualDay: integer("virtual_day").default(1).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_ledger_profile_created_idx").on(
+      table.profileId,
+      table.createdAt,
+    ),
+    index("metaverse_ledger_profile_type_idx").on(
+      table.profileId,
+      table.entryType,
+    ),
+  ],
+);
+
+export const metaverseProfilesRelations = relations(
+  metaverseProfiles,
+  ({ one, many }) => ({
+    guest: one(guests, {
+      fields: [metaverseProfiles.guestId],
+      references: [guests.id],
+    }),
+    class: one(classes, {
+      fields: [metaverseProfiles.classId],
+      references: [classes.id],
+    }),
+    items: many(metaverseItems),
+    ledgerEntries: many(metaverseLedgerEntries),
+    quizAttempts: many(metaverseQuizAttempts),
+  }),
+);
+
+export const metaverseQuizzesRelations = relations(
+  metaverseQuizzes,
+  ({ one, many }) => ({
+    class: one(classes, {
+      fields: [metaverseQuizzes.classId],
+      references: [classes.id],
+    }),
+    attempts: many(metaverseQuizAttempts),
+  }),
+);
+
+export const metaverseQuizAttemptsRelations = relations(
+  metaverseQuizAttempts,
+  ({ one }) => ({
+    profile: one(metaverseProfiles, {
+      fields: [metaverseQuizAttempts.profileId],
+      references: [metaverseProfiles.id],
+    }),
+    quiz: one(metaverseQuizzes, {
+      fields: [metaverseQuizAttempts.quizId],
+      references: [metaverseQuizzes.id],
+    }),
+  }),
+);
+
+export const metaverseItemsRelations = relations(
+  metaverseItems,
+  ({ one }) => ({
+    profile: one(metaverseProfiles, {
+      fields: [metaverseItems.profileId],
+      references: [metaverseProfiles.id],
+    }),
+  }),
+);
+
+export const metaverseLedgerEntriesRelations = relations(
+  metaverseLedgerEntries,
+  ({ one }) => ({
+    profile: one(metaverseProfiles, {
+      fields: [metaverseLedgerEntries.profileId],
+      references: [metaverseProfiles.id],
+    }),
+  }),
+);

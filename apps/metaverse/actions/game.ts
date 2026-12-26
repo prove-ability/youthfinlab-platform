@@ -1,0 +1,1328 @@
+"use server";
+
+import {
+  db,
+  dbWithTransaction,
+  classes,
+  metaverseProfiles,
+  metaverseQuizzes,
+  metaverseQuizAttempts,
+  metaverseItems,
+  metaverseLedgerEntries,
+} from "@repo/db";
+import {
+  buildFinancialReportFromAggregates,
+  calculateInterestRate,
+  calculateQuizReward,
+  generateInitialHint,
+  getItemById,
+  GOLDEN_PIGGYBANK_ITEM_ID,
+  GRADE_TRACK_META,
+  gradeQuizAnswer,
+  INSURANCE_ITEM_ID,
+  NEWSPAPER_ITEM_ID,
+  QUIZZES_PER_VIRTUAL_DAY,
+  resolveDayAdvance,
+  SEED_METAVERSE_QUIZZES,
+  validateBankTransfer,
+  validateItemPurchase,
+  type DayAdvanceResult,
+  type EquippedCosmetics,
+  type FinancialReport,
+  type FlashSaleOffer,
+  type GradeTrack,
+  type LedgerEntryDto,
+  type OwnedItemDto,
+  type PublicQuizDto,
+  type QuizType,
+  type RoomPlacement,
+} from "@repo/utils/metaverse";
+import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { withAuth } from "@/lib/with-auth";
+
+export interface TownStateDto {
+  profileId: string;
+  nickname: string;
+  className: string;
+  classCode: string;
+  classStatus: "setting" | "active" | "ended";
+  gradeTrack: GradeTrack;
+  cash: number;
+  savings: number;
+  principalDeposited: number;
+  savingsGoalAmount: number;
+  savingsGoalLabel: string;
+  virtualDay: number;
+  quizzesSinceDay: number;
+  quizzesPerDay: number;
+  streak: number;
+  interestRate: number;
+  avatarColor: string;
+  equipped: EquippedCosmetics;
+  roomLayout: RoomPlacement[];
+  ownedItems: OwnedItemDto[];
+  ledgerEntries: LedgerEntryDto[];
+  pendingFlashSale: FlashSaleOffer | null;
+  report: FinancialReport;
+}
+
+type DbTransaction = Parameters<
+  Parameters<typeof dbWithTransaction.transaction>[0]
+>[0];
+
+type ProfileRow = typeof metaverseProfiles.$inferSelect;
+type QuizRow = typeof metaverseQuizzes.$inferSelect;
+
+interface KnownClassMeta {
+  name: string;
+  code: string;
+  status: "setting" | "active" | "ended";
+}
+
+/**
+ * 쓰기 트랜잭션 공용 가드:
+ * 1) SELECT ... FOR UPDATE 로 프로필 행 잠금 (동시 클릭/이중 지출 차단)
+ * 2) 소속 수업 상태가 'active'인지 검증 (종료된 수업에서의 거래·퀴즈 차단)
+ * 3) 이후 상태 조립 시 classes 재조회를 생략할 수 있도록 수업 메타 함께 반환
+ */
+async function lockActiveProfileForWrite(
+  tx: DbTransaction,
+  guestId: string,
+): Promise<
+  | {
+      ok: true;
+      profile: ProfileRow;
+      classOwnerId: string;
+      classMeta: KnownClassMeta;
+    }
+  | { ok: false; error: string }
+> {
+  const [profile] = await tx
+    .select()
+    .from(metaverseProfiles)
+    .where(eq(metaverseProfiles.guestId, guestId))
+    .for("update");
+
+  if (!profile) {
+    return { ok: false, error: "프로필을 찾을 수 없습니다." };
+  }
+
+  const [course] = await tx
+    .select({
+      name: classes.name,
+      code: classes.code,
+      status: classes.status,
+      createdBy: classes.createdBy,
+      programType: classes.programType,
+    })
+    .from(classes)
+    .where(eq(classes.id, profile.classId));
+
+  if (!course || course.programType !== "metaverse") {
+    return { ok: false, error: "유효한 메타버스 수업이 아닙니다." };
+  }
+
+  if (course.status !== "active") {
+    return {
+      ok: false,
+      error: "종료되었거나 비활성화된 수업입니다. 용돈 리포트만 확인할 수 있어요.",
+    };
+  }
+
+  return {
+    ok: true,
+    profile,
+    classOwnerId: course.createdBy,
+    classMeta: {
+      name: course.name,
+      code: course.code,
+      status: course.status,
+    },
+  };
+}
+
+/**
+ * 퀴즈 접근 권한 검증 (타 학년 고액 보상 파밍 및 타 수업/타 강사 커스텀 문제 무단 접근 차단).
+ */
+function isQuizAccessibleToStudent(
+  quiz: QuizRow,
+  gradeTrack: GradeTrack,
+  classId: string,
+  classOwnerId: string,
+): boolean {
+  if (!quiz.isActive) return false;
+  if (quiz.gradeTrack !== gradeTrack) return false;
+  if (!quiz.isCustom) return true;
+  if (quiz.classId === classId) return true;
+  if (quiz.classId === null && quiz.createdBy === classOwnerId) return true;
+  return false;
+}
+
+async function ensureSeedQuizzes() {
+  const existing = await db
+    .select({ count: count() })
+    .from(metaverseQuizzes)
+    .where(eq(metaverseQuizzes.isCustom, false));
+
+  if ((existing[0]?.count ?? 0) >= SEED_METAVERSE_QUIZZES.length) {
+    return;
+  }
+
+  await db
+    .insert(metaverseQuizzes)
+    .values(
+      SEED_METAVERSE_QUIZZES.map((q) => ({
+        slug: q.slug,
+        gradeTrack: q.gradeTrack,
+        quizType: q.quizType,
+        category: q.category,
+        prompt: q.prompt,
+        acceptedAnswersJson: q.acceptedAnswers,
+        hintText: q.hintText,
+        explanation: q.explanation,
+        rewardAmount: q.rewardAmount,
+        isCustom: false,
+        isActive: true,
+      })),
+    )
+    .onConflictDoNothing({ target: metaverseQuizzes.slug });
+}
+
+/**
+ * 이미 확보된 프로필 행과 수업 메타를 바탕으로 단일 병렬 라운드트립(1 RTT)으로 TownStateDto 조립.
+ * 쓰기 트랜잭션 직후 중복되는 profiles+guests+classes JOIN 왕복을 제거합니다.
+ */
+async function loadTownStateFromKnownProfile(
+  profile: ProfileRow,
+  nickname: string,
+  classMeta: KnownClassMeta,
+): Promise<TownStateDto> {
+  // 전체 원장/풀이 이력을 풀스캔하지 않고 DB SQL 집계 + 최근 50건만 병렬 조회
+  const [itemRows, recentLedger, ledgerAggRows, attemptStatRows] =
+    await Promise.all([
+      db
+        .select({
+          itemId: metaverseItems.itemId,
+          quantity: metaverseItems.quantity,
+        })
+        .from(metaverseItems)
+        .where(eq(metaverseItems.profileId, profile.id)),
+      db
+        .select({
+          id: metaverseLedgerEntries.id,
+          entryType: metaverseLedgerEntries.entryType,
+          amount: metaverseLedgerEntries.amount,
+          balanceAfter: metaverseLedgerEntries.balanceAfter,
+          description: metaverseLedgerEntries.description,
+          virtualDay: metaverseLedgerEntries.virtualDay,
+          createdAt: metaverseLedgerEntries.createdAt,
+        })
+        .from(metaverseLedgerEntries)
+        .where(eq(metaverseLedgerEntries.profileId, profile.id))
+        .orderBy(desc(metaverseLedgerEntries.createdAt))
+        .limit(50),
+      db
+        .select({
+          entryType: metaverseLedgerEntries.entryType,
+          totalAbsAmount: sql<number>`COALESCE(SUM(ABS(${metaverseLedgerEntries.amount})), 0)`,
+          entryCount: count(),
+        })
+        .from(metaverseLedgerEntries)
+        .where(eq(metaverseLedgerEntries.profileId, profile.id))
+        .groupBy(metaverseLedgerEntries.entryType),
+      db
+        .select({
+          totalCount: count(),
+          correctCount: sql<number>`COUNT(*) FILTER (WHERE ${metaverseQuizAttempts.isCorrect} = true)`,
+        })
+        .from(metaverseQuizAttempts)
+        .where(eq(metaverseQuizAttempts.profileId, profile.id)),
+    ]);
+
+  const ownedItems: OwnedItemDto[] = itemRows
+    .filter((i) => i.quantity > 0)
+    .map((i) => ({ itemId: i.itemId, quantity: i.quantity }));
+
+  const hasPiggy = ownedItems.some(
+    (i) => i.itemId === GOLDEN_PIGGYBANK_ITEM_ID && i.quantity > 0,
+  );
+  const interestRate = calculateInterestRate(profile.gradeTrack, hasPiggy);
+
+  const attemptStats = attemptStatRows[0];
+  const report = buildFinancialReportFromAggregates({
+    cash: profile.cash,
+    savings: profile.savings,
+    impulseBuyCount: profile.impulseBuyCount,
+    resistedImpulseCount: profile.resistedImpulseCount,
+    ledgerAggregates: ledgerAggRows.map((row) => ({
+      entryType: row.entryType,
+      totalAbsAmount: Number(row.totalAbsAmount ?? 0),
+      entryCount: Number(row.entryCount ?? 0),
+    })),
+    ownedItems,
+    totalQuizAttempts: Number(attemptStats?.totalCount ?? 0),
+    correctQuizCount: Number(attemptStats?.correctCount ?? 0),
+  });
+
+  const equipped: EquippedCosmetics = profile.equippedJson ?? {};
+  const roomLayout: RoomPlacement[] = profile.roomLayoutJson ?? [];
+  const pendingFlashSale: FlashSaleOffer | null =
+    profile.pendingFlashSaleJson ?? null;
+
+  return {
+    profileId: profile.id,
+    nickname,
+    className: classMeta.name,
+    classCode: classMeta.code,
+    classStatus: classMeta.status,
+    gradeTrack: profile.gradeTrack,
+    cash: profile.cash,
+    savings: profile.savings,
+    principalDeposited: profile.principalDeposited,
+    savingsGoalAmount: profile.savingsGoalAmount,
+    savingsGoalLabel: profile.savingsGoalLabel,
+    virtualDay: profile.virtualDay,
+    quizzesSinceDay: profile.quizzesSinceDay,
+    quizzesPerDay: QUIZZES_PER_VIRTUAL_DAY,
+    streak: profile.streak,
+    interestRate,
+    avatarColor: profile.avatarColor,
+    equipped,
+    roomLayout,
+    ownedItems,
+    ledgerEntries: recentLedger.map((e) => ({
+      id: e.id,
+      entryType: e.entryType,
+      amount: e.amount,
+      balanceAfter: e.balanceAfter,
+      description: e.description,
+      virtualDay: e.virtualDay,
+      createdAt: e.createdAt.toISOString(),
+    })),
+    pendingFlashSale,
+    report,
+  };
+}
+
+async function loadTownStateForGuest(
+  guestId: string,
+  classId: string,
+  fallbackName: string,
+): Promise<TownStateDto> {
+  let profile = await db.query.metaverseProfiles.findFirst({
+    where: eq(metaverseProfiles.guestId, guestId),
+    with: {
+      guest: { columns: { nickname: true, name: true } },
+      class: { columns: { name: true, code: true, status: true } },
+    },
+  });
+
+  if (!profile) {
+    const startCash = GRADE_TRACK_META.elementary.startingCash;
+    await db
+      .insert(metaverseProfiles)
+      .values({
+        guestId,
+        classId,
+        gradeTrack: "elementary",
+        cash: startCash,
+        savings: 0,
+        principalDeposited: 0,
+        savingsGoalAmount: startCash * 2,
+        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+      })
+      .onConflictDoNothing({ target: metaverseProfiles.guestId });
+
+    profile = await db.query.metaverseProfiles.findFirst({
+      where: eq(metaverseProfiles.guestId, guestId),
+      with: {
+        guest: { columns: { nickname: true, name: true } },
+        class: { columns: { name: true, code: true, status: true } },
+      },
+    });
+  }
+
+  if (!profile) {
+    throw new Error("메타버스 프로필을 불러올 수 없습니다.");
+  }
+
+  return loadTownStateFromKnownProfile(
+    profile,
+    profile.guest?.nickname || profile.guest?.name || fallbackName,
+    {
+      name: profile.class?.name ?? "유스핀 타운",
+      code: profile.class?.code ?? "OPEN",
+      status: profile.class?.status ?? "active",
+    },
+  );
+}
+
+export const getTownState = withAuth(async (user) => {
+  return loadTownStateForGuest(user.id, user.classId, user.name);
+});
+
+/**
+ * 다음 문제 출제 (정답·해설·힌트 절대 미노출 — 서버 권위형).
+ * 매 요청마다 불필요한 시드 COUNT 왕복을 피하고, 기본 퀴즈가 비어 있을 때만 지연 시드합니다.
+ */
+export const getNextQuiz = withAuth(
+  async (
+    user,
+    quizType: QuizType,
+    excludeQuizId?: string,
+  ): Promise<PublicQuizDto | null> => {
+    const profile = await db.query.metaverseProfiles.findFirst({
+      where: eq(metaverseProfiles.guestId, user.id),
+      columns: { id: true, classId: true, gradeTrack: true },
+      with: {
+        class: { columns: { status: true, createdBy: true } },
+      },
+    });
+    if (!profile) throw new Error("프로필을 찾을 수 없습니다.");
+    if (profile.class?.status !== "active") return null;
+
+    const classOwnerId = profile.class.createdBy;
+    const quizWhere = and(
+      eq(metaverseQuizzes.isActive, true),
+      eq(metaverseQuizzes.gradeTrack, profile.gradeTrack),
+      eq(metaverseQuizzes.quizType, quizType),
+      or(
+        eq(metaverseQuizzes.isCustom, false),
+        eq(metaverseQuizzes.classId, profile.classId),
+        and(
+          isNull(metaverseQuizzes.classId),
+          eq(metaverseQuizzes.createdBy, classOwnerId),
+        ),
+      ),
+    );
+
+    const [initialCandidates, solvedRows] = await Promise.all([
+      db
+        .select({
+          id: metaverseQuizzes.id,
+          gradeTrack: metaverseQuizzes.gradeTrack,
+          quizType: metaverseQuizzes.quizType,
+          prompt: metaverseQuizzes.prompt,
+          rewardAmount: metaverseQuizzes.rewardAmount,
+          category: metaverseQuizzes.category,
+          isCustom: metaverseQuizzes.isCustom,
+        })
+        .from(metaverseQuizzes)
+        .where(quizWhere),
+      db
+        .selectDistinct({ quizId: metaverseQuizAttempts.quizId })
+        .from(metaverseQuizAttempts)
+        .where(
+          and(
+            eq(metaverseQuizAttempts.profileId, profile.id),
+            eq(metaverseQuizAttempts.isCorrect, true),
+          ),
+        ),
+    ]);
+
+    let candidates = initialCandidates;
+    if (!candidates.some((q) => !q.isCustom)) {
+      await ensureSeedQuizzes();
+      candidates = await db
+        .select({
+          id: metaverseQuizzes.id,
+          gradeTrack: metaverseQuizzes.gradeTrack,
+          quizType: metaverseQuizzes.quizType,
+          prompt: metaverseQuizzes.prompt,
+          rewardAmount: metaverseQuizzes.rewardAmount,
+          category: metaverseQuizzes.category,
+          isCustom: metaverseQuizzes.isCustom,
+        })
+        .from(metaverseQuizzes)
+        .where(quizWhere);
+    }
+
+    if (candidates.length === 0) return null;
+
+    const solvedIds = new Set(solvedRows.map((a) => a.quizId));
+    const filtered =
+      candidates.length > 1 && excludeQuizId
+        ? candidates.filter((q) => q.id !== excludeQuizId)
+        : candidates;
+
+    const unsolved = filtered.filter((q) => !solvedIds.has(q.id));
+    const pool = unsolved.length > 0 ? unsolved : filtered;
+    const customPool = pool.filter((q) => q.isCustom);
+    const pickPool = customPool.length > 0 ? customPool : pool;
+    const picked = pickPool[Math.floor(Math.random() * pickPool.length)];
+    if (!picked) return null;
+
+    return {
+      id: picked.id,
+      gradeTrack: picked.gradeTrack,
+      quizType: picked.quizType,
+      prompt: picked.prompt,
+      rewardAmount: picked.rewardAmount,
+      category: picked.category,
+      isCustom: picked.isCustom,
+      alreadySolved: solvedIds.has(picked.id),
+    };
+  },
+);
+
+/**
+ * 청소년 경제신문 아이템 1개 소모 → 서버에서 힌트 반환.
+ */
+export const useNewspaperHint = withAuth(async (user, quizId: string) => {
+  return dbWithTransaction.transaction(async (tx) => {
+    const locked = await lockActiveProfileForWrite(tx, user.id);
+    if (!locked.ok) {
+      return { success: false as const, error: locked.error };
+    }
+    const { profile, classOwnerId } = locked;
+
+    const [quiz, newspaper] = await Promise.all([
+      tx.query.metaverseQuizzes.findFirst({
+        where: eq(metaverseQuizzes.id, quizId),
+      }),
+      tx.query.metaverseItems.findFirst({
+        where: and(
+          eq(metaverseItems.profileId, profile.id),
+          eq(metaverseItems.itemId, NEWSPAPER_ITEM_ID),
+        ),
+      }),
+    ]);
+    if (
+      !quiz ||
+      !isQuizAccessibleToStudent(
+        quiz,
+        profile.gradeTrack,
+        profile.classId,
+        classOwnerId,
+      )
+    ) {
+      return {
+        success: false as const,
+        error: "현재 트랙/수업에서 접근할 수 없는 퀴즈입니다.",
+      };
+    }
+
+    if (!newspaper || newspaper.quantity < 1) {
+      return {
+        success: false as const,
+        error: "보유한 청소년 경제신문이 없습니다. 타운 상점에서 구매해 보세요!",
+      };
+    }
+
+    const remaining = newspaper.quantity - 1;
+    if (remaining > 0) {
+      await tx
+        .update(metaverseItems)
+        .set({ quantity: remaining })
+        .where(eq(metaverseItems.id, newspaper.id));
+    } else {
+      await tx.delete(metaverseItems).where(eq(metaverseItems.id, newspaper.id));
+    }
+
+    const hintText =
+      quiz.hintText ||
+      (quiz.quizType === "short"
+        ? generateInitialHint(quiz.acceptedAnswersJson[0] ?? "")
+        : "문장 속 핵심 금융 개념이 맞는지 차분히 다시 읽어보세요!");
+
+    return {
+      success: true as const,
+      hintText,
+      remainingNewspapers: remaining,
+    };
+  });
+});
+
+export interface SubmitQuizResult {
+  success: true;
+  isCorrect: boolean;
+  correctAnswerDisplay: string;
+  explanation: string;
+  rewardEarned: number;
+  streakBonus: number;
+  isReviewReward: boolean;
+  dayAdvance: DayAdvanceResult | null;
+  state: TownStateDto;
+}
+
+/**
+ * 서버 권위형 퀴즈 채점 + 보상 지급 + 3문항 완료 시 가상 하루(Day +1) 자동 정산.
+ */
+export const submitQuizAnswer = withAuth(
+  async (
+    user,
+    input: { quizId: string; answer: string; usedHint?: boolean },
+  ): Promise<SubmitQuizResult | { success: false; error: string }> => {
+    const trimmedAnswer = input.answer.trim();
+    if (!trimmedAnswer) {
+      return { success: false, error: "답안을 입력하거나 선택해 주세요." };
+    }
+
+    const outcome = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) {
+        return { ok: false as const, error: locked.error };
+      }
+      const { profile, classOwnerId } = locked;
+
+      const [quiz, prevCorrect] = await Promise.all([
+        tx.query.metaverseQuizzes.findFirst({
+          where: eq(metaverseQuizzes.id, input.quizId),
+        }),
+        tx.query.metaverseQuizAttempts.findFirst({
+          where: and(
+            eq(metaverseQuizAttempts.profileId, profile.id),
+            eq(metaverseQuizAttempts.quizId, input.quizId),
+            eq(metaverseQuizAttempts.isCorrect, true),
+          ),
+          columns: { id: true },
+        }),
+      ]);
+      if (
+        !quiz ||
+        !isQuizAccessibleToStudent(
+          quiz,
+          profile.gradeTrack,
+          profile.classId,
+          classOwnerId,
+        )
+      ) {
+        return {
+          ok: false as const,
+          error: "현재 트랙/수업에서 제출할 수 없는 퀴즈입니다.",
+        };
+      }
+
+      const isCorrect = gradeQuizAnswer(
+        quiz.quizType,
+        trimmedAnswer,
+        quiz.acceptedAnswersJson,
+      );
+
+      const rewardInfo = calculateQuizReward({
+        baseReward: quiz.rewardAmount,
+        isCorrect,
+        previousStreak: profile.streak,
+        alreadySolvedCorrectly: Boolean(prevCorrect),
+      });
+
+      let nextCash = profile.cash + rewardInfo.rewardEarned;
+      let nextSavings = profile.savings;
+      let nextVirtualDay = profile.virtualDay;
+      let nextQuizzesSinceDay = profile.quizzesSinceDay + 1;
+      let nextPendingFlashSale = profile.pendingFlashSaleJson;
+
+      const ledgerBatch: Array<typeof metaverseLedgerEntries.$inferInsert> = [];
+
+      if (rewardInfo.rewardEarned > 0) {
+        const label =
+          quiz.quizType === "ox" ? "OX 광장 퀴즈 정답" : "단답 퀴즈 센터 정답";
+        ledgerBatch.push({
+          profileId: profile.id,
+          entryType: "quiz_reward",
+          amount: rewardInfo.rewardEarned,
+          balanceAfter: nextCash,
+          description: rewardInfo.isReviewReward
+            ? `${label} (복습 보상)`
+            : rewardInfo.streakBonus > 0
+              ? `${label} (${rewardInfo.nextStreak}연속 보너스 포함)`
+              : label,
+          virtualDay: nextVirtualDay,
+        });
+      }
+
+      let dayAdvance: DayAdvanceResult | null = null;
+      let insuranceMutation: Promise<unknown> | null = null;
+
+      if (nextQuizzesSinceDay >= QUIZZES_PER_VIRTUAL_DAY) {
+        nextQuizzesSinceDay = 0;
+
+        const ownedRows = await tx
+          .select({
+            id: metaverseItems.id,
+            itemId: metaverseItems.itemId,
+            quantity: metaverseItems.quantity,
+          })
+          .from(metaverseItems)
+          .where(eq(metaverseItems.profileId, profile.id));
+
+        const hasPiggy = ownedRows.some(
+          (i) => i.itemId === GOLDEN_PIGGYBANK_ITEM_ID && i.quantity > 0,
+        );
+        const insuranceRow = ownedRows.find(
+          (i) => i.itemId === INSURANCE_ITEM_ID && i.quantity > 0,
+        );
+
+        dayAdvance = resolveDayAdvance({
+          gradeTrack: profile.gradeTrack,
+          currentVirtualDay: profile.virtualDay,
+          cash: nextCash,
+          savings: nextSavings,
+          principalDeposited: profile.principalDeposited,
+          hasGoldenPiggyBank: hasPiggy,
+          insuranceCount: insuranceRow?.quantity ?? 0,
+          ownedItemIds: ownedRows
+            .filter((i) => i.quantity > 0)
+            .map((i) => i.itemId),
+        });
+
+        nextVirtualDay = dayAdvance.newVirtualDay;
+
+        if (dayAdvance.interestEarned > 0) {
+          nextSavings += dayAdvance.interestEarned;
+          ledgerBatch.push({
+            profileId: profile.id,
+            entryType: "interest",
+            amount: dayAdvance.interestEarned,
+            balanceAfter: nextSavings,
+            description: `Day ${nextVirtualDay} 유스핀 은행 이자 (${Math.round(dayAdvance.interestRateApplied * 100)}%)`,
+            virtualDay: nextVirtualDay,
+          });
+        }
+
+        if (dayAdvance.unexpectedEvent) {
+          if (dayAdvance.unexpectedEvent.protectedByInsurance && insuranceRow) {
+            const left = insuranceRow.quantity - 1;
+            insuranceMutation =
+              left > 0
+                ? tx
+                    .update(metaverseItems)
+                    .set({ quantity: left })
+                    .where(eq(metaverseItems.id, insuranceRow.id))
+                : tx
+                    .delete(metaverseItems)
+                    .where(eq(metaverseItems.id, insuranceRow.id));
+
+            ledgerBatch.push({
+              profileId: profile.id,
+              entryType: "insurance_saved",
+              amount: 0,
+              balanceAfter: nextCash,
+              description: `생활 보험권 방어: ${dayAdvance.unexpectedEvent.title} (${dayAdvance.unexpectedEvent.cost.toLocaleString("ko-KR")}원 절약)`,
+              virtualDay: nextVirtualDay,
+            });
+          } else {
+            const actualCost = Math.min(nextCash, dayAdvance.unexpectedEvent.cost);
+            nextCash -= actualCost;
+            ledgerBatch.push({
+              profileId: profile.id,
+              entryType: "unexpected_expense",
+              amount: -actualCost,
+              balanceAfter: nextCash,
+              description: `돌발 지출: ${dayAdvance.unexpectedEvent.title}`,
+              virtualDay: nextVirtualDay,
+            });
+          }
+        }
+
+        if (dayAdvance.flashSale) {
+          nextPendingFlashSale = dayAdvance.flashSale;
+        }
+      }
+
+      // 독립적인 쓰기 쿼리들을 배치 INSERT + 병렬 실행해 DB 왕복 최소화
+      const writeOps: Promise<unknown>[] = [
+        tx.insert(metaverseQuizAttempts).values({
+          profileId: profile.id,
+          quizId: quiz.id,
+          submittedAnswer: trimmedAnswer.slice(0, 120),
+          isCorrect,
+          rewardEarned: rewardInfo.rewardEarned,
+          usedHint: Boolean(input.usedHint),
+        }),
+        tx
+          .update(metaverseProfiles)
+          .set({
+            cash: nextCash,
+            savings: nextSavings,
+            virtualDay: nextVirtualDay,
+            quizzesSinceDay: nextQuizzesSinceDay,
+            streak: rewardInfo.nextStreak,
+            pendingFlashSaleJson: nextPendingFlashSale,
+          })
+          .where(eq(metaverseProfiles.id, profile.id)),
+      ];
+
+      if (ledgerBatch.length > 0) {
+        writeOps.push(tx.insert(metaverseLedgerEntries).values(ledgerBatch));
+      }
+      if (insuranceMutation) {
+        writeOps.push(insuranceMutation);
+      }
+      await Promise.all(writeOps);
+
+      return {
+        ok: true as const,
+        isCorrect,
+        correctAnswerDisplay: quiz.acceptedAnswersJson[0] ?? "",
+        explanation: quiz.explanation,
+        rewardEarned: rewardInfo.rewardEarned,
+        streakBonus: rewardInfo.streakBonus,
+        isReviewReward: rewardInfo.isReviewReward,
+        dayAdvance,
+        updatedProfile: {
+          ...profile,
+          cash: nextCash,
+          savings: nextSavings,
+          virtualDay: nextVirtualDay,
+          quizzesSinceDay: nextQuizzesSinceDay,
+          streak: rewardInfo.nextStreak,
+          pendingFlashSaleJson: nextPendingFlashSale,
+        },
+        classMeta: locked.classMeta,
+      };
+    });
+
+    if (!outcome.ok) {
+      return { success: false, error: outcome.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      outcome.updatedProfile,
+      user.name,
+      outcome.classMeta,
+    );
+    return {
+      success: true,
+      isCorrect: outcome.isCorrect,
+      correctAnswerDisplay: outcome.correctAnswerDisplay,
+      explanation: outcome.explanation,
+      rewardEarned: outcome.rewardEarned,
+      streakBonus: outcome.streakBonus,
+      isReviewReward: outcome.isReviewReward,
+      dayAdvance: outcome.dayAdvance,
+      state,
+    };
+  },
+);
+
+export const bankTransfer = withAuth(
+  async (
+    user,
+    input: { action: "deposit" | "withdraw"; amount: number },
+  ): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile, classMeta } = locked;
+
+      const check = validateBankTransfer({
+        action: input.action,
+        amount: input.amount,
+        cash: profile.cash,
+        savings: profile.savings,
+      });
+      if (!check.ok) return { ok: false as const, error: check.error };
+
+      const nextCash =
+        input.action === "deposit"
+          ? profile.cash - check.amount
+          : profile.cash + check.amount;
+      const nextSavings =
+        input.action === "deposit"
+          ? profile.savings + check.amount
+          : profile.savings - check.amount;
+      const nextPrincipal =
+        input.action === "deposit"
+          ? profile.principalDeposited + check.amount
+          : Math.max(0, profile.principalDeposited - check.amount);
+
+      await Promise.all([
+        tx
+          .update(metaverseProfiles)
+          .set({
+            cash: nextCash,
+            savings: nextSavings,
+            principalDeposited: nextPrincipal,
+          })
+          .where(eq(metaverseProfiles.id, profile.id)),
+        tx.insert(metaverseLedgerEntries).values({
+          profileId: profile.id,
+          entryType: input.action,
+          amount: input.action === "deposit" ? -check.amount : check.amount,
+          balanceAfter: nextCash,
+          description:
+            input.action === "deposit"
+              ? "유스핀 은행 저축 입금"
+              : "유스핀 은행 저축 출금",
+          virtualDay: profile.virtualDay,
+        }),
+      ]);
+
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...profile,
+          cash: nextCash,
+          savings: nextSavings,
+          principalDeposited: nextPrincipal,
+        },
+        classMeta,
+      };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
+    return { success: true, state };
+  },
+);
+
+const goalSchema = z.object({
+  label: z.string().trim().min(1, "목표 이름을 입력해 주세요.").max(40),
+  amount: z.coerce
+    .number()
+    .int()
+    .min(500, "목표 금액은 500원 이상이어야 합니다.")
+    .max(10_000_000),
+});
+
+export const updateSavingsGoal = withAuth(
+  async (
+    user,
+    input: { label: string; amount: number },
+  ): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const parsed = goalSchema.safeParse(input);
+    if (!parsed.success) {
+      const err = Object.values(parsed.error.flatten().fieldErrors)[0]?.[0];
+      return { success: false, error: err ?? "목표 설정을 확인해 주세요." };
+    }
+
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+
+      await tx
+        .update(metaverseProfiles)
+        .set({
+          savingsGoalLabel: parsed.data.label,
+          savingsGoalAmount: parsed.data.amount,
+        })
+        .where(eq(metaverseProfiles.id, locked.profile.id));
+
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...locked.profile,
+          savingsGoalLabel: parsed.data.label,
+          savingsGoalAmount: parsed.data.amount,
+        },
+        classMeta: locked.classMeta,
+      };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
+    return { success: true, state };
+  },
+);
+
+export const buyShopItem = withAuth(
+  async (
+    user,
+    itemId: string,
+  ): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const item = getItemById(itemId);
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile, classMeta } = locked;
+
+      const owned = await tx.query.metaverseItems.findFirst({
+        where: and(
+          eq(metaverseItems.profileId, profile.id),
+          eq(metaverseItems.itemId, itemId),
+        ),
+        columns: { id: true, quantity: true },
+      });
+
+      const check = validateItemPurchase({
+        item,
+        cash: profile.cash,
+        ownedQuantity: owned?.quantity ?? 0,
+      });
+      if (!check.ok || !item) {
+        return {
+          ok: false as const,
+          error: check.ok ? "아이템 오류" : check.error,
+        };
+      }
+
+      const nextCash = profile.cash - check.finalPrice;
+      await Promise.all([
+        tx
+          .update(metaverseProfiles)
+          .set({ cash: nextCash })
+          .where(eq(metaverseProfiles.id, profile.id)),
+        owned
+          ? tx
+              .update(metaverseItems)
+              .set({ quantity: owned.quantity + 1 })
+              .where(eq(metaverseItems.id, owned.id))
+          : tx.insert(metaverseItems).values({
+              profileId: profile.id,
+              itemId: item.id,
+              quantity: 1,
+            }),
+        tx.insert(metaverseLedgerEntries).values({
+          profileId: profile.id,
+          entryType: item.kind === "asset_tool" ? "buy_asset" : "buy_want",
+          amount: -check.finalPrice,
+          balanceAfter: nextCash,
+          description:
+            item.kind === "asset_tool"
+              ? `[자산] ${item.name} 구매`
+              : `[욕구] ${item.name} 구매`,
+          virtualDay: profile.virtualDay,
+        }),
+      ]);
+
+      return {
+        ok: true as const,
+        updatedProfile: { ...profile, cash: nextCash },
+        classMeta,
+      };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
+    return { success: true, state };
+  },
+);
+
+/**
+ * 서버가 발급한 반짝 한정 세일 유혹에 대한 응답 (충동구매 vs 절제).
+ */
+export const respondToFlashSale = withAuth(
+  async (
+    user,
+    decision: "buy" | "resist",
+  ): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile, classMeta } = locked;
+
+      const offer = profile.pendingFlashSaleJson;
+      if (!offer) {
+        return { ok: false as const, error: "진행 중인 반짝 세일이 없습니다." };
+      }
+
+      if (decision === "resist") {
+        const nextResisted = profile.resistedImpulseCount + 1;
+        await tx
+          .update(metaverseProfiles)
+          .set({
+            pendingFlashSaleJson: null,
+            resistedImpulseCount: nextResisted,
+          })
+          .where(eq(metaverseProfiles.id, profile.id));
+        return {
+          ok: true as const,
+          updatedProfile: {
+            ...profile,
+            pendingFlashSaleJson: null,
+            resistedImpulseCount: nextResisted,
+          },
+          classMeta,
+        };
+      }
+
+      const item = getItemById(offer.itemId);
+      const owned = await tx.query.metaverseItems.findFirst({
+        where: and(
+          eq(metaverseItems.profileId, profile.id),
+          eq(metaverseItems.itemId, offer.itemId),
+        ),
+        columns: { id: true, quantity: true },
+      });
+
+      const check = validateItemPurchase({
+        item,
+        cash: profile.cash,
+        ownedQuantity: owned?.quantity ?? 0,
+        discountPercent: offer.discountPercent,
+      });
+      if (!check.ok || !item) {
+        return {
+          ok: false as const,
+          error: check.ok ? "세일 아이템 오류" : check.error,
+        };
+      }
+
+      const nextCash = profile.cash - check.finalPrice;
+      const nextImpulseBuy = profile.impulseBuyCount + 1;
+      await Promise.all([
+        tx
+          .update(metaverseProfiles)
+          .set({
+            cash: nextCash,
+            pendingFlashSaleJson: null,
+            impulseBuyCount: nextImpulseBuy,
+          })
+          .where(eq(metaverseProfiles.id, profile.id)),
+        owned
+          ? tx
+              .update(metaverseItems)
+              .set({ quantity: owned.quantity + 1 })
+              .where(eq(metaverseItems.id, owned.id))
+          : tx.insert(metaverseItems).values({
+              profileId: profile.id,
+              itemId: item.id,
+              quantity: 1,
+            }),
+        tx.insert(metaverseLedgerEntries).values({
+          profileId: profile.id,
+          entryType: "impulse_buy",
+          amount: -check.finalPrice,
+          balanceAfter: nextCash,
+          description: `[반짝 세일 충동소비] ${item.name} (${offer.discountPercent}% 할인)`,
+          virtualDay: profile.virtualDay,
+        }),
+      ]);
+
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...profile,
+          cash: nextCash,
+          pendingFlashSaleJson: null,
+          impulseBuyCount: nextImpulseBuy,
+        },
+        classMeta,
+      };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
+    return { success: true, state };
+  },
+);
+
+const saveRoomSchema = z.object({
+  avatarColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  equipped: z
+    .object({
+      hat: z.string().optional(),
+      eyewear: z.string().optional(),
+      outfit: z.string().optional(),
+      pet: z.string().optional(),
+    })
+    .optional(),
+  roomLayout: z
+    .array(
+      z.object({
+        itemId: z.string(),
+        col: z.number().int().min(0).max(5),
+        row: z.number().int().min(0).max(3),
+      }),
+    )
+    .max(24)
+    .optional(),
+});
+
+/**
+ * 아바타 치장 및 마이룸 배치 저장 (실제 보유 아이템 여부 서버 검증 + 행 잠금).
+ */
+export const saveAvatarAndRoom = withAuth(
+  async (
+    user,
+    input: {
+      avatarColor?: string;
+      equipped?: EquippedCosmetics;
+      roomLayout?: RoomPlacement[];
+    },
+  ): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const parsed = saveRoomSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: "저장 형식이 올바르지 않습니다." };
+    }
+
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile, classMeta } = locked;
+
+      const needsOwnershipCheck = Boolean(
+        parsed.data.equipped || parsed.data.roomLayout,
+      );
+      let ownedIds = new Set<string>();
+      if (needsOwnershipCheck) {
+        const ownedRows = await tx
+          .select({
+            itemId: metaverseItems.itemId,
+            quantity: metaverseItems.quantity,
+          })
+          .from(metaverseItems)
+          .where(eq(metaverseItems.profileId, profile.id));
+        ownedIds = new Set(
+          ownedRows.filter((i) => i.quantity > 0).map((i) => i.itemId),
+        );
+      }
+
+      let nextEquipped: EquippedCosmetics = profile.equippedJson;
+      if (parsed.data.equipped) {
+        const cleanEquipped: EquippedCosmetics = {};
+        const slots = ["hat", "eyewear", "outfit", "pet"] as const;
+        for (const slot of slots) {
+          const itemId = parsed.data.equipped[slot];
+          if (!itemId) continue;
+          const def = getItemById(itemId);
+          if (!def || def.slot !== slot || !ownedIds.has(itemId)) {
+            return {
+              ok: false as const,
+              error: "보유하지 않은 치장 아이템은 장착할 수 없습니다.",
+            };
+          }
+          cleanEquipped[slot] = itemId;
+        }
+        nextEquipped = cleanEquipped;
+      }
+
+      let nextLayout = profile.roomLayoutJson;
+      if (parsed.data.roomLayout) {
+        const usedCells = new Set<string>();
+        const usedItems = new Set<string>();
+        for (const placement of parsed.data.roomLayout) {
+          const def = getItemById(placement.itemId);
+          if (
+            !def ||
+            def.kind !== "want_furniture" ||
+            !ownedIds.has(placement.itemId)
+          ) {
+            return {
+              ok: false as const,
+              error: "보유하지 않은 가구는 마이룸에 배치할 수 없습니다.",
+            };
+          }
+          const cellKey = `${placement.col},${placement.row}`;
+          if (usedCells.has(cellKey) || usedItems.has(placement.itemId)) {
+            return {
+              ok: false as const,
+              error: "같은 칸이나 중복 가구는 배치할 수 없습니다.",
+            };
+          }
+          usedCells.add(cellKey);
+          usedItems.add(placement.itemId);
+        }
+        nextLayout = parsed.data.roomLayout;
+      }
+
+      const nextAvatarColor = parsed.data.avatarColor ?? profile.avatarColor;
+      await tx
+        .update(metaverseProfiles)
+        .set({
+          avatarColor: nextAvatarColor,
+          equippedJson: nextEquipped,
+          roomLayoutJson: nextLayout,
+        })
+        .where(eq(metaverseProfiles.id, profile.id));
+
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...profile,
+          avatarColor: nextAvatarColor,
+          equippedJson: nextEquipped,
+          roomLayoutJson: nextLayout,
+        },
+        classMeta,
+      };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
+    return { success: true, state };
+  },
+);
+
+const gradeTrackSchema = z.enum(["elementary", "middle", "high"]);
+
+export const switchGradeTrack = withAuth(
+  async (
+    user,
+    gradeTrack: GradeTrack,
+  ): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const parsed = gradeTrackSchema.safeParse(gradeTrack);
+    if (!parsed.success) {
+      return { success: false, error: "올바른 학년 트랙을 선택해 주세요." };
+    }
+
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+
+      await tx
+        .update(metaverseProfiles)
+        .set({ gradeTrack: parsed.data })
+        .where(eq(metaverseProfiles.id, locked.profile.id));
+
+      return {
+        ok: true as const,
+        updatedProfile: { ...locked.profile, gradeTrack: parsed.data },
+        classMeta: locked.classMeta,
+      };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
+
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
+    return { success: true, state };
+  },
+);

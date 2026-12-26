@@ -1,0 +1,200 @@
+"use client";
+
+import type { TownStateDto } from "@/actions/game";
+import {
+  BICYCLE_ITEM_ID,
+  formatWon,
+  GOLDEN_PIGGYBANK_ITEM_ID,
+  GRADE_TRACK_META,
+  INSURANCE_ITEM_ID,
+  NEWSPAPER_ITEM_ID,
+  type GradeTrack,
+} from "@repo/utils/metaverse";
+import { BarChart3, LogOut, Sparkles } from "lucide-react";
+import { AvatarPreview } from "./AvatarPreview";
+
+interface HudBarProps {
+  state: TownStateDto;
+  onOpenReport: () => void;
+  onOpenFlashSale: () => void;
+  onSwitchTrack: (track: GradeTrack) => void;
+  onLogout: () => void;
+}
+
+export function HudBar({
+  state,
+  onOpenReport,
+  onOpenFlashSale,
+  onSwitchTrack,
+  onLogout,
+}: HudBarProps) {
+  const trackMeta = GRADE_TRACK_META[state.gradeTrack];
+  const qtyMap = new Map(
+    state.ownedItems.map((item) => [item.itemId, item.quantity]),
+  );
+  const insuranceQty = qtyMap.get(INSURANCE_ITEM_ID) ?? 0;
+  const newspaperQty = qtyMap.get(NEWSPAPER_ITEM_ID) ?? 0;
+  const hasPiggy = (qtyMap.get(GOLDEN_PIGGYBANK_ITEM_ID) ?? 0) > 0;
+  const hasBike = (qtyMap.get(BICYCLE_ITEM_ID) ?? 0) > 0;
+
+  return (
+    <header className="w-full rounded-2xl border border-slate-200/80 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {/* 좌측: 아바타 + 학생 정보 */}
+        <div className="flex items-center gap-2.5">
+          <div className="rounded-xl bg-emerald-50/80 p-0.5 ring-1 ring-emerald-200/70">
+            <AvatarPreview
+              color={state.avatarColor}
+              equipped={state.equipped}
+              size={44}
+            />
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold text-slate-900">{state.nickname}</span>
+              <select
+                aria-label="학년 트랙 전환"
+                value={state.gradeTrack}
+                disabled={state.classStatus !== "active"}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "elementary" || val === "middle" || val === "high") {
+                    onSwitchTrack(val);
+                  }
+                }}
+                className="cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-semibold text-white outline-none disabled:cursor-default disabled:opacity-75"
+                style={{ backgroundColor: trackMeta.accentColor }}
+              >
+                <option value="elementary" className="text-slate-900">
+                  초등
+                </option>
+                <option value="middle" className="text-slate-900">
+                  중등
+                </option>
+                <option value="high" className="text-slate-900">
+                  고등
+                </option>
+              </select>
+              <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline">
+                {state.classCode}
+              </span>
+            </div>
+            <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
+              <span className="font-semibold text-slate-700">
+                Day {state.virtualDay}
+              </span>
+              <span className="flex items-center gap-1" title="3문항 풀이 시 다음 날 이자 정산">
+                {Array.from({ length: state.quizzesPerDay }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-2 w-2 rounded-full ${
+                      idx < state.quizzesSinceDay
+                        ? "bg-emerald-500"
+                        : "bg-slate-200"
+                    }`}
+                  />
+                ))}
+              </span>
+              {state.streak >= 2 && (
+                <span className="font-semibold text-amber-600">
+                  🔥 {state.streak}연속
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 중앙: 지갑 & 보유 경제 도구 */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 ring-1 ring-amber-200/80">
+            <span className="text-sm">🪙</span>
+            <span className="text-xs text-amber-800">현금</span>
+            <span className="text-sm font-extrabold text-amber-950">
+              {formatWon(state.cash)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 ring-1 ring-emerald-200/80">
+            <span className="text-sm">🏦</span>
+            <span className="text-xs text-emerald-800">저축</span>
+            <span className="text-sm font-extrabold text-emerald-950">
+              {formatWon(state.savings)}
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-700">
+              ({Math.round(state.interestRate * 100)}%)
+            </span>
+          </div>
+
+          <div className="hidden items-center gap-1 md:flex">
+            <span
+              className={`rounded-lg px-2 py-1 text-xs font-medium ${
+                insuranceQty > 0
+                  ? "bg-sky-50 text-sky-800 ring-1 ring-sky-200"
+                  : "bg-slate-100 text-slate-400"
+              }`}
+              title="생활 보험권 (돌발 지출 방어)"
+            >
+              🛡️ {insuranceQty}
+            </span>
+            <span
+              className={`rounded-lg px-2 py-1 text-xs font-medium ${
+                newspaperQty > 0
+                  ? "bg-teal-50 text-teal-800 ring-1 ring-teal-200"
+                  : "bg-slate-100 text-slate-400"
+              }`}
+              title="청소년 경제신문 (퀴즈 힌트)"
+            >
+              📰 {newspaperQty}
+            </span>
+            {hasPiggy && (
+              <span
+                className="rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900"
+                title="황금 저금통 (이자율 +3%p)"
+              >
+                🐷 +3%p
+              </span>
+            )}
+            {hasBike && (
+              <span
+                className="rounded-lg bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900"
+                title="스피드 자전거 (이동속도 1.45x)"
+              >
+                🚲
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 우측: 반짝세일 / 리포트 / 나가기 */}
+        <div className="flex items-center gap-1.5">
+          {state.pendingFlashSale && (
+            <button
+              type="button"
+              onClick={onOpenFlashSale}
+              className="inline-flex animate-pulse items-center gap-1 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              반짝 세일!
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            용돈 리포트
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            aria-label="나가기"
+            title="나가기"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

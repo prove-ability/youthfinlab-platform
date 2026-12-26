@@ -41,6 +41,7 @@
     "@hookform/error-message": "2.0.1",
     "@hookform/resolvers": "3.10.0",
     "@notionhq/client": "2.3.0",
+    "@repo/next-config": "workspace:*",
     "@tailwindcss/postcss": "4.1.11",
     "@types/node": "20.19.43",
     "@types/react": "19.2.18",

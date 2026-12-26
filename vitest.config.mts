@@ -8,7 +8,7 @@ export default defineConfig({
       enforce: "pre",
       resolveId(id, importer) {
         if (id !== "@/lib/auth" || !importer) return;
-        for (const app of ["stock-sim", "finance-sim"]) {
+        for (const app of ["stock-sim", "finance-sim", "metaverse"]) {
           if (importer.replaceAll("\\", "/").includes("/apps/" + app + "/"))
             return local("apps/" + app + "/lib/auth.ts");
         }
@@ -22,8 +22,12 @@ export default defineConfig({
       { find: "@repo/db/crisis-engine", replacement: local("packages/db/src/crisis-engine.ts") },
       { find: "@repo/db/market-scenario", replacement: local("packages/db/src/market-scenario.ts") },
       {
+        find: "@repo/utils/metaverse",
+        replacement: local("packages/utils/src/metaverse/index.ts"),
+      },
+      {
         find: "@repo/utils",
-        replacement: local("packages/utils/src/finance-calculations.ts"),
+        replacement: local("packages/utils/src/index.ts"),
       },
       {
         find: "@/config/gameConfig",

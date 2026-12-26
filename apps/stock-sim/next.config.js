@@ -1,5 +1,7 @@
+import { createNextConfig } from "@repo/next-config";
+
 /** @type {import('next').NextConfig} */
-const nextConfig = {
+const nextConfig = createNextConfig({
   async headers() {
     return [
       {
@@ -13,6 +15,6 @@ const nextConfig = {
       },
     ];
   },
-};
+});
 
 export default nextConfig;

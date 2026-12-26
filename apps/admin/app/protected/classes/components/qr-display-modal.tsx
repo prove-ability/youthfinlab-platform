@@ -11,14 +11,22 @@ interface QRDisplayModalProps {
   setIsOpen: (open: boolean) => void;
   classId: string;
   className: string;
-  programType: "stock_game" | "finance_sim";
+  programType: "stock_game" | "finance_sim" | "metaverse";
 }
 
-function getAppUrl(programType: "stock_game" | "finance_sim"): string {
+function getAppUrl(
+  programType: "stock_game" | "finance_sim" | "metaverse",
+): string {
   if (programType === "finance_sim") {
     return (
       process.env.NEXT_PUBLIC_FINANCE_SIM_APP_URL ||
       "http://localhost:3200"
+    );
+  }
+  if (programType === "metaverse") {
+    return (
+      process.env.NEXT_PUBLIC_METAVERSE_APP_URL ||
+      "http://localhost:3400"
     );
   }
   return (

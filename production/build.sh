@@ -10,6 +10,7 @@ case "${1:-}:${YFL_PRODUCTION_WORKER:-}" in
   finance-sim:yfl-finance-production)
     [[ "${NEXT_PUBLIC_FINANCE_SIM_APP_URL%/}" == "https://finance-sim.youthfinlab.com" ]]
     ;;
+  metaverse:yfl-metaverse-production) ;;
   stock-sim:yfl-stock-production) ;;
   *) echo "Unexpected production Worker" >&2; exit 1 ;;
 esac

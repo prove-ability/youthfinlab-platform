@@ -45,9 +45,9 @@ export function CreateClassModal({
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingGameData, setIsGeneratingGameData] = useState(false);
-  const [programType, setProgramType] = useState<"stock_game" | "finance_sim">(
-    "stock_game",
-  );
+  const [programType, setProgramType] = useState<
+    "stock_game" | "finance_sim" | "metaverse"
+  >("stock_game");
   const [difficulty, setDifficulty] = useState<"normal" | "easy">("normal");
   const [eventMode, setEventMode] = useState<"basic" | "crisis">("basic");
   const [eventDifficulty, setEventDifficulty] = useState<
@@ -377,7 +377,7 @@ export function CreateClassModal({
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 프로그램 유형 *
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <label
                   className={`flex flex-col items-center gap-1 p-3 border rounded-lg cursor-pointer transition-colors ${
                     programType === "stock_game"
@@ -413,6 +413,24 @@ export function CreateClassModal({
                   />
                   <span className="text-lg">💰</span>
                   <span className="text-sm font-medium">재무 시뮬레이션</span>
+                </label>
+                <label
+                  className={`flex flex-col items-center gap-1 p-3 border rounded-lg cursor-pointer transition-colors ${
+                    programType === "metaverse"
+                      ? "border-violet-500 bg-violet-50 text-violet-700"
+                      : "border-gray-300 hover:bg-gray-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="programType"
+                    value="metaverse"
+                    checked={programType === "metaverse"}
+                    onChange={() => setProgramType("metaverse")}
+                    className="sr-only"
+                  />
+                  <span className="text-lg">🗺️</span>
+                  <span className="text-sm font-medium">용돈 메타버스</span>
                 </label>
               </div>
             </div>
@@ -506,8 +524,8 @@ export function CreateClassModal({
               </div>
             )}
 
-            {/* finance_sim일 때 totalDays 숨김 처리 (기본값 1) */}
-            {programType === "finance_sim" && (
+            {/* finance_sim / metaverse일 때 totalDays 숨김 처리 (기본값 1) */}
+            {(programType === "finance_sim" || programType === "metaverse") && (
               <input type="hidden" name="totalDays" value="1" />
             )}
 
@@ -562,8 +580,8 @@ export function CreateClassModal({
               </div>
             )}
 
-            {/* difficulty hidden input (finance_sim은 서버 기본값 normal 사용) */}
-            {programType === "finance_sim" && (
+            {/* difficulty hidden input (finance_sim / metaverse는 서버 기본값 normal 사용) */}
+            {(programType === "finance_sim" || programType === "metaverse") && (
               <input type="hidden" name="difficulty" value="normal" />
             )}
 
