@@ -99,6 +99,14 @@ const Footer: FC = () => {
             </div>
             {/* 메뉴 링크 */}
             <div className="flex flex-col md:flex-row gap-3">
+              <a
+                href="https://metaverse.youthfinlab.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-neutral-300 hover:text-on-surface-inverse transition-colors"
+              >
+                유스핀 타운<span className="sr-only"> (새 창)</span>
+              </a>
               <Link
                 href="/blog"
                 prefetch={false}

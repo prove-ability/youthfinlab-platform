@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
 import { loginWithAccount, quickJoinMetaverse } from "@/actions/auth";
 import {
   formatWon,
@@ -9,6 +10,32 @@ import {
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
+
+type TurnstileWidgetId = string;
+type TurnstileApi = {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      action: string;
+      theme?: "light" | "dark" | "auto";
+      callback: (token: string) => void;
+      "expired-callback"?: () => void;
+      "error-callback"?: () => void;
+    },
+  ) => TurnstileWidgetId;
+  reset: (widgetId: TurnstileWidgetId) => void;
+  remove?: (widgetId: TurnstileWidgetId) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+const TURNSTILE_ACTION = "metaverse_join";
 
 const AVATAR_COLORS = [
   "#3b82f6",
@@ -36,9 +63,43 @@ export function EntryClient({
   const [avatarColor, setAvatarColor] = useState("#3b82f6");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
+
+  const needsTurnstile = Boolean(TURNSTILE_SITE_KEY) && mode === "quick";
+
+  useEffect(() => {
+    if (!needsTurnstile || !turnstileScriptReady) return;
+    const container = turnstileContainerRef.current;
+    const api = window.turnstile;
+    if (!container || !api || turnstileWidgetIdRef.current !== null) return;
+
+    turnstileWidgetIdRef.current = api.render(container, {
+      sitekey: TURNSTILE_SITE_KEY,
+      action: TURNSTILE_ACTION,
+      theme: "light",
+      callback: (token: string) => setTurnstileToken(token),
+      "expired-callback": () => setTurnstileToken(""),
+      "error-callback": () => setTurnstileToken(""),
+    });
+
+    return () => {
+      if (turnstileWidgetIdRef.current !== null) {
+        window.turnstile?.remove?.(turnstileWidgetIdRef.current);
+        turnstileWidgetIdRef.current = null;
+        setTurnstileToken("");
+      }
+    };
+  }, [needsTurnstile, turnstileScriptReady]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (needsTurnstile && !turnstileToken) {
+      setError("보안 확인이 완료될 때까지 잠시만 기다려 주세요.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -49,6 +110,7 @@ export function EntryClient({
               gradeTrack,
               classCode,
               avatarColor,
+              turnstileToken: needsTurnstile ? turnstileToken : undefined,
             })
           : await loginWithAccount({
               loginId,
@@ -69,11 +131,22 @@ export function EntryClient({
       setError("입장 처리 중 오류가 발생했습니다. 다시 시도해 주세요.");
     } finally {
       setLoading(false);
+      if (turnstileWidgetIdRef.current !== null) {
+        window.turnstile?.reset(turnstileWidgetIdRef.current);
+        setTurnstileToken("");
+      }
     }
   };
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-emerald-50 via-teal-50/70 to-amber-50/70 p-4">
+      {Boolean(TURNSTILE_SITE_KEY) && (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onReady={() => setTurnstileScriptReady(true)}
+        />
+      )}
       <div className="w-full max-w-2xl overflow-hidden rounded-3xl border border-emerald-900/10 bg-white shadow-2xl">
         {/* 상단 헤더 */}
         <div className="bg-gradient-to-r from-[#19391f] via-emerald-800 to-teal-700 px-6 py-6 text-white">
@@ -295,6 +368,17 @@ export function EntryClient({
             </div>
           </div>
 
+          {needsTurnstile && (
+            <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-50/80 px-4 py-3 ring-1 ring-slate-200/70">
+              <div ref={turnstileContainerRef} />
+              {!turnstileToken && (
+                <p className="text-[11px] text-slate-500">
+                  자동 봇 입장을 방지하기 위해 보안 확인을 진행하고 있어요.
+                </p>
+              )}
+            </div>
+          )}
+
           {error && (
             <div className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 ring-1 ring-rose-200">
               {error}
@@ -303,7 +387,7 @@ export function EntryClient({
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (needsTurnstile && !turnstileToken)}
             className="w-full rounded-2xl bg-[#19391f] py-3.5 text-base font-extrabold text-white shadow-lg transition-all hover:bg-emerald-900 active:scale-[0.99] disabled:opacity-50"
           >
             {loading ? "유스핀 타운으로 이동 중..." : "🚀 유스핀 타운 입장하기"}

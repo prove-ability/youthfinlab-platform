@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 
@@ -6,6 +7,7 @@ type Program = {
   headline: string;
   description: string;
   topics: string[];
+  externalLink?: { label: string; href: string };
 };
 
 const PROGRAMS: Program[] = [
@@ -13,8 +15,12 @@ const PROGRAMS: Program[] = [
     target: "청소년",
     headline: "용돈에서 투자까지,\n금융의 첫걸음",
     description:
-      "뉴스를 읽고 직접 투자해보며 돈이 움직이는 원리를 몸으로 익힙니다.",
-    topics: ["모의투자 체험", "금융 기초", "소비 습관"],
+      "유스핀 타운 메타버스와 모의투자 체험을 통해 돈이 움직이는 원리를 몸으로 익힙니다.",
+    topics: ["용돈 메타버스", "모의투자 체험", "금융 기초", "소비 습관"],
+    externalLink: {
+      label: "유스핀 타운 바로 체험하기",
+      href: "https://metaverse.youthfinlab.com",
+    },
   },
   {
     target: "청년",
@@ -54,7 +60,7 @@ export default function Programs() {
         </Typography.H2>
       </div>
       <div>
-        {PROGRAMS.map(({ target, headline, description, topics }) => (
+        {PROGRAMS.map(({ target, headline, description, topics, externalLink }) => (
           <article key={target} className="editorial-program">
             <p className="text-base font-semibold text-primary">{target}</p>
             <h3 className="whitespace-pre-line text-2xl font-bold leading-[1.45] tracking-tight md:text-3xl">
@@ -74,6 +80,18 @@ export default function Programs() {
                   </li>
                 ))}
               </ul>
+              {externalLink && (
+                <a
+                  href={externalLink.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary transition-colors hover:text-primary-hover"
+                >
+                  {externalLink.label}
+                  <ArrowUpRight className="h-4 w-4" aria-hidden />
+                  <span className="sr-only"> (새 창)</span>
+                </a>
+              )}
             </div>
           </article>
         ))}

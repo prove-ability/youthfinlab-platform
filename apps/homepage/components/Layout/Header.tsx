@@ -52,6 +52,13 @@ const Header = () => {
         {/* 항목이 늘어 md 폭에서는 간격을 좁히고 lg부터 원래 간격으로 벌린다. */}
         <nav className="hidden lg:flex items-center gap-5 text-sm font-medium">
           <Link href="/mock-investment">모의투자체험</Link>
+          <a
+            href="https://metaverse.youthfinlab.com"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            유스핀 타운<span className="sr-only"> (새 창)</span>
+          </a>
           <Link href="/financial-consulting">재무상담</Link>
           <Link href="/blog" prefetch={false}>
             블로그
@@ -153,6 +160,14 @@ const Header = () => {
           >
             모의투자체험
           </Link>
+          <a
+            href="https://metaverse.youthfinlab.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block py-2 text-sm hover:text-muted-foreground transition-colors"
+          >
+            유스핀 타운<span className="sr-only"> (새 창)</span>
+          </a>
           <Link
             href="/financial-consulting"
             className="block py-2 text-sm hover:text-muted-foreground transition-colors"
