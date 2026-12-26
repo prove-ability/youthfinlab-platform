@@ -314,6 +314,75 @@ describe("Economy Engine: Interest, Validation, Day Advance & Reports", () => {
       correctQuizCount: 3,
     });
     expect(impulse.personaCode).toBe("impulse_explorer");
+
+    const balanced = buildFinancialReport({
+      cash: 3000,
+      savings: 1500,
+      impulseBuyCount: 0,
+      resistedImpulseCount: 1,
+      ledgerEntries: [
+        { entryType: "quiz_reward", amount: 5000 },
+        { entryType: "buy_want", amount: -1200 },
+        { entryType: "unexpected_expense", amount: -700 },
+        { entryType: "insurance_saved", amount: 0 },
+      ],
+      ownedItems: [{ itemId: "hat-cap", quantity: 1 }],
+      totalQuizAttempts: 3,
+      correctQuizCount: 2,
+    });
+    expect(balanced.personaCode).toBe("balanced_planner");
+    expect(balanced.insuranceSavedCount).toBe(1);
+    expect(balanced.totalUnexpectedSpent).toBe(700);
+  });
+
+  it("handles interest minimum floor, non-finite transfer amounts, and discount caps", () => {
+    // 100원 저축 시 최소 10원 이자 보장, 50원 저축 시 0원
+    expect(
+      calculateDailyInterest({
+        gradeTrack: "elementary",
+        savings: 100,
+        hasGoldenPiggyBank: false,
+      }).interestEarned,
+    ).toBe(10);
+    expect(
+      calculateDailyInterest({
+        gradeTrack: "elementary",
+        savings: 50,
+        hasGoldenPiggyBank: false,
+      }).interestEarned,
+    ).toBe(0);
+
+    // 비정상 입력(NaN, Infinity, 0, 초과 한도) 차단
+    expect(
+      validateBankTransfer({ action: "deposit", amount: Number.NaN, cash: 5000, savings: 0 }).ok,
+    ).toBe(false);
+    expect(
+      validateBankTransfer({ action: "deposit", amount: Number.POSITIVE_INFINITY, cash: 5000, savings: 0 }).ok,
+    ).toBe(false);
+    expect(
+      validateBankTransfer({ action: "withdraw", amount: 0, cash: 5000, savings: 1000 }).ok,
+    ).toBe(false);
+
+    // 할인율 99% 주입 시도 시 50% 상한 캡 적용
+    const cap = getItemById("hat-cap");
+    expect(cap).toBeDefined();
+    expect(
+      validateItemPurchase({
+        item: cap,
+        cash: 10000,
+        ownedQuantity: 0,
+        discountPercent: 99,
+      }),
+    ).toEqual({ ok: true, finalPrice: 600 });
+
+    // 존재하지 않는 아이템 거부
+    expect(
+      validateItemPurchase({
+        item: undefined,
+        cash: 10000,
+        ownedQuantity: 0,
+      }).ok,
+    ).toBe(false);
   });
 
   it("escapes CSV cells safely against formula injection and includes UTF-8 BOM", () => {
@@ -381,5 +450,22 @@ describe("2D Town Collision, Zones & NPC AI", () => {
       actor = stepNpcActor(actor, 0.1, { oxChoiceTarget: "X", rng: () => 0.5 });
     }
     expect(detectOxPad({ x: actor.x, y: actor.y })).toBe("X");
+  });
+
+  it("supports axis-separated sliding along solid obstacles and NPC idle roaming", () => {
+    const building = SOLID_OBSTACLES[0]!;
+    // 대각선 이동 시 X축은 벽에 막히더라도 Y축은 자연스럽게 슬라이딩
+    const slid = resolvePlayerMovement(
+      { x: building.x - 18, y: building.y + 40 },
+      { x: 30, y: 20 },
+    );
+    expect(slid.x).toBe(building.x - 18);
+    expect(slid.y).toBe(building.y + 60);
+
+    // NPC 대기 타이머 감소 및 자유 배회
+    const npcs = createInitialNpcs();
+    const waiting = stepNpcActor(npcs[0]!, 0.1, { oxChoiceTarget: null });
+    expect(waiting.waitTimer).toBeLessThan(npcs[0]!.waitTimer);
+    expect(waiting.vx).toBe(0);
   });
 });

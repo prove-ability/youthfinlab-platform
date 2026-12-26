@@ -95,6 +95,17 @@ export async function createQRGuestSession(
       return { success: false, error: "클래스를 찾을 수 없습니다." };
     }
 
+    if (classData.status !== "active") {
+      return {
+        success: false,
+        error: "현재 진행 중인 수업이 아닙니다. 강사님께 문의해 주세요.",
+      };
+    }
+
+    if (classData.loginMethod !== "qr") {
+      return { success: false, error: "QR 로그인이 허용되지 않은 수업입니다." };
+    }
+
     const existingGuest = await db.query.guests.findFirst({
       where: and(eq(guests.classId, classId), eq(guests.nickname, cleanName)),
     });

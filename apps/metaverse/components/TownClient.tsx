@@ -6,6 +6,7 @@ import { logoutMetaverse } from "@/actions/auth";
 import {
   getNextQuiz,
   submitQuizAnswer,
+  switchGradeTrack,
   useNewspaperHint,
   type SubmitQuizResult,
   type TownStateDto,
@@ -15,6 +16,7 @@ import {
   NEWSPAPER_ITEM_ID,
   TOWN_ZONES,
   type DayAdvanceResult,
+  type GradeTrack,
   type PublicQuizDto,
   type TownZoneId,
 } from "@repo/utils/metaverse";
@@ -158,6 +160,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     [oxQuiz, oxPad, oxResult, startOxRound, submitOxChoice],
   );
 
+  const handleSwitchTrack = useCallback(async (track: GradeTrack) => {
+    const res = await switchGradeTrack(track);
+    if (res.success) {
+      setState(res.state);
+      setOxQuiz(null);
+      setOxResult(null);
+      setOxHint(null);
+    }
+  }, []);
+
   const handleLogout = async () => {
     await logoutMetaverse();
     router.push("/");
@@ -175,8 +187,15 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           setLatestDayAdvance(null);
           setOpenModal("day_advance");
         }}
+        onSwitchTrack={handleSwitchTrack}
         onLogout={handleLogout}
       />
+
+      {state.classStatus !== "active" && (
+        <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          ℹ️ 현재 수업이 종료(또는 준비 중) 상태입니다. 용돈 리포트와 용돈기입장은 자유롭게 확인할 수 있어요.
+        </div>
+      )}
 
       {/* 실시간 온맵 OX 퀴즈 배너 */}
       {oxQuiz && (
@@ -224,7 +243,15 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           {!oxResult ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-600">
-                지도 위 <strong>O 발판 / X 발판</strong>으로 걸어가거나 아래 버튼으로 확정하세요!{" "}
+                {oxCountdown === 0 && !oxPad ? (
+                  <strong className="text-rose-600">
+                    ⏰ 시간 종료! O 발판 또는 X 발판으로 이동하거나 오른쪽 버튼으로 답을 확정해 주세요.
+                  </strong>
+                ) : (
+                  <>
+                    지도 위 <strong>O 발판 / X 발판</strong>으로 걸어가거나 오른쪽 버튼으로 확정하세요!
+                  </>
+                )}{" "}
                 {oxPad && (
                   <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 font-bold text-blue-800">
                     현재 위치: {oxPad} 발판

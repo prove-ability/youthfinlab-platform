@@ -8,6 +8,7 @@ import {
   GRADE_TRACK_META,
   INSURANCE_ITEM_ID,
   NEWSPAPER_ITEM_ID,
+  type GradeTrack,
 } from "@repo/utils/metaverse";
 import { BarChart3, LogOut, Sparkles } from "lucide-react";
 import { AvatarPreview } from "./AvatarPreview";
@@ -16,6 +17,7 @@ interface HudBarProps {
   state: TownStateDto;
   onOpenReport: () => void;
   onOpenFlashSale: () => void;
+  onSwitchTrack: (track: GradeTrack) => void;
   onLogout: () => void;
 }
 
@@ -23,6 +25,7 @@ export function HudBar({
   state,
   onOpenReport,
   onOpenFlashSale,
+  onSwitchTrack,
   onLogout,
 }: HudBarProps) {
   const trackMeta = GRADE_TRACK_META[state.gradeTrack];
@@ -49,12 +52,29 @@ export function HudBar({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900">{state.nickname}</span>
-              <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-white"
+              <select
+                aria-label="학년 트랙 전환"
+                value={state.gradeTrack}
+                disabled={state.classStatus !== "active"}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "elementary" || val === "middle" || val === "high") {
+                    onSwitchTrack(val);
+                  }
+                }}
+                className="cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-semibold text-white outline-none disabled:cursor-default disabled:opacity-75"
                 style={{ backgroundColor: trackMeta.accentColor }}
               >
-                {trackMeta.shortLabel}
-              </span>
+                <option value="elementary" className="text-slate-900">
+                  초등
+                </option>
+                <option value="middle" className="text-slate-900">
+                  중등
+                </option>
+                <option value="high" className="text-slate-900">
+                  고등
+                </option>
+              </select>
               <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline">
                 {state.classCode}
               </span>

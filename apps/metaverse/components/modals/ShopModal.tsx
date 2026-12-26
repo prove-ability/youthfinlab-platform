@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { buyShopItem, type TownStateDto } from "@/actions/game";
 import {
   formatWon,
@@ -51,6 +51,13 @@ export function ShopModal({
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );
+
+  useEffect(() => {
+    if (open) {
+      setFeedback(null);
+      setPreviewItem(null);
+    }
+  }, [open]);
 
   const items = getItemsByKind(activeTab);
   const activeMeta = TABS.find((t) => t.id === activeTab)!;

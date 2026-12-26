@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   bankTransfer,
   updateSavingsGoal,
@@ -35,6 +35,14 @@ export function BankModal({
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );
+
+  useEffect(() => {
+    if (open) {
+      setGoalLabel(state.savingsGoalLabel);
+      setGoalAmount(String(state.savingsGoalAmount));
+      setMessage(null);
+    }
+  }, [open, state.savingsGoalLabel, state.savingsGoalAmount]);
 
   const trackMeta = GRADE_TRACK_META[state.gradeTrack];
   const hasPiggy = state.ownedItems.some(

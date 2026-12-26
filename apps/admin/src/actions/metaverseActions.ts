@@ -421,6 +421,45 @@ export const getMetaverseQuizzes = withAuth(
   },
 );
 
+async function verifyOwnedClassAccess(
+  userId: string,
+  classId: string | null | undefined,
+): Promise<boolean> {
+  if (!classId) return true;
+  const targetClass = await db.query.classes.findFirst({
+    where: and(eq(classes.id, classId), ownedMetaverseClass(userId)),
+    columns: { id: true },
+  });
+  return Boolean(targetClass);
+}
+
+function normalizeQuizSubmission(data: z.infer<typeof quizMutationSchema>):
+  | { ok: true; acceptedAnswers: string[]; computedHint: string }
+  | { ok: false; error: string } {
+  const acceptedAnswers =
+    data.quizType === "ox"
+      ? [data.acceptedAnswersRaw.trim().toUpperCase()]
+      : parseAcceptedAnswersInput(data.acceptedAnswersRaw);
+
+  if (
+    data.quizType === "ox" &&
+    acceptedAnswers[0] !== "O" &&
+    acceptedAnswers[0] !== "X"
+  ) {
+    return { ok: false, error: "OX 퀴즈 정답은 O 또는 X여야 합니다." };
+  }
+  const firstAnswer = acceptedAnswers[0];
+  if (!firstAnswer) {
+    return { ok: false, error: "허용 정답을 최소 1개 이상 입력해 주세요." };
+  }
+
+  const computedHint =
+    data.hintText ||
+    (data.quizType === "short" ? generateInitialHint(firstAnswer) : "");
+
+  return { ok: true, acceptedAnswers, computedHint };
+}
+
 export const createMetaverseQuiz = withAuth(
   async (user, input: MetaverseQuizInput) => {
     const parsed = quizMutationSchema.safeParse(input);
@@ -430,34 +469,14 @@ export const createMetaverseQuiz = withAuth(
     }
 
     const data = parsed.data;
-    if (data.classId) {
-      const targetClass = await db.query.classes.findFirst({
-        where: and(eq(classes.id, data.classId), ownedMetaverseClass(user.id)),
-      });
-      if (!targetClass) {
-        return { success: false as const, error: "선택한 메타버스 수업에 대한 권한이 없습니다." };
-      }
+    if (!(await verifyOwnedClassAccess(user.id, data.classId))) {
+      return { success: false as const, error: "선택한 메타버스 수업에 대한 권한이 없습니다." };
     }
 
-    const acceptedAnswers =
-      data.quizType === "ox"
-        ? [data.acceptedAnswersRaw.trim().toUpperCase()]
-        : parseAcceptedAnswersInput(data.acceptedAnswersRaw);
-
-    if (
-      data.quizType === "ox" &&
-      acceptedAnswers[0] !== "O" &&
-      acceptedAnswers[0] !== "X"
-    ) {
-      return { success: false as const, error: "OX 퀴즈 정답은 O 또는 X여야 합니다." };
+    const normalized = normalizeQuizSubmission(data);
+    if (!normalized.ok) {
+      return { success: false as const, error: normalized.error };
     }
-    if (acceptedAnswers.length === 0) {
-      return { success: false as const, error: "허용 정답을 최소 1개 이상 입력해 주세요." };
-    }
-
-    const computedHint =
-      data.hintText ||
-      (data.quizType === "short" ? generateInitialHint(acceptedAnswers[0]!) : "");
 
     const [created] = await db
       .insert(metaverseQuizzes)
@@ -468,8 +487,8 @@ export const createMetaverseQuiz = withAuth(
         quizType: data.quizType,
         category: data.category,
         prompt: data.prompt,
-        acceptedAnswersJson: acceptedAnswers,
-        hintText: computedHint,
+        acceptedAnswersJson: normalized.acceptedAnswers,
+        hintText: normalized.computedHint,
         explanation: data.explanation,
         rewardAmount: data.rewardAmount,
         isCustom: true,
@@ -505,25 +524,17 @@ export const updateMetaverseQuiz = withAuth(
     }
 
     const data = parsed.data;
-    const acceptedAnswers =
-      data.quizType === "ox"
-        ? [data.acceptedAnswersRaw.trim().toUpperCase()]
-        : parseAcceptedAnswersInput(data.acceptedAnswersRaw);
-
-    if (
-      data.quizType === "ox" &&
-      acceptedAnswers[0] !== "O" &&
-      acceptedAnswers[0] !== "X"
-    ) {
-      return { success: false as const, error: "OX 퀴즈 정답은 O 또는 X여야 합니다." };
-    }
-    if (acceptedAnswers.length === 0) {
-      return { success: false as const, error: "허용 정답을 최소 1개 이상 입력해 주세요." };
+    if (!(await verifyOwnedClassAccess(user.id, data.classId))) {
+      return {
+        success: false as const,
+        error: "선택한 메타버스 수업에 대한 권한이 없습니다.",
+      };
     }
 
-    const computedHint =
-      data.hintText ||
-      (data.quizType === "short" ? generateInitialHint(acceptedAnswers[0]!) : "");
+    const normalized = normalizeQuizSubmission(data);
+    if (!normalized.ok) {
+      return { success: false as const, error: normalized.error };
+    }
 
     const [updated] = await db
       .update(metaverseQuizzes)
@@ -533,8 +544,8 @@ export const updateMetaverseQuiz = withAuth(
         quizType: data.quizType,
         category: data.category,
         prompt: data.prompt,
-        acceptedAnswersJson: acceptedAnswers,
-        hintText: computedHint,
+        acceptedAnswersJson: normalized.acceptedAnswers,
+        hintText: normalized.computedHint,
         explanation: data.explanation,
         rewardAmount: data.rewardAmount,
       })

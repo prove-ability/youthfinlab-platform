@@ -62,15 +62,17 @@ async function ensureOpenMetaverseClass() {
         createdBy: SYSTEM_OWNER_ID,
       })
       .returning();
+    if (!client) throw new Error("공용 고객사 초기화에 실패했습니다.");
 
     const [manager] = await tx
       .insert(managers)
       .values({
         name: "유스핀랩 멘토",
-        clientId: client!.id,
+        clientId: client.id,
         createdBy: SYSTEM_OWNER_ID,
       })
       .returning();
+    if (!manager) throw new Error("공용 담당자 초기화에 실패했습니다.");
 
     const [created] = await tx
       .insert(classes)
@@ -84,12 +86,13 @@ async function ensureOpenMetaverseClass() {
         programType: "metaverse",
         difficulty: "normal",
         createdBy: SYSTEM_OWNER_ID,
-        clientId: client!.id,
-        managerId: manager!.id,
+        clientId: client.id,
+        managerId: manager.id,
       })
       .returning();
+    if (!created) throw new Error("공용 체험반 생성에 실패했습니다.");
 
-    return created!;
+    return created;
   });
 }
 

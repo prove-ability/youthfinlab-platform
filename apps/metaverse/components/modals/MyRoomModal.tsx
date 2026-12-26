@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { saveAvatarAndRoom, type TownStateDto } from "@/actions/game";
 import {
   getItemById,
@@ -49,6 +49,15 @@ export function MyRoomModal({
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setAvatarColor(state.avatarColor);
+      setEquipped(state.equipped);
+      setRoomLayout(state.roomLayout);
+      setMsg(null);
+    }
+  }, [open, state.avatarColor, state.equipped, state.roomLayout]);
 
   const ownedSet = new Set(
     state.ownedItems.filter((i) => i.quantity > 0).map((i) => i.itemId),

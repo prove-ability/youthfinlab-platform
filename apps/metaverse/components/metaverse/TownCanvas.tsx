@@ -282,7 +282,8 @@ export function TownCanvas({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (propsRef.current.disabledInput) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const tag =
+        e.target instanceof HTMLElement ? e.target.tagName : undefined;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
       const key = e.key.toLowerCase();

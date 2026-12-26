@@ -164,20 +164,26 @@ export function resolveDayAdvance(input: DayAdvanceInput): DayAdvanceResult {
   // 돌발 생활 이벤트
   let unexpectedEvent: DayAdvanceResult["unexpectedEvent"] = null;
   if (rng() < 0.55 && UNEXPECTED_EVENTS.length > 0) {
-    const idx = Math.floor(rng() * UNEXPECTED_EVENTS.length) % UNEXPECTED_EVENTS.length;
-    const picked = UNEXPECTED_EVENTS[idx]!;
-    const mult = GRADE_TRACK_META[input.gradeTrack].eventCostMultiplier;
-    const cost = Math.max(300, Math.round((picked.baseCost * mult) / 100) * 100);
-    const protectedByInsurance = input.insuranceCount > 0;
-    unexpectedEvent = {
-      eventId: picked.id,
-      title: picked.title,
-      description: picked.description,
-      cost,
-      protectedByInsurance,
-      lesson: picked.lesson,
-      emoji: picked.emoji,
-    };
+    const idx =
+      Math.floor(rng() * UNEXPECTED_EVENTS.length) % UNEXPECTED_EVENTS.length;
+    const picked = UNEXPECTED_EVENTS[idx];
+    if (picked) {
+      const mult = GRADE_TRACK_META[input.gradeTrack].eventCostMultiplier;
+      const cost = Math.max(
+        300,
+        Math.round((picked.baseCost * mult) / 100) * 100,
+      );
+      const protectedByInsurance = input.insuranceCount > 0;
+      unexpectedEvent = {
+        eventId: picked.id,
+        title: picked.title,
+        description: picked.description,
+        cost,
+        protectedByInsurance,
+        lesson: picked.lesson,
+        emoji: picked.emoji,
+      };
+    }
   }
 
   // 반짝 한정 세일 (충동구매 유혹: 미보유 욕구 아이템 중 1개 20% 할인)
@@ -191,21 +197,23 @@ export function resolveDayAdvance(input: DayAdvanceInput): DayAdvanceResult {
     );
     if (candidates.length > 0) {
       const idx = Math.floor(rng() * candidates.length) % candidates.length;
-      const picked = candidates[idx]!;
-      const discountPercent = 20;
-      const salePrice = Math.max(
-        100,
-        Math.round((picked.price * (1 - discountPercent / 100)) / 100) * 100,
-      );
-      flashSale = {
-        itemId: picked.id,
-        itemName: picked.name,
-        originalPrice: picked.price,
-        salePrice,
-        discountPercent,
-        headline: `오늘만 반짝 ${discountPercent}% 특가! 지금 안 사면 놓쳐요!`,
-        emoji: picked.emoji,
-      };
+      const picked = candidates[idx];
+      if (picked) {
+        const discountPercent = 20;
+        const salePrice = Math.max(
+          100,
+          Math.round((picked.price * (1 - discountPercent / 100)) / 100) * 100,
+        );
+        flashSale = {
+          itemId: picked.id,
+          itemName: picked.name,
+          originalPrice: picked.price,
+          salePrice,
+          discountPercent,
+          headline: `오늘만 반짝 ${discountPercent}% 특가! 지금 안 사면 놓쳐요!`,
+          emoji: picked.emoji,
+        };
+      }
     }
   }
 

@@ -546,6 +546,13 @@ export interface MetaversePendingFlashSale {
   emoji: string;
 }
 
+export interface MetaverseEquippedCosmetics {
+  hat?: string;
+  eyewear?: string;
+  outfit?: string;
+  pet?: string;
+}
+
 export interface MetaverseRoomPlacement {
   itemId: string;
   col: number;
@@ -578,7 +585,7 @@ export const metaverseProfiles = pgTable("metaverse_profiles", {
   resistedImpulseCount: integer("resisted_impulse_count").default(0).notNull(),
   avatarColor: text("avatar_color").default("#3b82f6").notNull(),
   equippedJson: jsonb("equipped_json")
-    .$type<Record<string, string>>()
+    .$type<MetaverseEquippedCosmetics>()
     .default({})
     .notNull(),
   roomLayoutJson: jsonb("room_layout_json")

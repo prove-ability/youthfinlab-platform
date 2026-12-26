@@ -46,6 +46,7 @@ export interface TownStateDto {
   nickname: string;
   className: string;
   classCode: string;
+  classStatus: "setting" | "active" | "ended";
   gradeTrack: GradeTrack;
   cash: number;
   savings: number;
@@ -64,6 +65,75 @@ export interface TownStateDto {
   ledgerEntries: LedgerEntryDto[];
   pendingFlashSale: FlashSaleOffer | null;
   report: FinancialReport;
+}
+
+type DbTransaction = Parameters<
+  Parameters<typeof dbWithTransaction.transaction>[0]
+>[0];
+
+type ProfileRow = typeof metaverseProfiles.$inferSelect;
+type QuizRow = typeof metaverseQuizzes.$inferSelect;
+
+/**
+ * 쓰기 트랜잭션 공용 가드:
+ * 1) SELECT ... FOR UPDATE 로 프로필 행 잠금 (동시 클릭/이중 지출 차단)
+ * 2) 소속 수업 상태가 'active'인지 검증 (종료된 수업에서의 거래·퀴즈 차단)
+ */
+async function lockActiveProfileForWrite(
+  tx: DbTransaction,
+  guestId: string,
+): Promise<
+  | { ok: true; profile: ProfileRow; classOwnerId: string }
+  | { ok: false; error: string }
+> {
+  const [profile] = await tx
+    .select()
+    .from(metaverseProfiles)
+    .where(eq(metaverseProfiles.guestId, guestId))
+    .for("update");
+
+  if (!profile) {
+    return { ok: false, error: "프로필을 찾을 수 없습니다." };
+  }
+
+  const [course] = await tx
+    .select({
+      status: classes.status,
+      createdBy: classes.createdBy,
+      programType: classes.programType,
+    })
+    .from(classes)
+    .where(eq(classes.id, profile.classId));
+
+  if (!course || course.programType !== "metaverse") {
+    return { ok: false, error: "유효한 메타버스 수업이 아닙니다." };
+  }
+
+  if (course.status !== "active") {
+    return {
+      ok: false,
+      error: "종료되었거나 비활성화된 수업입니다. 용돈 리포트만 확인할 수 있어요.",
+    };
+  }
+
+  return { ok: true, profile, classOwnerId: course.createdBy };
+}
+
+/**
+ * 퀴즈 접근 권한 검증 (타 학년 고액 보상 파밍 및 타 수업/타 강사 커스텀 문제 무단 접근 차단).
+ */
+function isQuizAccessibleToStudent(
+  quiz: QuizRow,
+  gradeTrack: GradeTrack,
+  classId: string,
+  classOwnerId: string,
+): boolean {
+  if (!quiz.isActive) return false;
+  if (quiz.gradeTrack !== gradeTrack) return false;
+  if (!quiz.isCustom) return true;
+  if (quiz.classId === classId) return true;
+  if (quiz.classId === null && quiz.createdBy === classOwnerId) return true;
+  return false;
 }
 
 async function ensureSeedQuizzes() {
@@ -171,11 +241,17 @@ async function loadTownStateForGuest(
     correctQuizCount: profile.quizAttempts.filter((a) => a.isCorrect).length,
   });
 
+  const equipped: EquippedCosmetics = profile.equippedJson ?? {};
+  const roomLayout: RoomPlacement[] = profile.roomLayoutJson ?? [];
+  const pendingFlashSale: FlashSaleOffer | null =
+    profile.pendingFlashSaleJson ?? null;
+
   return {
     profileId: profile.id,
     nickname: profile.guest?.nickname || profile.guest?.name || fallbackName,
     className: profile.class?.name ?? "유스핀 타운",
     classCode: profile.class?.code ?? "OPEN",
+    classStatus: profile.class?.status ?? "active",
     gradeTrack: profile.gradeTrack,
     cash: profile.cash,
     savings: profile.savings,
@@ -188,8 +264,8 @@ async function loadTownStateForGuest(
     streak: profile.streak,
     interestRate,
     avatarColor: profile.avatarColor,
-    equipped: (profile.equippedJson ?? {}) as EquippedCosmetics,
-    roomLayout: (profile.roomLayoutJson ?? []) as RoomPlacement[],
+    equipped,
+    roomLayout,
     ownedItems,
     ledgerEntries: profile.ledgerEntries.slice(0, 50).map((e) => ({
       id: e.id,
@@ -200,7 +276,7 @@ async function loadTownStateForGuest(
       virtualDay: e.virtualDay,
       createdAt: e.createdAt.toISOString(),
     })),
-    pendingFlashSale: (profile.pendingFlashSaleJson ?? null) as FlashSaleOffer | null,
+    pendingFlashSale,
     report,
   };
 }
@@ -210,7 +286,7 @@ export const getTownState = withAuth(async (user) => {
 });
 
 /**
- * 다음 문제 출제 (정답·해설 절대 미노출 — 서버 권위형).
+ * 다음 문제 출제 (정답·해설·힌트 절대 미노출 — 서버 권위형).
  */
 export const getNextQuiz = withAuth(
   async (
@@ -231,8 +307,9 @@ export const getNextQuiz = withAuth(
       },
     });
     if (!profile) throw new Error("프로필을 찾을 수 없습니다.");
+    if (profile.class?.status !== "active") return null;
 
-    const classOwnerId = profile.class?.createdBy;
+    const classOwnerId = profile.class.createdBy;
 
     const candidates = await db.query.metaverseQuizzes.findMany({
       where: and(
@@ -242,12 +319,10 @@ export const getNextQuiz = withAuth(
         or(
           eq(metaverseQuizzes.isCustom, false),
           eq(metaverseQuizzes.classId, profile.classId),
-          classOwnerId
-            ? and(
-                isNull(metaverseQuizzes.classId),
-                eq(metaverseQuizzes.createdBy, classOwnerId),
-              )
-            : eq(metaverseQuizzes.isCustom, false),
+          and(
+            isNull(metaverseQuizzes.classId),
+            eq(metaverseQuizzes.createdBy, classOwnerId),
+          ),
         ),
       ),
     });
@@ -262,12 +337,11 @@ export const getNextQuiz = withAuth(
 
     const unsolved = filtered.filter((q) => !solvedIds.has(q.id));
     const pool = unsolved.length > 0 ? unsolved : filtered;
-    // 커스텀 문제 우선 노출 후 랜덤
     const customPool = pool.filter((q) => q.isCustom);
     const pickPool = customPool.length > 0 ? customPool : pool;
-    const picked = pickPool[Math.floor(Math.random() * pickPool.length)]!;
+    const picked = pickPool[Math.floor(Math.random() * pickPool.length)];
+    if (!picked) return null;
 
-    // STRICT: acceptedAnswersJson / explanation / hintText are intentionally omitted!
     return {
       id: picked.id,
       gradeTrack: picked.gradeTrack,
@@ -286,11 +360,28 @@ export const getNextQuiz = withAuth(
  */
 export const useNewspaperHint = withAuth(async (user, quizId: string) => {
   return dbWithTransaction.transaction(async (tx) => {
-    const profile = await tx.query.metaverseProfiles.findFirst({
-      where: eq(metaverseProfiles.guestId, user.id),
+    const locked = await lockActiveProfileForWrite(tx, user.id);
+    if (!locked.ok) {
+      return { success: false as const, error: locked.error };
+    }
+    const { profile, classOwnerId } = locked;
+
+    const quiz = await tx.query.metaverseQuizzes.findFirst({
+      where: eq(metaverseQuizzes.id, quizId),
     });
-    if (!profile) {
-      return { success: false as const, error: "프로필을 찾을 수 없습니다." };
+    if (
+      !quiz ||
+      !isQuizAccessibleToStudent(
+        quiz,
+        profile.gradeTrack,
+        profile.classId,
+        classOwnerId,
+      )
+    ) {
+      return {
+        success: false as const,
+        error: "현재 트랙/수업에서 접근할 수 없는 퀴즈입니다.",
+      };
     }
 
     const newspaper = await tx.query.metaverseItems.findFirst({
@@ -305,13 +396,6 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
         success: false as const,
         error: "보유한 청소년 경제신문이 없습니다. 타운 상점에서 구매해 보세요!",
       };
-    }
-
-    const quiz = await tx.query.metaverseQuizzes.findFirst({
-      where: eq(metaverseQuizzes.id, quizId),
-    });
-    if (!quiz) {
-      return { success: false as const, error: "퀴즈를 찾을 수 없습니다." };
     }
 
     const remaining = newspaper.quantity - 1;
@@ -364,18 +448,28 @@ export const submitQuizAnswer = withAuth(
     }
 
     const outcome = await dbWithTransaction.transaction(async (tx) => {
-      const profile = await tx.query.metaverseProfiles.findFirst({
-        where: eq(metaverseProfiles.guestId, user.id),
-      });
-      if (!profile) {
-        return { error: "프로필을 찾을 수 없습니다." as const };
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) {
+        return { ok: false as const, error: locked.error };
       }
+      const { profile, classOwnerId } = locked;
 
       const quiz = await tx.query.metaverseQuizzes.findFirst({
         where: eq(metaverseQuizzes.id, input.quizId),
       });
-      if (!quiz) {
-        return { error: "퀴즈를 찾을 수 없습니다." as const };
+      if (
+        !quiz ||
+        !isQuizAccessibleToStudent(
+          quiz,
+          profile.gradeTrack,
+          profile.classId,
+          classOwnerId,
+        )
+      ) {
+        return {
+          ok: false as const,
+          error: "현재 트랙/수업에서 제출할 수 없는 퀴즈입니다.",
+        };
       }
 
       const prevCorrect = await tx.query.metaverseQuizAttempts.findFirst({
@@ -526,6 +620,7 @@ export const submitQuizAnswer = withAuth(
         .where(eq(metaverseProfiles.id, profile.id));
 
       return {
+        ok: true as const,
         isCorrect,
         correctAnswerDisplay: quiz.acceptedAnswersJson[0] ?? "",
         explanation: quiz.explanation,
@@ -536,14 +631,20 @@ export const submitQuizAnswer = withAuth(
       };
     });
 
-    if ("error" in outcome && outcome.error) {
+    if (!outcome.ok) {
       return { success: false, error: outcome.error };
     }
 
     const state = await loadTownStateForGuest(user.id, user.classId, user.name);
     return {
       success: true,
-      ...outcome,
+      isCorrect: outcome.isCorrect,
+      correctAnswerDisplay: outcome.correctAnswerDisplay,
+      explanation: outcome.explanation,
+      rewardEarned: outcome.rewardEarned,
+      streakBonus: outcome.streakBonus,
+      isReviewReward: outcome.isReviewReward,
+      dayAdvance: outcome.dayAdvance,
       state,
     };
   },
@@ -557,10 +658,9 @@ export const bankTransfer = withAuth(
     { success: true; state: TownStateDto } | { success: false; error: string }
   > => {
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const profile = await tx.query.metaverseProfiles.findFirst({
-        where: eq(metaverseProfiles.guestId, user.id),
-      });
-      if (!profile) return { error: "프로필을 찾을 수 없습니다." };
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile } = locked;
 
       const check = validateBankTransfer({
         action: input.action,
@@ -568,7 +668,7 @@ export const bankTransfer = withAuth(
         cash: profile.cash,
         savings: profile.savings,
       });
-      if (!check.ok) return { error: check.error };
+      if (!check.ok) return { ok: false as const, error: check.error };
 
       const nextCash =
         input.action === "deposit"
@@ -604,10 +704,10 @@ export const bankTransfer = withAuth(
         virtualDay: profile.virtualDay,
       });
 
-      return { ok: true };
+      return { ok: true as const };
     });
 
-    if ("error" in result && result.error) {
+    if (!result.ok) {
       return { success: false, error: result.error };
     }
 
@@ -618,7 +718,11 @@ export const bankTransfer = withAuth(
 
 const goalSchema = z.object({
   label: z.string().trim().min(1, "목표 이름을 입력해 주세요.").max(40),
-  amount: z.coerce.number().int().min(500, "목표 금액은 500원 이상이어야 합니다.").max(10_000_000),
+  amount: z.coerce
+    .number()
+    .int()
+    .min(500, "목표 금액은 500원 이상이어야 합니다.")
+    .max(10_000_000),
 });
 
 export const updateSavingsGoal = withAuth(
@@ -634,13 +738,24 @@ export const updateSavingsGoal = withAuth(
       return { success: false, error: err ?? "목표 설정을 확인해 주세요." };
     }
 
-    await db
-      .update(metaverseProfiles)
-      .set({
-        savingsGoalLabel: parsed.data.label,
-        savingsGoalAmount: parsed.data.amount,
-      })
-      .where(eq(metaverseProfiles.guestId, user.id));
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+
+      await tx
+        .update(metaverseProfiles)
+        .set({
+          savingsGoalLabel: parsed.data.label,
+          savingsGoalAmount: parsed.data.amount,
+        })
+        .where(eq(metaverseProfiles.id, locked.profile.id));
+
+      return { ok: true as const };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
 
     const state = await loadTownStateForGuest(user.id, user.classId, user.name);
     return { success: true, state };
@@ -656,10 +771,9 @@ export const buyShopItem = withAuth(
   > => {
     const item = getItemById(itemId);
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const profile = await tx.query.metaverseProfiles.findFirst({
-        where: eq(metaverseProfiles.guestId, user.id),
-      });
-      if (!profile) return { error: "프로필을 찾을 수 없습니다." };
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile } = locked;
 
       const owned = await tx.query.metaverseItems.findFirst({
         where: and(
@@ -673,7 +787,12 @@ export const buyShopItem = withAuth(
         cash: profile.cash,
         ownedQuantity: owned?.quantity ?? 0,
       });
-      if (!check.ok || !item) return { error: check.ok ? "아이템 오류" : check.error };
+      if (!check.ok || !item) {
+        return {
+          ok: false as const,
+          error: check.ok ? "아이템 오류" : check.error,
+        };
+      }
 
       const nextCash = profile.cash - check.finalPrice;
       await tx
@@ -706,10 +825,10 @@ export const buyShopItem = withAuth(
         virtualDay: profile.virtualDay,
       });
 
-      return { ok: true };
+      return { ok: true as const };
     });
 
-    if ("error" in result && result.error) {
+    if (!result.ok) {
       return { success: false, error: result.error };
     }
 
@@ -729,14 +848,13 @@ export const respondToFlashSale = withAuth(
     { success: true; state: TownStateDto } | { success: false; error: string }
   > => {
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const profile = await tx.query.metaverseProfiles.findFirst({
-        where: eq(metaverseProfiles.guestId, user.id),
-      });
-      if (!profile) return { error: "프로필을 찾을 수 없습니다." };
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile } = locked;
 
       const offer = profile.pendingFlashSaleJson;
       if (!offer) {
-        return { error: "진행 중인 반짝 세일이 없습니다." };
+        return { ok: false as const, error: "진행 중인 반짝 세일이 없습니다." };
       }
 
       if (decision === "resist") {
@@ -747,7 +865,7 @@ export const respondToFlashSale = withAuth(
             resistedImpulseCount: profile.resistedImpulseCount + 1,
           })
           .where(eq(metaverseProfiles.id, profile.id));
-        return { ok: true };
+        return { ok: true as const };
       }
 
       const item = getItemById(offer.itemId);
@@ -765,7 +883,10 @@ export const respondToFlashSale = withAuth(
         discountPercent: offer.discountPercent,
       });
       if (!check.ok || !item) {
-        return { error: check.ok ? "세일 아이템 오류" : check.error };
+        return {
+          ok: false as const,
+          error: check.ok ? "세일 아이템 오류" : check.error,
+        };
       }
 
       const nextCash = profile.cash - check.finalPrice;
@@ -800,10 +921,10 @@ export const respondToFlashSale = withAuth(
         virtualDay: profile.virtualDay,
       });
 
-      return { ok: true };
+      return { ok: true as const };
     });
 
-    if ("error" in result && result.error) {
+    if (!result.ok) {
       return { success: false, error: result.error };
     }
 
@@ -838,7 +959,7 @@ const saveRoomSchema = z.object({
 });
 
 /**
- * 아바타 치장 및 마이룸 배치 저장 (실제 보유 아이템 여부 서버 검증).
+ * 아바타 치장 및 마이룸 배치 저장 (실제 보유 아이템 여부 서버 검증 + 행 잠금).
  */
 export const saveAvatarAndRoom = withAuth(
   async (
@@ -856,73 +977,88 @@ export const saveAvatarAndRoom = withAuth(
       return { success: false, error: "저장 형식이 올바르지 않습니다." };
     }
 
-    const profile = await db.query.metaverseProfiles.findFirst({
-      where: eq(metaverseProfiles.guestId, user.id),
-      with: { items: true },
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+      const { profile } = locked;
+
+      const ownedRows = await tx.query.metaverseItems.findMany({
+        where: eq(metaverseItems.profileId, profile.id),
+      });
+      const ownedIds = new Set(
+        ownedRows.filter((i) => i.quantity > 0).map((i) => i.itemId),
+      );
+
+      let nextEquipped: EquippedCosmetics = profile.equippedJson;
+      if (parsed.data.equipped) {
+        const cleanEquipped: EquippedCosmetics = {};
+        const slots = ["hat", "eyewear", "outfit", "pet"] as const;
+        for (const slot of slots) {
+          const itemId = parsed.data.equipped[slot];
+          if (!itemId) continue;
+          const def = getItemById(itemId);
+          if (!def || def.slot !== slot || !ownedIds.has(itemId)) {
+            return {
+              ok: false as const,
+              error: "보유하지 않은 치장 아이템은 장착할 수 없습니다.",
+            };
+          }
+          cleanEquipped[slot] = itemId;
+        }
+        nextEquipped = cleanEquipped;
+      }
+
+      let nextLayout = profile.roomLayoutJson;
+      if (parsed.data.roomLayout) {
+        const usedCells = new Set<string>();
+        const usedItems = new Set<string>();
+        for (const placement of parsed.data.roomLayout) {
+          const def = getItemById(placement.itemId);
+          if (
+            !def ||
+            def.kind !== "want_furniture" ||
+            !ownedIds.has(placement.itemId)
+          ) {
+            return {
+              ok: false as const,
+              error: "보유하지 않은 가구는 마이룸에 배치할 수 없습니다.",
+            };
+          }
+          const cellKey = `${placement.col},${placement.row}`;
+          if (usedCells.has(cellKey) || usedItems.has(placement.itemId)) {
+            return {
+              ok: false as const,
+              error: "같은 칸이나 중복 가구는 배치할 수 없습니다.",
+            };
+          }
+          usedCells.add(cellKey);
+          usedItems.add(placement.itemId);
+        }
+        nextLayout = parsed.data.roomLayout;
+      }
+
+      await tx
+        .update(metaverseProfiles)
+        .set({
+          avatarColor: parsed.data.avatarColor ?? profile.avatarColor,
+          equippedJson: nextEquipped,
+          roomLayoutJson: nextLayout,
+        })
+        .where(eq(metaverseProfiles.id, profile.id));
+
+      return { ok: true as const };
     });
-    if (!profile) {
-      return { success: false, error: "프로필을 찾을 수 없습니다." };
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
     }
-
-    const ownedIds = new Set(
-      profile.items.filter((i) => i.quantity > 0).map((i) => i.itemId),
-    );
-
-    let nextEquipped = profile.equippedJson;
-    if (parsed.data.equipped) {
-      const cleanEquipped: Record<string, string> = {};
-      for (const [slot, itemId] of Object.entries(parsed.data.equipped)) {
-        if (!itemId) continue;
-        const def = getItemById(itemId);
-        if (!def || def.slot !== slot || !ownedIds.has(itemId)) {
-          return {
-            success: false,
-            error: "보유하지 않은 치장 아이템은 장착할 수 없습니다.",
-          };
-        }
-        cleanEquipped[slot] = itemId;
-      }
-      nextEquipped = cleanEquipped;
-    }
-
-    let nextLayout = profile.roomLayoutJson;
-    if (parsed.data.roomLayout) {
-      const usedCells = new Set<string>();
-      const usedItems = new Set<string>();
-      for (const placement of parsed.data.roomLayout) {
-        const def = getItemById(placement.itemId);
-        if (!def || def.kind !== "want_furniture" || !ownedIds.has(placement.itemId)) {
-          return {
-            success: false,
-            error: "보유하지 않은 가구는 마이룸에 배치할 수 없습니다.",
-          };
-        }
-        const cellKey = `${placement.col},${placement.row}`;
-        if (usedCells.has(cellKey) || usedItems.has(placement.itemId)) {
-          return {
-            success: false,
-            error: "같은 칸이나 중복 가구는 배치할 수 없습니다.",
-          };
-        }
-        usedCells.add(cellKey);
-        usedItems.add(placement.itemId);
-      }
-      nextLayout = parsed.data.roomLayout;
-    }
-
-    await db
-      .update(metaverseProfiles)
-      .set({
-        avatarColor: parsed.data.avatarColor ?? profile.avatarColor,
-        equippedJson: nextEquipped,
-        roomLayoutJson: nextLayout,
-      })
-      .where(eq(metaverseProfiles.id, profile.id));
 
     const state = await loadTownStateForGuest(user.id, user.classId, user.name);
     return { success: true, state };
   },
 );
+
+const gradeTrackSchema = z.enum(["elementary", "middle", "high"]);
 
 export const switchGradeTrack = withAuth(
   async (
@@ -931,13 +1067,26 @@ export const switchGradeTrack = withAuth(
   ): Promise<
     { success: true; state: TownStateDto } | { success: false; error: string }
   > => {
-    if (!["elementary", "middle", "high"].includes(gradeTrack)) {
+    const parsed = gradeTrackSchema.safeParse(gradeTrack);
+    if (!parsed.success) {
       return { success: false, error: "올바른 학년 트랙을 선택해 주세요." };
     }
-    await db
-      .update(metaverseProfiles)
-      .set({ gradeTrack })
-      .where(eq(metaverseProfiles.guestId, user.id));
+
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return { ok: false as const, error: locked.error };
+
+      await tx
+        .update(metaverseProfiles)
+        .set({ gradeTrack: parsed.data })
+        .where(eq(metaverseProfiles.id, locked.profile.id));
+
+      return { ok: true as const };
+    });
+
+    if (!result.ok) {
+      return { success: false, error: result.error };
+    }
 
     const state = await loadTownStateForGuest(user.id, user.classId, user.name);
     return { success: true, state };

@@ -1,7 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type DialogHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
+
+type DialogPropsWithClosedBy = DialogHTMLAttributes<HTMLDialogElement> & {
+  closedby?: "any" | "closerequest" | "none";
+};
 
 interface DialogModalProps {
   open: boolean;
@@ -85,14 +95,16 @@ export function DialogModal({
     onClose();
   };
 
+  const closedByProps: DialogPropsWithClosedBy = {
+    closedby: allowLightDismiss ? "any" : "closerequest",
+  };
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={handleNativeClose}
-      {...({
-        closedby: allowLightDismiss ? "any" : "closerequest",
-      } as Record<string, string>)}
+      {...closedByProps}
       className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} max-h-[88dvh] overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl open:flex open:flex-col`}
     >
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4">

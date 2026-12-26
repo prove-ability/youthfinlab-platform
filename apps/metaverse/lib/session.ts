@@ -1,9 +1,17 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
+import { z } from "zod";
 import type { MetaverseSessionUser } from "./auth";
 
 const SESSION_COOKIE_NAME = "metaverse_session";
+
+const sessionUserSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  loginId: z.string().min(1),
+  classId: z.string().min(1),
+});
 
 function getSecret(): string {
   const secret = process.env.SESSION_SECRET;
@@ -43,9 +51,10 @@ function decode(value: string): MetaverseSessionUser | null {
   }
 
   try {
-    return JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    ) as MetaverseSessionUser;
+    const parsed = sessionUserSchema.safeParse(
+      JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
+    );
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

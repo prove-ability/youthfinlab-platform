@@ -1,17 +1,20 @@
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
-import { createSession } from "./identity";
+import { admin, deleteSession } from "./identity";
 import * as clients from "../apps/admin/src/actions/clientActions";
 import * as managers from "../apps/admin/src/actions/managerActions";
 import * as classes from "../apps/admin/src/actions/classActions";
+import * as adminUsers from "../apps/admin/src/actions/userActions";
 import * as adminMetaverse from "../apps/admin/src/actions/metaverseActions";
 import * as financeQR from "../apps/finance-sim/actions/qr-auth";
 import * as metaverseQR from "../apps/metaverse/actions/qr-auth";
 import * as metaverseAuth from "../apps/metaverse/actions/auth";
 import * as metaverseGame from "../apps/metaverse/actions/game";
+import { verifyCredentials as verifyMetaverseAccount } from "../apps/metaverse/lib/auth";
 import {
   GOLDEN_PIGGYBANK_ITEM_ID,
   INSURANCE_ITEM_ID,
@@ -378,7 +381,276 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       classCode: "NOPE99",
     });
     expect(badCode.success).toBe(false);
-    // Restore session clean
-    await createSession(null as unknown as { id: string; name: string; loginId: string; classId: string });
+    await deleteSession();
+  });
+
+  it("blocks cross-track quiz farming, cross-instructor tampering, ended-class writes, and validates room/flash-sale/account/cascade flows", async () => {
+    const originalAdminId = admin.id;
+    const mvClass = await createActiveMetaverseClass("보안검증 메타버스반");
+
+    // 1. 강사 A 커스텀 문제 생성
+    const quizA = await adminMetaverse.createMetaverseQuiz({
+      gradeTrack: "elementary",
+      quizType: "ox",
+      category: "saving",
+      prompt: "강사 A 전용 테스트 OX 문제입니다.",
+      acceptedAnswersRaw: "O",
+      explanation: "강사 A 해설입니다.",
+      rewardAmount: 1000,
+      classId: mvClass.id,
+    });
+    expect(quizA.success).toBe(true);
+    if (!quizA.success || !quizA.data) throw new Error("quizA failed");
+
+    // 2. 강사 B로 전환 → 강사 A 퀴즈 수정/삭제 및 강사 A 수업에 문제 주입 시도 모두 차단!
+    const instructorBId = randomUUID();
+    admin.id = instructorBId;
+    try {
+      const hijackUpdate = await adminMetaverse.updateMetaverseQuiz(quizA.data.id, {
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "탈취 시도 문제입니다.",
+        acceptedAnswersRaw: "X",
+        explanation: "탈취 시도 해설",
+        rewardAmount: 9999,
+      });
+      expect(hijackUpdate.success).toBe(false);
+
+      const hijackDelete = await adminMetaverse.deleteMetaverseQuiz(quizA.data.id);
+      expect(hijackDelete.success).toBe(false);
+
+      const injectIntoClassA = await adminMetaverse.createMetaverseQuiz({
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "타 강사 수업 주입 시도 문제입니다.",
+        acceptedAnswersRaw: "O",
+        explanation: "차단되어야 함",
+        rewardAmount: 500,
+        classId: mvClass.id,
+      });
+      expect(injectIntoClassA.success).toBe(false);
+
+      // 강사 B가 자기 커스텀 문제를 만든 뒤 updateMetaverseQuiz로 강사 A classId 주입 시도 → 차단!
+      const quizB = await adminMetaverse.createMetaverseQuiz({
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "강사 B 정상 커스텀 문제입니다.",
+        acceptedAnswersRaw: "O",
+        explanation: "강사 B 해설",
+        rewardAmount: 500,
+      });
+      expect(quizB.success).toBe(true);
+      if (!quizB.success || !quizB.data) throw new Error("quizB failed");
+
+      const moveToClassA = await adminMetaverse.updateMetaverseQuiz(quizB.data.id, {
+        gradeTrack: "elementary",
+        quizType: "ox",
+        category: "saving",
+        prompt: "강사 B가 강사 A 반으로 옮기려는 문제",
+        acceptedAnswersRaw: "O",
+        explanation: "차단되어야 함",
+        rewardAmount: 500,
+        classId: mvClass.id,
+      });
+      expect(moveToClassA.success).toBe(false);
+    } finally {
+      admin.id = originalAdminId;
+    }
+
+    // 3. 초등 학생 입장 후 타 학년(고등 트랙 2,800원) 퀴즈 직접 제출/힌트 차단!
+    const joinRes = await metaverseQR.createQRGuestSession(
+      mvClass.id,
+      "보안테스터",
+      "elementary",
+    );
+    expect(joinRes.success).toBe(true);
+
+    const allQuizzes = await adminMetaverse.getMetaverseQuizzes();
+    if (!Array.isArray(allQuizzes)) throw new Error("Expected quiz list");
+    const highQuiz = allQuizzes.find((q) => q.gradeTrack === "high");
+    expect(highQuiz).toBeDefined();
+
+    const farmAttempt = await metaverseGame.submitQuizAnswer({
+      quizId: highQuiz!.id,
+      answer: highQuiz!.acceptedAnswers[0]!,
+    });
+    expect(farmAttempt.success).toBe(false);
+
+    const farmHint = await metaverseGame.useNewspaperHint(highQuiz!.id);
+    expect(farmHint.success).toBe(false);
+
+    // 4. 학년 트랙 전환 + 목표 저축 유효성 + 마이룸 잘못된 슬롯/중복 칸 차단 + 반짝 세일 구매
+    const switchRes = await metaverseGame.switchGradeTrack("middle");
+    expect(switchRes.success).toBe(true);
+    if (switchRes.success) {
+      expect(switchRes.state.gradeTrack).toBe("middle");
+      expect(switchRes.state.interestRate).toBe(0.06);
+    }
+
+    expect(
+      (await metaverseGame.updateSavingsGoal({ label: "", amount: 1000 })).success,
+    ).toBe(false);
+    expect(
+      (await metaverseGame.updateSavingsGoal({ label: "자전거", amount: 100 })).success,
+    ).toBe(false);
+    const validGoal = await metaverseGame.updateSavingsGoal({
+      label: "게이밍 의자",
+      amount: 7500,
+    });
+    expect(validGoal.success).toBe(true);
+
+    // 반짝 세일 구매 경로 테스트
+    const stateBeforeSale = await metaverseGame.getTownState();
+    await db
+      .update(schema.metaverseProfiles)
+      .set({
+        pendingFlashSaleJson: {
+          itemId: "furn-plant",
+          itemName: "몬스테라 화분",
+          originalPrice: 1400,
+          salePrice: 1100,
+          discountPercent: 20,
+          headline: "반짝 20% 세일!",
+          emoji: "🪴",
+        },
+      })
+      .where(eq(schema.metaverseProfiles.id, stateBeforeSale.profileId));
+
+    const buySale = await metaverseGame.respondToFlashSale("buy");
+    expect(buySale.success).toBe(true);
+    if (buySale.success) {
+      expect(buySale.state.cash).toBe(900); // 2000 - 1100
+      expect(buySale.state.report.impulseBuyCount).toBe(1);
+      expect(buySale.state.pendingFlashSale).toBeNull();
+    }
+
+    // 마이룸 범위 초과 / 잘못된 슬롯 차단 vs 정상 배치 성공
+    expect(
+      (
+        await metaverseGame.saveAvatarAndRoom({
+          roomLayout: [{ itemId: "furn-plant", col: 6, row: 0 }],
+        })
+      ).success,
+    ).toBe(false);
+    expect(
+      (
+        await metaverseGame.saveAvatarAndRoom({
+          equipped: { hat: "furn-plant" },
+        })
+      ).success,
+    ).toBe(false);
+    const validPlace = await metaverseGame.saveAvatarAndRoom({
+      roomLayout: [{ itemId: "furn-plant", col: 2, row: 1 }],
+    });
+    expect(validPlace.success).toBe(true);
+    if (validPlace.success) {
+      expect(validPlace.state.roomLayout).toEqual([
+        { itemId: "furn-plant", col: 2, row: 1 },
+      ]);
+    }
+
+    // 5. 수업 종료(ended) 후 신규 QR 입장 & 모든 쓰기 거래 차단 + 리포트 조회는 허용!
+    expect((await classes.updateClassStatus(mvClass.id, "ended")).success).toBe(
+      true,
+    );
+    expect(
+      (await metaverseQR.createQRGuestSession(mvClass.id, "지각생", "middle"))
+        .success,
+    ).toBe(false);
+    expect(
+      (await metaverseGame.bankTransfer({ action: "deposit", amount: 500 }))
+        .success,
+    ).toBe(false);
+    expect((await metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID)).success).toBe(
+      false,
+    );
+    expect((await metaverseGame.submitQuizAnswer({ quizId: quizA.data.id, answer: "O" })).success).toBe(
+      false,
+    );
+    expect(await metaverseGame.getNextQuiz("ox")).toBeNull();
+
+    const endedReadState = await metaverseGame.getTownState();
+    expect(endedReadState.classStatus).toBe("ended");
+    expect(endedReadState.report.totalAssets).toBe(900);
+
+    // 6. 수업 삭제 시 메타버스 관련 모든 테이블 Cascade 정리 확인
+    const delRes = await classes.deleteClass(mvClass.id);
+    expect(delRes.success).toBe(true);
+    const orphanProfiles = await db.query.metaverseProfiles.findMany({
+      where: eq(schema.metaverseProfiles.classId, mvClass.id),
+    });
+    expect(orphanProfiles).toHaveLength(0);
+
+    // 7. 계정 로그인 방식 메타버스 수업 verifyCredentials & 교차 프로그램 차단 검증
+    const client = await clients.createClientAction(form({ name: "계정테스트기관" }));
+    const manager = await managers.createManager(
+      client.data.id,
+      form({ name: "이강사", mobile_phone: "", email: "" }),
+    );
+    const acctClass = await classes.createClass(
+      form({
+        name: "계정형 메타버스반",
+        managerId: manager.data.id,
+        clientId: client.data.id,
+        programType: "metaverse",
+        loginMethod: "account",
+        totalDays: 1,
+        difficulty: "normal",
+      }),
+    );
+    await classes.updateClassStatus(acctClass.data!.id, "active");
+    const createdGuest = await adminUsers.createUser(
+      form({
+        name: "김계정",
+        phone: "010-0000-0000",
+        school_name: "테스트중",
+        grade: "2학년",
+        class_id: acctClass.data!.id,
+      }),
+    );
+    expect("error" in createdGuest ? createdGuest.error : undefined).toBeUndefined();
+    const guestRow = await db.query.guests.findFirst({
+      where: eq(schema.guests.classId, acctClass.data!.id),
+    });
+    expect(guestRow).toBeDefined();
+
+    // QR 가입은 account 방식 수업에서 차단
+    expect(
+      (
+        await metaverseQR.createQRGuestSession(
+          acctClass.data!.id,
+          "QR침입자",
+          "middle",
+        )
+      ).success,
+    ).toBe(false);
+
+    // 정상 계정 검증 & 오답 비밀번호 차단
+    const goodAuth = await verifyMetaverseAccount(
+      guestRow!.loginId,
+      guestRow!.password,
+      acctClass.data!.code,
+    );
+    expect(goodAuth.success).toBe(true);
+
+    const badAuth = await verifyMetaverseAccount(
+      guestRow!.loginId,
+      "wrong-pw",
+      acctClass.data!.code,
+    );
+    expect(badAuth.success).toBe(false);
+
+    const loginOk = await metaverseAuth.loginWithAccount({
+      loginId: guestRow!.loginId,
+      password: guestRow!.password,
+      classCode: acctClass.data!.code,
+      gradeTrack: "middle",
+    });
+    expect(loginOk.success).toBe(true);
+
+    await deleteSession();
   });
 });
