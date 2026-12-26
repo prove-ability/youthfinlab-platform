@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   bankTransfer,
   updateSavingsGoal,
@@ -45,34 +45,23 @@ export function BankModal({
   }, [open, state.savingsGoalLabel, state.savingsGoalAmount]);
 
   const trackMeta = GRADE_TRACK_META[state.gradeTrack];
-  const hasPiggy = useMemo(
-    () =>
-      state.ownedItems.some(
-        (i) => i.itemId === GOLDEN_PIGGYBANK_ITEM_ID && i.quantity > 0,
-      ),
-    [state.ownedItems],
+  const hasPiggy = state.ownedItems.some(
+    (i) => i.itemId === GOLDEN_PIGGYBANK_ITEM_ID && i.quantity > 0,
   );
-  const nextInterest = useMemo(
-    () =>
-      calculateDailyInterest({
-        gradeTrack: state.gradeTrack,
-        savings: state.savings,
-        principalDeposited: state.principalDeposited,
-        hasGoldenPiggyBank: hasPiggy,
-      }),
-    [state.gradeTrack, state.savings, state.principalDeposited, hasPiggy],
-  );
+  const nextInterest = calculateDailyInterest({
+    gradeTrack: state.gradeTrack,
+    savings: state.savings,
+    principalDeposited: state.principalDeposited,
+    hasGoldenPiggyBank: hasPiggy,
+  });
 
-  const goalPct = useMemo(
-    () =>
-      state.savingsGoalAmount > 0
-        ? Math.min(
-            100,
-            Math.round((state.savings / state.savingsGoalAmount) * 100),
-          )
-        : 0,
-    [state.savings, state.savingsGoalAmount],
-  );
+  const goalPct =
+    state.savingsGoalAmount > 0
+      ? Math.min(
+          100,
+          Math.round((state.savings / state.savingsGoalAmount) * 100),
+        )
+      : 0;
 
   const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();

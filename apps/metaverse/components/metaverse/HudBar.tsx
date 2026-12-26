@@ -1,6 +1,5 @@
 "use client";
 
-import { memo, useMemo } from "react";
 import type { TownStateDto } from "@/actions/game";
 import {
   BICYCLE_ITEM_ID,
@@ -22,7 +21,7 @@ interface HudBarProps {
   onLogout: () => void;
 }
 
-export const HudBar = memo(function HudBar({
+export function HudBar({
   state,
   onOpenReport,
   onOpenFlashSale,
@@ -30,17 +29,13 @@ export const HudBar = memo(function HudBar({
   onLogout,
 }: HudBarProps) {
   const trackMeta = GRADE_TRACK_META[state.gradeTrack];
-  const { insuranceQty, newspaperQty, hasPiggy, hasBike } = useMemo(() => {
-    const qtyMap = new Map(
-      state.ownedItems.map((item) => [item.itemId, item.quantity]),
-    );
-    return {
-      insuranceQty: qtyMap.get(INSURANCE_ITEM_ID) ?? 0,
-      newspaperQty: qtyMap.get(NEWSPAPER_ITEM_ID) ?? 0,
-      hasPiggy: (qtyMap.get(GOLDEN_PIGGYBANK_ITEM_ID) ?? 0) > 0,
-      hasBike: (qtyMap.get(BICYCLE_ITEM_ID) ?? 0) > 0,
-    };
-  }, [state.ownedItems]);
+  const qtyMap = new Map(
+    state.ownedItems.map((item) => [item.itemId, item.quantity]),
+  );
+  const insuranceQty = qtyMap.get(INSURANCE_ITEM_ID) ?? 0;
+  const newspaperQty = qtyMap.get(NEWSPAPER_ITEM_ID) ?? 0;
+  const hasPiggy = (qtyMap.get(GOLDEN_PIGGYBANK_ITEM_ID) ?? 0) > 0;
+  const hasBike = (qtyMap.get(BICYCLE_ITEM_ID) ?? 0) > 0;
 
   return (
     <header className="w-full rounded-2xl border border-slate-200/80 bg-white/95 px-3 py-2.5 shadow-sm backdrop-blur">
@@ -202,4 +197,4 @@ export const HudBar = memo(function HudBar({
       </div>
     </header>
   );
-});
+}

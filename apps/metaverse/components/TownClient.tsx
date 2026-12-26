@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { logoutMetaverse } from "@/actions/auth";
 import {
@@ -53,30 +53,25 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [oxBusy, setOxBusy] = useState(false);
   const [oxError, setOxError] = useState<string | null>(null);
 
-  const ownedItemIds = useMemo(
-    () => state.ownedItems.map((i) => i.itemId),
-    [state.ownedItems],
-  );
+  const ownedItemIds = state.ownedItems.map((i) => i.itemId);
+  const newspaperCount =
+    state.ownedItems.find((i) => i.itemId === NEWSPAPER_ITEM_ID)?.quantity ?? 0;
 
-  const newspaperCount = useMemo(
-    () =>
-      state.ownedItems.find((i) => i.itemId === NEWSPAPER_ITEM_ID)?.quantity ??
-      0,
-    [state.ownedItems],
-  );
+  const handleStateUpdated = (
+    nextState: TownStateDto,
+    dayAdvance?: DayAdvanceResult | null,
+  ) => {
+    setState(nextState);
+    if (dayAdvance) {
+      setLatestDayAdvance(dayAdvance);
+      setOpenModal("day_advance");
+    }
+  };
 
-  const handleStateUpdated = useCallback(
-    (nextState: TownStateDto, dayAdvance?: DayAdvanceResult | null) => {
-      setState(nextState);
-      if (dayAdvance) {
-        setLatestDayAdvance(dayAdvance);
-        setOpenModal("day_advance");
-      }
-    },
-    [],
-  );
+  const oxSubmitLockRef = useRef<string | null>(null);
 
-  const startOxRound = useCallback(async (excludeId?: string) => {
+  const startOxRound = async (excludeId?: string) => {
+    oxSubmitLockRef.current = null;
     setOxBusy(true);
     setOxError(null);
     setOxResult(null);
@@ -95,32 +90,46 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     } finally {
       setOxBusy(false);
     }
-  }, []);
+  };
 
-  const submitOxChoice = useCallback(
-    async (choice: "O" | "X") => {
-      if (!oxQuiz || oxBusy || oxResult) return;
-      setOxBusy(true);
-      setOxError(null);
-      try {
-        const res = await submitQuizAnswer({
-          quizId: oxQuiz.id,
-          answer: choice,
-          usedHint: Boolean(oxHint),
-        });
-        if (!res.success) {
-          setOxError(res.error);
-          return;
-        }
-        setOxResult(res);
-        setOxCountdown(0);
-        handleStateUpdated(res.state, res.dayAdvance);
-      } finally {
-        setOxBusy(false);
+  const submitOxChoice = async (choice: "O" | "X") => {
+    if (
+      !oxQuiz ||
+      oxBusy ||
+      oxResult ||
+      oxSubmitLockRef.current === oxQuiz.id
+    ) {
+      return;
+    }
+    oxSubmitLockRef.current = oxQuiz.id;
+    setOxBusy(true);
+    setOxError(null);
+    try {
+      const res = await submitQuizAnswer({
+        quizId: oxQuiz.id,
+        answer: choice,
+        usedHint: Boolean(oxHint),
+      });
+      if (!res.success) {
+        oxSubmitLockRef.current = null;
+        setOxError(res.error);
+        return;
       }
-    },
-    [oxQuiz, oxBusy, oxResult, oxHint, handleStateUpdated],
-  );
+      setOxResult(res);
+      setOxCountdown(0);
+      handleStateUpdated(res.state, res.dayAdvance);
+    } catch {
+      oxSubmitLockRef.current = null;
+      setOxError("정답 제출 중 오류가 발생했습니다.");
+    } finally {
+      setOxBusy(false);
+    }
+  };
+
+  const submitOxChoiceRef = useRef(submitOxChoice);
+  useEffect(() => {
+    submitOxChoiceRef.current = submitOxChoice;
+  });
 
   // OX 카운트다운 타이머 (0초 도달 시 서 있는 발판으로 자동 제출!)
   useEffect(() => {
@@ -137,12 +146,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   }, [oxQuiz, oxResult, oxCountdown]);
 
   useEffect(() => {
-    if (oxQuiz && !oxResult && oxCountdown === 0 && !oxBusy) {
-      if (oxPad) {
-        void submitOxChoice(oxPad);
-      }
+    if (oxQuiz && !oxResult && oxCountdown === 0 && !oxBusy && oxPad) {
+      void submitOxChoiceRef.current(oxPad);
     }
-  }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad, submitOxChoice]);
+  }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad]);
 
   const handleUseOxHint = async () => {
     if (!oxQuiz) return;
@@ -154,68 +161,46 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOxHint(res.hintText);
   };
 
-  const handleZoneActivate = useCallback(
-    (zone: TownZoneId) => {
-      if (zone === "ox_plaza") {
-        if (!oxQuiz) {
-          void startOxRound();
-        } else if (oxPad && !oxResult) {
-          void submitOxChoice(oxPad);
-        }
-        return;
+  const handleZoneActivate = (zone: TownZoneId) => {
+    if (zone === "ox_plaza") {
+      if (!oxQuiz) {
+        void startOxRound();
+      } else if (oxPad && !oxResult) {
+        void submitOxChoice(oxPad);
       }
-      setOpenModal(zone);
-    },
-    [oxQuiz, oxPad, oxResult, startOxRound, submitOxChoice],
-  );
+      return;
+    }
+    setOpenModal(zone);
+  };
 
-  const handleSwitchTrack = useCallback(async (track: GradeTrack) => {
+  const handleSwitchTrack = async (track: GradeTrack) => {
     const res = await switchGradeTrack(track);
     if (res.success) {
+      oxSubmitLockRef.current = null;
       setState(res.state);
       setOxQuiz(null);
       setOxResult(null);
       setOxHint(null);
     }
-  }, []);
+  };
 
-  const handleOpenReport = useCallback(() => setOpenModal("report"), []);
-  const handleOpenFlashSale = useCallback(() => {
-    setLatestDayAdvance(null);
-    setOpenModal("day_advance");
-  }, []);
-  const handleCloseModal = useCallback(() => setOpenModal(null), []);
-  const handleCloseDayAdvance = useCallback(() => {
-    setOpenModal(null);
-    setLatestDayAdvance(null);
-  }, []);
-  const handleJoystickChange = useCallback((dx: number, dy: number) => {
-    setJoystickDir({ dx, dy });
-  }, []);
-  const handleJoystickAction = useCallback(() => {
-    if (activeZone) handleZoneActivate(activeZone);
-  }, [activeZone, handleZoneActivate]);
-  const handleDirectStateUpdate = useCallback((next: TownStateDto) => {
-    setState(next);
-  }, []);
-
-  const handleLogout = useCallback(async () => {
+  const handleLogout = async () => {
     await logoutMetaverse();
     router.push("/");
     router.refresh();
-  }, [router]);
+  };
 
-  const activeZoneDef = useMemo(
-    () => TOWN_ZONES.find((z) => z.id === activeZone) ?? null,
-    [activeZone],
-  );
+  const activeZoneDef = TOWN_ZONES.find((z) => z.id === activeZone) ?? null;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4">
       <HudBar
         state={state}
-        onOpenReport={handleOpenReport}
-        onOpenFlashSale={handleOpenFlashSale}
+        onOpenReport={() => setOpenModal("report")}
+        onOpenFlashSale={() => {
+          setLatestDayAdvance(null);
+          setOpenModal("day_advance");
+        }}
         onSwitchTrack={handleSwitchTrack}
         onLogout={handleLogout}
       />
@@ -391,8 +376,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
       {/* 모바일/태블릿 가상 조이스틱 */}
       <VirtualJoystick
-        onDirectionChange={handleJoystickChange}
-        onAction={handleJoystickAction}
+        onDirectionChange={(dx, dy) => setJoystickDir({ dx, dy })}
+        onAction={() => {
+          if (activeZone) handleZoneActivate(activeZone);
+        }}
         actionLabel={activeZoneDef ? `${activeZoneDef.emoji} 들어가기` : null}
       />
 
@@ -425,41 +412,44 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {/* 기능별 모달 */}
       <QuizCenterModal
         open={openModal === "quiz_center"}
-        onClose={handleCloseModal}
+        onClose={() => setOpenModal(null)}
         state={state}
         onStateUpdated={handleStateUpdated}
       />
       <BankModal
         open={openModal === "bank"}
-        onClose={handleCloseModal}
+        onClose={() => setOpenModal(null)}
         state={state}
-        onStateUpdated={handleDirectStateUpdate}
+        onStateUpdated={(next) => setState(next)}
       />
       <ShopModal
         open={openModal === "shop"}
-        onClose={handleCloseModal}
+        onClose={() => setOpenModal(null)}
         state={state}
-        onStateUpdated={handleDirectStateUpdate}
+        onStateUpdated={(next) => setState(next)}
       />
       <MyRoomModal
         open={openModal === "my_room"}
-        onClose={handleCloseModal}
+        onClose={() => setOpenModal(null)}
         state={state}
-        onStateUpdated={handleDirectStateUpdate}
-        onOpenReport={handleOpenReport}
+        onStateUpdated={(next) => setState(next)}
+        onOpenReport={() => setOpenModal("report")}
       />
       <ReportModal
         open={openModal === "report"}
-        onClose={handleCloseModal}
+        onClose={() => setOpenModal(null)}
         state={state}
       />
       <DayAdvanceModal
         open={openModal === "day_advance"}
-        onClose={handleCloseDayAdvance}
+        onClose={() => {
+          setOpenModal(null);
+          setLatestDayAdvance(null);
+        }}
         dayAdvance={latestDayAdvance}
         flashSale={state.pendingFlashSale}
         cash={state.cash}
-        onStateUpdated={handleDirectStateUpdate}
+        onStateUpdated={(next) => setState(next)}
       />
     </div>
   );

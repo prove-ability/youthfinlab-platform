@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { buyShopItem, type TownStateDto } from "@/actions/game";
 import {
   formatWon,
@@ -59,45 +59,34 @@ export function ShopModal({
     }
   }, [open]);
 
-  const items = useMemo(() => getItemsByKind(activeTab), [activeTab]);
-  const activeMeta = useMemo(
-    () => TABS.find((t) => t.id === activeTab) ?? TABS[0]!,
-    [activeTab],
-  );
-  const ownedQtyMap = useMemo(
-    () => new Map(state.ownedItems.map((i) => [i.itemId, i.quantity])),
-    [state.ownedItems],
+  const items = getItemsByKind(activeTab);
+  const activeMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0]!;
+  const ownedQtyMap = new Map(
+    state.ownedItems.map((i) => [i.itemId, i.quantity]),
   );
 
-  const previewEquipped = useMemo(
-    () =>
-      previewItem?.slot
-        ? { ...state.equipped, [previewItem.slot]: previewItem.id }
-        : state.equipped,
-    [previewItem, state.equipped],
-  );
+  const previewEquipped = previewItem?.slot
+    ? { ...state.equipped, [previewItem.slot]: previewItem.id }
+    : state.equipped;
 
-  const handleBuy = useCallback(
-    async (item: ItemDef) => {
-      setBuyingId(item.id);
-      setFeedback(null);
-      try {
-        const res = await buyShopItem(item.id);
-        if (!res.success) {
-          setFeedback({ type: "err", text: res.error });
-          return;
-        }
-        onStateUpdated(res.state);
-        setFeedback({
-          type: "ok",
-          text: `${item.emoji} ${item.name} 구매 완료! (${item.educationNote})`,
-        });
-      } finally {
-        setBuyingId(null);
+  const handleBuy = async (item: ItemDef) => {
+    setBuyingId(item.id);
+    setFeedback(null);
+    try {
+      const res = await buyShopItem(item.id);
+      if (!res.success) {
+        setFeedback({ type: "err", text: res.error });
+        return;
       }
-    },
-    [onStateUpdated],
-  );
+      onStateUpdated(res.state);
+      setFeedback({
+        type: "ok",
+        text: `${item.emoji} ${item.name} 구매 완료! (${item.educationNote})`,
+      });
+    } finally {
+      setBuyingId(null);
+    }
+  };
 
   return (
     <DialogModal

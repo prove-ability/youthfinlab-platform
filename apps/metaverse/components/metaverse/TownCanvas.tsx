@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   BASE_PLAYER_SPEED,
   BICYCLE_ITEM_ID,
@@ -228,7 +228,7 @@ function drawCharacter(
   ctx.restore();
 }
 
-export const TownCanvas = memo(function TownCanvas({
+export function TownCanvas({
   nickname,
   avatarColor,
   equipped,
@@ -251,12 +251,14 @@ export const TownCanvas = memo(function TownCanvas({
   const lastZoneRef = useRef<TownZoneId | null>(null);
   const lastOxPadRef = useRef<"O" | "X" | null>(null);
 
-  // 최신 props를 애니메이션 루프에서 안전하게 참조
+  const hasBike = ownedItemIds.includes(BICYCLE_ITEM_ID);
+
+  // 최신 props를 애니메이션 루프에서 안전하게 참조 (useEffect로 React Compiler 규칙 준수)
   const propsRef = useRef({
     nickname,
     avatarColor,
     equipped,
-    hasBike: ownedItemIds.includes(BICYCLE_ITEM_ID),
+    hasBike,
     joystickDir,
     oxRoundActive,
     oxNpcBias,
@@ -265,11 +267,26 @@ export const TownCanvas = memo(function TownCanvas({
     onOxPadChange,
     onZoneActivate,
   });
-  propsRef.current = {
+
+  useEffect(() => {
+    propsRef.current = {
+      nickname,
+      avatarColor,
+      equipped,
+      hasBike,
+      joystickDir,
+      oxRoundActive,
+      oxNpcBias,
+      disabledInput,
+      onActiveZoneChange,
+      onOxPadChange,
+      onZoneActivate,
+    };
+  }, [
     nickname,
     avatarColor,
     equipped,
-    hasBike: ownedItemIds.includes(BICYCLE_ITEM_ID),
+    hasBike,
     joystickDir,
     oxRoundActive,
     oxNpcBias,
@@ -277,7 +294,7 @@ export const TownCanvas = memo(function TownCanvas({
     onActiveZoneChange,
     onOxPadChange,
     onZoneActivate,
-  };
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -683,4 +700,4 @@ export const TownCanvas = memo(function TownCanvas({
       style={{ aspectRatio: `${WORLD_WIDTH} / ${WORLD_HEIGHT}` }}
     />
   );
-});
+}
