@@ -120,9 +120,15 @@ export function ClassListItem({
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
               classItem.programType === "finance_sim"
                 ? "bg-blue-100 text-blue-700"
-                : "bg-emerald-100 text-emerald-700"
+                : classItem.programType === "metaverse"
+                  ? "bg-violet-100 text-violet-700"
+                  : "bg-emerald-100 text-emerald-700"
             }`}>
-              {classItem.programType === "finance_sim" ? "재무" : "주식"}
+              {classItem.programType === "finance_sim"
+                ? "재무"
+                : classItem.programType === "metaverse"
+                  ? "메타버스"
+                  : "주식"}
             </span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.className}`}>
               {status.label}

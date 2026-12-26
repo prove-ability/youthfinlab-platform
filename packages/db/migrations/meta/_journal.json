@@ -274,6 +274,13 @@
       "when": 1796992936584,
       "tag": "0038_selected_class_stocks",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798238983831,
+      "tag": "0039_faithful_pepper_potts",
+      "breakpoints": true
     }
   ]
 }

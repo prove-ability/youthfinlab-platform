@@ -12,6 +12,7 @@
 | `admin` | [invest-game-admin.youthfinlab.com](https://invest-game-admin.youthfinlab.com/) | 고객사·매니저·클래스·학생·게임 관리, 결과 분석 | 3100 |
 | `stock-sim` | [invest-game.youthfinlab.com](https://invest-game.youthfinlab.com/) | 가상 주식 거래·뉴스·결과 회고 | 3000 |
 | `finance-sim` | [finance-sim.youthfinlab.com](https://finance-sim.youthfinlab.com/) | 재무 진단·저축/투자·연금·투자 성향 교육 | 3200 |
+| `metaverse` | 프리뷰/운영 Workers 도메인 | 초·중·고 용돈 교육 2D 메타버스 (OX·단답 퀴즈, 은행, 상점, 마이룸) | 3400 |
 
 ## 주요 기능
 
@@ -76,8 +77,8 @@ pnpm dev
 | --- | --- |
 | `admin` | `DATABASE_URL`, `NEXT_PUBLIC_STACK_PROJECT_ID`, `NEXT_PUBLIC_STACK_PUBLISHABLE_CLIENT_KEY`, `STACK_SECRET_SERVER_KEY` |
 | 관리자 AI 데이터 생성 | `OPENAI_API_KEY`, 선택적으로 `OPENAI_GAME_MODEL` |
-| 관리자 학생 앱 연결 | `NEXT_PUBLIC_WEB_APP_URL`, `NEXT_PUBLIC_FINANCE_SIM_APP_URL` |
-| `stock-sim`, `finance-sim` | `DATABASE_URL` |
+| 관리자 학생 앱 연결 | `NEXT_PUBLIC_WEB_APP_URL`, `NEXT_PUBLIC_FINANCE_SIM_APP_URL`, `NEXT_PUBLIC_METAVERSE_APP_URL` |
+| `stock-sim`, `finance-sim`, `metaverse` | `DATABASE_URL`, `SESSION_SECRET` |
 | 홈페이지 교육 문의 | `NOTION_API_KEY`, `NOTION_DATABASE_ID`, `SLACK_WEBHOOK_URL` |
 | 홈페이지 선택적 채팅 | `NEXT_PUBLIC_CHANNEL_PLUGIN_KEY` |
 

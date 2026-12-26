@@ -40,7 +40,9 @@ const classSchema = z.object({
   managerId: z.string().min(1, "매니저 선택은 필수입니다."),
   clientId: z.string().min(1, "클라이언트 선택은 필수입니다."),
   loginMethod: z.enum(["account", "qr"]).default("account"),
-  programType: z.enum(["stock_game", "finance_sim"]).default("stock_game"),
+  programType: z
+    .enum(["stock_game", "finance_sim", "metaverse"])
+    .default("stock_game"),
   difficulty: z.enum(["normal", "easy"]).default("normal"),
   currentDay: z.coerce
     .number()

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-for (const app of ["admin", "stock-sim", "finance-sim"]) {
+for (const app of ["admin", "stock-sim", "finance-sim", "metaverse"]) {
   test(app + " production deployment isolation", (t) => {
     const cwd = mkdtempSync(join(tmpdir(), "yfl-"));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
