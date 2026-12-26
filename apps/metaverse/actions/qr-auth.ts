@@ -36,6 +36,14 @@ export async function verifyQRToken(
         eq(classes.id, classId),
         eq(classes.programType, "metaverse"),
       ),
+      columns: {
+        id: true,
+        name: true,
+        status: true,
+        loginMethod: true,
+        qrToken: true,
+        qrExpiresAt: true,
+      },
     });
 
     if (!classData) {
@@ -89,6 +97,11 @@ export async function createQRGuestSession(
         eq(classes.id, classId),
         eq(classes.programType, "metaverse"),
       ),
+      columns: {
+        id: true,
+        status: true,
+        loginMethod: true,
+      },
     });
 
     if (!classData) {

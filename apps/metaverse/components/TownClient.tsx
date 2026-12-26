@@ -151,6 +151,20 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     }
   }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad]);
 
+  const syncNewspaperCount = (remaining: number) => {
+    setState((prev) => ({
+      ...prev,
+      ownedItems:
+        remaining > 0
+          ? prev.ownedItems.map((item) =>
+              item.itemId === NEWSPAPER_ITEM_ID
+                ? { ...item, quantity: remaining }
+                : item,
+            )
+          : prev.ownedItems.filter((item) => item.itemId !== NEWSPAPER_ITEM_ID),
+    }));
+  };
+
   const handleUseOxHint = async () => {
     if (!oxQuiz) return;
     const res = await useNewspaperHint(oxQuiz.id);
@@ -159,6 +173,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       return;
     }
     setOxHint(res.hintText);
+    syncNewspaperCount(res.remainingNewspapers);
   };
 
   const handleZoneActivate = (zone: TownZoneId) => {
@@ -409,48 +424,61 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </div>
       </section>
 
-      {/* 기능별 모달 */}
-      <QuizCenterModal
-        open={openModal === "quiz_center"}
-        onClose={() => setOpenModal(null)}
-        state={state}
-        onStateUpdated={handleStateUpdated}
-      />
-      <BankModal
-        open={openModal === "bank"}
-        onClose={() => setOpenModal(null)}
-        state={state}
-        onStateUpdated={(next) => setState(next)}
-      />
-      <ShopModal
-        open={openModal === "shop"}
-        onClose={() => setOpenModal(null)}
-        state={state}
-        onStateUpdated={(next) => setState(next)}
-      />
-      <MyRoomModal
-        open={openModal === "my_room"}
-        onClose={() => setOpenModal(null)}
-        state={state}
-        onStateUpdated={(next) => setState(next)}
-        onOpenReport={() => setOpenModal("report")}
-      />
-      <ReportModal
-        open={openModal === "report"}
-        onClose={() => setOpenModal(null)}
-        state={state}
-      />
-      <DayAdvanceModal
-        open={openModal === "day_advance"}
-        onClose={() => {
-          setOpenModal(null);
-          setLatestDayAdvance(null);
-        }}
-        dayAdvance={latestDayAdvance}
-        flashSale={state.pendingFlashSale}
-        cash={state.cash}
-        onStateUpdated={(next) => setState(next)}
-      />
+      {/* 기능별 모달 (활성 모달만 조건부 마운트해 비활성 모달 렌더/DOM 비용 제거) */}
+      {openModal === "quiz_center" && (
+        <QuizCenterModal
+          open
+          onClose={() => setOpenModal(null)}
+          state={state}
+          onStateUpdated={handleStateUpdated}
+          onNewspaperCountChange={syncNewspaperCount}
+        />
+      )}
+      {openModal === "bank" && (
+        <BankModal
+          open
+          onClose={() => setOpenModal(null)}
+          state={state}
+          onStateUpdated={(next) => setState(next)}
+        />
+      )}
+      {openModal === "shop" && (
+        <ShopModal
+          open
+          onClose={() => setOpenModal(null)}
+          state={state}
+          onStateUpdated={(next) => setState(next)}
+        />
+      )}
+      {openModal === "my_room" && (
+        <MyRoomModal
+          open
+          onClose={() => setOpenModal(null)}
+          state={state}
+          onStateUpdated={(next) => setState(next)}
+          onOpenReport={() => setOpenModal("report")}
+        />
+      )}
+      {openModal === "report" && (
+        <ReportModal
+          open
+          onClose={() => setOpenModal(null)}
+          state={state}
+        />
+      )}
+      {openModal === "day_advance" && (
+        <DayAdvanceModal
+          open
+          onClose={() => {
+            setOpenModal(null);
+            setLatestDayAdvance(null);
+          }}
+          dayAdvance={latestDayAdvance}
+          flashSale={state.pendingFlashSale}
+          cash={state.cash}
+          onStateUpdated={(next) => setState(next)}
+        />
+      )}
     </div>
   );
 }

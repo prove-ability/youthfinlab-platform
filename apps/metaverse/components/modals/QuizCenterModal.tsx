@@ -20,6 +20,7 @@ interface QuizCenterModalProps {
   onClose: () => void;
   state: TownStateDto;
   onStateUpdated: (nextState: TownStateDto, dayAdvance: SubmitQuizResult["dayAdvance"]) => void;
+  onNewspaperCountChange?: (remaining: number) => void;
 }
 
 export function QuizCenterModal({
@@ -27,6 +28,7 @@ export function QuizCenterModal({
   onClose,
   state,
   onStateUpdated,
+  onNewspaperCountChange,
 }: QuizCenterModalProps) {
   const [quiz, setQuiz] = useState<PublicQuizDto | null>(null);
   const [loading, setLoading] = useState(false);
@@ -70,6 +72,7 @@ export function QuizCenterModal({
       return;
     }
     setHint(res.hintText);
+    onNewspaperCountChange?.(res.remainingNewspapers);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

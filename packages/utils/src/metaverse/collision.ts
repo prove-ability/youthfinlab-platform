@@ -236,6 +236,19 @@ export function createInitialNpcs(): NpcActor[] {
   ];
 }
 
+const NPC_ID_HASH_CACHE = new Map<string, number>();
+
+function getNpcIdHash(id: string): number {
+  const cached = NPC_ID_HASH_CACHE.get(id);
+  if (cached !== undefined) return cached;
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash += id.charCodeAt(i);
+  }
+  NPC_ID_HASH_CACHE.set(id, hash);
+  return hash;
+}
+
 /**
  * NPC 친구들의 자연스러운 배회 이동 + OX 라운드 시 O/X 발판 몰려가기 연출.
  */
@@ -255,8 +268,8 @@ export function stepNpcActor(
 
   if (options?.oxChoiceTarget) {
     const pad = options.oxChoiceTarget === "O" ? OX_PAD_O : OX_PAD_X;
-    // NPC id 해시 기반 패드 내부 고정 오프셋 (겹침 방지)
-    const hash = Array.from(npc.id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    // NPC id 해시 기반 패드 내부 고정 오프셋 (겹침 방지, 해시 캐시로 매 프레임 할당 제거)
+    const hash = getNpcIdHash(npc.id);
     targetX = pad.x + 24 + (hash % (pad.width - 48));
     targetY = pad.y + 24 + ((hash * 7) % (pad.height - 48));
     waitTimer = 0;

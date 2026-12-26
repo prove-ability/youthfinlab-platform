@@ -1,0 +1,138 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
+  test("serves favicon, apple-icon, web manifest, security headers, and Korean 404", async ({
+    request,
+    page,
+  }) => {
+    const [iconRes, appleRes, manifestRes, homeRes] = await Promise.all([
+      request.get("/icon"),
+      request.get("/apple-icon"),
+      request.get("/manifest.webmanifest"),
+      request.get("/"),
+    ]);
+
+    expect(iconRes.status()).toBe(200);
+    expect(iconRes.headers()["content-type"]).toContain("image/png");
+
+    expect(appleRes.status()).toBe(200);
+    expect(appleRes.headers()["content-type"]).toContain("image/png");
+
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as {
+      short_name?: string;
+      display?: string;
+    };
+    expect(manifestJson.short_name).toBe("유스핀 타운");
+    expect(manifestJson.display).toBe("standalone");
+
+    expect(homeRes.status()).toBe(200);
+    expect(homeRes.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(homeRes.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(homeRes.headers()["referrer-policy"]).toBe(
+      "strict-origin-when-cross-origin",
+    );
+
+    const notFoundRes = await page.goto("/non-existent-metaverse-route");
+    expect(notFoundRes?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "페이지를 찾을 수 없어요" }),
+    ).toBeVisible();
+  });
+
+  test("completes full student allowance loop without console errors", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => consoleErrors.push(err.message));
+
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "유스핀 타운에 오신 걸 환영해요!" }),
+    ).toBeVisible();
+
+    // 중등 트랙 선택 + 닉네임 즉시 입장
+    await page.getByRole("button", { name: /중등 트랙/ }).click();
+    const nickname = `E2E학생${Date.now().toString().slice(-4)}`;
+    await page.getByLabel(/타운에서 사용할 닉네임/).fill(nickname);
+    await page.getByRole("button", { name: /유스핀 타운 입장하기/ }).click();
+
+    await page.waitForURL("**/town");
+    await expect(page.getByText(nickname)).toBeVisible();
+    await expect(page.getByText("3,000원")).toBeVisible();
+
+    // 2D 메타버스 캔버스 렌더링 확인
+    const canvas = page.locator("canvas");
+    await expect(canvas).toBeVisible();
+    const box = await canvas.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(200);
+    expect(box?.height ?? 0).toBeGreaterThan(150);
+
+    // 1. 타운 상점: 청소년 경제신문(600원) 구매
+    await page.getByRole("button", { name: /타운 상점/ }).click();
+    const shopDialog = page.locator("dialog[open]");
+    await expect(shopDialog).toBeVisible();
+    const newspaperCard = shopDialog
+      .locator("div.rounded-2xl")
+      .filter({ hasText: "청소년 경제신문" })
+      .first();
+    await newspaperCard.getByRole("button", { name: "구매하기" }).click();
+    await expect(shopDialog.getByText(/청소년 경제신문 구매 완료/)).toBeVisible();
+    await shopDialog.getByRole("button", { name: "창 닫기" }).click();
+    await expect(shopDialog).toHaveCount(0);
+
+    // 2. 단답 퀴즈 센터: 경제신문 초성 힌트 사용 → 버튼 수량 1 → 0 즉시 반영 확인
+    await page.getByRole("button", { name: /단답 퀴즈 센터/ }).click();
+    const quizDialog = page.locator("dialog[open]");
+    await expect(quizDialog).toBeVisible();
+    const hintBtn = quizDialog.getByRole("button", {
+      name: /경제신문 초성 힌트 \(1장 보유\)/,
+    });
+    await expect(hintBtn).toBeEnabled();
+    await hintBtn.click();
+    await expect(quizDialog.getByText(/경제신문 힌트:/)).toBeVisible();
+    await expect(
+      quizDialog.getByRole("button", { name: /경제신문 초성 힌트 \(0장 보유\)/ }),
+    ).toBeDisabled();
+    await quizDialog.getByRole("button", { name: "창 닫기" }).click();
+    await expect(quizDialog).toHaveCount(0);
+
+    // 3. OX 광장 실시간 라운드 실행 및 O 확정
+    await page.getByRole("button", { name: /OX 퀴즈 광장/ }).click();
+    await expect(page.getByText("⭕ OX 광장 진행중 ❌")).toBeVisible();
+    await page.getByRole("button", { name: "O 확정" }).click();
+    await expect(
+      page.getByRole("button", { name: /다음 OX 문제/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "OX 광장 종료" }).click();
+
+    // 4. 유스핀 은행: 500원 저축 입금
+    await page.getByRole("button", { name: /유스핀 은행/ }).click();
+    const bankDialog = page.locator("dialog[open]");
+    await expect(bankDialog).toBeVisible();
+    await bankDialog.getByRole("button", { name: "500원", exact: true }).click();
+    await bankDialog.getByRole("button", { name: "입금하기" }).click();
+    await expect(bankDialog.getByText(/500원 저축 완료/)).toBeVisible();
+    await bankDialog.getByRole("button", { name: "창 닫기" }).click();
+    await expect(bankDialog).toHaveCount(0);
+
+    // 5. 용돈 리포트 & 용돈기입장 모달 확인
+    await page.getByRole("button", { name: "용돈 리포트" }).click();
+    const reportDialog = page.locator("dialog[open]");
+    await expect(reportDialog).toBeVisible();
+    await expect(reportDialog.getByText("나의 용돈기입장")).toBeVisible();
+    await reportDialog.getByRole("button", { name: "창 닫기" }).click();
+
+    // 6. 로그아웃 → 입구 페이지 복귀
+    await page.getByRole("button", { name: "나가기" }).click();
+    await page.waitForURL((url) => url.pathname === "/");
+    await expect(
+      page.getByRole("heading", { name: "유스핀 타운에 오신 걸 환영해요!" }),
+    ).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+  });
+});

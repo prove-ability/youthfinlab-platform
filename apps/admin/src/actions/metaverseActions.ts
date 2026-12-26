@@ -74,8 +74,8 @@ export const getMetaverseClasses = withAuth(async (user) => {
   const result = await db.query.classes.findMany({
     where: ownedMetaverseClass(user.id),
     with: {
-      client: true,
-      manager: true,
+      client: { columns: { id: true, name: true } },
+      manager: { columns: { id: true, name: true } },
     },
     orderBy: (c, { desc: orderDesc }) => [orderDesc(c.createdAt)],
   });
@@ -147,6 +147,18 @@ export const getMetaverseClassSummary = withAuth(
         .where(eq(guests.classId, classId)),
       db.query.metaverseProfiles.findMany({
         where: eq(metaverseProfiles.classId, classId),
+        columns: {
+          id: true,
+          guestId: true,
+          gradeTrack: true,
+          cash: true,
+          savings: true,
+          virtualDay: true,
+          streak: true,
+          impulseBuyCount: true,
+          resistedImpulseCount: true,
+          updatedAt: true,
+        },
         with: {
           guest: { columns: { nickname: true, name: true } },
         },

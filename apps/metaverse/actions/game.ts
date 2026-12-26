@@ -74,16 +74,28 @@ type DbTransaction = Parameters<
 type ProfileRow = typeof metaverseProfiles.$inferSelect;
 type QuizRow = typeof metaverseQuizzes.$inferSelect;
 
+interface KnownClassMeta {
+  name: string;
+  code: string;
+  status: "setting" | "active" | "ended";
+}
+
 /**
  * 쓰기 트랜잭션 공용 가드:
  * 1) SELECT ... FOR UPDATE 로 프로필 행 잠금 (동시 클릭/이중 지출 차단)
  * 2) 소속 수업 상태가 'active'인지 검증 (종료된 수업에서의 거래·퀴즈 차단)
+ * 3) 이후 상태 조립 시 classes 재조회를 생략할 수 있도록 수업 메타 함께 반환
  */
 async function lockActiveProfileForWrite(
   tx: DbTransaction,
   guestId: string,
 ): Promise<
-  | { ok: true; profile: ProfileRow; classOwnerId: string }
+  | {
+      ok: true;
+      profile: ProfileRow;
+      classOwnerId: string;
+      classMeta: KnownClassMeta;
+    }
   | { ok: false; error: string }
 > {
   const [profile] = await tx
@@ -98,6 +110,8 @@ async function lockActiveProfileForWrite(
 
   const [course] = await tx
     .select({
+      name: classes.name,
+      code: classes.code,
       status: classes.status,
       createdBy: classes.createdBy,
       programType: classes.programType,
@@ -116,7 +130,16 @@ async function lockActiveProfileForWrite(
     };
   }
 
-  return { ok: true, profile, classOwnerId: course.createdBy };
+  return {
+    ok: true,
+    profile,
+    classOwnerId: course.createdBy,
+    classMeta: {
+      name: course.name,
+      code: course.code,
+      status: course.status,
+    },
+  };
 }
 
 /**
@@ -166,48 +189,15 @@ async function ensureSeedQuizzes() {
     .onConflictDoNothing({ target: metaverseQuizzes.slug });
 }
 
-async function loadTownStateForGuest(
-  guestId: string,
-  classId: string,
-  fallbackName: string,
+/**
+ * 이미 확보된 프로필 행과 수업 메타를 바탕으로 단일 병렬 라운드트립(1 RTT)으로 TownStateDto 조립.
+ * 쓰기 트랜잭션 직후 중복되는 profiles+guests+classes JOIN 왕복을 제거합니다.
+ */
+async function loadTownStateFromKnownProfile(
+  profile: ProfileRow,
+  nickname: string,
+  classMeta: KnownClassMeta,
 ): Promise<TownStateDto> {
-  let profile = await db.query.metaverseProfiles.findFirst({
-    where: eq(metaverseProfiles.guestId, guestId),
-    with: {
-      guest: { columns: { nickname: true, name: true } },
-      class: { columns: { name: true, code: true, status: true } },
-    },
-  });
-
-  if (!profile) {
-    const startCash = GRADE_TRACK_META.elementary.startingCash;
-    await db
-      .insert(metaverseProfiles)
-      .values({
-        guestId,
-        classId,
-        gradeTrack: "elementary",
-        cash: startCash,
-        savings: 0,
-        principalDeposited: 0,
-        savingsGoalAmount: startCash * 2,
-        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
-      })
-      .onConflictDoNothing({ target: metaverseProfiles.guestId });
-
-    profile = await db.query.metaverseProfiles.findFirst({
-      where: eq(metaverseProfiles.guestId, guestId),
-      with: {
-        guest: { columns: { nickname: true, name: true } },
-        class: { columns: { name: true, code: true, status: true } },
-      },
-    });
-  }
-
-  if (!profile) {
-    throw new Error("메타버스 프로필을 불러올 수 없습니다.");
-  }
-
   // 전체 원장/풀이 이력을 풀스캔하지 않고 DB SQL 집계 + 최근 50건만 병렬 조회
   const [itemRows, recentLedger, ledgerAggRows, attemptStatRows] =
     await Promise.all([
@@ -282,10 +272,10 @@ async function loadTownStateForGuest(
 
   return {
     profileId: profile.id,
-    nickname: profile.guest?.nickname || profile.guest?.name || fallbackName,
-    className: profile.class?.name ?? "유스핀 타운",
-    classCode: profile.class?.code ?? "OPEN",
-    classStatus: profile.class?.status ?? "active",
+    nickname,
+    className: classMeta.name,
+    classCode: classMeta.code,
+    classStatus: classMeta.status,
     gradeTrack: profile.gradeTrack,
     cash: profile.cash,
     savings: profile.savings,
@@ -313,6 +303,59 @@ async function loadTownStateForGuest(
     pendingFlashSale,
     report,
   };
+}
+
+async function loadTownStateForGuest(
+  guestId: string,
+  classId: string,
+  fallbackName: string,
+): Promise<TownStateDto> {
+  let profile = await db.query.metaverseProfiles.findFirst({
+    where: eq(metaverseProfiles.guestId, guestId),
+    with: {
+      guest: { columns: { nickname: true, name: true } },
+      class: { columns: { name: true, code: true, status: true } },
+    },
+  });
+
+  if (!profile) {
+    const startCash = GRADE_TRACK_META.elementary.startingCash;
+    await db
+      .insert(metaverseProfiles)
+      .values({
+        guestId,
+        classId,
+        gradeTrack: "elementary",
+        cash: startCash,
+        savings: 0,
+        principalDeposited: 0,
+        savingsGoalAmount: startCash * 2,
+        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+      })
+      .onConflictDoNothing({ target: metaverseProfiles.guestId });
+
+    profile = await db.query.metaverseProfiles.findFirst({
+      where: eq(metaverseProfiles.guestId, guestId),
+      with: {
+        guest: { columns: { nickname: true, name: true } },
+        class: { columns: { name: true, code: true, status: true } },
+      },
+    });
+  }
+
+  if (!profile) {
+    throw new Error("메타버스 프로필을 불러올 수 없습니다.");
+  }
+
+  return loadTownStateFromKnownProfile(
+    profile,
+    profile.guest?.nickname || profile.guest?.name || fallbackName,
+    {
+      name: profile.class?.name ?? "유스핀 타운",
+      code: profile.class?.code ?? "OPEN",
+      status: profile.class?.status ?? "active",
+    },
+  );
 }
 
 export const getTownState = withAuth(async (user) => {
@@ -718,6 +761,16 @@ export const submitQuizAnswer = withAuth(
         streakBonus: rewardInfo.streakBonus,
         isReviewReward: rewardInfo.isReviewReward,
         dayAdvance,
+        updatedProfile: {
+          ...profile,
+          cash: nextCash,
+          savings: nextSavings,
+          virtualDay: nextVirtualDay,
+          quizzesSinceDay: nextQuizzesSinceDay,
+          streak: rewardInfo.nextStreak,
+          pendingFlashSaleJson: nextPendingFlashSale,
+        },
+        classMeta: locked.classMeta,
       };
     });
 
@@ -725,7 +778,11 @@ export const submitQuizAnswer = withAuth(
       return { success: false, error: outcome.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      outcome.updatedProfile,
+      user.name,
+      outcome.classMeta,
+    );
     return {
       success: true,
       isCorrect: outcome.isCorrect,
@@ -750,7 +807,7 @@ export const bankTransfer = withAuth(
     const result = await dbWithTransaction.transaction(async (tx) => {
       const locked = await lockActiveProfileForWrite(tx, user.id);
       if (!locked.ok) return { ok: false as const, error: locked.error };
-      const { profile } = locked;
+      const { profile, classMeta } = locked;
 
       const check = validateBankTransfer({
         action: input.action,
@@ -795,14 +852,27 @@ export const bankTransfer = withAuth(
         }),
       ]);
 
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...profile,
+          cash: nextCash,
+          savings: nextSavings,
+          principalDeposited: nextPrincipal,
+        },
+        classMeta,
+      };
     });
 
     if (!result.ok) {
       return { success: false, error: result.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
     return { success: true, state };
   },
 );
@@ -841,14 +911,26 @@ export const updateSavingsGoal = withAuth(
         })
         .where(eq(metaverseProfiles.id, locked.profile.id));
 
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...locked.profile,
+          savingsGoalLabel: parsed.data.label,
+          savingsGoalAmount: parsed.data.amount,
+        },
+        classMeta: locked.classMeta,
+      };
     });
 
     if (!result.ok) {
       return { success: false, error: result.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
     return { success: true, state };
   },
 );
@@ -864,13 +946,14 @@ export const buyShopItem = withAuth(
     const result = await dbWithTransaction.transaction(async (tx) => {
       const locked = await lockActiveProfileForWrite(tx, user.id);
       if (!locked.ok) return { ok: false as const, error: locked.error };
-      const { profile } = locked;
+      const { profile, classMeta } = locked;
 
       const owned = await tx.query.metaverseItems.findFirst({
         where: and(
           eq(metaverseItems.profileId, profile.id),
           eq(metaverseItems.itemId, itemId),
         ),
+        columns: { id: true, quantity: true },
       });
 
       const check = validateItemPurchase({
@@ -914,14 +997,22 @@ export const buyShopItem = withAuth(
         }),
       ]);
 
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        updatedProfile: { ...profile, cash: nextCash },
+        classMeta,
+      };
     });
 
     if (!result.ok) {
       return { success: false, error: result.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
     return { success: true, state };
   },
 );
@@ -939,7 +1030,7 @@ export const respondToFlashSale = withAuth(
     const result = await dbWithTransaction.transaction(async (tx) => {
       const locked = await lockActiveProfileForWrite(tx, user.id);
       if (!locked.ok) return { ok: false as const, error: locked.error };
-      const { profile } = locked;
+      const { profile, classMeta } = locked;
 
       const offer = profile.pendingFlashSaleJson;
       if (!offer) {
@@ -947,14 +1038,23 @@ export const respondToFlashSale = withAuth(
       }
 
       if (decision === "resist") {
+        const nextResisted = profile.resistedImpulseCount + 1;
         await tx
           .update(metaverseProfiles)
           .set({
             pendingFlashSaleJson: null,
-            resistedImpulseCount: profile.resistedImpulseCount + 1,
+            resistedImpulseCount: nextResisted,
           })
           .where(eq(metaverseProfiles.id, profile.id));
-        return { ok: true as const };
+        return {
+          ok: true as const,
+          updatedProfile: {
+            ...profile,
+            pendingFlashSaleJson: null,
+            resistedImpulseCount: nextResisted,
+          },
+          classMeta,
+        };
       }
 
       const item = getItemById(offer.itemId);
@@ -963,6 +1063,7 @@ export const respondToFlashSale = withAuth(
           eq(metaverseItems.profileId, profile.id),
           eq(metaverseItems.itemId, offer.itemId),
         ),
+        columns: { id: true, quantity: true },
       });
 
       const check = validateItemPurchase({
@@ -979,13 +1080,14 @@ export const respondToFlashSale = withAuth(
       }
 
       const nextCash = profile.cash - check.finalPrice;
+      const nextImpulseBuy = profile.impulseBuyCount + 1;
       await Promise.all([
         tx
           .update(metaverseProfiles)
           .set({
             cash: nextCash,
             pendingFlashSaleJson: null,
-            impulseBuyCount: profile.impulseBuyCount + 1,
+            impulseBuyCount: nextImpulseBuy,
           })
           .where(eq(metaverseProfiles.id, profile.id)),
         owned
@@ -1008,14 +1110,27 @@ export const respondToFlashSale = withAuth(
         }),
       ]);
 
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...profile,
+          cash: nextCash,
+          pendingFlashSaleJson: null,
+          impulseBuyCount: nextImpulseBuy,
+        },
+        classMeta,
+      };
     });
 
     if (!result.ok) {
       return { success: false, error: result.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
     return { success: true, state };
   },
 );
@@ -1067,14 +1182,24 @@ export const saveAvatarAndRoom = withAuth(
     const result = await dbWithTransaction.transaction(async (tx) => {
       const locked = await lockActiveProfileForWrite(tx, user.id);
       if (!locked.ok) return { ok: false as const, error: locked.error };
-      const { profile } = locked;
+      const { profile, classMeta } = locked;
 
-      const ownedRows = await tx.query.metaverseItems.findMany({
-        where: eq(metaverseItems.profileId, profile.id),
-      });
-      const ownedIds = new Set(
-        ownedRows.filter((i) => i.quantity > 0).map((i) => i.itemId),
+      const needsOwnershipCheck = Boolean(
+        parsed.data.equipped || parsed.data.roomLayout,
       );
+      let ownedIds = new Set<string>();
+      if (needsOwnershipCheck) {
+        const ownedRows = await tx
+          .select({
+            itemId: metaverseItems.itemId,
+            quantity: metaverseItems.quantity,
+          })
+          .from(metaverseItems)
+          .where(eq(metaverseItems.profileId, profile.id));
+        ownedIds = new Set(
+          ownedRows.filter((i) => i.quantity > 0).map((i) => i.itemId),
+        );
+      }
 
       let nextEquipped: EquippedCosmetics = profile.equippedJson;
       if (parsed.data.equipped) {
@@ -1124,23 +1249,37 @@ export const saveAvatarAndRoom = withAuth(
         nextLayout = parsed.data.roomLayout;
       }
 
+      const nextAvatarColor = parsed.data.avatarColor ?? profile.avatarColor;
       await tx
         .update(metaverseProfiles)
         .set({
-          avatarColor: parsed.data.avatarColor ?? profile.avatarColor,
+          avatarColor: nextAvatarColor,
           equippedJson: nextEquipped,
           roomLayoutJson: nextLayout,
         })
         .where(eq(metaverseProfiles.id, profile.id));
 
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        updatedProfile: {
+          ...profile,
+          avatarColor: nextAvatarColor,
+          equippedJson: nextEquipped,
+          roomLayoutJson: nextLayout,
+        },
+        classMeta,
+      };
     });
 
     if (!result.ok) {
       return { success: false, error: result.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
     return { success: true, state };
   },
 );
@@ -1168,14 +1307,22 @@ export const switchGradeTrack = withAuth(
         .set({ gradeTrack: parsed.data })
         .where(eq(metaverseProfiles.id, locked.profile.id));
 
-      return { ok: true as const };
+      return {
+        ok: true as const,
+        updatedProfile: { ...locked.profile, gradeTrack: parsed.data },
+        classMeta: locked.classMeta,
+      };
     });
 
     if (!result.ok) {
       return { success: false, error: result.error };
     }
 
-    const state = await loadTownStateForGuest(user.id, user.classId, user.name);
+    const state = await loadTownStateFromKnownProfile(
+      result.updatedProfile,
+      user.name,
+      result.classMeta,
+    );
     return { success: true, state };
   },
 );

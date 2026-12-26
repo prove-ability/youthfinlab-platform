@@ -228,6 +228,116 @@ function drawCharacter(
   ctx.restore();
 }
 
+function buildStaticTownLayer(dpr: number): HTMLCanvasElement {
+  const offscreen = document.createElement("canvas");
+  offscreen.width = WORLD_WIDTH * dpr;
+  offscreen.height = WORLD_HEIGHT * dpr;
+  const ctx = offscreen.getContext("2d");
+  if (!ctx) return offscreen;
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+
+  // 잔디 배경
+  ctx.fillStyle = "#dcfce7";
+  ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+  // 잔디 패턴 격자 (오프스크린 1회 캐싱)
+  ctx.fillStyle = "#bbf7d0";
+  for (let gx = 20; gx < WORLD_WIDTH; gx += 64) {
+    for (let gy = 20; gy < WORLD_HEIGHT; gy += 64) {
+      ctx.fillRect(gx, gy, 10, 4);
+    }
+  }
+
+  // 중앙 보행 도로 (십자 광장)
+  ctx.fillStyle = "#fef3c7";
+  drawRoundedRect(ctx, 110, 275, 740, 95, 28);
+  ctx.fill();
+  drawRoundedRect(ctx, 430, 195, 100, 325, 24);
+  ctx.fill();
+
+  // 건물 진입로 연결
+  ctx.fillRect(130, 175, 42, 110);
+  ctx.fillRect(790, 175, 42, 110);
+  ctx.fillRect(130, 355, 42, 110);
+  ctx.fillRect(790, 355, 42, 110);
+
+  // 도로 테두리
+  ctx.strokeStyle = "#fde68a";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(116, 281, 728, 83);
+
+  // 정적 건물 본체 & 간판 + OX 광장 배경
+  for (const zone of TOWN_ZONES) {
+    const { rect } = zone;
+
+    if (zone.id === "ox_plaza") {
+      ctx.fillStyle = "#eff6ff";
+      drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, 22);
+      ctx.fill();
+
+      ctx.fillStyle = "#1e3a8a";
+      ctx.font = "800 14px Pretendard, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("⭕ OX 퀴즈 광장 ❌", rect.x + rect.width / 2, rect.y + 24);
+      continue;
+    }
+
+    // 건물 그림자 & 본체
+    ctx.fillStyle = "rgba(15,23,42,0.12)";
+    drawRoundedRect(ctx, rect.x + 6, rect.y + 10, rect.width, rect.height - 8, 18);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    drawRoundedRect(ctx, rect.x, rect.y + 24, rect.width, rect.height - 24, 16);
+    ctx.fill();
+
+    // 지붕
+    ctx.fillStyle = zone.color;
+    drawRoundedRect(ctx, rect.x - 4, rect.y, rect.width + 8, 44, 14);
+    ctx.fill();
+
+    // 간판 텍스트
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 14px Pretendard, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      `${zone.emoji} ${zone.label}`,
+      rect.x + rect.width / 2,
+      rect.y + 22,
+    );
+
+    // 건물 설명
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 11px Pretendard, sans-serif";
+    ctx.fillText(
+      zone.id === "quiz_center"
+        ? "단답형 금융 퀴즈"
+        : zone.id === "bank"
+          ? "저축 · 이자 · 목표"
+          : zone.id === "shop"
+            ? "욕구 치장 · 자산 도구"
+            : "방 꾸미기 · 리포트",
+      rect.x + rect.width / 2,
+      rect.y + 72,
+    );
+  }
+
+  // 장식 나무들
+  drawTree(ctx, 278, 92, 0.95);
+  drawTree(ctx, 680, 92, 0.95);
+  drawTree(ctx, 35, 315, 0.9);
+  drawTree(ctx, 926, 315, 0.9);
+  drawTree(ctx, 315, 550, 1.0);
+  drawTree(ctx, 645, 550, 1.0);
+
+  ctx.restore();
+  return offscreen;
+}
+
 export function TownCanvas({
   nickname,
   avatarColor,
@@ -336,8 +446,15 @@ export function TownCanvas({
     let rafId = 0;
     let lastTime = performance.now();
     let walkPhase = 0;
+    let staticLayer: HTMLCanvasElement | null = null;
+    let staticLayerDpr = 0;
 
     const renderFrame = (now: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
@@ -419,7 +536,10 @@ export function TownCanvas({
       }
 
       // NPC 이동 업데이트
-      npcsRef.current = npcsRef.current.map((npc, idx) => {
+      const npcs = npcsRef.current;
+      for (let idx = 0; idx < npcs.length; idx += 1) {
+        const npc = npcs[idx];
+        if (!npc) continue;
         let oxChoice: "O" | "X" | null = null;
         if (p.oxRoundActive) {
           // 일부 NPC는 편향 쪽, 일부는 반대쪽으로 움직여 군중심리 연출
@@ -427,10 +547,10 @@ export function TownCanvas({
           const opposite = bias === "O" ? "X" : "O";
           oxChoice = idx % 3 === 0 ? opposite : bias;
         }
-        return stepNpcActor(npc, dt, { oxChoiceTarget: oxChoice });
-      });
+        npcs[idx] = stepNpcActor(npc, dt, { oxChoiceTarget: oxChoice });
+      }
 
-      // 캔버스 그리기
+      // 캔버스 그리기 (정적 지형 1회 오프스크린 복사 + 동적 레이어만 갱신)
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext("2d");
@@ -443,40 +563,18 @@ export function TownCanvas({
             canvas.width = WORLD_WIDTH * dpr;
             canvas.height = WORLD_HEIGHT * dpr;
           }
+          if (!staticLayer || staticLayerDpr !== dpr) {
+            staticLayer = buildStaticTownLayer(dpr);
+            staticLayerDpr = dpr;
+          }
+
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          // 잔디 배경
-          ctx.fillStyle = "#dcfce7";
-          ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+          // 정적 배경/도로/건물/나무 단 1회 비트맵 복사
+          ctx.drawImage(staticLayer, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-          // 잔디 패턴 격자
-          ctx.fillStyle = "#bbf7d0";
-          for (let gx = 20; gx < WORLD_WIDTH; gx += 64) {
-            for (let gy = 20; gy < WORLD_HEIGHT; gy += 64) {
-              ctx.fillRect(gx, gy, 10, 4);
-            }
-          }
-
-          // 중앙 보행 도로 (십자 광장)
-          ctx.fillStyle = "#fef3c7";
-          drawRoundedRect(ctx, 110, 275, 740, 95, 28);
-          ctx.fill();
-          drawRoundedRect(ctx, 430, 195, 100, 325, 24);
-          ctx.fill();
-
-          // 건물 진입로 연결
-          ctx.fillRect(130, 175, 42, 110);
-          ctx.fillRect(790, 175, 42, 110);
-          ctx.fillRect(130, 355, 42, 110);
-          ctx.fillRect(790, 355, 42, 110);
-
-          // 도로 테두리
-          ctx.strokeStyle = "#fde68a";
-          ctx.lineWidth = 3;
-          ctx.strokeRect(116, 281, 728, 83);
-
-          // 중앙 하단 분수대
+          // 중앙 하단 분수대 (물결 애니메이션)
           ctx.save();
           ctx.translate(480, 532);
           ctx.fillStyle = "#94a3b8";
@@ -495,92 +593,79 @@ export function TownCanvas({
           ctx.stroke();
           ctx.restore();
 
-          // 5대 구역 렌더링
+          // 동적 구역 테두리/출입구 매트 및 O/X 발판 상태 렌더링
           for (const zone of TOWN_ZONES) {
             const { rect } = zone;
             const isActive = currentZone === zone.id;
 
             if (zone.id === "ox_plaza") {
-              // OX 열린 광장
-              ctx.fillStyle = "#eff6ff";
               ctx.strokeStyle = isActive ? "#2563eb" : "#93c5fd";
               ctx.lineWidth = isActive ? 4 : 2.5;
               drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, 22);
-              ctx.fill();
               ctx.stroke();
-
-              // 광장 타이틀
-              ctx.fillStyle = "#1e3a8a";
-              ctx.font = "800 14px Pretendard, sans-serif";
-              ctx.textAlign = "center";
-              ctx.fillText("⭕ OX 퀴즈 광장 ❌", rect.x + rect.width / 2, rect.y + 24);
 
               // O 발판
               const onO = currentPad === "O";
               ctx.fillStyle = onO ? "#bfdbfe" : "#dbeafe";
               ctx.strokeStyle = onO ? "#1d4ed8" : "#60a5fa";
               ctx.lineWidth = onO ? 4 : 2.5;
-              drawRoundedRect(ctx, OX_PAD_O.x, OX_PAD_O.y, OX_PAD_O.width, OX_PAD_O.height, 16);
+              drawRoundedRect(
+                ctx,
+                OX_PAD_O.x,
+                OX_PAD_O.y,
+                OX_PAD_O.width,
+                OX_PAD_O.height,
+                16,
+              );
               ctx.fill();
               ctx.stroke();
               ctx.fillStyle = "#1d4ed8";
               ctx.font = "900 42px Pretendard, sans-serif";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
-              ctx.fillText("O", OX_PAD_O.x + OX_PAD_O.width / 2, OX_PAD_O.y + OX_PAD_O.height / 2);
+              ctx.fillText(
+                "O",
+                OX_PAD_O.x + OX_PAD_O.width / 2,
+                OX_PAD_O.y + OX_PAD_O.height / 2,
+              );
 
               // X 발판
               const onX = currentPad === "X";
               ctx.fillStyle = onX ? "#fecdd3" : "#ffe4e6";
               ctx.strokeStyle = onX ? "#be123c" : "#fb7185";
               ctx.lineWidth = onX ? 4 : 2.5;
-              drawRoundedRect(ctx, OX_PAD_X.x, OX_PAD_X.y, OX_PAD_X.width, OX_PAD_X.height, 16);
+              drawRoundedRect(
+                ctx,
+                OX_PAD_X.x,
+                OX_PAD_X.y,
+                OX_PAD_X.width,
+                OX_PAD_X.height,
+                16,
+              );
               ctx.fill();
               ctx.stroke();
               ctx.fillStyle = "#be123c";
               ctx.font = "900 42px Pretendard, sans-serif";
-              ctx.fillText("X", OX_PAD_X.x + OX_PAD_X.width / 2, OX_PAD_X.y + OX_PAD_X.height / 2);
+              ctx.fillText(
+                "X",
+                OX_PAD_X.x + OX_PAD_X.width / 2,
+                OX_PAD_X.y + OX_PAD_X.height / 2,
+              );
               continue;
             }
 
-            // 건물 본체
-            ctx.fillStyle = "rgba(15,23,42,0.12)";
-            drawRoundedRect(ctx, rect.x + 6, rect.y + 10, rect.width, rect.height - 8, 18);
-            ctx.fill();
-
-            ctx.fillStyle = "#ffffff";
+            // 건물 활성 테두리
             ctx.strokeStyle = isActive ? zone.color : "#cbd5e1";
             ctx.lineWidth = isActive ? 4 : 2;
-            drawRoundedRect(ctx, rect.x, rect.y + 24, rect.width, rect.height - 24, 16);
-            ctx.fill();
-            ctx.stroke();
-
-            // 지붕
-            ctx.fillStyle = zone.color;
-            drawRoundedRect(ctx, rect.x - 4, rect.y, rect.width + 8, 44, 14);
-            ctx.fill();
-
-            // 간판 텍스트
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "800 14px Pretendard, sans-serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(`${zone.emoji} ${zone.label}`, rect.x + rect.width / 2, rect.y + 22);
-
-            // 건물 설명 / 창문
-            ctx.fillStyle = "#475569";
-            ctx.font = "600 11px Pretendard, sans-serif";
-            ctx.fillText(
-              zone.id === "quiz_center"
-                ? "단답형 금융 퀴즈"
-                : zone.id === "bank"
-                  ? "저축 · 이자 · 목표"
-                  : zone.id === "shop"
-                    ? "욕구 치장 · 자산 도구"
-                    : "방 꾸미기 · 리포트",
-              rect.x + rect.width / 2,
-              rect.y + 72,
+            drawRoundedRect(
+              ctx,
+              rect.x,
+              rect.y + 24,
+              rect.width,
+              rect.height - 24,
+              16,
             );
+            ctx.stroke();
 
             // 출입구 매트
             const doorY = rect.y < 300 ? rect.y + rect.height - 20 : rect.y + 44;
@@ -588,14 +673,6 @@ export function TownCanvas({
             drawRoundedRect(ctx, rect.x + rect.width / 2 - 26, doorY, 52, 16, 6);
             ctx.fill();
           }
-
-          // 장식 나무들
-          drawTree(ctx, 278, 92, 0.95);
-          drawTree(ctx, 680, 92, 0.95);
-          drawTree(ctx, 35, 315, 0.9);
-          drawTree(ctx, 926, 315, 0.9);
-          drawTree(ctx, 315, 550, 1.0);
-          drawTree(ctx, 645, 550, 1.0);
 
           // 클릭 이동 목표 링 표시
           if (targetPointRef.current) {
@@ -609,7 +686,7 @@ export function TownCanvas({
 
           // 깊이(Y좌표) 정렬 후 NPC + 플레이어 렌더링
           const actors: Array<{ y: number; draw: () => void }> = [];
-          for (const npc of npcsRef.current) {
+          for (const npc of npcs) {
             actors.push({
               y: npc.y,
               draw: () =>
@@ -650,8 +727,24 @@ export function TownCanvas({
       rafId = requestAnimationFrame(renderFrame);
     };
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     rafId = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {

@@ -26,6 +26,7 @@ export async function verifyCredentials(
         eq(classes.code, classCode.trim().toUpperCase()),
         eq(classes.programType, "metaverse"),
       ),
+      columns: { id: true, status: true },
     });
 
     if (!classData) {
@@ -42,6 +43,13 @@ export async function verifyCredentials(
         eq(guests.loginId, loginId),
         eq(guests.password, password),
       ),
+      columns: {
+        id: true,
+        name: true,
+        nickname: true,
+        loginId: true,
+        classId: true,
+      },
     });
 
     if (!user) {

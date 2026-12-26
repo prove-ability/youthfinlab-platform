@@ -105,6 +105,7 @@ export function QrLoginClient({
             <button
               key={c}
               type="button"
+              aria-label={`아바타 색상 ${c}`}
               onClick={() => setAvatarColor(c)}
               className={`h-6 w-6 rounded-full ring-offset-2 ${
                 avatarColor === c ? "ring-2 ring-slate-900" : ""

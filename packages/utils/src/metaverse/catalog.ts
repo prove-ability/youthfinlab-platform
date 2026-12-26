@@ -333,10 +333,32 @@ export const UNEXPECTED_EVENTS: readonly UnexpectedEventDef[] = [
   },
 ];
 
+const ITEM_BY_ID_MAP: ReadonlyMap<string, ItemDef> = new Map(
+  METAVERSE_ITEMS.map((item) => [item.id, item]),
+);
+
+const ITEMS_BY_KIND_MAP: ReadonlyMap<ItemKind, readonly ItemDef[]> = new Map<
+  ItemKind,
+  readonly ItemDef[]
+>([
+  [
+    "asset_tool",
+    METAVERSE_ITEMS.filter((item) => item.kind === "asset_tool"),
+  ],
+  [
+    "want_cosmetic",
+    METAVERSE_ITEMS.filter((item) => item.kind === "want_cosmetic"),
+  ],
+  [
+    "want_furniture",
+    METAVERSE_ITEMS.filter((item) => item.kind === "want_furniture"),
+  ],
+]);
+
 export function getItemById(id: string): ItemDef | undefined {
-  return METAVERSE_ITEMS.find((item) => item.id === id);
+  return ITEM_BY_ID_MAP.get(id);
 }
 
-export function getItemsByKind(kind: ItemKind): ItemDef[] {
-  return METAVERSE_ITEMS.filter((item) => item.kind === kind);
+export function getItemsByKind(kind: ItemKind): readonly ItemDef[] {
+  return ITEMS_BY_KIND_MAP.get(kind) ?? [];
 }

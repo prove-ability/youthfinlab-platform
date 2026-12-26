@@ -236,10 +236,14 @@ export function EntryClient({
               ) : (
                 <>
                   <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700">
+                    <label
+                      htmlFor="mv-account-class-code"
+                      className="mb-1 block text-xs font-bold text-slate-700"
+                    >
                       수업 코드 *
                     </label>
                     <input
+                      id="mv-account-class-code"
                       type="text"
                       required
                       value={classCode}
@@ -252,11 +256,16 @@ export function EntryClient({
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
+                      <label
+                        htmlFor="mv-login-id"
+                        className="mb-1 block text-xs font-bold text-slate-700"
+                      >
                         학생 아이디 *
                       </label>
                       <input
+                        id="mv-login-id"
                         type="text"
+                        autoComplete="username"
                         required
                         value={loginId}
                         onChange={(e) => setLoginId(e.target.value)}
@@ -264,11 +273,16 @@ export function EntryClient({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
+                      <label
+                        htmlFor="mv-password"
+                        className="mb-1 block text-xs font-bold text-slate-700"
+                      >
                         비밀번호 *
                       </label>
                       <input
+                        id="mv-password"
                         type="password"
+                        autoComplete="current-password"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
