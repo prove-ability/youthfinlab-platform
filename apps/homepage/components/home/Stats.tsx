@@ -1,9 +1,26 @@
-import CarouselGroup from "./CarouselGroup";
+import CarouselTrack from "./CarouselTrack";
 import Image from "next/image";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 import { LECTURE_LOCATION, PARTNER_LOGOS } from "@/app/constants/partners";
 export default function Stats() {
+  const renderItems = (isCopy: boolean) =>
+    LECTURE_LOCATION.map((name) => (
+      <li
+        key={name}
+        className="flex h-16 w-40 items-center justify-center px-3 md:w-44"
+      >
+        <Image
+          src={PARTNER_LOGOS[name]}
+          alt={isCopy ? "" : name}
+          unoptimized
+          width={160}
+          height={48}
+          className={`h-10 w-full object-scale-down dark:brightness-0 dark:invert ${name === "하나은행" || name === "하나증권" ? "max-w-[116px]" : "max-w-32"}`}
+        />
+      </li>
+    ));
+
   return (
     <Section size="lg" background="muted">
       <div className="editorial-split">
@@ -47,31 +64,13 @@ export default function Stats() {
         <h3 className="text-sm font-semibold text-muted-foreground">
           금융교육을 진행한 곳
         </h3>
-        <div className="partner-carousel-window mt-6 flex overflow-hidden">
-          {[false, true].map((isCopy) => (
-            <CarouselGroup
-              key={String(isCopy)}
-              role="list"
-              aria-hidden={isCopy || undefined}
-              className="partner-carousel-group animate-scroll flex shrink-0 gap-8 pr-8 whitespace-nowrap motion-reduce:animate-none"
-            >
-              {LECTURE_LOCATION.map((name) => (
-                <li
-                  key={name}
-                  className="flex h-16 w-40 items-center justify-center px-3 md:w-44"
-                >
-                  <Image
-                    src={PARTNER_LOGOS[name]}
-                    alt={isCopy ? "" : name}
-                    unoptimized
-                    width={160}
-                    height={48}
-                    className={`h-10 w-full object-scale-down dark:brightness-0 dark:invert ${name === "하나은행" || name === "하나증권" ? "max-w-[116px]" : "max-w-32"}`}
-                  />
-                </li>
-              ))}
-            </CarouselGroup>
-          ))}
+        <div className="partner-carousel-window mt-6 overflow-hidden">
+          <CarouselTrack
+            primary={renderItems(false)}
+            duplicate={renderItems(true)}
+            listClassName="partner-carousel-group flex shrink-0 gap-8 pr-8 whitespace-nowrap"
+            defaultDuration={60}
+          />
         </div>
       </div>
     </Section>

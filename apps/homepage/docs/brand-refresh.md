@@ -35,3 +35,6 @@ The latest approved direction supersedes the homepage-only mascot treatment abov
 
 ## 2026-12-18 homepage feedback
 Header retains wordmark only. Icons use supplied logo. Both strips measure their repeat width at 32 CSS px/s with reduced motion disabled for animation. Chrome desktop 2080/65 and 4896/153, mobile 1920/60 and 3735/116.713. Brand suite 45 passed, Next webpack build passed. Self-reviewed.
+
+## 2026-12-26 iOS mobile carousel fix
+Replaced per-copy CSS `animationDuration` mutation and `motion-reduce:animate-none` with a single `CarouselTrack` (`width: max-content`, `translate3d(-50%, 0, 0)`, WAAPI `updateTiming` at 32 px/s) excluded from the global `0.01ms` reduced-motion override, and switched `.editorial-review` to explicit `width: min(86cqi, 24rem)` inside a block `.editorial-reviews` container. Verified in Chromium (1280x800 and 390x844) and Playwright WebKit iPhone 14 under both `reducedMotion=no-preference` and `reducedMotion=reduce` (partners 1920px / 60s, reviews 3734.8px / 116.7s at ~32 px/s; also eliminated WebKit's 7580px double-width blank gap in Reviews). 46/46 brand/regression tests and ESLint passed.
