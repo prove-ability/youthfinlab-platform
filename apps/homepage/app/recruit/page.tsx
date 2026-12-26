@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 import Button from "@/components/ui/Button";
+import CarouselTrack from "@/components/home/CarouselTrack";
 import RecruitFaq from "@/components/recruit/RecruitFaq";
 import { LECTURE_LOCATION } from "@/app/constants/partners";
 import {
@@ -85,23 +86,19 @@ export default function Recruit() {
         <p className="mb-8 px-6 text-center text-sm font-medium tracking-[0.02em] text-subtle-foreground">
           유스핀랩이 금융교육을 진행한 곳
         </p>
-        <div className="relative flex overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-          {[0, 1].map((copy) => (
-            <ul
-              key={copy}
-              aria-hidden={copy === 1}
-              className="flex shrink-0 animate-scroll items-center gap-10 pr-10 motion-reduce:animate-none"
-            >
-              {LECTURE_LOCATION.map((name) => (
-                <li
-                  key={name}
-                  className="whitespace-nowrap text-lg font-semibold text-foreground/45 md:text-xl"
-                >
-                  {name}
-                </li>
-              ))}
-            </ul>
-          ))}
+        <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+          <CarouselTrack
+            primary={LECTURE_LOCATION.map((name) => (
+              <li
+                key={name}
+                className="whitespace-nowrap text-lg font-semibold text-foreground/45 md:text-xl"
+              >
+                {name}
+              </li>
+            ))}
+            listClassName="flex shrink-0 items-center gap-10 pr-10"
+            defaultDuration={45}
+          />
         </div>
       </Section>
 
