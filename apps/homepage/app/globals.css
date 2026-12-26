@@ -270,7 +270,7 @@ body {
   padding-top: 2rem;
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.home-carousel-track),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -301,8 +301,21 @@ body {
 .editorial-program:last-child {
   border-bottom: 1px solid hsl(var(--border));
 }
-.editorial-reviews {
+@keyframes home-carousel-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.home-carousel-track {
   display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: home-carousel-scroll 60s linear infinite;
+}
+.editorial-reviews {
   overflow: hidden;
   container-type: inline-size;
   padding: 4px;
@@ -310,8 +323,9 @@ body {
 .editorial-review {
   display: flex;
   flex-direction: column;
-  flex: 0 0 min(calc(86vw - 3rem), 24rem);
-  flex-basis: min(86cqi, 24rem);
+  flex: 0 0 auto;
+  width: min(calc(86vw - 3rem), 24rem);
+  width: min(86cqi, 24rem);
   padding: 2rem;
   border-top: 2px solid hsl(var(--primary));
   background: hsl(var(--muted));
