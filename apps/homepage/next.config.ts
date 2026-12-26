@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { createNextConfig } from "@repo/next-config";
 
-const nextConfig: NextConfig = {
+const nextConfig: NextConfig = createNextConfig({
   /* config options here */
   images: {
     remotePatterns: [
@@ -22,6 +23,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-};
+});
 
 export default nextConfig;

@@ -72,6 +72,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.0
         version: 19.2.3(@types/react@19.2.7)
+      babel-plugin-react-compiler:
+        specifier: 1.0.0
+        version: 1.0.0
       dotenv:
         specifier: ^17.2.2
         version: 17.2.2
@@ -238,6 +241,9 @@ importers:
       '@repo/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@repo/next-config':
+        specifier: workspace:*
+        version: link:../../packages/next-config
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -317,6 +323,9 @@ importers:
       '@repo/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@repo/next-config':
+        specifier: workspace:*
+        version: link:../../packages/next-config
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -375,6 +384,9 @@ importers:
       '@repo/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@repo/next-config':
+        specifier: workspace:*
+        version: link:../../packages/next-config
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -384,9 +396,6 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.0
         version: 19.2.3(@types/react@19.2.7)
-      babel-plugin-react-compiler:
-        specifier: 1.0.0
-        version: 1.0.0
 
   apps/stock-sim:
     dependencies:
@@ -442,6 +451,9 @@ importers:
       '@repo/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
+      '@repo/next-config':
+        specifier: workspace:*
+        version: link:../../packages/next-config
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
@@ -507,6 +519,8 @@ importers:
       react:
         specifier: ^19.0.0
         version: 19.2.1
+
+  packages/next-config: {}
 
   packages/typescript-config: {}
 
@@ -614,6 +628,9 @@ importers:
       "@notionhq/client":
         specifier: 2.3.0
         version: 2.3.0
+      '@repo/next-config':
+        specifier: workspace:*
+        version: link:../../packages/next-config
       "@tailwindcss/postcss":
         specifier: 4.1.11
         version: 4.1.11
