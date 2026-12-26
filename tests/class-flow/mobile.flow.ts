@@ -220,6 +220,7 @@ it.each([6, 10])(
       await page.getByLabel("비밀번호", { exact: true }).fill("wrong");
       await page.getByRole("button", { name: "로그인하기" }).click();
       await ui(page.getByRole("alert")).toContainText("올바르지 않습니다");
+      await ui(page.getByLabel("수업 코드")).toHaveValue("");
       await page.getByLabel("수업 코드").fill(code);
       await page.getByLabel("아이디").fill("student");
       await page.getByLabel("비밀번호", { exact: true }).fill("class-password");
