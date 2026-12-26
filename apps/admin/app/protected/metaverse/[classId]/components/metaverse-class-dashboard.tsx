@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   getMetaverseStudentDetail,
   type MetaverseStudentSummaryRow,
@@ -62,7 +62,7 @@ export function MetaverseClassDashboard({
     });
   }, [summary.students, gradeFilter, search]);
 
-  const handleDownloadCsv = () => {
+  const handleDownloadCsv = useCallback(() => {
     const blob = new Blob([summary.csvContent], {
       type: "text/csv;charset=utf-8;",
     });
@@ -72,9 +72,9 @@ export function MetaverseClassDashboard({
     link.download = `youthfin-metaverse-${summary.classData.code}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-  };
+  }, [summary.csvContent, summary.classData.code]);
 
-  const handleOpenDetail = async (profileId: string) => {
+  const handleOpenDetail = useCallback(async (profileId: string) => {
     setLoadingDetail(true);
     try {
       const res = await getMetaverseStudentDetail(profileId);
@@ -84,7 +84,7 @@ export function MetaverseClassDashboard({
     } finally {
       setLoadingDetail(false);
     }
-  };
+  }, []);
 
   return (
     <div className="space-y-6">

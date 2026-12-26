@@ -478,8 +478,6 @@ export const getMetaverseQuizzes = withAuth(
     user,
     filters?: { gradeTrack?: GradeTrack; quizType?: QuizType; classId?: string },
   ) => {
-    await ensureSeedMetaverseQuizzes();
-
     const conditions = [
       eq(metaverseQuizzes.isActive, true),
       or(
@@ -498,15 +496,26 @@ export const getMetaverseQuizzes = withAuth(
       conditions.push(eq(metaverseQuizzes.classId, filters.classId));
     }
 
-    const rows = await db.query.metaverseQuizzes.findMany({
-      where: and(...conditions),
-      with: {
-        class: {
-          columns: { id: true, name: true, code: true },
+    const queryQuizzes = () =>
+      db.query.metaverseQuizzes.findMany({
+        where: and(...conditions),
+        with: {
+          class: {
+            columns: { id: true, name: true, code: true },
+          },
         },
-      },
-      orderBy: [desc(metaverseQuizzes.isCustom), desc(metaverseQuizzes.createdAt)],
-    });
+        orderBy: [
+          desc(metaverseQuizzes.isCustom),
+          desc(metaverseQuizzes.createdAt),
+        ],
+      });
+
+    let rows = await queryQuizzes();
+    // 기본 시드 문제가 없는 초기 DB일 때만 지연 시드 (평소 불필요한 COUNT 왕복 0회)
+    if (!filters?.classId && !rows.some((r) => !r.isCustom)) {
+      await ensureSeedMetaverseQuizzes();
+      rows = await queryQuizzes();
+    }
 
     return rows.map((row) => ({
       id: row.id,

@@ -434,9 +434,17 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
     }
     const { profile, classOwnerId } = locked;
 
-    const quiz = await tx.query.metaverseQuizzes.findFirst({
-      where: eq(metaverseQuizzes.id, quizId),
-    });
+    const [quiz, newspaper] = await Promise.all([
+      tx.query.metaverseQuizzes.findFirst({
+        where: eq(metaverseQuizzes.id, quizId),
+      }),
+      tx.query.metaverseItems.findFirst({
+        where: and(
+          eq(metaverseItems.profileId, profile.id),
+          eq(metaverseItems.itemId, NEWSPAPER_ITEM_ID),
+        ),
+      }),
+    ]);
     if (
       !quiz ||
       !isQuizAccessibleToStudent(
@@ -451,13 +459,6 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
         error: "현재 트랙/수업에서 접근할 수 없는 퀴즈입니다.",
       };
     }
-
-    const newspaper = await tx.query.metaverseItems.findFirst({
-      where: and(
-        eq(metaverseItems.profileId, profile.id),
-        eq(metaverseItems.itemId, NEWSPAPER_ITEM_ID),
-      ),
-    });
 
     if (!newspaper || newspaper.quantity < 1) {
       return {
@@ -522,9 +523,19 @@ export const submitQuizAnswer = withAuth(
       }
       const { profile, classOwnerId } = locked;
 
-      const quiz = await tx.query.metaverseQuizzes.findFirst({
-        where: eq(metaverseQuizzes.id, input.quizId),
-      });
+      const [quiz, prevCorrect] = await Promise.all([
+        tx.query.metaverseQuizzes.findFirst({
+          where: eq(metaverseQuizzes.id, input.quizId),
+        }),
+        tx.query.metaverseQuizAttempts.findFirst({
+          where: and(
+            eq(metaverseQuizAttempts.profileId, profile.id),
+            eq(metaverseQuizAttempts.quizId, input.quizId),
+            eq(metaverseQuizAttempts.isCorrect, true),
+          ),
+          columns: { id: true },
+        }),
+      ]);
       if (
         !quiz ||
         !isQuizAccessibleToStudent(
@@ -539,15 +550,6 @@ export const submitQuizAnswer = withAuth(
           error: "현재 트랙/수업에서 제출할 수 없는 퀴즈입니다.",
         };
       }
-
-      const prevCorrect = await tx.query.metaverseQuizAttempts.findFirst({
-        where: and(
-          eq(metaverseQuizAttempts.profileId, profile.id),
-          eq(metaverseQuizAttempts.quizId, quiz.id),
-          eq(metaverseQuizAttempts.isCorrect, true),
-        ),
-        columns: { id: true },
-      });
 
       const isCorrect = gradeQuizAnswer(
         quiz.quizType,
@@ -568,19 +570,12 @@ export const submitQuizAnswer = withAuth(
       let nextQuizzesSinceDay = profile.quizzesSinceDay + 1;
       let nextPendingFlashSale = profile.pendingFlashSaleJson;
 
-      await tx.insert(metaverseQuizAttempts).values({
-        profileId: profile.id,
-        quizId: quiz.id,
-        submittedAnswer: trimmedAnswer.slice(0, 120),
-        isCorrect,
-        rewardEarned: rewardInfo.rewardEarned,
-        usedHint: Boolean(input.usedHint),
-      });
+      const ledgerBatch: Array<typeof metaverseLedgerEntries.$inferInsert> = [];
 
       if (rewardInfo.rewardEarned > 0) {
         const label =
           quiz.quizType === "ox" ? "OX 광장 퀴즈 정답" : "단답 퀴즈 센터 정답";
-        await tx.insert(metaverseLedgerEntries).values({
+        ledgerBatch.push({
           profileId: profile.id,
           entryType: "quiz_reward",
           amount: rewardInfo.rewardEarned,
@@ -595,12 +590,20 @@ export const submitQuizAnswer = withAuth(
       }
 
       let dayAdvance: DayAdvanceResult | null = null;
+      let insuranceMutation: Promise<unknown> | null = null;
+
       if (nextQuizzesSinceDay >= QUIZZES_PER_VIRTUAL_DAY) {
         nextQuizzesSinceDay = 0;
 
-        const ownedRows = await tx.query.metaverseItems.findMany({
-          where: eq(metaverseItems.profileId, profile.id),
-        });
+        const ownedRows = await tx
+          .select({
+            id: metaverseItems.id,
+            itemId: metaverseItems.itemId,
+            quantity: metaverseItems.quantity,
+          })
+          .from(metaverseItems)
+          .where(eq(metaverseItems.profileId, profile.id));
+
         const hasPiggy = ownedRows.some(
           (i) => i.itemId === GOLDEN_PIGGYBANK_ITEM_ID && i.quantity > 0,
         );
@@ -625,7 +628,7 @@ export const submitQuizAnswer = withAuth(
 
         if (dayAdvance.interestEarned > 0) {
           nextSavings += dayAdvance.interestEarned;
-          await tx.insert(metaverseLedgerEntries).values({
+          ledgerBatch.push({
             profileId: profile.id,
             entryType: "interest",
             amount: dayAdvance.interestEarned,
@@ -638,17 +641,17 @@ export const submitQuizAnswer = withAuth(
         if (dayAdvance.unexpectedEvent) {
           if (dayAdvance.unexpectedEvent.protectedByInsurance && insuranceRow) {
             const left = insuranceRow.quantity - 1;
-            if (left > 0) {
-              await tx
-                .update(metaverseItems)
-                .set({ quantity: left })
-                .where(eq(metaverseItems.id, insuranceRow.id));
-            } else {
-              await tx
-                .delete(metaverseItems)
-                .where(eq(metaverseItems.id, insuranceRow.id));
-            }
-            await tx.insert(metaverseLedgerEntries).values({
+            insuranceMutation =
+              left > 0
+                ? tx
+                    .update(metaverseItems)
+                    .set({ quantity: left })
+                    .where(eq(metaverseItems.id, insuranceRow.id))
+                : tx
+                    .delete(metaverseItems)
+                    .where(eq(metaverseItems.id, insuranceRow.id));
+
+            ledgerBatch.push({
               profileId: profile.id,
               entryType: "insurance_saved",
               amount: 0,
@@ -659,7 +662,7 @@ export const submitQuizAnswer = withAuth(
           } else {
             const actualCost = Math.min(nextCash, dayAdvance.unexpectedEvent.cost);
             nextCash -= actualCost;
-            await tx.insert(metaverseLedgerEntries).values({
+            ledgerBatch.push({
               profileId: profile.id,
               entryType: "unexpected_expense",
               amount: -actualCost,
@@ -675,17 +678,36 @@ export const submitQuizAnswer = withAuth(
         }
       }
 
-      await tx
-        .update(metaverseProfiles)
-        .set({
-          cash: nextCash,
-          savings: nextSavings,
-          virtualDay: nextVirtualDay,
-          quizzesSinceDay: nextQuizzesSinceDay,
-          streak: rewardInfo.nextStreak,
-          pendingFlashSaleJson: nextPendingFlashSale,
-        })
-        .where(eq(metaverseProfiles.id, profile.id));
+      // 독립적인 쓰기 쿼리들을 배치 INSERT + 병렬 실행해 DB 왕복 최소화
+      const writeOps: Promise<unknown>[] = [
+        tx.insert(metaverseQuizAttempts).values({
+          profileId: profile.id,
+          quizId: quiz.id,
+          submittedAnswer: trimmedAnswer.slice(0, 120),
+          isCorrect,
+          rewardEarned: rewardInfo.rewardEarned,
+          usedHint: Boolean(input.usedHint),
+        }),
+        tx
+          .update(metaverseProfiles)
+          .set({
+            cash: nextCash,
+            savings: nextSavings,
+            virtualDay: nextVirtualDay,
+            quizzesSinceDay: nextQuizzesSinceDay,
+            streak: rewardInfo.nextStreak,
+            pendingFlashSaleJson: nextPendingFlashSale,
+          })
+          .where(eq(metaverseProfiles.id, profile.id)),
+      ];
+
+      if (ledgerBatch.length > 0) {
+        writeOps.push(tx.insert(metaverseLedgerEntries).values(ledgerBatch));
+      }
+      if (insuranceMutation) {
+        writeOps.push(insuranceMutation);
+      }
+      await Promise.all(writeOps);
 
       return {
         ok: true as const,
@@ -751,26 +773,27 @@ export const bankTransfer = withAuth(
           ? profile.principalDeposited + check.amount
           : Math.max(0, profile.principalDeposited - check.amount);
 
-      await tx
-        .update(metaverseProfiles)
-        .set({
-          cash: nextCash,
-          savings: nextSavings,
-          principalDeposited: nextPrincipal,
-        })
-        .where(eq(metaverseProfiles.id, profile.id));
-
-      await tx.insert(metaverseLedgerEntries).values({
-        profileId: profile.id,
-        entryType: input.action,
-        amount: input.action === "deposit" ? -check.amount : check.amount,
-        balanceAfter: nextCash,
-        description:
-          input.action === "deposit"
-            ? "유스핀 은행 저축 입금"
-            : "유스핀 은행 저축 출금",
-        virtualDay: profile.virtualDay,
-      });
+      await Promise.all([
+        tx
+          .update(metaverseProfiles)
+          .set({
+            cash: nextCash,
+            savings: nextSavings,
+            principalDeposited: nextPrincipal,
+          })
+          .where(eq(metaverseProfiles.id, profile.id)),
+        tx.insert(metaverseLedgerEntries).values({
+          profileId: profile.id,
+          entryType: input.action,
+          amount: input.action === "deposit" ? -check.amount : check.amount,
+          balanceAfter: nextCash,
+          description:
+            input.action === "deposit"
+              ? "유스핀 은행 저축 입금"
+              : "유스핀 은행 저축 출금",
+          virtualDay: profile.virtualDay,
+        }),
+      ]);
 
       return { ok: true as const };
     });
@@ -863,35 +886,33 @@ export const buyShopItem = withAuth(
       }
 
       const nextCash = profile.cash - check.finalPrice;
-      await tx
-        .update(metaverseProfiles)
-        .set({ cash: nextCash })
-        .where(eq(metaverseProfiles.id, profile.id));
-
-      if (owned) {
-        await tx
-          .update(metaverseItems)
-          .set({ quantity: owned.quantity + 1 })
-          .where(eq(metaverseItems.id, owned.id));
-      } else {
-        await tx.insert(metaverseItems).values({
+      await Promise.all([
+        tx
+          .update(metaverseProfiles)
+          .set({ cash: nextCash })
+          .where(eq(metaverseProfiles.id, profile.id)),
+        owned
+          ? tx
+              .update(metaverseItems)
+              .set({ quantity: owned.quantity + 1 })
+              .where(eq(metaverseItems.id, owned.id))
+          : tx.insert(metaverseItems).values({
+              profileId: profile.id,
+              itemId: item.id,
+              quantity: 1,
+            }),
+        tx.insert(metaverseLedgerEntries).values({
           profileId: profile.id,
-          itemId: item.id,
-          quantity: 1,
-        });
-      }
-
-      await tx.insert(metaverseLedgerEntries).values({
-        profileId: profile.id,
-        entryType: item.kind === "asset_tool" ? "buy_asset" : "buy_want",
-        amount: -check.finalPrice,
-        balanceAfter: nextCash,
-        description:
-          item.kind === "asset_tool"
-            ? `[자산] ${item.name} 구매`
-            : `[욕구] ${item.name} 구매`,
-        virtualDay: profile.virtualDay,
-      });
+          entryType: item.kind === "asset_tool" ? "buy_asset" : "buy_want",
+          amount: -check.finalPrice,
+          balanceAfter: nextCash,
+          description:
+            item.kind === "asset_tool"
+              ? `[자산] ${item.name} 구매`
+              : `[욕구] ${item.name} 구매`,
+          virtualDay: profile.virtualDay,
+        }),
+      ]);
 
       return { ok: true as const };
     });
@@ -958,36 +979,34 @@ export const respondToFlashSale = withAuth(
       }
 
       const nextCash = profile.cash - check.finalPrice;
-      await tx
-        .update(metaverseProfiles)
-        .set({
-          cash: nextCash,
-          pendingFlashSaleJson: null,
-          impulseBuyCount: profile.impulseBuyCount + 1,
-        })
-        .where(eq(metaverseProfiles.id, profile.id));
-
-      if (owned) {
-        await tx
-          .update(metaverseItems)
-          .set({ quantity: owned.quantity + 1 })
-          .where(eq(metaverseItems.id, owned.id));
-      } else {
-        await tx.insert(metaverseItems).values({
+      await Promise.all([
+        tx
+          .update(metaverseProfiles)
+          .set({
+            cash: nextCash,
+            pendingFlashSaleJson: null,
+            impulseBuyCount: profile.impulseBuyCount + 1,
+          })
+          .where(eq(metaverseProfiles.id, profile.id)),
+        owned
+          ? tx
+              .update(metaverseItems)
+              .set({ quantity: owned.quantity + 1 })
+              .where(eq(metaverseItems.id, owned.id))
+          : tx.insert(metaverseItems).values({
+              profileId: profile.id,
+              itemId: item.id,
+              quantity: 1,
+            }),
+        tx.insert(metaverseLedgerEntries).values({
           profileId: profile.id,
-          itemId: item.id,
-          quantity: 1,
-        });
-      }
-
-      await tx.insert(metaverseLedgerEntries).values({
-        profileId: profile.id,
-        entryType: "impulse_buy",
-        amount: -check.finalPrice,
-        balanceAfter: nextCash,
-        description: `[반짝 세일 충동소비] ${item.name} (${offer.discountPercent}% 할인)`,
-        virtualDay: profile.virtualDay,
-      });
+          entryType: "impulse_buy",
+          amount: -check.finalPrice,
+          balanceAfter: nextCash,
+          description: `[반짝 세일 충동소비] ${item.name} (${offer.discountPercent}% 할인)`,
+          virtualDay: profile.virtualDay,
+        }),
+      ]);
 
       return { ok: true as const };
     });

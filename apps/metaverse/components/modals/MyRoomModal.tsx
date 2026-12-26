@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { saveAvatarAndRoom, type TownStateDto } from "@/actions/game";
 import {
   getItemById,
@@ -59,37 +59,52 @@ export function MyRoomModal({
     }
   }, [open, state.avatarColor, state.equipped, state.roomLayout]);
 
-  const ownedSet = new Set(
-    state.ownedItems.filter((i) => i.quantity > 0).map((i) => i.itemId),
-  );
-  const ownedCosmetics = METAVERSE_ITEMS.filter(
-    (i) => i.kind === "want_cosmetic" && ownedSet.has(i.id),
-  );
-  const ownedFurniture = METAVERSE_ITEMS.filter(
-    (i) => i.kind === "want_furniture" && ownedSet.has(i.id),
-  );
+  const { ownedCosmetics, ownedFurniture } = useMemo(() => {
+    const ownedSet = new Set(
+      state.ownedItems.filter((i) => i.quantity > 0).map((i) => i.itemId),
+    );
+    return {
+      ownedCosmetics: METAVERSE_ITEMS.filter(
+        (i) => i.kind === "want_cosmetic" && ownedSet.has(i.id),
+      ),
+      ownedFurniture: METAVERSE_ITEMS.filter(
+        (i) => i.kind === "want_furniture" && ownedSet.has(i.id),
+      ),
+    };
+  }, [state.ownedItems]);
 
-  const toggleEquip = (slot: CosmeticSlot, itemId: string) => {
+  const placementByCell = useMemo(() => {
+    const map = new Map<string, RoomPlacement>();
+    for (const p of roomLayout) {
+      map.set(`${p.col},${p.row}`, p);
+    }
+    return map;
+  }, [roomLayout]);
+
+  const toggleEquip = useCallback((slot: CosmeticSlot, itemId: string) => {
     setEquipped((prev) => ({
       ...prev,
       [slot]: prev[slot] === itemId ? undefined : itemId,
     }));
-  };
+  }, []);
 
-  const handleCellClick = (col: number, row: number) => {
-    const existing = roomLayout.find((p) => p.col === col && p.row === row);
-    if (existing) {
-      setRoomLayout((prev) =>
-        prev.filter((p) => !(p.col === col && p.row === row)),
-      );
-      return;
-    }
-    if (!selectedFurniture) return;
-    setRoomLayout((prev) => [
-      ...prev.filter((p) => p.itemId !== selectedFurniture),
-      { itemId: selectedFurniture, col, row },
-    ]);
-  };
+  const handleCellClick = useCallback(
+    (col: number, row: number) => {
+      const cellKey = `${col},${row}`;
+      if (placementByCell.has(cellKey)) {
+        setRoomLayout((prev) =>
+          prev.filter((p) => !(p.col === col && p.row === row)),
+        );
+        return;
+      }
+      if (!selectedFurniture) return;
+      setRoomLayout((prev) => [
+        ...prev.filter((p) => p.itemId !== selectedFurniture),
+        { itemId: selectedFurniture, col, row },
+      ]);
+    },
+    [placementByCell, selectedFurniture],
+  );
 
   const handleSave = async () => {
     setSaving(true);
@@ -216,9 +231,7 @@ export function MyRoomModal({
             {Array.from({ length: 24 }).map((_, idx) => {
               const col = idx % 6;
               const row = Math.floor(idx / 6);
-              const placed = roomLayout.find(
-                (p) => p.col === col && p.row === row,
-              );
+              const placed = placementByCell.get(`${col},${row}`);
               const def = placed ? getItemById(placed.itemId) : null;
 
               return (

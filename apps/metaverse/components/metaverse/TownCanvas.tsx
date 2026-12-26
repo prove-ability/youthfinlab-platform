@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import {
   BASE_PLAYER_SPEED,
   BICYCLE_ITEM_ID,
@@ -228,7 +228,7 @@ function drawCharacter(
   ctx.restore();
 }
 
-export function TownCanvas({
+export const TownCanvas = memo(function TownCanvas({
   nickname,
   avatarColor,
   equipped,
@@ -683,4 +683,4 @@ export function TownCanvas({
       style={{ aspectRatio: `${WORLD_WIDTH} / ${WORLD_HEIGHT}` }}
     />
   );
-}
+});

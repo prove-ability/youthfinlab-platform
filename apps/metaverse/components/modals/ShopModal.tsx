@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { buyShopItem, type TownStateDto } from "@/actions/game";
 import {
   formatWon,
@@ -59,35 +59,45 @@ export function ShopModal({
     }
   }, [open]);
 
-  const items = getItemsByKind(activeTab);
-  const activeMeta = TABS.find((t) => t.id === activeTab)!;
+  const items = useMemo(() => getItemsByKind(activeTab), [activeTab]);
+  const activeMeta = useMemo(
+    () => TABS.find((t) => t.id === activeTab) ?? TABS[0]!,
+    [activeTab],
+  );
+  const ownedQtyMap = useMemo(
+    () => new Map(state.ownedItems.map((i) => [i.itemId, i.quantity])),
+    [state.ownedItems],
+  );
 
-  const getQty = (id: string) =>
-    state.ownedItems.find((i) => i.itemId === id)?.quantity ?? 0;
+  const previewEquipped = useMemo(
+    () =>
+      previewItem?.slot
+        ? { ...state.equipped, [previewItem.slot]: previewItem.id }
+        : state.equipped,
+    [previewItem, state.equipped],
+  );
 
-  const previewEquipped =
-    previewItem?.slot
-      ? { ...state.equipped, [previewItem.slot]: previewItem.id }
-      : state.equipped;
-
-  const handleBuy = async (item: ItemDef) => {
-    setBuyingId(item.id);
-    setFeedback(null);
-    try {
-      const res = await buyShopItem(item.id);
-      if (!res.success) {
-        setFeedback({ type: "err", text: res.error });
-        return;
+  const handleBuy = useCallback(
+    async (item: ItemDef) => {
+      setBuyingId(item.id);
+      setFeedback(null);
+      try {
+        const res = await buyShopItem(item.id);
+        if (!res.success) {
+          setFeedback({ type: "err", text: res.error });
+          return;
+        }
+        onStateUpdated(res.state);
+        setFeedback({
+          type: "ok",
+          text: `${item.emoji} ${item.name} 구매 완료! (${item.educationNote})`,
+        });
+      } finally {
+        setBuyingId(null);
       }
-      onStateUpdated(res.state);
-      setFeedback({
-        type: "ok",
-        text: `${item.emoji} ${item.name} 구매 완료! (${item.educationNote})`,
-      });
-    } finally {
-      setBuyingId(null);
-    }
-  };
+    },
+    [onStateUpdated],
+  );
 
   return (
     <DialogModal
@@ -154,7 +164,7 @@ export function ShopModal({
 
         <div className="grid gap-3 sm:grid-cols-2">
           {items.map((item) => {
-            const qty = getQty(item.id);
+            const qty = ownedQtyMap.get(item.id) ?? 0;
             const alreadyOwnedPermanent = !item.consumable && qty > 0;
             const canAfford = state.cash >= item.price;
 
