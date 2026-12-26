@@ -8,6 +8,7 @@ import Section from "@/components/ui/Section";
 import Hero from "@/components/hero/Hero";
 import Mission from "@/components/home/Mission";
 import MockInvestment from "@/components/home/MockInvestment";
+import MetaverseTown from "@/components/home/MetaverseTown";
 import Stats from "@/components/home/Stats";
 import Reviews from "@/components/home/Reviews";
 import Programs from "@/components/home/Programs";
@@ -40,6 +41,8 @@ export default function Home() {
       <Reviews />
 
       <MockInvestment />
+
+      <MetaverseTown />
 
       <Programs />
 

@@ -15,8 +15,13 @@ import {
 } from "@repo/utils/metaverse";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
+import { headers } from "next/headers";
 import { verifyCredentials } from "@/lib/auth";
 import { createSession, deleteSession } from "@/lib/session";
+import {
+  METAVERSE_JOIN_TURNSTILE_ACTION,
+  verifyTurnstileToken,
+} from "@/lib/turnstile";
 import { z } from "zod";
 
 const OPEN_CLASS_CODE = "OPEN";
@@ -96,6 +101,19 @@ async function ensureOpenMetaverseClass() {
   });
 }
 
+async function getClientIp(): Promise<string | undefined> {
+  try {
+    const h = await headers();
+    const cfIp = h.get("cf-connecting-ip");
+    if (cfIp) return cfIp.trim();
+    const xff = h.get("x-forwarded-for");
+    if (xff) return xff.split(",")[0]?.trim();
+  } catch {
+    // 단위/통합 테스트 등 Next.js 요청 컨텍스트 외부 호출 시 무시
+  }
+  return undefined;
+}
+
 /**
  * 회원가입 없이 닉네임 + 학년 트랙 + 수업 코드(선택, 미입력 시 공용 OPEN)로 즉시 입장.
  */
@@ -104,6 +122,7 @@ export async function quickJoinMetaverse(input: {
   gradeTrack: GradeTrack;
   classCode?: string;
   avatarColor?: string;
+  turnstileToken?: string;
 }): Promise<{ success: true } | { success: false; error: string }> {
   const parsed = quickJoinSchema.safeParse(input);
   if (!parsed.success) {
@@ -111,11 +130,28 @@ export async function quickJoinMetaverse(input: {
     return { success: false, error: err ?? "입장 정보를 확인해 주세요." };
   }
 
+  const remoteIp = await getClientIp();
+  const turnstileCheck = await verifyTurnstileToken({
+    token: input.turnstileToken,
+    expectedAction: METAVERSE_JOIN_TURNSTILE_ACTION,
+    remoteIp,
+  });
+  if (!turnstileCheck.ok) {
+    return { success: false, error: turnstileCheck.error };
+  }
+
   const { nickname, gradeTrack, classCode, avatarColor } = parsed.data;
   const normalizedCode = classCode.toUpperCase();
 
   let targetClass;
   if (!normalizedCode || normalizedCode === OPEN_CLASS_CODE) {
+    if (process.env.METAVERSE_OPEN_DEMO_DISABLED === "true") {
+      return {
+        success: false,
+        error:
+          "현재 자유 체험반은 비활성화되어 있습니다. 선생님이 안내한 수업 코드를 입력해 주세요.",
+      };
+    }
     targetClass = await ensureOpenMetaverseClass();
   } else {
     targetClass = await db.query.classes.findFirst({

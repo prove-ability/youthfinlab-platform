@@ -39,6 +39,10 @@ export default defineConfig({
         replacement: local("packages/db/src/schema.ts"),
       },
       { find: "@repo/db", replacement: local("tests/database.ts") },
+      {
+        find: "@/lib/turnstile",
+        replacement: local("apps/metaverse/lib/turnstile.ts"),
+      },
       { find: "@/lib/with-auth", replacement: local("tests/identity.ts") },
       { find: "@/lib/session", replacement: local("tests/identity.ts") },
       { find: "@/stack/server", replacement: local("tests/identity.ts") },
