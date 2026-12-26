@@ -6,6 +6,7 @@
 import type { CrisisScenario, DecisionReason, PortfolioReview } from "./market-scenario";
 import {
   pgTable,
+  index,
   uniqueIndex,
   text,
   uuid,
@@ -559,97 +560,132 @@ export interface MetaverseRoomPlacement {
   row: number;
 }
 
-export const metaverseProfiles = pgTable("metaverse_profiles", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  guestId: uuid("guest_id")
-    .references((): AnyPgColumn => guests.id, { onDelete: "cascade" })
-    .notNull()
-    .unique(),
-  classId: uuid("class_id")
-    .references((): AnyPgColumn => classes.id, { onDelete: "cascade" })
-    .notNull(),
-  gradeTrack: metaverseGradeTrackEnum("grade_track")
-    .default("elementary")
-    .notNull(),
-  cash: integer("cash").default(2000).notNull(),
-  savings: integer("savings").default(0).notNull(),
-  principalDeposited: integer("principal_deposited").default(0).notNull(),
-  savingsGoalAmount: integer("savings_goal_amount").default(5000).notNull(),
-  savingsGoalLabel: text("savings_goal_label")
-    .default("목표 아이템 모으기")
-    .notNull(),
-  virtualDay: integer("virtual_day").default(1).notNull(),
-  quizzesSinceDay: integer("quizzes_since_day").default(0).notNull(),
-  streak: integer("streak").default(0).notNull(),
-  impulseBuyCount: integer("impulse_buy_count").default(0).notNull(),
-  resistedImpulseCount: integer("resisted_impulse_count").default(0).notNull(),
-  avatarColor: text("avatar_color").default("#3b82f6").notNull(),
-  equippedJson: jsonb("equipped_json")
-    .$type<MetaverseEquippedCosmetics>()
-    .default({})
-    .notNull(),
-  roomLayoutJson: jsonb("room_layout_json")
-    .$type<MetaverseRoomPlacement[]>()
-    .default([])
-    .notNull(),
-  pendingFlashSaleJson: jsonb("pending_flash_sale_json").$type<MetaversePendingFlashSale | null>(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .$onUpdate(() => new Date())
-    .notNull(),
-});
+export const metaverseProfiles = pgTable(
+  "metaverse_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    guestId: uuid("guest_id")
+      .references((): AnyPgColumn => guests.id, { onDelete: "cascade" })
+      .notNull()
+      .unique(),
+    classId: uuid("class_id")
+      .references((): AnyPgColumn => classes.id, { onDelete: "cascade" })
+      .notNull(),
+    gradeTrack: metaverseGradeTrackEnum("grade_track")
+      .default("elementary")
+      .notNull(),
+    cash: integer("cash").default(2000).notNull(),
+    savings: integer("savings").default(0).notNull(),
+    principalDeposited: integer("principal_deposited").default(0).notNull(),
+    savingsGoalAmount: integer("savings_goal_amount").default(5000).notNull(),
+    savingsGoalLabel: text("savings_goal_label")
+      .default("목표 아이템 모으기")
+      .notNull(),
+    virtualDay: integer("virtual_day").default(1).notNull(),
+    quizzesSinceDay: integer("quizzes_since_day").default(0).notNull(),
+    streak: integer("streak").default(0).notNull(),
+    impulseBuyCount: integer("impulse_buy_count").default(0).notNull(),
+    resistedImpulseCount: integer("resisted_impulse_count").default(0).notNull(),
+    avatarColor: text("avatar_color").default("#3b82f6").notNull(),
+    equippedJson: jsonb("equipped_json")
+      .$type<MetaverseEquippedCosmetics>()
+      .default({})
+      .notNull(),
+    roomLayoutJson: jsonb("room_layout_json")
+      .$type<MetaverseRoomPlacement[]>()
+      .default([])
+      .notNull(),
+    pendingFlashSaleJson: jsonb("pending_flash_sale_json").$type<MetaversePendingFlashSale | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_profiles_class_updated_idx").on(
+      table.classId,
+      table.updatedAt,
+    ),
+  ],
+);
 
-export const metaverseQuizzes = pgTable("metaverse_quizzes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  classId: uuid("class_id").references((): AnyPgColumn => classes.id, {
-    onDelete: "cascade",
-  }),
-  createdBy: uuid("created_by"),
-  slug: text("slug").unique(),
-  gradeTrack: metaverseGradeTrackEnum("grade_track").notNull(),
-  quizType: metaverseQuizTypeEnum("quiz_type").notNull(),
-  category: metaverseQuizCategoryEnum("category")
-    .default("allowance")
-    .notNull(),
-  prompt: text("prompt").notNull(),
-  acceptedAnswersJson: jsonb("accepted_answers_json")
-    .$type<string[]>()
-    .notNull(),
-  hintText: text("hint_text").default("").notNull(),
-  explanation: text("explanation").notNull(),
-  rewardAmount: integer("reward_amount").default(1000).notNull(),
-  isCustom: boolean("is_custom").default(false).notNull(),
-  isActive: boolean("is_active").default(true).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .$onUpdate(() => new Date())
-    .notNull(),
-});
+export const metaverseQuizzes = pgTable(
+  "metaverse_quizzes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    classId: uuid("class_id").references((): AnyPgColumn => classes.id, {
+      onDelete: "cascade",
+    }),
+    createdBy: uuid("created_by"),
+    slug: text("slug").unique(),
+    gradeTrack: metaverseGradeTrackEnum("grade_track").notNull(),
+    quizType: metaverseQuizTypeEnum("quiz_type").notNull(),
+    category: metaverseQuizCategoryEnum("category")
+      .default("allowance")
+      .notNull(),
+    prompt: text("prompt").notNull(),
+    acceptedAnswersJson: jsonb("accepted_answers_json")
+      .$type<string[]>()
+      .notNull(),
+    hintText: text("hint_text").default("").notNull(),
+    explanation: text("explanation").notNull(),
+    rewardAmount: integer("reward_amount").default(1000).notNull(),
+    isCustom: boolean("is_custom").default(false).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_quizzes_lookup_idx").on(
+      table.gradeTrack,
+      table.quizType,
+      table.isActive,
+    ),
+    index("metaverse_quizzes_class_idx").on(table.classId),
+    index("metaverse_quizzes_creator_idx").on(table.createdBy),
+  ],
+);
 
-export const metaverseQuizAttempts = pgTable("metaverse_quiz_attempts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  profileId: uuid("profile_id")
-    .references((): AnyPgColumn => metaverseProfiles.id, {
-      onDelete: "cascade",
-    })
-    .notNull(),
-  quizId: uuid("quiz_id")
-    .references((): AnyPgColumn => metaverseQuizzes.id, {
-      onDelete: "cascade",
-    })
-    .notNull(),
-  submittedAnswer: text("submitted_answer").notNull(),
-  isCorrect: boolean("is_correct").notNull(),
-  rewardEarned: integer("reward_earned").default(0).notNull(),
-  usedHint: boolean("used_hint").default(false).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-});
+export const metaverseQuizAttempts = pgTable(
+  "metaverse_quiz_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .references((): AnyPgColumn => metaverseProfiles.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    quizId: uuid("quiz_id")
+      .references((): AnyPgColumn => metaverseQuizzes.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    submittedAnswer: text("submitted_answer").notNull(),
+    isCorrect: boolean("is_correct").notNull(),
+    rewardEarned: integer("reward_earned").default(0).notNull(),
+    usedHint: boolean("used_hint").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_attempts_profile_quiz_correct_idx").on(
+      table.profileId,
+      table.quizId,
+      table.isCorrect,
+    ),
+    index("metaverse_attempts_profile_created_idx").on(
+      table.profileId,
+      table.createdAt,
+    ),
+  ],
+);
 
 export const metaverseItems = pgTable(
   "metaverse_items",
@@ -674,22 +710,35 @@ export const metaverseItems = pgTable(
   ],
 );
 
-export const metaverseLedgerEntries = pgTable("metaverse_ledger_entries", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  profileId: uuid("profile_id")
-    .references((): AnyPgColumn => metaverseProfiles.id, {
-      onDelete: "cascade",
-    })
-    .notNull(),
-  entryType: metaverseLedgerTypeEnum("entry_type").notNull(),
-  amount: integer("amount").notNull(),
-  balanceAfter: integer("balance_after").notNull(),
-  description: text("description").notNull(),
-  virtualDay: integer("virtual_day").default(1).notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-});
+export const metaverseLedgerEntries = pgTable(
+  "metaverse_ledger_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .references((): AnyPgColumn => metaverseProfiles.id, {
+        onDelete: "cascade",
+      })
+      .notNull(),
+    entryType: metaverseLedgerTypeEnum("entry_type").notNull(),
+    amount: integer("amount").notNull(),
+    balanceAfter: integer("balance_after").notNull(),
+    description: text("description").notNull(),
+    virtualDay: integer("virtual_day").default(1).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("metaverse_ledger_profile_created_idx").on(
+      table.profileId,
+      table.createdAt,
+    ),
+    index("metaverse_ledger_profile_type_idx").on(
+      table.profileId,
+      table.entryType,
+    ),
+  ],
+);
 
 export const metaverseProfilesRelations = relations(
   metaverseProfiles,

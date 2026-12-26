@@ -217,17 +217,20 @@ export async function loginWithAccount(input: {
 
   if (!existingProfile) {
     const startCash = GRADE_TRACK_META[input.gradeTrack].startingCash;
-    await db.insert(metaverseProfiles).values({
-      guestId: result.user.id,
-      classId: result.user.classId,
-      gradeTrack: input.gradeTrack,
-      cash: startCash,
-      savings: 0,
-      principalDeposited: 0,
-      savingsGoalAmount: startCash * 2,
-      savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
-      avatarColor: input.avatarColor ?? "#3b82f6",
-    });
+    await db
+      .insert(metaverseProfiles)
+      .values({
+        guestId: result.user.id,
+        classId: result.user.classId,
+        gradeTrack: input.gradeTrack,
+        cash: startCash,
+        savings: 0,
+        principalDeposited: 0,
+        savingsGoalAmount: startCash * 2,
+        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+        avatarColor: input.avatarColor ?? "#3b82f6",
+      })
+      .onConflictDoNothing({ target: metaverseProfiles.guestId });
   }
 
   await createSession(result.user);

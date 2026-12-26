@@ -281,6 +281,13 @@
       "when": 1798238983831,
       "tag": "0039_faithful_pepper_potts",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798266815427,
+      "tag": "0040_cultured_redwing",
+      "breakpoints": true
     }
   ]
 }

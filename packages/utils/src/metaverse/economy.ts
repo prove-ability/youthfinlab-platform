@@ -226,6 +226,23 @@ export function resolveDayAdvance(input: DayAdvanceInput): DayAdvanceResult {
   };
 }
 
+export interface LedgerAggregateRow {
+  entryType: LedgerEntryDto["entryType"];
+  totalAbsAmount: number;
+  entryCount: number;
+}
+
+export interface BuildReportFromAggregatesInput {
+  cash: number;
+  savings: number;
+  impulseBuyCount: number;
+  resistedImpulseCount: number;
+  ledgerAggregates: readonly LedgerAggregateRow[];
+  ownedItems: readonly OwnedItemDto[];
+  totalQuizAttempts: number;
+  correctQuizCount: number;
+}
+
 export interface BuildReportInput {
   cash: number;
   savings: number;
@@ -274,9 +291,11 @@ const PERSONA_DETAILS: Record<
 };
 
 /**
- * 학생의 거래 원장·보유 자산·퀴즈 기록을 분석해 용돈 교육 리포트와 5대 소비 성향을 산출합니다.
+ * SQL GROUP BY(entry_type) 집계 결과로부터 O(1) 크기로 용돈 교육 리포트를 산출합니다.
  */
-export function buildFinancialReport(input: BuildReportInput): FinancialReport {
+export function buildFinancialReportFromAggregates(
+  input: BuildReportFromAggregatesInput,
+): FinancialReport {
   const totalAssets = Math.max(0, input.cash) + Math.max(0, input.savings);
   let totalEarned = 0;
   let totalWantSpent = 0;
@@ -285,9 +304,9 @@ export function buildFinancialReport(input: BuildReportInput): FinancialReport {
   let totalUnexpectedSpent = 0;
   let insuranceSavedCount = 0;
 
-  for (const entry of input.ledgerEntries) {
-    const absAmt = Math.abs(entry.amount);
-    switch (entry.entryType) {
+  for (const agg of input.ledgerAggregates) {
+    const absAmt = Math.abs(agg.totalAbsAmount);
+    switch (agg.entryType) {
       case "quiz_reward":
         totalEarned += absAmt;
         break;
@@ -306,7 +325,7 @@ export function buildFinancialReport(input: BuildReportInput): FinancialReport {
         totalUnexpectedSpent += absAmt;
         break;
       case "insurance_saved":
-        insuranceSavedCount += 1;
+        insuranceSavedCount += agg.entryCount;
         break;
       default:
         break;
@@ -427,6 +446,38 @@ export function buildFinancialReport(input: BuildReportInput): FinancialReport {
     strengths,
     advice,
   };
+}
+
+/**
+ * 학생의 거래 원장·보유 자산·퀴즈 기록을 분석해 용돈 교육 리포트와 5대 소비 성향을 산출합니다.
+ */
+export function buildFinancialReport(input: BuildReportInput): FinancialReport {
+  const map = new Map<LedgerEntryDto["entryType"], LedgerAggregateRow>();
+  for (const entry of input.ledgerEntries) {
+    const prev = map.get(entry.entryType);
+    const absAmt = Math.abs(entry.amount);
+    if (prev) {
+      prev.totalAbsAmount += absAmt;
+      prev.entryCount += 1;
+    } else {
+      map.set(entry.entryType, {
+        entryType: entry.entryType,
+        totalAbsAmount: absAmt,
+        entryCount: 1,
+      });
+    }
+  }
+
+  return buildFinancialReportFromAggregates({
+    cash: input.cash,
+    savings: input.savings,
+    impulseBuyCount: input.impulseBuyCount,
+    resistedImpulseCount: input.resistedImpulseCount,
+    ledgerAggregates: Array.from(map.values()),
+    ownedItems: input.ownedItems,
+    totalQuizAttempts: input.totalQuizAttempts,
+    correctQuizCount: input.correctQuizCount,
+  });
 }
 
 /**

@@ -106,19 +106,20 @@ export async function createQRGuestSession(
       return { success: false, error: "QR 로그인이 허용되지 않은 수업입니다." };
     }
 
-    const existingGuest = await db.query.guests.findFirst({
-      where: and(eq(guests.classId, classId), eq(guests.nickname, cleanName)),
-    });
-
-    if (existingGuest) {
-      return { success: false, error: "이미 사용 중인 닉네임입니다." };
-    }
-
     const loginId = `qr_${Date.now()}_${randomUUID().slice(0, 8)}`;
     const password = randomUUID().slice(0, 12);
     const startCash = GRADE_TRACK_META[gradeTrack].startingCash;
 
-    const newGuest = await dbWithTransaction.transaction(async (tx) => {
+    const txResult = await dbWithTransaction.transaction(async (tx) => {
+      const existingGuest = await tx.query.guests.findFirst({
+        where: and(eq(guests.classId, classId), eq(guests.nickname, cleanName)),
+        columns: { id: true },
+      });
+
+      if (existingGuest) {
+        return { ok: false as const, error: "이미 사용 중인 닉네임입니다." };
+      }
+
       const [created] = await tx
         .insert(guests)
         .values({
@@ -154,14 +155,18 @@ export async function createQRGuestSession(
         avatarColor,
       });
 
-      return created;
+      return { ok: true as const, guest: created };
     });
 
+    if (!txResult.ok) {
+      return { success: false, error: txResult.error };
+    }
+
     await createSession({
-      id: newGuest.id,
-      name: newGuest.name,
-      loginId: newGuest.loginId,
-      classId: newGuest.classId,
+      id: txResult.guest.id,
+      name: txResult.guest.name,
+      loginId: txResult.guest.loginId,
+      classId: txResult.guest.classId,
     });
 
     return { success: true };

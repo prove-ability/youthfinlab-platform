@@ -11,7 +11,7 @@ import {
   metaverseLedgerEntries,
 } from "@repo/db";
 import {
-  buildFinancialReport,
+  buildFinancialReportFromAggregates,
   calculateInterestRate,
   calculateQuizReward,
   generateInitialHint,
@@ -37,7 +37,7 @@ import {
   type QuizType,
   type RoomPlacement,
 } from "@repo/utils/metaverse";
-import { and, count, desc, eq, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withAuth } from "@/lib/with-auth";
 
@@ -174,13 +174,8 @@ async function loadTownStateForGuest(
   let profile = await db.query.metaverseProfiles.findFirst({
     where: eq(metaverseProfiles.guestId, guestId),
     with: {
-      guest: true,
-      class: true,
-      items: true,
-      ledgerEntries: {
-        orderBy: [desc(metaverseLedgerEntries.createdAt)],
-      },
-      quizAttempts: true,
+      guest: { columns: { nickname: true, name: true } },
+      class: { columns: { name: true, code: true, status: true } },
     },
   });
 
@@ -203,13 +198,8 @@ async function loadTownStateForGuest(
     profile = await db.query.metaverseProfiles.findFirst({
       where: eq(metaverseProfiles.guestId, guestId),
       with: {
-        guest: true,
-        class: true,
-        items: true,
-        ledgerEntries: {
-          orderBy: [desc(metaverseLedgerEntries.createdAt)],
-        },
-        quizAttempts: true,
+        guest: { columns: { nickname: true, name: true } },
+        class: { columns: { name: true, code: true, status: true } },
       },
     });
   }
@@ -218,7 +208,49 @@ async function loadTownStateForGuest(
     throw new Error("메타버스 프로필을 불러올 수 없습니다.");
   }
 
-  const ownedItems: OwnedItemDto[] = profile.items
+  // 전체 원장/풀이 이력을 풀스캔하지 않고 DB SQL 집계 + 최근 50건만 병렬 조회
+  const [itemRows, recentLedger, ledgerAggRows, attemptStatRows] =
+    await Promise.all([
+      db
+        .select({
+          itemId: metaverseItems.itemId,
+          quantity: metaverseItems.quantity,
+        })
+        .from(metaverseItems)
+        .where(eq(metaverseItems.profileId, profile.id)),
+      db
+        .select({
+          id: metaverseLedgerEntries.id,
+          entryType: metaverseLedgerEntries.entryType,
+          amount: metaverseLedgerEntries.amount,
+          balanceAfter: metaverseLedgerEntries.balanceAfter,
+          description: metaverseLedgerEntries.description,
+          virtualDay: metaverseLedgerEntries.virtualDay,
+          createdAt: metaverseLedgerEntries.createdAt,
+        })
+        .from(metaverseLedgerEntries)
+        .where(eq(metaverseLedgerEntries.profileId, profile.id))
+        .orderBy(desc(metaverseLedgerEntries.createdAt))
+        .limit(50),
+      db
+        .select({
+          entryType: metaverseLedgerEntries.entryType,
+          totalAbsAmount: sql<number>`COALESCE(SUM(ABS(${metaverseLedgerEntries.amount})), 0)`,
+          entryCount: count(),
+        })
+        .from(metaverseLedgerEntries)
+        .where(eq(metaverseLedgerEntries.profileId, profile.id))
+        .groupBy(metaverseLedgerEntries.entryType),
+      db
+        .select({
+          totalCount: count(),
+          correctCount: sql<number>`COUNT(*) FILTER (WHERE ${metaverseQuizAttempts.isCorrect} = true)`,
+        })
+        .from(metaverseQuizAttempts)
+        .where(eq(metaverseQuizAttempts.profileId, profile.id)),
+    ]);
+
+  const ownedItems: OwnedItemDto[] = itemRows
     .filter((i) => i.quantity > 0)
     .map((i) => ({ itemId: i.itemId, quantity: i.quantity }));
 
@@ -227,18 +259,20 @@ async function loadTownStateForGuest(
   );
   const interestRate = calculateInterestRate(profile.gradeTrack, hasPiggy);
 
-  const report = buildFinancialReport({
+  const attemptStats = attemptStatRows[0];
+  const report = buildFinancialReportFromAggregates({
     cash: profile.cash,
     savings: profile.savings,
     impulseBuyCount: profile.impulseBuyCount,
     resistedImpulseCount: profile.resistedImpulseCount,
-    ledgerEntries: profile.ledgerEntries.map((l) => ({
-      entryType: l.entryType,
-      amount: l.amount,
+    ledgerAggregates: ledgerAggRows.map((row) => ({
+      entryType: row.entryType,
+      totalAbsAmount: Number(row.totalAbsAmount ?? 0),
+      entryCount: Number(row.entryCount ?? 0),
     })),
     ownedItems,
-    totalQuizAttempts: profile.quizAttempts.length,
-    correctQuizCount: profile.quizAttempts.filter((a) => a.isCorrect).length,
+    totalQuizAttempts: Number(attemptStats?.totalCount ?? 0),
+    correctQuizCount: Number(attemptStats?.correctCount ?? 0),
   });
 
   const equipped: EquippedCosmetics = profile.equippedJson ?? {};
@@ -267,7 +301,7 @@ async function loadTownStateForGuest(
     equipped,
     roomLayout,
     ownedItems,
-    ledgerEntries: profile.ledgerEntries.slice(0, 50).map((e) => ({
+    ledgerEntries: recentLedger.map((e) => ({
       id: e.id,
       entryType: e.entryType,
       amount: e.amount,
@@ -287,6 +321,7 @@ export const getTownState = withAuth(async (user) => {
 
 /**
  * 다음 문제 출제 (정답·해설·힌트 절대 미노출 — 서버 권위형).
+ * 매 요청마다 불필요한 시드 COUNT 왕복을 피하고, 기본 퀴즈가 비어 있을 때만 지연 시드합니다.
  */
 export const getNextQuiz = withAuth(
   async (
@@ -294,42 +329,75 @@ export const getNextQuiz = withAuth(
     quizType: QuizType,
     excludeQuizId?: string,
   ): Promise<PublicQuizDto | null> => {
-    await ensureSeedQuizzes();
-
     const profile = await db.query.metaverseProfiles.findFirst({
       where: eq(metaverseProfiles.guestId, user.id),
+      columns: { id: true, classId: true, gradeTrack: true },
       with: {
-        class: true,
-        quizAttempts: {
-          where: eq(metaverseQuizAttempts.isCorrect, true),
-          columns: { quizId: true },
-        },
+        class: { columns: { status: true, createdBy: true } },
       },
     });
     if (!profile) throw new Error("프로필을 찾을 수 없습니다.");
     if (profile.class?.status !== "active") return null;
 
     const classOwnerId = profile.class.createdBy;
-
-    const candidates = await db.query.metaverseQuizzes.findMany({
-      where: and(
-        eq(metaverseQuizzes.isActive, true),
-        eq(metaverseQuizzes.gradeTrack, profile.gradeTrack),
-        eq(metaverseQuizzes.quizType, quizType),
-        or(
-          eq(metaverseQuizzes.isCustom, false),
-          eq(metaverseQuizzes.classId, profile.classId),
-          and(
-            isNull(metaverseQuizzes.classId),
-            eq(metaverseQuizzes.createdBy, classOwnerId),
-          ),
+    const quizWhere = and(
+      eq(metaverseQuizzes.isActive, true),
+      eq(metaverseQuizzes.gradeTrack, profile.gradeTrack),
+      eq(metaverseQuizzes.quizType, quizType),
+      or(
+        eq(metaverseQuizzes.isCustom, false),
+        eq(metaverseQuizzes.classId, profile.classId),
+        and(
+          isNull(metaverseQuizzes.classId),
+          eq(metaverseQuizzes.createdBy, classOwnerId),
         ),
       ),
-    });
+    );
+
+    const [initialCandidates, solvedRows] = await Promise.all([
+      db
+        .select({
+          id: metaverseQuizzes.id,
+          gradeTrack: metaverseQuizzes.gradeTrack,
+          quizType: metaverseQuizzes.quizType,
+          prompt: metaverseQuizzes.prompt,
+          rewardAmount: metaverseQuizzes.rewardAmount,
+          category: metaverseQuizzes.category,
+          isCustom: metaverseQuizzes.isCustom,
+        })
+        .from(metaverseQuizzes)
+        .where(quizWhere),
+      db
+        .selectDistinct({ quizId: metaverseQuizAttempts.quizId })
+        .from(metaverseQuizAttempts)
+        .where(
+          and(
+            eq(metaverseQuizAttempts.profileId, profile.id),
+            eq(metaverseQuizAttempts.isCorrect, true),
+          ),
+        ),
+    ]);
+
+    let candidates = initialCandidates;
+    if (!candidates.some((q) => !q.isCustom)) {
+      await ensureSeedQuizzes();
+      candidates = await db
+        .select({
+          id: metaverseQuizzes.id,
+          gradeTrack: metaverseQuizzes.gradeTrack,
+          quizType: metaverseQuizzes.quizType,
+          prompt: metaverseQuizzes.prompt,
+          rewardAmount: metaverseQuizzes.rewardAmount,
+          category: metaverseQuizzes.category,
+          isCustom: metaverseQuizzes.isCustom,
+        })
+        .from(metaverseQuizzes)
+        .where(quizWhere);
+    }
 
     if (candidates.length === 0) return null;
 
-    const solvedIds = new Set(profile.quizAttempts.map((a) => a.quizId));
+    const solvedIds = new Set(solvedRows.map((a) => a.quizId));
     const filtered =
       candidates.length > 1 && excludeQuizId
         ? candidates.filter((q) => q.id !== excludeQuizId)

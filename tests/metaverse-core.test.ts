@@ -11,6 +11,7 @@ import {
   validateItemPurchase,
   resolveDayAdvance,
   buildFinancialReport,
+  buildFinancialReportFromAggregates,
   escapeCsvCell,
   buildStudentsReportCsv,
   resolvePlayerMovement,
@@ -333,6 +334,24 @@ describe("Economy Engine: Interest, Validation, Day Advance & Reports", () => {
     expect(balanced.personaCode).toBe("balanced_planner");
     expect(balanced.insuranceSavedCount).toBe(1);
     expect(balanced.totalUnexpectedSpent).toBe(700);
+
+    // SQL GROUP BY 집계 결과 기반 리포트와 원본 원장 기반 리포트 100% 동등성 검증
+    const fromAgg = buildFinancialReportFromAggregates({
+      cash: 3000,
+      savings: 1500,
+      impulseBuyCount: 0,
+      resistedImpulseCount: 1,
+      ledgerAggregates: [
+        { entryType: "quiz_reward", totalAbsAmount: 5000, entryCount: 3 },
+        { entryType: "buy_want", totalAbsAmount: 1200, entryCount: 1 },
+        { entryType: "unexpected_expense", totalAbsAmount: 700, entryCount: 1 },
+        { entryType: "insurance_saved", totalAbsAmount: 0, entryCount: 1 },
+      ],
+      ownedItems: [{ itemId: "hat-cap", quantity: 1 }],
+      totalQuizAttempts: 3,
+      correctQuizCount: 2,
+    });
+    expect(fromAgg).toEqual(balanced);
   });
 
   it("handles interest minimum floor, non-finite transfer amounts, and discount caps", () => {

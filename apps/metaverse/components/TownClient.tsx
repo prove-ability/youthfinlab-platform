@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { logoutMetaverse } from "@/actions/auth";
 import {
@@ -52,6 +52,11 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [oxResult, setOxResult] = useState<SubmitQuizResult | null>(null);
   const [oxBusy, setOxBusy] = useState(false);
   const [oxError, setOxError] = useState<string | null>(null);
+
+  const ownedItemIds = useMemo(
+    () => state.ownedItems.map((i) => i.itemId),
+    [state.ownedItems],
+  );
 
   const newspaperCount =
     state.ownedItems.find((i) => i.itemId === NEWSPAPER_ITEM_ID)?.quantity ?? 0;
@@ -329,7 +334,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           nickname={state.nickname}
           avatarColor={state.avatarColor}
           equipped={state.equipped}
-          ownedItemIds={state.ownedItems.map((i) => i.itemId)}
+          ownedItemIds={ownedItemIds}
           joystickDir={joystickDir}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
           oxNpcBias={oxNpcBias}

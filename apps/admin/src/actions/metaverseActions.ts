@@ -11,7 +11,7 @@ import {
   metaverseLedgerEntries,
 } from "@repo/db";
 import {
-  buildFinancialReport,
+  buildFinancialReportFromAggregates,
   buildStudentsReportCsv,
   generateInitialHint,
   getItemById,
@@ -20,6 +20,8 @@ import {
   SEED_METAVERSE_QUIZZES,
   type FinancialReport,
   type GradeTrack,
+  type LedgerAggregateRow,
+  type OwnedItemDto,
   type QuizCategory,
   type QuizType,
 } from "@repo/utils/metaverse";
@@ -138,40 +140,102 @@ export const getMetaverseClassSummary = withAuth(
       throw new Error("메타버스 수업을 찾을 수 없거나 접근 권한이 없습니다.");
     }
 
-    const [studentCountRow] = await db
-      .select({ count: count() })
-      .from(guests)
-      .where(eq(guests.classId, classId));
+    const [studentCountRow, profiles] = await Promise.all([
+      db
+        .select({ count: count() })
+        .from(guests)
+        .where(eq(guests.classId, classId)),
+      db.query.metaverseProfiles.findMany({
+        where: eq(metaverseProfiles.classId, classId),
+        with: {
+          guest: { columns: { nickname: true, name: true } },
+        },
+        orderBy: [desc(metaverseProfiles.updatedAt)],
+      }),
+    ]);
 
-    const profiles = await db.query.metaverseProfiles.findMany({
-      where: eq(metaverseProfiles.classId, classId),
-      with: {
-        guest: true,
-        items: true,
-        ledgerEntries: true,
-        quizAttempts: true,
-      },
-      orderBy: [desc(metaverseProfiles.updatedAt)],
-    });
+    const profileIds = profiles.map((p) => p.id);
+    const itemsByProfile = new Map<string, OwnedItemDto[]>();
+    const ledgerAggByProfile = new Map<string, LedgerAggregateRow[]>();
+    const attemptStatsByProfile = new Map<
+      string,
+      { total: number; correct: number }
+    >();
+
+    if (profileIds.length > 0) {
+      // 원장/퀴즈 시도 전체 행을 가져오지 않고 DB SQL GROUP BY로 집계 (수만 행 → 수백 행)
+      const [itemRows, ledgerAggRows, attemptRows] = await Promise.all([
+        db
+          .select({
+            profileId: metaverseItems.profileId,
+            itemId: metaverseItems.itemId,
+            quantity: metaverseItems.quantity,
+          })
+          .from(metaverseItems)
+          .where(inArray(metaverseItems.profileId, profileIds)),
+        db
+          .select({
+            profileId: metaverseLedgerEntries.profileId,
+            entryType: metaverseLedgerEntries.entryType,
+            totalAbsAmount: sql<number>`COALESCE(SUM(ABS(${metaverseLedgerEntries.amount})), 0)`,
+            entryCount: count(),
+          })
+          .from(metaverseLedgerEntries)
+          .where(inArray(metaverseLedgerEntries.profileId, profileIds))
+          .groupBy(
+            metaverseLedgerEntries.profileId,
+            metaverseLedgerEntries.entryType,
+          ),
+        db
+          .select({
+            profileId: metaverseQuizAttempts.profileId,
+            totalCount: count(),
+            correctCount: sql<number>`COUNT(*) FILTER (WHERE ${metaverseQuizAttempts.isCorrect} = true)`,
+          })
+          .from(metaverseQuizAttempts)
+          .where(inArray(metaverseQuizAttempts.profileId, profileIds))
+          .groupBy(metaverseQuizAttempts.profileId),
+      ]);
+
+      for (const row of itemRows) {
+        const list = itemsByProfile.get(row.profileId) ?? [];
+        list.push({ itemId: row.itemId, quantity: row.quantity });
+        itemsByProfile.set(row.profileId, list);
+      }
+
+      for (const row of ledgerAggRows) {
+        const list = ledgerAggByProfile.get(row.profileId) ?? [];
+        list.push({
+          entryType: row.entryType,
+          totalAbsAmount: Number(row.totalAbsAmount ?? 0),
+          entryCount: Number(row.entryCount ?? 0),
+        });
+        ledgerAggByProfile.set(row.profileId, list);
+      }
+
+      for (const row of attemptRows) {
+        attemptStatsByProfile.set(row.profileId, {
+          total: Number(row.totalCount ?? 0),
+          correct: Number(row.correctCount ?? 0),
+        });
+      }
+    }
 
     const students: MetaverseStudentSummaryRow[] = profiles.map((p) => {
-      const totalQuizAttempts = p.quizAttempts.length;
-      const correctQuizCount = p.quizAttempts.filter((a) => a.isCorrect).length;
-      const report = buildFinancialReport({
+      const ownedItems = itemsByProfile.get(p.id) ?? [];
+      const attemptStats = attemptStatsByProfile.get(p.id) ?? {
+        total: 0,
+        correct: 0,
+      };
+      const report = buildFinancialReportFromAggregates({
         cash: p.cash,
         savings: p.savings,
         impulseBuyCount: p.impulseBuyCount,
         resistedImpulseCount: p.resistedImpulseCount,
-        ledgerEntries: p.ledgerEntries.map((l) => ({
-          entryType: l.entryType,
-          amount: l.amount,
-        })),
-        ownedItems: p.items.map((i) => ({
-          itemId: i.itemId,
-          quantity: i.quantity,
-        })),
-        totalQuizAttempts,
-        correctQuizCount,
+        ledgerAggregates: ledgerAggByProfile.get(p.id) ?? [],
+        ownedItems,
+        totalQuizAttempts: attemptStats.total,
+        correctQuizCount: attemptStats.correct,
       });
 
       return {
@@ -182,7 +246,7 @@ export const getMetaverseClassSummary = withAuth(
         virtualDay: p.virtualDay,
         streak: p.streak,
         report,
-        ownedItemCount: p.items.reduce((sum, i) => sum + i.quantity, 0),
+        ownedItemCount: ownedItems.reduce((sum, i) => sum + i.quantity, 0),
         updatedAt: p.updatedAt.toISOString(),
       };
     });
@@ -241,7 +305,7 @@ export const getMetaverseClassSummary = withAuth(
 
     return {
       classData,
-      studentCount: studentCountRow?.count ?? 0,
+      studentCount: studentCountRow[0]?.count ?? 0,
       participantCount,
       avgTotalAssets,
       avgSavingsRate,
@@ -260,18 +324,8 @@ export const getMetaverseStudentDetail = withAuth(
     const profile = await db.query.metaverseProfiles.findFirst({
       where: eq(metaverseProfiles.id, profileId),
       with: {
-        guest: true,
-        class: true,
-        items: true,
-        ledgerEntries: {
-          orderBy: [desc(metaverseLedgerEntries.createdAt)],
-        },
-        quizAttempts: {
-          orderBy: [desc(metaverseQuizAttempts.createdAt)],
-          with: {
-            quiz: true,
-          },
-        },
+        guest: { columns: { nickname: true, name: true } },
+        class: { columns: { createdBy: true } },
       },
     });
 
@@ -279,21 +333,72 @@ export const getMetaverseStudentDetail = withAuth(
       return null;
     }
 
-    const report = buildFinancialReport({
+    const [itemRows, recentLedger, ledgerAggRows, attemptStatRows, recentAttempts] =
+      await Promise.all([
+        db
+          .select({
+            itemId: metaverseItems.itemId,
+            quantity: metaverseItems.quantity,
+          })
+          .from(metaverseItems)
+          .where(eq(metaverseItems.profileId, profile.id)),
+        db
+          .select({
+            id: metaverseLedgerEntries.id,
+            entryType: metaverseLedgerEntries.entryType,
+            amount: metaverseLedgerEntries.amount,
+            balanceAfter: metaverseLedgerEntries.balanceAfter,
+            description: metaverseLedgerEntries.description,
+            virtualDay: metaverseLedgerEntries.virtualDay,
+            createdAt: metaverseLedgerEntries.createdAt,
+          })
+          .from(metaverseLedgerEntries)
+          .where(eq(metaverseLedgerEntries.profileId, profile.id))
+          .orderBy(desc(metaverseLedgerEntries.createdAt))
+          .limit(60),
+        db
+          .select({
+            entryType: metaverseLedgerEntries.entryType,
+            totalAbsAmount: sql<number>`COALESCE(SUM(ABS(${metaverseLedgerEntries.amount})), 0)`,
+            entryCount: count(),
+          })
+          .from(metaverseLedgerEntries)
+          .where(eq(metaverseLedgerEntries.profileId, profile.id))
+          .groupBy(metaverseLedgerEntries.entryType),
+        db
+          .select({
+            totalCount: count(),
+            correctCount: sql<number>`COUNT(*) FILTER (WHERE ${metaverseQuizAttempts.isCorrect} = true)`,
+          })
+          .from(metaverseQuizAttempts)
+          .where(eq(metaverseQuizAttempts.profileId, profile.id)),
+        db.query.metaverseQuizAttempts.findMany({
+          where: eq(metaverseQuizAttempts.profileId, profile.id),
+          orderBy: [desc(metaverseQuizAttempts.createdAt)],
+          limit: 30,
+          with: {
+            quiz: { columns: { prompt: true, quizType: true } },
+          },
+        }),
+      ]);
+
+    const attemptStats = attemptStatRows[0];
+    const report = buildFinancialReportFromAggregates({
       cash: profile.cash,
       savings: profile.savings,
       impulseBuyCount: profile.impulseBuyCount,
       resistedImpulseCount: profile.resistedImpulseCount,
-      ledgerEntries: profile.ledgerEntries.map((l) => ({
-        entryType: l.entryType,
-        amount: l.amount,
+      ledgerAggregates: ledgerAggRows.map((row) => ({
+        entryType: row.entryType,
+        totalAbsAmount: Number(row.totalAbsAmount ?? 0),
+        entryCount: Number(row.entryCount ?? 0),
       })),
-      ownedItems: profile.items.map((i) => ({
+      ownedItems: itemRows.map((i) => ({
         itemId: i.itemId,
         quantity: i.quantity,
       })),
-      totalQuizAttempts: profile.quizAttempts.length,
-      correctQuizCount: profile.quizAttempts.filter((a) => a.isCorrect).length,
+      totalQuizAttempts: Number(attemptStats?.totalCount ?? 0),
+      correctQuizCount: Number(attemptStats?.correctCount ?? 0),
     });
 
     return {
@@ -305,7 +410,7 @@ export const getMetaverseStudentDetail = withAuth(
       savingsGoalAmount: profile.savingsGoalAmount,
       savingsGoalLabel: profile.savingsGoalLabel,
       report,
-      items: profile.items.map((owned) => {
+      items: itemRows.map((owned) => {
         const def = getItemById(owned.itemId);
         return {
           itemId: owned.itemId,
@@ -316,7 +421,7 @@ export const getMetaverseStudentDetail = withAuth(
           price: def?.price ?? 0,
         };
       }),
-      ledgerEntries: profile.ledgerEntries.slice(0, 60).map((entry) => ({
+      ledgerEntries: recentLedger.map((entry) => ({
         id: entry.id,
         entryType: entry.entryType,
         amount: entry.amount,
@@ -325,7 +430,7 @@ export const getMetaverseStudentDetail = withAuth(
         virtualDay: entry.virtualDay,
         createdAt: entry.createdAt.toISOString(),
       })),
-      recentAttempts: profile.quizAttempts.slice(0, 30).map((a) => ({
+      recentAttempts: recentAttempts.map((a) => ({
         id: a.id,
         prompt: a.quiz?.prompt ?? "(삭제된 문제)",
         quizType: a.quiz?.quizType ?? "ox",
