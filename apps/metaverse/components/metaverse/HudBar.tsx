@@ -72,7 +72,7 @@ export function HudBar({
           </button>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-slate-900">{state.nickname}</span>
+              {state.nickname && <span className="font-bold text-slate-900">{state.nickname}</span>}
               <select
                 aria-label="참여 코스 전환"
                 value={state.gradeTrack}

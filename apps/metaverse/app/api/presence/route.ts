@@ -46,7 +46,6 @@ export async function GET() {
     .select({
       profileId: metaverseProfiles.id,
       nickname: guests.nickname,
-      name: guests.name,
       avatarColor: metaverseProfiles.avatarColor,
       equippedJson: metaverseProfiles.equippedJson,
       posX: metaverseProfiles.posX,
@@ -74,7 +73,7 @@ export async function GET() {
 
     return {
       profileId: row.profileId,
-      nickname: row.nickname || row.name || "친구",
+      nickname: row.nickname?.trim() ?? "",
       avatarColor: row.avatarColor,
       equipped: row.equippedJson ?? {},
       x: Math.max(16, Math.min(WORLD_WIDTH - 16, row.posX)),

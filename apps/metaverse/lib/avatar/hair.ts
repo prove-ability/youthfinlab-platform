@@ -1,0 +1,493 @@
+import { Color, CubicBezierCurve3, Vector3, type Group } from "three";
+import type { resolveAvatarAppearance } from "@repo/utils/metaverse";
+import type { Model, Point } from "./model";
+
+type Look = ReturnType<typeof resolveAvatarAppearance>;
+type Path = [Point, Point, Point, Point];
+const sides = [-1, 1];
+const pi = Math.PI;
+const bell = (value: number) => Math.exp(-value * value);
+const smoothstep = (value: number) => {
+  const f = Math.min(1, Math.max(0, value));
+  return f * f * (3 - 2 * f);
+};
+
+export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
+  const { hair: cut } = look;
+  const hair = { color: look.hairColor, finish: "hair" } as const;
+  const tips = new Color(look.tips);
+  const underHat = hat === "hat-cap" || hat === "hat-beret" || hat === "hat-bunny";
+  const short = ["crop", "part", "side", "curls"].includes(cut);
+  const straight = cut === "bob" || cut === "sleek";
+  const long = cut === "waves" || cut === "sleek";
+  const tied = cut === "buns" || cut === "twins";
+  const wig = m.group(head, [0, underHat ? 0.023 : 0, 0]);
+  if (underHat) wig.scale.set(0.934, 0.837, 0.921);
+  const part = cut === "part" ? 0.003 : cut === "waves" ? -0.045 : cut === "side" ? 0.09 : 0.058;
+
+  // Broad ribbons with a few smaller ridges sharing the curvature of the outer
+  // surface. All shading travels with the strand as the avatar turns.
+  function strand(
+    parent: Group,
+    path: Path,
+    width: number,
+    depth: number,
+    blunt = false,
+    tilt = 0,
+  ) {
+    const curve = new CubicBezierCurve3(
+      new Vector3(...path[0]),
+      new Vector3(...path[1]),
+      new Vector3(...path[2]),
+      new Vector3(...path[3]),
+    );
+    const center = new Vector3(),
+      tangent = new Vector3();
+    let radius = 0;
+    const turn = Math.cos(tilt),
+      slope = Math.sin(tilt);
+    const small = width < 0.026;
+    const count = !m.detail ? 8 : small ? 16 : 32;
+    m.shell(parent, hair, count, m.detail ? (small ? 13 : 24) : 8, (a, t, c) => {
+      if (!a) {
+        curve.getPoint(t, center);
+        curve.getTangent(t, tangent);
+        tangent.z = 0;
+        tangent.normalize();
+        const shape = Math.max(0, Math.sin(pi * t));
+        radius = blunt ? shape ** 0.31 : shape ** 0.62 * (1.28 - 0.57 * t);
+      }
+      const sin = Math.sin(a);
+      const phase = 5 * a + 0.72 * Math.sin(pi * t + 0.8) + 0.65 * t;
+      const groove = m.detail ? (0.5 + 0.5 * Math.cos(phase)) ** 4 : 0;
+      const relief = radius * (1 - 0.056 * groove);
+      const across = sin * width * relief;
+      const z = Math.cos(a) * depth * relief;
+      const x = across * turn - z * slope;
+      const shine = bell((t - 0.39 + 0.062 * sin) / 0.097) * 0.16;
+      c.lerp(tips, 0.064 + 0.34 * t * t + shine);
+      c.multiplyScalar(
+        0.82 + 0.17 * Math.sin(t * pi) - 0.19 * groove + 0.038 * Math.sin(phase * 2.4),
+      );
+      return [
+        center.x + tangent.y * x,
+        center.y - tangent.x * x,
+        center.z + z * turn + across * slope,
+      ];
+    });
+  }
+
+  // A single combed cap wraps the crown, temples and nape. Terminate the rim
+  // inside the skull; the hairline stays closed when viewed from below.
+  m.shell(wig, hair, m.detail ? 144 : 32, m.detail ? (tied ? 58 : 34) : 13, (a, t, c) => {
+    const flow = a + (part * 2.8 + 0.122 * Math.sin(2 * a)) * Math.sin(pi * t);
+    const sn = Math.sin(flow),
+      cs = Math.cos(flow);
+    const fringe = smoothstep((cs + 0.07) / 0.85);
+    const start = -0.22 - 0.59 * smoothstep(-cs * 1.28) + 0.014 * Math.sin(10 * a) + 0.61 * fringe;
+    const latitude = start + (pi / 2 - start) * Math.max(0, (t - 0.057) / 0.943);
+    const p = Math.max(0, Math.cos(latitude)),
+      q = Math.sin(latitude);
+    const coil =
+      13 * a +
+      1.56 * Math.sin(3 * a + t) +
+      0.48 * Math.sin(5 * a) +
+      (tied ? 3 * Math.sin(a) * Math.sin(pi * t) : 0);
+    const valley = m.detail ? (0.5 + 0.5 * Math.cos(coil)) ** 3 : 0;
+    const groove = m.detail ? (0.5 + 0.5 * Math.cos(26 * a + t * 1.32)) ** 4 : 0;
+    const edge = 0.74 + 0.26 * smoothstep(t / 0.087);
+    // The back of a tied style is pulled diagonally into the two knots.
+    // Form these locks in the cap itself to avoid intersecting the neck.
+    const gather = tied
+      ? smoothstep((-cs - 0.04) * 2.1) * smoothstep(t / 0.12) * smoothstep((0.98 - t) * 3.5)
+      : 0;
+    const fan = (t - 0.31 * sn * sn - 0.18 * Math.abs(sn)) * 30;
+    const fold = (0.5 + 0.5 * Math.cos(fan)) ** 3;
+    const split = bell(sn * 18);
+    const pull = gather * (0.039 - 0.032 * fold - 0.048 * split);
+    const volume =
+      edge * p ** 0.9 * (1 + pull - (0.046 * valley + 0.009 * groove) * p * (1 - 0.8 * gather));
+    const y = 0.226 + (straight ? 0.206 : 0.223) * q;
+    c.lerp(tips, 0.065 + 0.22 * (1 - t) ** 1.7 + 0.072 * bell((t - 0.51) / 0.095)).multiplyScalar(
+      0.92 -
+        (0.22 * valley + 0.1 * groove) * p * (1 - 0.7 * gather) -
+        0.14 * (1 - t) -
+        gather * (0.17 * fold + 0.23 * split),
+    );
+    return [0.248 * volume * sn, y, -0.016 + 0.224 * volume * cs];
+  });
+
+  // Longer styles flow behind the neck and end at a rolled, scalloped hem.
+  if (straight || long) {
+    const base = long ? -0.122 : 0.026;
+    m.shell(wig, hair, m.detail ? 112 : 26, m.detail ? 30 : 12, (a, t, c) => {
+      const angle = a + 0.1 * Math.sin(2 * a + t * 5);
+      const sn = Math.sin(angle),
+        cs = Math.cos(angle);
+      const wave =
+        cut === "waves" ? 0.022 * Math.cos(3.2 * pi * t + 0.6) : 0.005 * Math.sin(pi * t);
+      const groove = (0.5 + 0.5 * Math.cos(15 * a + 0.5 * Math.sin(4 * a))) ** 3;
+      const r = Math.sin(pi * t) ** 0.23 * (1 - 0.04 * groove);
+      const width = 0.255 + wave - 0.06 * smoothstep((t - 0.67) / 0.33);
+      const x = width * r * sn;
+      const y =
+        base + (0.41 - base) * t + (0.027 * sn * sn - 0.012 * Math.sin(6 * a)) * r * (1 - t);
+      const z = -0.115 + 0.143 * r * cs;
+      c.lerp(tips, 0.06 + 0.37 * (1 - t) ** 2).multiplyScalar(0.86 - 0.23 * groove);
+      return [x, y, z];
+    });
+  }
+
+  for (const s of sides) {
+    if (cut === "waves") {
+      // Shift each ribbon out of phase to keep an S-curve on the silhouette.
+      for (let layer = 0; layer < 2; layer++) {
+        m.shell(wig, hair, m.detail ? 36 : 10, m.detail ? 34 : 14, (a, t, c) => {
+          const phase = 3.22 * pi * t - 0.46 - layer * 0.75;
+          const groove = (0.5 + 0.5 * Math.cos(6 * a + 0.9 * Math.sin(phase))) ** 4;
+          const taper = Math.sin(pi * t) ** 0.53 * (1 - 0.06 * groove);
+          const x = s * (0.22 + 0.032 * Math.cos(phase) - layer * 0.019);
+          const y = -0.12 + 0.449 * t + 0.027 * layer;
+          const z = -0.015 + layer * 0.087 + 0.027 * Math.sin(phase);
+          c.lerp(tips, 0.07 + 0.35 * (1 - t) ** 2 + 0.1 * bell((t - 0.47) / 0.065)).multiplyScalar(
+            0.93 - 0.23 * groove,
+          );
+          return [
+            x + (0.074 - 0.026 * layer) * taper * Math.sin(a),
+            y,
+            z + (0.101 - 0.04 * layer) * taper * Math.cos(a),
+          ];
+        });
+      }
+    } else if (straight) {
+      const length = long ? -0.114 : 0.023;
+      strand(
+        wig,
+        [
+          [s * 0.124, 0.39, 0.029],
+          [s * 0.213, 0.352, 0.039],
+          [s * 0.233, 0.079, 0.036],
+          [s * 0.16, length, 0.048],
+        ],
+        0.064,
+        0.109,
+        true,
+      );
+      strand(
+        wig,
+        [
+          [s * 0.156, 0.392, 0.045],
+          [s * 0.185, 0.298, 0.115],
+          [s * 0.204, 0.086, 0.115],
+          [s * 0.162, length + 0.014, 0.078],
+        ],
+        0.034,
+        0.049,
+        true,
+      );
+    }
+    // Low sideburns and temple locks turn toward the ear, not straight out of the face.
+    strand(
+      wig,
+      [
+        [s * 0.063, 0.421, -0.013],
+        [s * 0.206, 0.387, 0.046],
+        [s * 0.241, 0.285, 0.068],
+        [s * 0.21, 0.149, 0.039],
+      ],
+      0.053,
+      0.092,
+      true,
+    );
+    const lo = short ? 0.172 : straight ? 0.062 : 0.116;
+    strand(
+      wig,
+      [
+        [s * 0.125, 0.359, 0.052],
+        [s * 0.202, 0.302, 0.141],
+        [s * 0.214, 0.218, 0.109],
+        [s * 0.174, lo, 0.121],
+      ],
+      0.032,
+      0.036,
+    );
+    if (!short && m.detail)
+      strand(
+        wig,
+        [
+          [s * 0.163, 0.339, 0.074],
+          [s * 0.179, 0.25, 0.147],
+          [s * 0.172, 0.198, 0.148],
+          [s * 0.187, lo + 0.016, 0.118],
+        ],
+        0.011,
+        0.012,
+      );
+
+    if (tied) {
+      const twins = cut === "twins";
+      const knot = m.group(
+        head,
+        [s * (twins ? 0.211 : 0.197), twins ? 0.157 : hat ? 0.212 : 0.358, hat ? -0.158 : -0.1],
+        [0.22, 0.22 * s, -s * 0.5],
+      );
+      m.ellipsoid(knot, "#129469", [0, -0.034, 0.016], [0.095, 0.041, 0.087]);
+      if (twins) {
+        strand(
+          knot,
+          [
+            [0, 0.074, -0.019],
+            [s * 0.046, 0.021, -0.035],
+            [s * 0.09, -0.178, -0.02],
+            [s * 0.008, -0.237, -0.071],
+          ],
+          0.084,
+          0.08,
+          true,
+        );
+        strand(
+          knot,
+          [
+            [0, 0.061, 0.011],
+            [s * 0.039, -0.019, 0.083],
+            [s * 0.033, -0.157, 0.058],
+            [-s * 0.018, -0.207, -0.01],
+          ],
+          0.054,
+          0.052,
+        );
+      } else {
+        // Twist the bun toward its centre and tuck the final turn down into it.
+        m.shell(knot, hair, m.detail ? 72 : 20, m.detail ? 30 : 11, (a, t, c) => {
+          const p = Math.sin(t * pi),
+            angle = a + s * (1.9 * t + 0.26 * Math.sin(pi * t));
+          const curl = (0.5 + 0.5 * Math.cos(7 * a + 0.8 * Math.sin(2 * a))) ** 3;
+          const r = p ** 0.84 * (1 - 0.091 * curl);
+          c.lerp(tips, 0.04 + 0.16 * t + 0.075 * bell((t - 0.535) / 0.079)).multiplyScalar(
+            0.88 - 0.23 * curl,
+          );
+          return [
+            0.104 * r * Math.sin(angle),
+            0.034 - 0.098 * Math.cos(t * pi) - 0.016 * t ** 12,
+            -0.009 + 0.101 * r * Math.cos(angle),
+          ];
+        });
+      }
+      const ribbon = m.group(knot, [s * 0.046, -0.031, 0.081], [0.09, s * 0.52, s * 0.46]);
+      for (const side of sides)
+        m.ellipsoid(
+          ribbon,
+          "#54eab0",
+          [side * 0.028, 0.001, 0.002],
+          [0.031, 0.016, 0.013],
+          [0, side * -0.27, 0.3 * side],
+          0.84,
+        );
+      m.ellipsoid(
+        ribbon,
+        { color: "#ffce63", finish: "metal" },
+        [0, 0, 0.012],
+        [0.014, 0.014, 0.009],
+      );
+    }
+  }
+
+  if (cut === "pony") {
+    const tail = m.group(wig, [0, hat ? -0.092 : 0, hat ? -0.03 : 0]);
+    strand(
+      tail,
+      [
+        [0.063, 0.354, -0.148],
+        [0.279, 0.455, -0.197],
+        [0.222, 0.161, -0.22],
+        [0.303, 0.039, -0.14],
+      ],
+      0.098,
+      0.093,
+    );
+    strand(
+      tail,
+      [
+        [0.093, 0.338, -0.165],
+        [0.236, 0.389, -0.286],
+        [0.16, 0.187, -0.275],
+        [0.255, 0.063, -0.223],
+      ],
+      0.076,
+      0.075,
+    );
+    strand(
+      tail,
+      [
+        [0.126, 0.348, -0.17],
+        [0.263, 0.447, -0.077],
+        [0.214, 0.145, -0.146],
+        [0.292, 0.082, -0.121],
+      ],
+      0.054,
+      0.047,
+    );
+    m.ellipsoid(tail, "#ff704d", [0.126, 0.367, -0.145], [0.045, 0.078, 0.074], [0.2, -0.14, 0.36]);
+  }
+
+  if (cut === "curls") {
+    // Each curl twists back into its centre. Changing the winding between
+    // neighbours breaks repetition without leaving a hard edge at the tip.
+    const curl = (center: Point, angle: number, size: number, index: number) => {
+      const coil = m.group(wig, center, [1.27, angle, index * 0.76]);
+      m.shell(coil, hair, m.detail ? 36 : 12, m.detail ? 17 : 7, (a, t, c) => {
+        const turn = a + (index % 2 === 0 ? 1 : -1) * 2.55 * t;
+        const fold = (0.5 + 0.5 * Math.cos(3 * a + 0.72 * Math.sin(a))) ** 3;
+        const r = size * Math.sin(t * pi) ** 0.86 * (1 - 0.13 * fold);
+        c.lerp(tips, 0.08 + 0.12 * t).multiplyScalar(0.9 - 0.18 * fold);
+        return [
+          r * Math.sin(turn),
+          size * (-Math.cos(t * pi) - 0.23 * t ** 10),
+          1.05 * r * Math.cos(turn),
+        ];
+      });
+    };
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.054;
+      const y = 0.307 + 0.013 * Math.cos(3.19 * i + 0.7);
+      const z = 0.166 - x * x * 2.36;
+      curl([x, y, z], i * 0.19, 0.068 + 0.004 * Math.sin(3 * i), i);
+    }
+    if (!underHat && hat !== "hat-crown")
+      for (let i = 0; i < 6; i++) {
+        const x = (i - 2.5) * 0.06;
+        curl(
+          [x, 0.381 + 0.009 * Math.sin(i * 2.1) - x * x * 0.91, 0.094 - x * x * 1.2],
+          x * 3.9,
+          0.071,
+          i,
+        );
+      }
+  } else if (straight || cut === "crop") {
+    const crop = cut === "crop";
+    // Stagger the bangs. A softer middle lock and longer edges follow the brow.
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.052,
+        z = 0.188 - x * x * 2.04;
+      const y = (crop ? 0.275 : 0.255) + 0.005 * Math.sin(3.7 * i) - 0.011 * Math.abs(i / 3) ** 3;
+      const shift = crop ? 0.032 * Math.sin(1.3 * i + 0.4) : 0.008 * Math.cos(i);
+      strand(
+        wig,
+        [
+          [x * 0.36, 0.401, -0.04],
+          [x * 0.68, crop ? 0.444 : 0.461, z - 0.014],
+          [x - shift, 0.312, z + 0.034],
+          [x + shift, y, z - 0.01],
+        ],
+        crop ? 0.047 : 0.042,
+        0.041,
+        !crop,
+        0.23 * i,
+      );
+      if (crop && i % 2 === 0) {
+        strand(
+          wig,
+          [
+            [x * 0.53, 0.382, 0.01],
+            [x - 0.02, 0.442, 0.089],
+            [x + 0.021, 0.413, z + 0.029],
+            [x + 0.035, y + 0.045, z + 0.01],
+          ],
+          0.045,
+          0.036,
+        );
+      }
+    }
+  } else {
+    // Layer the two sides of the part over the cap. The separation line runs
+    // from the crown to the temple; the innermost tips hug the forehead.
+    for (const s of sides) {
+      const gap = part * s;
+      if (m.detail) {
+        strand(
+          wig,
+          [
+            [part + 0.008 * s, 0.392, 0.077],
+            [part + 0.017 * s, 0.412, 0.165],
+            [part + 0.033 * s, 0.295, 0.21],
+            [part + 0.092 * s, 0.254, 0.161],
+          ],
+          0.032,
+          0.023,
+        );
+      }
+      strand(
+        wig,
+        [
+          [part - s * 0.031, 0.416, -0.04],
+          [part + s * 0.108, 0.461, 0.042],
+          [s * 0.24, 0.313, 0.128],
+          [s * 0.209, 0.161, 0.044],
+        ],
+        0.068 - gap * 0.19,
+        0.075,
+        true,
+      );
+      strand(
+        wig,
+        [
+          [part - s * 0.024, 0.413, 0.046],
+          [part + s * 0.115, 0.423, 0.146],
+          [s * 0.197, 0.32, 0.174],
+          [s * 0.22, 0.179, 0.097],
+        ],
+        0.057 - gap * 0.14,
+        0.048,
+      );
+      strand(
+        wig,
+        [
+          [part - s * 0.002, 0.408, 0.076],
+          [part + s * 0.026, 0.36, 0.19],
+          [s * 0.119, 0.313, 0.205],
+          [s * 0.182, 0.241, 0.124],
+        ],
+        0.048 - gap * 0.087,
+        0.036,
+      );
+      if (gap < 0.032) {
+        const bias = cut === "part" ? 0.009 : 0;
+        strand(
+          wig,
+          [
+            [part, 0.388, 0.103],
+            [part + s * 0.018, 0.305, 0.218],
+            [s * 0.097, 0.296 + bias, 0.224],
+            [s * 0.17, 0.237 + bias, 0.137],
+          ],
+          0.033,
+          0.024,
+        );
+      }
+    }
+  }
+
+  if (!hat && ["buns", "sleek", "bob", "twins"].includes(cut)) {
+    const pin = m.group(head, [0.152, 0.304, straight ? 0.19 : 0.195], [-0.35, 0.6, -0.71]);
+    for (const i of [0, 1]) {
+      const offset = i ? -0.021 : 0;
+      m.ellipsoid(
+        pin,
+        { color: "#ffc454", finish: "metal" },
+        [0, offset, 0],
+        [0.038 - 0.008 * i, 0.008, 0.008],
+        undefined,
+        0.68,
+      );
+      if (m.detail)
+        m.ellipsoid(
+          pin,
+          i ? "#fcf1b5" : "#ffb41d",
+          [0, offset, 0.005],
+          [0.034 - 0.008 * i, 0.005, 0.004],
+          undefined,
+          0.68,
+        );
+    }
+  }
+}

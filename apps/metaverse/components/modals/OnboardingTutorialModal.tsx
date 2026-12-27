@@ -41,7 +41,7 @@ export function OnboardingTutorialModal({
       open={open}
       onClose={onClose}
       title="핀플레이 3단계 이용 안내"
-      subtitle={`${nickname}님 환영해요! (${trackMeta.label} · 시작 시드 ${formatWon(trackMeta.startingCash)})`}
+      subtitle={`${nickname ? nickname + "님 " : ""}환영해요! (${trackMeta.label} · 시작 시드 ${formatWon(trackMeta.startingCash)})`}
       icon="🗺️"
       maxWidthClass="max-w-xl"
     >
@@ -89,7 +89,7 @@ export function OnboardingTutorialModal({
               </div>
             </div>
             <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              💡 <strong>이동 방법:</strong> PC는 방향키(WASD) 또는 지도 클릭, 태블릿·모바일은 하단 조이스틱과 구역 바로가기 버튼을 눌러 이동하세요!
+              💡 <strong>캠퍼스 이동</strong>은 방향키나 WASD, 화면 아래 방향 패드로 할 수 있어요. 지도에서 갈 곳을 눌러도 돼요. 전체 화면에서는 왼쪽 위 <strong>메뉴</strong>를 열면 원하는 구역에 바로 들어갈 수 있어요.
             </p>
           </div>
         )}
@@ -145,7 +145,7 @@ export function OnboardingTutorialModal({
                 <div className="rounded-xl bg-white p-3.5 ring-1 ring-amber-200">
                   <p className="text-sm font-bold text-amber-900">👑 스타일 꾸미기 & 마이룸</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    아바타 스타일은 좌측 하단에서 무료로 꾸미고, 세션이 끝나면 금융 리포트를 이미지로 저장할 수 있어요!
+                    지도 아래쪽의 캐릭터 버튼을 누르면 무료로 스타일을 바꿀 수 있어요. 수업이 끝나면 금융 리포트를 이미지로 저장할 수 있어요.
                   </p>
                 </div>
               </div>

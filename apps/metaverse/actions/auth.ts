@@ -19,6 +19,7 @@ import { and, eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { headers } from "next/headers";
 import { verifyCredentials } from "@/lib/auth";
+import { avatarInputSchema } from "../lib/avatar-input";
 import { createSession, deleteSession } from "@/lib/session";
 import {
   METAVERSE_JOIN_TURNSTILE_ACTION,
@@ -29,7 +30,7 @@ import { z } from "zod";
 const OPEN_CLASS_CODE = "OPEN";
 const SYSTEM_OWNER_ID = "00000000-0000-4000-8000-000000000001";
 
-const quickJoinSchema = z.object({
+const quickJoinSchema = avatarInputSchema.extend({
   nickname: z
     .string()
     .trim()
@@ -37,25 +38,6 @@ const quickJoinSchema = z.object({
     .max(20, "닉네임은 20자 이내로 입력해 주세요."),
   gradeTrack: z.enum(["elementary", "middle", "high"]).default("elementary"),
   classCode: z.string().trim().max(20).optional().default(""),
-  avatarColor: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .optional()
-    .default("#2563EB"),
-  equipped: z
-    .object({
-      character: z.string().optional(),
-      hair: z.string().optional(),
-      hairColor: z
-        .string()
-        .regex(/^#[0-9a-fA-F]{6}$/)
-        .optional(),
-      hat: z.string().optional(),
-      eyewear: z.string().optional(),
-      outfit: z.string().optional(),
-      pet: z.string().optional(),
-    })
-    .optional(),
 });
 
 async function ensureOpenMetaverseClass() {
@@ -224,7 +206,7 @@ export async function quickJoinMetaverse(input: {
       principalDeposited: 0,
       savingsGoalAmount: startCash * 2,
       savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
-      avatarColor,
+      avatarColor: avatarColor ?? "#2563EB",
       equippedJson: cleanEquipped,
     });
 
@@ -272,6 +254,10 @@ export async function loginWithAccount(input: {
   });
 
   if (!existingProfile) {
+    const avatar = avatarInputSchema.safeParse(input);
+    if (!avatar.success) {
+      return { success: false, error: "아바타 스타일을 확인해 주세요." };
+    }
     const startCash = GRADE_TRACK_META[input.gradeTrack].startingCash;
     await db
       .insert(metaverseProfiles)
@@ -284,8 +270,8 @@ export async function loginWithAccount(input: {
         principalDeposited: 0,
         savingsGoalAmount: startCash * 2,
         savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
-        avatarColor: input.avatarColor ?? "#2563EB",
-        equippedJson: sanitizeFreeAvatarEquipped(input.equipped),
+        avatarColor: avatar.data.avatarColor ?? "#2563EB",
+        equippedJson: sanitizeFreeAvatarEquipped(avatar.data.equipped),
       })
       .onConflictDoNothing({ target: metaverseProfiles.guestId });
   }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { requestCampusFullscreen } from "@/lib/campus-screen";
 import Script from "next/script";
 import { COMPANY } from "@repo/brand";
 import { loginWithAccount, quickJoinMetaverse } from "@/actions/auth";
@@ -9,9 +10,7 @@ import {
   createRandomFreeAvatarStyle,
   DEFAULT_AVATAR_CHARACTER_ID,
   formatWon,
-  FREE_AVATAR_CHARACTERS,
   GRADE_TRACK_META,
-  resolveAvatarCharacterId,
   type EquippedCosmetics,
   type GradeTrack,
 } from "@repo/utils/metaverse";
@@ -76,11 +75,9 @@ export function EntryClient({
   const [avatarColor, setAvatarColor] = useState("#1C8254");
   const [equipped, setEquipped] = useState<EquippedCosmetics>({
     character: DEFAULT_AVATAR_CHARACTER_ID,
-    hair: "hair-bob",
-    hairColor: "#3B2822",
-    outfit: "outfit-uniform",
     pet: "pet-sprout",
   });
+  const displayNickname = mode === "quick" ? nickname.trim() : "";
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +151,7 @@ export function EntryClient({
         return;
       }
 
+      requestCampusFullscreen();
       router.push("/town");
       router.refresh();
     } catch {
@@ -254,7 +252,7 @@ export function EntryClient({
                     내 3D 캐릭터
                   </h2>
                   <p className="mt-1 text-[13px] text-[#6B7280]">
-                    선택한 3D 캐릭터 그대로 캠퍼스 맵을 뛰어다닙니다
+                    성별부터 헤어, 눈, 의상까지 직접 꾸며 보세요.
                   </p>
                 </div>
                 <span className="rounded-full bg-[#F3FBF7] px-2.5 py-1 text-[12px] font-semibold text-[#156A45]">
@@ -263,43 +261,23 @@ export function EntryClient({
               </div>
 
               {/* 인터랙티브 3D 리깅 캐릭터 뷰어 */}
-              <div className="relative mt-5 flex flex-col items-center justify-center rounded-2xl bg-[#F3F5F4] px-4 pt-4 pb-4">
+              <div className="relative mt-5 flex flex-col items-center justify-center rounded-2xl bg-[radial-gradient(ellipse_at_50%_58%,#fffef0_0%,#e4f7ed_55%,#ceeee2_100%)] px-3 pt-1 pb-4">
                 <Avatar3DViewer
                   color={avatarColor}
                   equipped={equipped}
-                  size={232}
+                  paused={wardrobeOpen}
+                  size={284}
                 />
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="text-[15px] font-bold text-[#1A1D23]">
-                    {nickname.trim() || "참여자"}
-                  </span>
+                <div className="mt-1 flex max-w-full flex-wrap items-center justify-center gap-2">
+                  {displayNickname && (
+                    <span className="break-all text-[15px] font-bold text-[#1A1D23]">
+                      {displayNickname}
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280]">
                     <RotateCw className="h-3 w-3" aria-hidden="true" />
                     드래그 회전 · 클릭 인사
                   </span>
-                </div>
-
-                {/* 원클릭 인기 3D 캐릭터 퀵 전환 바 */}
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                  {FREE_AVATAR_CHARACTERS.slice(0, 6).map((c) => {
-                    const active = resolveAvatarCharacterId(equipped) === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() =>
-                          setEquipped((prev) => ({ ...prev, character: c.id }))
-                        }
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                          active
-                            ? "bg-[#1C8254] text-white"
-                            : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:border-[#1C8254]/40 hover:text-[#1A1D23]"
-                        }`}
-                      >
-                        {c.name}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 
@@ -471,6 +449,7 @@ export function EntryClient({
                     <input
                       id="mv-nickname"
                       type="text"
+                      autoComplete="nickname"
                       required
                       maxLength={20}
                       value={nickname}
@@ -594,7 +573,7 @@ export function EntryClient({
       {/* 무료 3D 아바타 스타일 스튜디오 (스크롤 무관 상시 3D 미리보기) */}
       <AvatarWardrobeModal
         open={wardrobeOpen}
-        nickname={nickname.trim() || "참여자"}
+        nickname={displayNickname}
         initialColor={avatarColor}
         initialEquipped={equipped}
         onClose={() => setWardrobeOpen(false)}

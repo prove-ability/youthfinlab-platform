@@ -341,7 +341,7 @@ export function createInitialNpcs(): NpcActor[] {
   return [
     {
       id: "npc-minsu",
-      name: "민수",
+      name: "Owen",
       x: 820,
       y: 220,
       vx: 0,
@@ -356,7 +356,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-jiwon",
-      name: "지원",
+      name: "Lily",
       x: 1085,
       y: 235,
       vx: 0,
@@ -371,7 +371,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-haneul",
-      name: "하늘",
+      name: "Mia",
       x: 850,
       y: 660,
       vx: 0,
@@ -386,7 +386,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-seojun",
-      name: "서준",
+      name: "Jay",
       x: 495,
       y: 720,
       vx: 0,
@@ -401,7 +401,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-yuna",
-      name: "유나",
+      name: "Zoe",
       x: 1380,
       y: 355,
       vx: 0,
@@ -416,7 +416,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-doyoon",
-      name: "도윤",
+      name: "Ella",
       x: 960,
       y: 1020,
       vx: 0,
@@ -431,7 +431,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-chaewon",
-      name: "채원",
+      name: "Noah",
       x: 440,
       y: 355,
       vx: 0,
@@ -446,7 +446,7 @@ export function createInitialNpcs(): NpcActor[] {
     },
     {
       id: "npc-siwoo",
-      name: "시우",
+      name: "Pip",
       x: 1410,
       y: 750,
       vx: 0,

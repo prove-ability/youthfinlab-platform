@@ -1,0 +1,172 @@
+/* The same canvas fills the tab if browser fullscreen is unavailable. */
+.fp-immersive {
+  --left: max(12px, env(safe-area-inset-left, 0px));
+  --right: max(12px, env(safe-area-inset-right, 0px));
+  --top: max(12px, env(safe-area-inset-top, 0px));
+  --bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: #caeabb;
+}
+.fp-immersive .fp-stage {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.fp-screen,
+.fp-jump,
+.fp-wallet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fp-screen,
+.fp-jump {
+  position: absolute;
+  right: var(--right, 12px);
+  bottom: var(--bottom, 12px);
+}
+.fp-immersive .fp-screen {
+  inset: var(--top) auto auto var(--left);
+}
+.fp-screen button,
+.fp-jump,
+.fp-wallet {
+  min-height: 46px;
+  min-width: 46px;
+  padding: 0 13px;
+  background: rgb(255 255 255 / 96%);
+  border: 1px solid rgb(15 58 44 / 12%);
+  box-shadow: 0 3px 12px rgb(17 47 39 / 18%);
+  border-radius: 16px;
+  color: #13372e;
+  font-size: 13px;
+  font-weight: 800;
+}
+.fp-screen button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.fp-immersive .fp-screen button:first-child,
+.fp-jump {
+  background: #115437;
+  color: white;
+}
+.fp-wallet span {
+  color: #16714c;
+}
+.fp-immersive .fp-badges {
+  top: calc(var(--top) + 54px);
+  left: var(--left);
+}
+.fp-immersive .fp-closet {
+  bottom: var(--bottom);
+  left: var(--left);
+}
+.fp-immersive .fp-zone {
+  bottom: var(--bottom);
+}
+.fp-pad {
+  position: absolute;
+  bottom: var(--bottom);
+  left: var(--left);
+  pointer-events: none;
+}
+.fp-pad > div {
+  padding: 0;
+}
+.fp-pad button {
+  pointer-events: auto;
+}
+.fp-pad > div > button {
+  display: none;
+}
+.fp-events {
+  pointer-events: none;
+  position: absolute;
+  z-index: 12;
+  top: calc(var(--top) + 8px);
+  left: 50%;
+  width: min(610px, 100% - 2rem);
+  max-height: 42vh;
+  max-height: 42dvh;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+}
+.fp-events > * {
+  pointer-events: auto;
+}
+@media (max-width: 1360px) {
+  .fp-events {
+    top: calc(var(--top) + 96px);
+  }
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .fp-immersive .fp-closet {
+    inset: auto var(--right) calc(var(--bottom) + 56px) auto;
+  }
+  .fp-closet {
+    padding: 5px;
+  }
+  .fp-closet > span + span {
+    display: none;
+  }
+  .fp-zone button {
+    padding-inline: 12px;
+    font-size: 12px;
+  }
+  .fp-badges > div:nth-child(2) {
+    display: none;
+  }
+}
+@media (min-width: 801px) and (pointer: fine) {
+  .fp-immersive[data-touch-pad="true"] .fp-closet {
+    bottom: calc(var(--bottom) + 114px);
+  }
+}
+@media (max-width: 640px) {
+  .fp-wallet {
+    display: none;
+  }
+  .fp-immersive .fp-zone {
+    inset: auto var(--right) calc(var(--bottom) + 116px) auto;
+    padding: 0;
+    max-width: calc(100% - 195px);
+  }
+  .fp-immersive .fp-zone button {
+    min-height: 46px;
+  }
+  .fp-badges > div:first-child span + span {
+    display: none;
+  }
+  .fp-events {
+    top: calc(var(--top) + 90px);
+  }
+}
+@media (max-height: 480px) and (min-width: 490px) {
+  .fp-events {
+    top: calc(var(--top) + 53px);
+  }
+  .fp-immersive .fp-badges {
+    display: none;
+  }
+  .fp-immersive .fp-zone {
+    bottom: var(--bottom);
+    right: 106px;
+    left: 164px;
+    max-width: none;
+  }
+  .fp-immersive .fp-zone button {
+    padding-inline: 7px;
+  }
+}

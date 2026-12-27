@@ -1,7 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import type { EquippedCosmetics } from "@repo/utils/metaverse";
+import {
+  resolveAvatarAppearance,
+  resolveAvatarCharacterId,
+  type EquippedCosmetics,
+} from "@repo/utils/metaverse";
+import { getAvatarCostume } from "@/lib/avatar/costume";
 
 interface AvatarPreviewProps {
   color: string;
@@ -11,381 +16,238 @@ interface AvatarPreviewProps {
 }
 
 const INK = "#2A2135";
+const CREAM = "#FFF6DF";
+const MINT = "#67FFDF";
 
-/**
- * 입장 화면·아바타 스튜디오·좌측하단 HUD·마이룸에서 공통 재사용되는
- * 고품질 한국형 SD(치비) 캐릭터 SVG 렌더러 (6종 헤어·6종 의상·6종 모자·3종 얼굴·4종 펫).
- */
+function path(d: string, fill: string, stroke = "none", strokeWidth = 1.5) {
+  return { d, fill, stroke, strokeWidth };
+}
+
+function oval(x: number, y: number, rx: number, ry: number, fill: string, stroke = "none") {
+  return path(
+    `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`,
+    fill,
+    stroke,
+  );
+}
+
+type Look = ReturnType<typeof resolveAvatarAppearance>;
+
+function backHair({ hair, hairColor }: Look, hat?: string) {
+  const back = [oval(60, 44, 25, 23, hairColor, INK)];
+  if (hair === "waves" || hair === "sleek" || hair === "bob") {
+    const shape = {
+      waves:
+        "M34 42Q38 18 60 21Q82 18 86 42C85 55 97 61 89 69Q96 92 76 87L44 87Q24 92 31 69C23 61 35 55 34 42Z",
+      sleek: "M34 44Q36 20 60 21Q84 20 86 44L89 83Q60 90 31 83Z",
+      bob: "M34 43Q36 20 60 21Q84 20 86 43Q93 74 77 73H43Q27 74 34 43Z",
+    };
+    return [path(shape[hair], hairColor, INK)];
+  }
+  if (hair === "buns" || hair === "twins") {
+    const y = hair === "twins" ? 48 : hat ? 42 : 28;
+    for (const s of [-1, 1]) {
+      if (hair === "twins") {
+        back.unshift(oval(60 + s * 29, 64, 8, 15, hairColor, INK));
+      }
+      back.unshift(oval(60 + s * 23, y, 10, 10, hairColor, INK));
+      back.push(oval(60 + s * 26, y + 7, 4, 2.2, "#76F0B1", "#087552"));
+    }
+  } else if (hair === "pony") {
+    back.unshift(
+      oval(85, hat ? 56 : 45, 12, 22, hairColor, INK),
+      oval(81, hat ? 42 : 31, 6, 4, "#FF704D", INK),
+    );
+  }
+  return back;
+}
+
+function bangs(hair: Look["hair"]) {
+  switch (hair) {
+    case "bob":
+    case "sleek":
+      return "M37 59C27 10 91 7 83 59L78 38Q73 41 68 38L66 33L65 39H55L54 34L52 39Q46 41 42 38Z";
+    case "curls":
+      return "M37 46Q26 38 35 31Q36 22 44 23Q50 16 58 21Q65 15 72 22Q83 20 85 31Q95 38 83 46Q80 38 74 41Q71 36 64 40Q57 36 53 41Q45 37 42 42Z";
+    case "crop":
+      return "M36 46C33 13 87 13 84 46L76 35L70 37L69 33L66 37H53L50 33L48 37L42 35Z";
+    case "part":
+      return "M36 48C29 28 47 16 60 23C73 16 91 28 84 48Q77 39 69 39L73 37Q64 38 60 30Q56 38 47 37L51 39Q43 39 36 48Z";
+    case "waves":
+      return "M37 57C28 31 40 22 54 23C75 14 91 32 83 58Q81 40 70 40L73 38Q61 38 54 31Q51 37 44 40L46 40Z";
+    default:
+      return "M37 49C32 27 50 16 66 23Q89 22 83 48Q79 38 72 37L75 40Q68 39 66 32Q60 39 47 39L51 36Q42 38 37 49Z";
+  }
+}
+
+function portrait(look: Look, hat?: string) {
+  const { gender, hair, hairColor, tips, skin, eyes, eyeColor } = look;
+  const lashes = gender === "female";
+  const face = [
+    oval(38, 49, 4, 4.5, skin, INK),
+    oval(82, 49, 4, 4.5, skin, INK),
+    oval(60, 47, 22, 20.5, skin, INK),
+    path("M39 49Q42 63 60 64Q78 63 81 49Q80 66 60 67Q40 66 39 49Z", "#722c3925"),
+    path("M47 41Q50 39 54 41M66 41Q70 39 73 41", "none", hairColor, lashes ? 1.5 : 2.2),
+    oval(45, 54, 4, 2.3, "#FB536457"),
+    oval(75, 54, 4, 2.3, "#FB536457"),
+    path("M56.5 56Q60 60 63.5 56", "none", "#692139", 1.8),
+  ];
+  for (const side of [-1, 1]) {
+    const x = 60 + side * 9.5;
+    if (eyes === "smile") {
+      const arch = `M${x - 4} 50q4-7 8 0`;
+      face.push(path(arch, "none", INK, 3), path(arch, "none", eyeColor, 1.4));
+    } else {
+      const h = eyes === "cool" ? 3.3 : lashes ? 4.7 : 4.1;
+      face.push(
+        oval(x, 48.5, 3.7, h, eyeColor, INK),
+        oval(x, 47.8, 2.4, h * 0.65, "#180F23"),
+        eyes === "sparkle"
+          ? path(`M${x} 44.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z`, "#FFFFFF")
+          : oval(x - 1.2, 47.1, 1.35, 1.35, "#FFFFFF"),
+        oval(x + 1.4, 50.3, 0.7, 0.7, "#FFFFFF"),
+      );
+      if (eyes === "cool") {
+        face.push(path(`M${x - side * 4} 46l${side * 8} -2`, "none", INK, 2));
+      }
+    }
+    if (lashes && eyes !== "smile") {
+      face.push(path(`M${x + side * 3} 46.5l${side * 2} -1`, "none", INK, 1.4));
+    }
+  }
+  face.push(
+    path(bangs(hair), hairColor, INK),
+    path("M45 30Q54 25 64 28M70 29L75 32", "none", tips, 2.5),
+    path("M46 29Q51 26 58 26", "none", "#FFFFFF54", 1.7),
+  );
+  if (!hat && ["buns", "sleek", "bob", "twins"].includes(hair)) {
+    face.push(
+      path("M72 32L78 36", "none", "#FFB427", 2),
+      path("M72 35L76 38", "none", "#FFF1AC", 1.6),
+    );
+  }
+  return face;
+}
+
+function robotFace(hat?: string) {
+  const face = [
+    oval(36, 49, 4, 7, MINT, INK),
+    oval(84, 49, 4, 7, MINT, INK),
+    path("M36 42Q36 25 52 25H68Q84 25 84 42V51Q84 66 68 66H52Q36 66 36 51Z", "#E1F0FF", INK),
+    path("M39 45Q39 33 51 33H69Q81 33 81 45V52Q81 62 69 62H51Q39 62 39 52Z", "#091632", "#315577"),
+    oval(51, 48, 2.4, 4.2, MINT),
+    oval(69, 48, 2.4, 4.2, MINT),
+    path("M57 54Q60 57 63 54", "none", MINT),
+  ];
+  if (!hat) face.push(path("M70 24L74 16", "none", "#315577", 2.3), oval(74, 16, 3, 3, MINT, INK));
+  return face;
+}
+
+/** Shared 120-unit vector layers for the SVG preview and the animated canvas fallback. */
+export function getAvatarIllustration(equipped: EquippedCosmetics) {
+  const look = resolveAvatarAppearance(equipped);
+  const robot = resolveAvatarCharacterId(equipped) === "char-robot";
+  const [cut, primary, trim, pants] = getAvatarCostume(robot ? "char-robot" : look.costume);
+  const fabric = cut === "overalls" ? trim : primary;
+  const jacket = [
+    path("M41 77Q41 65 53 65H67Q79 65 79 77V82Q79 93 67 93H53Q41 93 41 82Z", fabric, INK),
+  ];
+  switch (cut) {
+    case "blazer":
+      jacket.push(
+        path("M52 66L60 81L68 66Z", CREAM),
+        path("M58 69H62L63 80L60 84L57 80Z", trim),
+        oval(60, 88, 1.6, 1.6, "#FFBE50"),
+      );
+      break;
+    case "varsity":
+      jacket.push(
+        path("M60 67V92M45 89H75", "none", trim, 2.4),
+        path("M68 79V72H73M68 75H72", "none", CREAM, 1.9),
+        ...[72, 79, 86].map((y) => oval(60, y, 1.2, 1.2, "#FFBE50")),
+      );
+      break;
+    case "hoodie":
+      jacket.push(
+        path("M50 66Q60 73 70 66M46 90H74", "none", trim, 2.5),
+        path("M55 70V78M65 70V78", "none", CREAM, 2),
+        path("M48 87L52 81H68L72 87Z", trim),
+      );
+      break;
+    case "overalls":
+      jacket.push(
+        path("M47 68H51V74H69V68H73V81H78Q78 92 67 92H53Q42 92 42 81H47Z", primary),
+        oval(49, 75, 1.5, 1.5, "#FFBE50"),
+        oval(71, 75, 1.5, 1.5, "#FFBE50"),
+      );
+      break;
+    case "robot":
+      jacket.push(
+        path("M49 73H71V85H49Z", "#202C43"),
+        path("M55 76V82M60 76V82M65 76V82", "none", MINT, 2.5),
+      );
+      break;
+  }
+  return {
+    pants,
+    sleeve: cut === "varsity" ? CREAM : fabric,
+    skin: robot ? "#E1F0FF" : look.skin,
+    shoes: cut === "blazer" ? INK : CREAM,
+    back: robot ? [] : backHair(look, equipped.hat),
+    front: [...jacket, ...(robot ? robotFace(equipped.hat) : portrait(look, equipped.hat))],
+  };
+}
+
 export function AvatarPreview({
   color,
   equipped = {},
   size = 64,
   className = "",
 }: AvatarPreviewProps) {
-  const uid = useId().replace(/:/g, "");
-  const hairStyle = equipped.hair ?? "hair-bob";
-  const hairColor = equipped.hairColor ?? "#3B2822";
-  const outfit = equipped.outfit ?? "outfit-uniform";
-
-  const skinGradId = `sk-${uid}`;
-  const eyeGradId = `ey-${uid}`;
-  const capeGradId = `cp-${uid}`;
-  const crownGradId = `cr-${uid}`;
-
-  const primaryTone =
-    outfit === "outfit-uniform"
-      ? "#1E3A5F"
-      : outfit === "outfit-hoodie"
-        ? "#10B981"
-        : outfit === "outfit-knit"
-          ? "#FDE68A"
-          : outfit === "outfit-gym"
-            ? "#0EA5E9"
-            : color;
-
+  const crownGradId = useId();
+  const avatar = getAvatarIllustration(equipped);
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 120 120"
       className={`shrink-0 ${className}`}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={skinGradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#FFF5E8" />
-          <stop offset="100%" stopColor="#FCD8BA" />
-        </linearGradient>
-        <linearGradient id={eyeGradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#1D162B" />
-          <stop offset="100%" stopColor="#4A3A6A" />
-        </linearGradient>
-        <linearGradient id={capeGradId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#7C3AED" />
-          <stop offset="100%" stopColor="#311068" />
-        </linearGradient>
         <linearGradient id={crownGradId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#FEF08A" />
           <stop offset="60%" stopColor="#FACC15" />
           <stop offset="100%" stopColor="#CA8A04" />
         </linearGradient>
       </defs>
-
-      {/* 부드러운 바닥 그림자 */}
       <ellipse cx="60" cy="108" rx="22" ry="5.5" fill="rgba(15,23,42,0.16)" />
-
-      {/* 뒷머리 레이어 (헤어스타일별 실루엣) */}
-      <g>
-        {hairStyle === "hair-long" && (
-          <path
-            d="M32 44 C26 62, 27 82, 34 94 C42 98, 78 98, 86 94 C93 82, 94 62, 88 44 C85 24, 35 24, 32 44 Z"
-            fill={hairColor}
-            stroke={INK}
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-        )}
-        {hairStyle === "hair-twintail" && (
-          <g>
-            {/* 왼쪽 트윈테일 */}
-            <path
-              d="M35 44 C20 46, 14 66, 22 84 C27 86, 33 78, 35 66 Z"
-              fill={hairColor}
-              stroke={INK}
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-            <circle cx="32" cy="48" r="4" fill={color} stroke={INK} strokeWidth="1.3" />
-            {/* 오른쪽 트윈테일 */}
-            <path
-              d="M85 44 C100 46, 106 66, 98 84 C93 86, 87 78, 85 66 Z"
-              fill={hairColor}
-              stroke={INK}
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-            <circle cx="88" cy="48" r="4" fill={color} stroke={INK} strokeWidth="1.3" />
-            <ellipse cx="60" cy="44" rx="26" ry="24" fill={hairColor} stroke={INK} strokeWidth="1.6" />
-          </g>
-        )}
-        {hairStyle === "hair-ponytail" && (
-          <g>
-            <path
-              d="M78 30 C95 28, 103 48, 96 72 C90 73, 84 62, 82 48 Z"
-              fill={hairColor}
-              stroke={INK}
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-            <rect x="77" y="29" width="6.5" height="9" rx="3" fill={color} stroke={INK} strokeWidth="1.3" />
-            <ellipse cx="60" cy="44" rx="25.5" ry="23.5" fill={hairColor} stroke={INK} strokeWidth="1.6" />
-          </g>
-        )}
-        {hairStyle === "hair-fluffy" && (
-          <g fill={hairColor} stroke={INK} strokeWidth="1.6">
-            <circle cx="37" cy="48" r="14" />
-            <circle cx="83" cy="48" r="14" />
-            <circle cx="44" cy="30" r="14" />
-            <circle cx="76" cy="30" r="14" />
-            <ellipse cx="60" cy="44" rx="26" ry="23" stroke="none" />
-          </g>
-        )}
-        {(hairStyle === "hair-bob" || hairStyle === "hair-short") && (
-          <path
-            d={
-              hairStyle === "hair-bob"
-                ? "M33 44 C32 23, 88 23, 87 44 C88 58, 85 69, 77 73 L43 73 C35 69, 32 58, 33 44 Z"
-                : "M34 44 C34 22, 86 22, 86 44 C86 53, 82 59, 76 62 L44 62 C38 59, 34 53, 34 44 Z"
-            }
-            fill={hairColor}
-            stroke={INK}
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-        )}
-      </g>
-
-      {/* 별빛 망토 (뒤쪽 레이어) */}
-      {outfit === "outfit-cape" && (
-        <g>
-          <path
-            d="M36 68 L22 100 Q60 109 98 100 L84 68 Z"
-            fill={`url(#${capeGradId})`}
-            stroke={INK}
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-          <circle cx="34" cy="91" r="2" fill="#FEF08A" />
-          <circle cx="86" cy="90" r="2.2" fill="#FEF08A" />
-          <circle cx="40" cy="80" r="1.2" fill="#DDD6FE" />
-          <circle cx="80" cy="81" r="1.3" fill="#DDD6FE" />
+      {avatar.back.map((item, i) => (
+        <path key={i} {...item} />
+      ))}
+      {[-1, 1].map((side) => (
+        <g key={side} transform={`translate(60 0) scale(${side} 1)`} stroke={INK} strokeWidth="1.5">
+          <rect x="4" y="90" width="9" height="12" rx="4.2" fill={avatar.pants} />
+          <rect x="2" y="96" width="14" height="9" rx="3" fill={avatar.shoes} />
+          <path d="M4 102H14" stroke={color} strokeWidth="2.2" />
+          <path d="M18 71Q27 77 25 86" fill="none" strokeWidth="10" />
+          <path d="M18 71Q27 77 25 86" fill="none" stroke={avatar.sleeve} strokeWidth="7.5" />
+          <circle cx="25" cy="87" r="4.2" fill={avatar.skin} />
         </g>
-      )}
-
-      {/* 다리 & 로우탑 스니커즈 */}
-      <g>
-        <rect x="47" y="90" width="9" height="12" rx="4.2" fill="#1E293B" stroke={INK} strokeWidth="1.5" />
-        <rect x="64" y="90" width="9" height="12" rx="4.2" fill="#1E293B" stroke={INK} strokeWidth="1.5" />
-        {/* 신발 */}
-        <path
-          d="M44 100 Q44 96 49 96 L56 96 Q58 96 58 100 L58 103 Q58 105 55 105 L46 105 Q44 105 44 103 Z"
-          fill="#FFFFFF"
-          stroke={INK}
-          strokeWidth="1.5"
-        />
-        <path
-          d="M62 100 Q62 96 67 96 L74 96 Q76 96 76 100 L76 103 Q76 105 73 105 L64 105 Q62 105 62 103 Z"
-          fill="#FFFFFF"
-          stroke={INK}
-          strokeWidth="1.5"
-        />
-        <line x1="46" y1="102" x2="56" y2="102" stroke={primaryTone} strokeWidth="2.2" strokeLinecap="round" />
-        <line x1="64" y1="102" x2="74" y2="102" stroke={primaryTone} strokeWidth="2.2" strokeLinecap="round" />
-      </g>
-
-      {/* 양팔 & 손 */}
-      <g>
-        {outfit === "outfit-varsity" ? (
-          <>
-            <path d="M42 71 Q33 77 35 86" fill="none" stroke="#F8FAFC" strokeWidth="8.5" strokeLinecap="round" />
-            <path d="M42 71 Q33 77 35 86" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" opacity="0.28" />
-            <path d="M78 71 Q87 77 85 86" fill="none" stroke="#F8FAFC" strokeWidth="8.5" strokeLinecap="round" />
-            <path d="M78 71 Q87 77 85 86" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" opacity="0.28" />
-          </>
-        ) : (
-          <>
-            <path d="M42 71 Q33 77 35 86" fill="none" stroke={primaryTone} strokeWidth="8.5" strokeLinecap="round" />
-            <path d="M78 71 Q87 77 85 86" fill="none" stroke={primaryTone} strokeWidth="8.5" strokeLinecap="round" />
-          </>
-        )}
-        <circle cx="35" cy="87" r="4.2" fill={`url(#${skinGradId})`} stroke={INK} strokeWidth="1.5" />
-        <circle cx="85" cy="87" r="4.2" fill={`url(#${skinGradId})`} stroke={INK} strokeWidth="1.5" />
-      </g>
-
-      {/* 상체 의상 */}
-      <g>
-        <rect
-          x="41"
-          y="65"
-          width="38"
-          height="28"
-          rx="12"
-          fill={primaryTone}
-          stroke={INK}
-          strokeWidth="1.6"
-        />
-
-        {/* 1. 유스핀 교복 블레이저 */}
-        {outfit === "outfit-uniform" && (
-          <g>
-            {/* 흰 셔츠 V넥 */}
-            <polygon points="52,65 60,79 68,65" fill="#FFFFFF" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
-            {/* 넥타이 */}
-            <polygon points="58,69 62,69 63,80 60,84 57,80" fill={color} />
-            {/* 금색 교표 배지 */}
-            <circle cx="71" cy="75" r="2.8" fill="#FACC15" stroke="#92400E" strokeWidth="1" />
-            {/* 블레이저 라펠 */}
-            <path d="M51 66 L56 77 M69 66 L64 77" stroke="#0F172A" strokeWidth="1.2" opacity="0.45" />
-          </g>
-        )}
-
-        {/* 2. 캠퍼스 바시티 점퍼 */}
-        {outfit === "outfit-varsity" && (
-          <g>
-            <line x1="60" y1="67" x2="60" y2="91" stroke="#FFFFFF" strokeWidth="2" opacity="0.85" />
-            <circle cx="60" cy="72" r="1.4" fill="#E2E8F0" />
-            <circle cx="60" cy="79" r="1.4" fill="#E2E8F0" />
-            <circle cx="60" cy="86" r="1.4" fill="#E2E8F0" />
-            <text
-              x="70"
-              y="78"
-              fill="#FFFFFF"
-              fontSize="8.5"
-              fontWeight="900"
-              textAnchor="middle"
-              fontFamily="Pretendard, sans-serif"
-            >
-              Y
-            </text>
-          </g>
-        )}
-
-        {/* 3. 민트 시그니처 후드 */}
-        {outfit === "outfit-hoodie" && (
-          <g>
-            <path d="M50 66 Q60 72 70 66" fill="none" stroke="#065F46" strokeWidth="2.5" strokeLinecap="round" />
-            <path d="M55 70 L55 79 M65 70 L65 79" stroke="#ECFDF5" strokeWidth="2" strokeLinecap="round" />
-            <rect x="49" y="81" width="22" height="8.5" rx="4" fill="#059669" stroke="#064E3B" strokeWidth="1.1" />
-          </g>
-        )}
-
-        {/* 4. 크림 케이블 니트 */}
-        {outfit === "outfit-knit" && (
-          <g>
-            <polygon points="52,65 60,74 68,65" fill="#FFFFFF" stroke={INK} strokeWidth="1.2" />
-            <path
-              d="M47 76 L52 81 L57 76 L62 81 L67 76 L72 81"
-              fill="none"
-              stroke="#D97706"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity="0.55"
-            />
-          </g>
-        )}
-
-        {/* 5. 체육관 트랙 저지 */}
-        {outfit === "outfit-gym" && (
-          <g>
-            <line x1="60" y1="66" x2="60" y2="92" stroke="#FFFFFF" strokeWidth="2.2" />
-            <rect x="43" y="75" width="34" height="4" fill="#FFFFFF" opacity="0.32" />
-          </g>
-        )}
-
-        {/* 6. 스타라이트 망토 브로치 */}
-        {outfit === "outfit-cape" && (
-          <g>
-            <path d="M52 66 Q60 72 68 66" fill="#FFFFFF" stroke={INK} strokeWidth="1.2" />
-            <circle cx="60" cy="71" r="4" fill="#FACC15" stroke="#854D0E" strokeWidth="1.3" />
-          </g>
-        )}
-      </g>
-
-      {/* 목 & 귀 */}
-      <rect x="56" y="60" width="8" height="7" rx="3" fill="#F6C5A2" />
-      <circle cx="38" cy="49" r="4.5" fill={`url(#${skinGradId})`} stroke={INK} strokeWidth="1.5" />
-      <circle cx="82" cy="49" r="4.5" fill={`url(#${skinGradId})`} stroke={INK} strokeWidth="1.5" />
-
-      {/* 얼굴 */}
-      <ellipse
-        cx="60"
-        cy="47"
-        rx="21.5"
-        ry="20"
-        fill={`url(#${skinGradId})`}
-        stroke={INK}
-        strokeWidth="1.6"
-      />
-
-      {/* 눈썹 */}
-      <path
-        d="M47 41.5 Q50.5 39.8 54 41.2 M66 41.2 Q69.5 39.8 73 41.5"
-        fill="none"
-        stroke={hairColor}
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-
-      {/* 매력적인 대형 글로시 치비 눈 */}
-      <g>
-        {/* 왼쪽 눈 */}
-        <ellipse cx="50.5" cy="48.5" rx="3.9" ry="4.7" fill={`url(#${eyeGradId})`} />
-        <path d="M46 45.2 Q50.5 42.5 55 45.4" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
-        <circle cx="49" cy="46.8" r="1.5" fill="#FFFFFF" />
-        <circle cx="52" cy="50.2" r="0.8" fill="#E0E7FF" />
-
-        {/* 오른쪽 눈 */}
-        <ellipse cx="69.5" cy="48.5" rx="3.9" ry="4.7" fill={`url(#${eyeGradId})`} />
-        <path d="M65 45.4 Q69.5 42.5 74 45.2" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
-        <circle cx="68" cy="46.8" r="1.5" fill="#FFFFFF" />
-        <circle cx="71" cy="50.2" r="0.8" fill="#E0E7FF" />
-      </g>
-
-      {/* 소프트 볼터치 & 밝은 미소 */}
-      <ellipse cx="43.5" cy="53.5" rx="4.2" ry="2.2" fill="#FB7185" opacity="0.45" />
-      <ellipse cx="76.5" cy="53.5" rx="4.2" ry="2.2" fill="#FB7185" opacity="0.45" />
-      <path
-        d="M56.5 55.5 Q60 59.2 63.5 55.5"
-        fill="none"
-        stroke="#88392B"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-
-      {/* 앞머리 & 옆머리 (얼굴선을 예쁘게 감싸는 레이어) */}
-      <g>
-        {hairStyle === "hair-short" ? (
-          <path
-            d="M37 47 C37 29, 49 23, 60 23 C73 23, 83 30, 83 46 C79 39, 73 35, 67 37 C63 33, 55 34, 49 41 C45 36, 41 40, 37 47 Z"
-            fill={hairColor}
-            stroke={INK}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-        ) : hairStyle === "hair-fluffy" ? (
-          <path
-            d="M36 48 C35 28, 48 22, 60 22 C72 22, 85 28, 84 48 C81 40, 76 38, 71 42 C67 35, 62 35, 60 41 C58 35, 53 35, 49 42 C44 38, 39 40, 36 48 Z"
-            fill={hairColor}
-            stroke={INK}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-        ) : (
-          <path
-            d="M37 49 C37 29, 48 23, 60 23 C72 23, 83 29, 83 49 C80 41, 75 37, 70 40 C66 34, 62 34, 60 39 C58 34, 54 34, 50 40 C45 37, 40 41, 37 49 Z"
-            fill={hairColor}
-            stroke={INK}
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-        )}
-        {/* 머리카락 실키 광택 리본 */}
-        <path
-          d="M46 31 Q54 27 62 29 M67 30 Q72 31 75 34"
-          fill="none"
-          stroke="rgba(255,255,255,0.34)"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-        />
-      </g>
+      ))}
+      {avatar.front.map((item, i) => (
+        <path key={i} {...item} />
+      ))}
 
       {/* 안경 / 얼굴 포인트 */}
       {equipped.eyewear === "eye-glasses" && (
         <g>
-          <circle cx="50.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#6366F1" strokeWidth="1.8" />
-          <circle cx="69.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#6366F1" strokeWidth="1.8" />
-          <path d="M57.7 48.2 Q60 47 62.3 48.2" fill="none" stroke="#6366F1" strokeWidth="1.8" />
+          <circle cx="50.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#352849" strokeWidth="1.8" />
+          <circle cx="69.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#352849" strokeWidth="1.8" />
+          <path d="M57.7 48.2 Q60 47 62.3 48.2" fill="none" stroke="#352849" strokeWidth="1.8" />
           <line x1="46.5" y1="45" x2="49" y2="43.5" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" />
           <line x1="65.5" y1="45" x2="68" y2="43.5" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" />
         </g>
@@ -436,7 +298,7 @@ export function AvatarPreview({
           <ellipse cx="73" cy="14" rx="5.5" ry="13" transform="rotate(10 73 14)" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" />
           <ellipse cx="73" cy="15" rx="2.7" ry="8" transform="rotate(10 73 15)" fill="#F9A8D4" />
           {/* 비니 밴드 */}
-          <path d="M37 31 Q60 18 83 31 Q60 27 37 31 Z" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M35 33 C38 12 82 12 85 33 Q60 29 35 33 Z" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
         </g>
       )}
       {equipped.hat === "hat-cat-ears" && (
@@ -450,7 +312,7 @@ export function AvatarPreview({
       )}
       {equipped.hat === "hat-cap" && (
         <g>
-          <path d="M37 32 Q60 12 83 32 Z" fill="#2563EB" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M36 32 C38 8 82 8 84 32 Z" fill="#2563EB" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
           <rect x="33" y="29" width="56" height="6" rx="3" fill="#1D4ED8" stroke={INK} strokeWidth="1.6" />
           <circle cx="60" cy="24.5" r="3.4" fill="#FFFFFF" />
           <circle cx="60" cy="24.5" r="1.5" fill="#FACC15" />

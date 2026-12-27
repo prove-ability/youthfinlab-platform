@@ -4,6 +4,7 @@
  * @see docs/shared-code-audit.md — 변경 시 실제 import와 사용처 주석을 함께 갱신.
  */
 import type { CrisisScenario, DecisionReason, PortfolioReview } from "./market-scenario";
+import type { EquippedCosmetics } from "../../utils/src/metaverse/types";
 import {
   pgTable,
   index,
@@ -547,14 +548,7 @@ export interface MetaversePendingFlashSale {
   emoji: string;
 }
 
-export interface MetaverseEquippedCosmetics {
-  hair?: string;
-  hairColor?: string;
-  hat?: string;
-  eyewear?: string;
-  outfit?: string;
-  pet?: string;
-}
+export type MetaverseEquippedCosmetics = EquippedCosmetics;
 
 export interface MetaverseRoomPlacement {
   itemId: string;
