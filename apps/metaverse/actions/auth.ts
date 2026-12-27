@@ -11,6 +11,8 @@ import {
 } from "@repo/db";
 import {
   GRADE_TRACK_META,
+  sanitizeFreeAvatarEquipped,
+  type EquippedCosmetics,
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import { and, eq } from "drizzle-orm";
@@ -39,7 +41,20 @@ const quickJoinSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional()
-    .default("#3b82f6"),
+    .default("#2563EB"),
+  equipped: z
+    .object({
+      hair: z.string().optional(),
+      hairColor: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+      hat: z.string().optional(),
+      eyewear: z.string().optional(),
+      outfit: z.string().optional(),
+      pet: z.string().optional(),
+    })
+    .optional(),
 });
 
 async function ensureOpenMetaverseClass() {
@@ -122,6 +137,7 @@ export async function quickJoinMetaverse(input: {
   gradeTrack: GradeTrack;
   classCode?: string;
   avatarColor?: string;
+  equipped?: EquippedCosmetics;
   turnstileToken?: string;
 }): Promise<{ success: true } | { success: false; error: string }> {
   const parsed = quickJoinSchema.safeParse(input);
@@ -140,7 +156,8 @@ export async function quickJoinMetaverse(input: {
     return { success: false, error: turnstileCheck.error };
   }
 
-  const { nickname, gradeTrack, classCode, avatarColor } = parsed.data;
+  const { nickname, gradeTrack, classCode, avatarColor, equipped } = parsed.data;
+  const cleanEquipped = sanitizeFreeAvatarEquipped(equipped);
   const normalizedCode = classCode.toUpperCase();
 
   let targetClass;
@@ -207,6 +224,7 @@ export async function quickJoinMetaverse(input: {
       savingsGoalAmount: startCash * 2,
       savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
       avatarColor,
+      equippedJson: cleanEquipped,
     });
 
     return createdGuest;
@@ -231,6 +249,7 @@ export async function loginWithAccount(input: {
   classCode: string;
   gradeTrack: GradeTrack;
   avatarColor?: string;
+  equipped?: EquippedCosmetics;
 }): Promise<{ success: true } | { success: false; error: string }> {
   const result = await verifyCredentials(
     input.loginId.trim(),
@@ -264,7 +283,8 @@ export async function loginWithAccount(input: {
         principalDeposited: 0,
         savingsGoalAmount: startCash * 2,
         savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
-        avatarColor: input.avatarColor ?? "#3b82f6",
+        avatarColor: input.avatarColor ?? "#2563EB",
+        equippedJson: sanitizeFreeAvatarEquipped(input.equipped),
       })
       .onConflictDoNothing({ target: metaverseProfiles.guestId });
   }

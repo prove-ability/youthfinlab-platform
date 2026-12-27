@@ -18,6 +18,7 @@ interface ShopModalProps {
   onClose: () => void;
   state: TownStateDto;
   onStateUpdated: (nextState: TownStateDto) => void;
+  onOpenWardrobe?: () => void;
 }
 
 const TABS: Array<{ id: ItemKind; label: string; tag: string; desc: string }> = [
@@ -28,16 +29,10 @@ const TABS: Array<{ id: ItemKind; label: string; tag: string; desc: string }> = 
     desc: "이자율 증가, 돌발 지출 방어(보험), 힌트 등 미래를 돕는 현명한 투자",
   },
   {
-    id: "want_cosmetic",
-    label: "아바타 스타일",
-    tag: "꾸미기",
-    desc: "나만의 개성을 뽐내는 코스튬 (예산과 저축 목표를 먼저 확인해 보세요!)",
-  },
-  {
     id: "want_furniture",
     label: "마이룸 가구",
     tag: "꾸미기",
-    desc: "마이룸을 멋지게 꾸미는 인테리어 가구 (목표 저축으로 도전해 보세요!)",
+    desc: "동아리실 마이룸을 멋지게 꾸미는 인테리어 가구 (목표 저축으로 도전해 보세요!)",
   },
 ];
 
@@ -47,9 +42,9 @@ export function ShopModal({
   onClose,
   state,
   onStateUpdated,
+  onOpenWardrobe,
 }: ShopModalProps) {
   const [activeTab, setActiveTab] = useState<ItemKind>("asset_tool");
-  const [previewItem, setPreviewItem] = useState<ItemDef | null>(null);
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
@@ -58,7 +53,6 @@ export function ShopModal({
   useEffect(() => {
     if (open) {
       setFeedback(null);
-      setPreviewItem(null);
     }
   }, [open]);
 
@@ -67,10 +61,6 @@ export function ShopModal({
   const ownedQtyMap = new Map(
     state.ownedItems.map((i) => [i.itemId, i.quantity]),
   );
-
-  const previewEquipped = previewItem?.slot
-    ? { ...state.equipped, [previewItem.slot]: previewItem.id }
-    : state.equipped;
 
   const handleBuy = async (item: ItemDef) => {
     setBuyingId(item.id);
@@ -110,7 +100,6 @@ export function ShopModal({
                 type="button"
                 onClick={() => {
                   setActiveTab(t.id);
-                  setPreviewItem(null);
                 }}
                 className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                   activeTab === t.id
@@ -125,17 +114,19 @@ export function ShopModal({
             ))}
           </div>
 
-          {activeTab === "want_cosmetic" && (
-            <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50/70 px-3 py-1.5 ring-1 ring-emerald-200/80">
+          {onOpenWardrobe && (
+            <button
+              type="button"
+              onClick={onOpenWardrobe}
+              className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+            >
               <AvatarPreview
                 color={state.avatarColor}
-                equipped={previewEquipped}
-                size={56}
+                equipped={state.equipped}
+                size={28}
               />
-              <span className="text-xs font-semibold text-slate-700">
-                {previewItem ? `${previewItem.name} 착용 미리보기` : "아이템을 눌러 미리보기"}
-              </span>
-            </div>
+              <span>아바타 꾸미기는 100% 무료 →</span>
+            </button>
           )}
         </div>
 
@@ -161,24 +152,10 @@ export function ShopModal({
             const alreadyOwnedPermanent = !item.consumable && qty > 0;
             const canAfford = state.cash >= item.price;
 
-            const isPreviewed = previewItem?.id === item.id;
-
             return (
               <div
                 key={item.id}
-                onMouseEnter={() =>
-                  item.slot ? setPreviewItem(item) : undefined
-                }
-                onClick={() =>
-                  item.slot ? setPreviewItem(item) : undefined
-                }
-                className={`flex flex-col justify-between rounded-2xl border bg-white p-4 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${
-                  item.slot ? "cursor-pointer" : ""
-                } ${
-                  isPreviewed
-                    ? "border-emerald-400 ring-2 ring-emerald-200/80"
-                    : "border-slate-200 hover:border-slate-300"
-                }`}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">

@@ -5,8 +5,6 @@ import { saveAvatarAndRoom, type TownStateDto } from "@/actions/game";
 import {
   getItemById,
   METAVERSE_ITEMS,
-  type CosmeticSlot,
-  type EquippedCosmetics,
   type RoomPlacement,
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
@@ -18,6 +16,7 @@ interface MyRoomModalProps {
   state: TownStateDto;
   onStateUpdated: (nextState: TownStateDto) => void;
   onOpenReport: () => void;
+  onOpenWardrobe?: () => void;
 }
 
 const AVATAR_COLORS = [
@@ -29,22 +28,15 @@ const AVATAR_COLORS = [
   "#ef4444",
 ];
 
-const SLOT_LABELS: Record<CosmeticSlot, string> = {
-  hat: "모자",
-  eyewear: "안경",
-  outfit: "의상",
-  pet: "펫",
-};
-
 export function MyRoomModal({
   open,
   onClose,
   state,
   onStateUpdated,
   onOpenReport,
+  onOpenWardrobe,
 }: MyRoomModalProps) {
   const [avatarColor, setAvatarColor] = useState(state.avatarColor);
-  const [equipped, setEquipped] = useState<EquippedCosmetics>(state.equipped);
   const [roomLayout, setRoomLayout] = useState<RoomPlacement[]>(state.roomLayout);
   const [selectedFurniture, setSelectedFurniture] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,17 +45,13 @@ export function MyRoomModal({
   useEffect(() => {
     if (open) {
       setAvatarColor(state.avatarColor);
-      setEquipped(state.equipped);
       setRoomLayout(state.roomLayout);
       setMsg(null);
     }
-  }, [open, state.avatarColor, state.equipped, state.roomLayout]);
+  }, [open, state.avatarColor, state.roomLayout]);
 
   const ownedSet = new Set(
     state.ownedItems.filter((i) => i.quantity > 0).map((i) => i.itemId),
-  );
-  const ownedCosmetics = METAVERSE_ITEMS.filter(
-    (i) => i.kind === "want_cosmetic" && ownedSet.has(i.id),
   );
   const ownedFurniture = METAVERSE_ITEMS.filter(
     (i) => i.kind === "want_furniture" && ownedSet.has(i.id),
@@ -73,13 +61,6 @@ export function MyRoomModal({
   for (const p of roomLayout) {
     placementByCell.set(`${p.col},${p.row}`, p);
   }
-
-  const toggleEquip = (slot: CosmeticSlot, itemId: string) => {
-    setEquipped((prev) => ({
-      ...prev,
-      [slot]: prev[slot] === itemId ? undefined : itemId,
-    }));
-  };
 
   const handleCellClick = (col: number, row: number) => {
     const cellKey = `${col},${row}`;
@@ -102,7 +83,7 @@ export function MyRoomModal({
     try {
       const res = await saveAvatarAndRoom({
         avatarColor,
-        equipped,
+        equipped: state.equipped,
         roomLayout,
       });
       if (!res.success) {
@@ -120,8 +101,8 @@ export function MyRoomModal({
     <DialogModal
       open={open}
       onClose={onClose}
-      title="마이룸 & 아바타 옷장"
-      subtitle="구매한 아바타 스타일과 가구를 꾸미고 용돈 리포트를 확인해 보세요."
+      title="1F 동아리실 · 마이룸"
+      subtitle="마이룸 인테리어 가구를 배치하고 용돈 리포트를 확인해 보세요."
       icon="🏠"
       maxWidthClass="max-w-3xl"
     >
@@ -129,7 +110,7 @@ export function MyRoomModal({
         {/* 아바타 섹션 */}
         <div className="grid gap-4 rounded-2xl border border-slate-200 p-4 sm:grid-cols-[140px_1fr]">
           <div className="flex flex-col items-center justify-center rounded-xl bg-emerald-50/70 p-3">
-            <AvatarPreview color={avatarColor} equipped={equipped} size={96} />
+            <AvatarPreview color={avatarColor} equipped={state.equipped} size={96} />
             <div className="mt-2 flex gap-1.5">
               {AVATAR_COLORS.map((c) => (
                 <button
@@ -146,37 +127,24 @@ export function MyRoomModal({
             </div>
           </div>
 
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">보유 아바타 스타일</h2>
-            {ownedCosmetics.length === 0 ? (
-              <p className="mt-2 text-xs text-slate-500">
-                아직 구매한 스타일 아이템이 없어요. 타운 상점에서 마음에 드는 아이템을 구경해 보세요!
+          <div className="flex flex-col justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                무료 아바타 스타일 스튜디오
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                6종 헤어·교복 블레이저·바시티 점퍼·베레모·토끼 귀·반려 펫까지 모든 아바타 스타일을 무료로 꾸밀 수 있어요.
               </p>
-            ) : (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {ownedCosmetics.map((item) => {
-                  const active = item.slot && equipped[item.slot] === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => item.slot && toggleEquip(item.slot, item.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        active
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                          : "bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span>{item.emoji}</span>
-                      <span>{item.name}</span>
-                      {item.slot && (
-                        <span className="text-[10px] opacity-65">
-                          ({SLOT_LABELS[item.slot]})
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+            </div>
+            {onOpenWardrobe && (
+              <div>
+                <button
+                  type="button"
+                  onClick={onOpenWardrobe}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-500"
+                >
+                  아바타 스타일 스튜디오 열기 (무료)
+                </button>
               </div>
             )}
           </div>
