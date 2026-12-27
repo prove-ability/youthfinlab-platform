@@ -345,10 +345,10 @@ export function MetaverseQuizManager({
             }
             className="rounded-lg border px-3 py-1.5 text-sm"
           >
-            <option value="all">전체 학년 트랙</option>
-            <option value="elementary">초등 트랙</option>
-            <option value="middle">중등 트랙</option>
-            <option value="high">고등 트랙</option>
+            <option value="all">전체 참여 코스</option>
+            <option value="elementary">스타터 코스</option>
+            <option value="middle">스탠다드 코스</option>
+            <option value="high">마스터 · 연수 코스</option>
           </select>
           <select
             value={typeFilter}
@@ -496,9 +496,9 @@ export function MetaverseQuizManager({
                 }
                 className="w-full rounded-lg border px-2.5 py-2 text-sm"
               >
-                <option value="elementary">초등 트랙</option>
-                <option value="middle">중등 트랙</option>
-                <option value="high">고등 트랙</option>
+                <option value="elementary">스타터 코스</option>
+                <option value="middle">스탠다드 코스</option>
+                <option value="high">마스터 · 연수 코스</option>
               </select>
             </div>
             <div>

@@ -128,7 +128,7 @@ async function lockActiveProfileForWrite(
   if (course.status !== "active") {
     return {
       ok: false,
-      error: "종료되었거나 비활성화된 수업입니다. 용돈 리포트만 확인할 수 있어요.",
+      error: "종료되었거나 비활성화된 세션입니다. 금융 리포트만 확인할 수 있어요.",
     };
   }
 

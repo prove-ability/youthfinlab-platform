@@ -516,7 +516,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
       {state.classStatus !== "active" && (
         <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-          ℹ️ 현재 수업이 종료(또는 준비 중) 상태입니다. 용돈 리포트와 용돈기입장은 자유롭게 확인할 수 있어요.
+          ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래 내역서는 자유롭게 확인할 수 있어요.
         </div>
       )}
 

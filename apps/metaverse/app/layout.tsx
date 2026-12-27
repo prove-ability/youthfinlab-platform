@@ -4,13 +4,13 @@ import "./globals.css";
 
 const APP_NAME = "유스핀 타운";
 const APP_DESCRIPTION =
-  "초·중·고 학생이 2D 메타버스 타운에서 OX·단답 금융 퀴즈, 은행 저축·이자, 합리적 소비와 마이룸 꾸미기를 체험하는 유스핀랩 용돈 교육 웹앱";
+  "학교 수업부터 기업 연수·워크숍까지 — 2D 메타버스에서 OX·단답 금융 퀴즈, 자산 운용, 합리적 의사결정을 게이미피케이션으로 체험하는 youthfinlab 플랫폼";
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#19391F",
+  themeColor: "#101318",
 };
 
 export const metadata: Metadata = {
@@ -18,24 +18,23 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_METAVERSE_APP_URL || "http://localhost:3400",
   ),
   title: {
-    default: `${APP_NAME} | ${COMPANY.name} 용돈 교육 메타버스`,
-    template: `%s | ${APP_NAME}`,
+    default: `${APP_NAME} | ${COMPANY.wordmark} 게이미피케이션 금융 메타버스`,
+    template: `%s | ${COMPANY.wordmark}`,
   },
   description: APP_DESCRIPTION,
   keywords: [
-    "용돈 교육",
     "금융 교육",
-    "메타버스",
-    "초등 금융",
-    "중등 금융",
-    "고등 금융",
-    "저축",
-    "용돈기입장",
+    "게이미피케이션",
+    "기업 금융 연수",
+    "금융 메타버스",
+    "자산 관리 시뮬레이션",
+    "금융 퀴즈",
+    COMPANY.wordmark,
     COMPANY.name,
   ],
-  authors: [{ name: COMPANY.name }],
-  creator: COMPANY.name,
-  publisher: COMPANY.name,
+  authors: [{ name: COMPANY.wordmark }],
+  creator: COMPANY.wordmark,
+  publisher: COMPANY.wordmark,
   robots: {
     index: false,
     follow: false,
@@ -43,8 +42,8 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "ko_KR",
-    siteName: `${COMPANY.name} ${APP_NAME}`,
-    title: `${APP_NAME} | ${COMPANY.name} 용돈 교육 메타버스`,
+    siteName: `${COMPANY.wordmark} ${APP_NAME}`,
+    title: `${APP_NAME} | ${COMPANY.wordmark} 게이미피케이션 금융 메타버스`,
     description: APP_DESCRIPTION,
   },
   appleWebApp: {
@@ -66,7 +65,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <body className="min-h-dvh antialiased selection:bg-emerald-200 selection:text-emerald-950">
+      <body className="min-h-dvh antialiased selection:bg-[#3182F6]/20 selection:text-[#191F28]">
         {children}
       </body>
     </html>

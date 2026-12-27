@@ -102,7 +102,7 @@ export function MyRoomModal({
       open={open}
       onClose={onClose}
       title="1F 동아리실 · 마이룸"
-      subtitle="마이룸 인테리어 가구를 배치하고 용돈 리포트를 확인해 보세요."
+      subtitle="마이룸 인테리어 가구를 배치하고 금융 리포트를 확인해 보세요."
       icon="🏠"
       maxWidthClass="max-w-3xl"
     >
@@ -224,7 +224,7 @@ export function MyRoomModal({
             }}
             className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
           >
-            📊 내 용돈 리포트 보기
+            📊 내 금융 리포트 보기
           </button>
           <button
             type="button"

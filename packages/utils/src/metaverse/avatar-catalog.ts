@@ -29,7 +29,7 @@ export const FREE_AVATAR_ACCENT_COLORS: ReadonlyArray<{
   name: string;
   hex: string;
 }> = [
-  { id: "sapphire", name: "업비트 블루", hex: "#2563EB" },
+  { id: "sapphire", name: "토스 블루", hex: "#3182F6" },
   { id: "emerald", name: "유스핀 민트", hex: "#10B981" },
   { id: "indigo", name: "캠퍼스 네이비", hex: "#4338CA" },
   { id: "violet", name: "로얄 바이올렛", hex: "#7C3AED" },

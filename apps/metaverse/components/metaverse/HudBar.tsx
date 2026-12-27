@@ -74,7 +74,7 @@ export function HudBar({
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900">{state.nickname}</span>
               <select
-                aria-label="학년 트랙 전환"
+                aria-label="참여 코스 전환"
                 value={state.gradeTrack}
                 disabled={state.classStatus !== "active"}
                 onChange={(e) => {
@@ -87,13 +87,13 @@ export function HudBar({
                 style={{ backgroundColor: trackMeta.accentColor }}
               >
                 <option value="elementary" className="text-slate-900">
-                  초등
+                  스타터
                 </option>
                 <option value="middle" className="text-slate-900">
-                  중등
+                  스탠다드
                 </option>
                 <option value="high" className="text-slate-900">
-                  고등
+                  마스터·연수
                 </option>
               </select>
               <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline">
@@ -231,7 +231,7 @@ export function HudBar({
             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
           >
             <BarChart3 className="h-3.5 w-3.5" />
-            용돈 리포트
+            금융 리포트
           </button>
           <button
             type="button"

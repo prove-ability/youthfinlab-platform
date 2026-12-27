@@ -51,14 +51,14 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
 
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /학교 캠퍼스에서 완성하는/ }),
+      page.getByRole("heading", { name: /금융의 모든 원리/ }),
     ).toBeVisible();
 
-    // 중등 트랙 선택 + 닉네임 즉시 입장
-    await page.getByRole("button", { name: /중등 트랙/ }).click();
-    const nickname = `E2E학생${Date.now().toString().slice(-4)}`;
-    await page.getByLabel(/캠퍼스 닉네임/).fill(nickname);
-    await page.getByRole("button", { name: /유스핀 캠퍼스 입장하기/ }).click();
+    // 스탠다드 코스 선택 + 닉네임 즉시 입장
+    await page.getByRole("button", { name: /스탠다드 코스/ }).click();
+    const nickname = `E2E참여자${Date.now().toString().slice(-4)}`;
+    await page.getByLabel(/닉네임/).fill(nickname);
+    await page.getByRole("button", { name: /유스핀 타운 시작하기/ }).click();
 
     await page.waitForURL("**/town");
     await expect(page.getByText(nickname)).toBeVisible();
@@ -140,11 +140,11 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await bankDialog.getByRole("button", { name: "창 닫기" }).click();
     await expect(bankDialog).toHaveCount(0);
 
-    // 5. 용돈 리포트 & 용돈기입장 모달 + PNG 저장/인쇄 버튼 확인
-    await page.getByRole("button", { name: "용돈 리포트" }).click();
+    // 5. 금융 리포트 & 거래 내역서 모달 + PNG 저장/인쇄 버튼 확인
+    await page.getByRole("button", { name: "금융 리포트" }).click();
     const reportDialog = page.locator("dialog[open]");
     await expect(reportDialog).toBeVisible();
-    await expect(reportDialog.getByText("나의 용돈기입장")).toBeVisible();
+    await expect(reportDialog.getByText("나의 거래 내역서")).toBeVisible();
     await expect(
       reportDialog.getByRole("button", { name: /이미지 저장 \(PNG\)/ }),
     ).toBeVisible();
@@ -157,7 +157,7 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await page.getByRole("button", { name: "나가기" }).click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(
-      page.getByRole("heading", { name: /학교 캠퍼스에서 완성하는/ }),
+      page.getByRole("heading", { name: /금융의 모든 원리/ }),
     ).toBeVisible();
 
     expect(consoleErrors).toEqual([]);

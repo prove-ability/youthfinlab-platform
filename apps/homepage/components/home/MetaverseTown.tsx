@@ -10,32 +10,32 @@ const METAVERSE_URL = "https://metaverse.youthfinlab.com";
 const HIGHLIGHTS = [
   {
     icon: Compass,
-    title: "OX 광장 · 단답 퀴즈 센터",
+    title: "2F 체육관 OX 아레나 · 금융 교실",
     description:
-      "2D 타운을 직접 걸어 다니며 초·중·고 학년별 금융 퀴즈를 풀고 용돈을 모읍니다.",
+      "학교 수업부터 기업 연수·워크숍까지, 2D 메타버스를 탐험하며 단계별 금융 퀴즈와 팀 액티비티를 즐깁니다.",
   },
   {
     icon: PiggyBank,
-    title: "유스핀 은행 · 단리·복리 이자",
+    title: "학생·임직원 자산 시뮬레이션",
     description:
-      "초등 단리 5%부터 고등 복리 8%까지, 목표 저축과 이자 정산 원리를 몸으로 체감합니다.",
+      "스타터 단리 5%부터 마스터·연수 복리 8%까지, 목표 저축과 복리 자산 증식 원리를 플레이로 체감합니다.",
   },
   {
     icon: ShieldCheck,
-    title: "욕구 vs 자산 · 생활 보험권",
+    title: "합리적 의사결정 · 리스크 방어",
     description:
-      "치장·가구(욕구)와 저금통·보험권(자산)의 차이를 비교하고 돌발 지출과 반짝 세일을 판단합니다.",
+      "경제 도구(보험권·저금통)와 소비 선택을 비교하고 돌발 지출과 반짝 세일을 스스로 판단합니다.",
   },
   {
     icon: Coins,
-    title: "용돈기입장 · 5대 소비 성향",
+    title: "실시간 분석 · 5대 금융 성향 리포트",
     description:
-      "활동이 끝나면 개인별 용돈기입장과 소비 성향 리포트, 교사용 학급 분석 CSV를 제공합니다.",
+      "세션이 끝나면 참여자별 금융 성향 리포트 카드(PNG)와 강사·담당자용 분석 CSV를 즉시 제공합니다.",
   },
 ];
 
 /**
- * 초·중·고 용돈 교육 2D 메타버스(유스핀 타운) 소개 및 바로 입장 섹션.
+ * 학교·기업 연수 게이미피케이션 2D 금융 메타버스(유스핀 타운) 소개 및 바로 입장 섹션.
  */
 export default function MetaverseTown() {
   return (
@@ -43,16 +43,16 @@ export default function MetaverseTown() {
       <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14">
         <div className="lg:col-span-5">
           <Typography.Eyebrow className="mb-5 text-primary">
-            용돈 교육 · 2D 메타버스
+            게이미피케이션 · 2D 금융 메타버스
           </Typography.Eyebrow>
           <Typography.H2 className="text-balance text-foreground">
-            직접 걸어 다니며 배우는
+            직접 플레이하며 익히는
             <br />
             유스핀 타운
           </Typography.H2>
           <p className="mt-6 text-lg/[1.8] text-muted-foreground">
-            초·중·고 학생이 메타버스 마을에서 퀴즈로 용돈을 벌고, 저축·보험·계획
-            소비까지 스스로 결정해보는 체험형 용돈 교육 플랫폼입니다.
+            학교 금융 수업부터 기업 임직원 연수·워크숍까지. youthfinlab 메타버스에서
+            퀴즈·자산 운용·합리적 의사결정을 게이미피케이션으로 경험해 보세요.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
