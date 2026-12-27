@@ -268,18 +268,35 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(submit3.state.quizzesSinceDay).toBe(0);
     expect(submit3.state.savings).toBe(2100);
 
-    // 9. 미보유 아이템 장착/배치 치팅 차단 검증
-    const cheatEquip = await metaverseGame.saveAvatarAndRoom({
-      equipped: { hat: "hat-crown" },
+    // 9. 무료 아바타 스타일 장착 허용 + 비허용 치팅 ID / 미보유 가구 배치 차단 검증
+    const freeAvatarEquip = await metaverseGame.saveAvatarAndRoom({
+      avatarColor: "#8b5cf6",
+      equipped: {
+        hair: "hair-twintail",
+        hairColor: "#3B2822",
+        outfit: "outfit-uniform",
+        hat: "hat-crown",
+        pet: "pet-shiba",
+      },
     });
-    expect(cheatEquip.success).toBe(false);
+    expect(freeAvatarEquip.success).toBe(true);
+    if (freeAvatarEquip.success) {
+      expect(freeAvatarEquip.state.equipped.hat).toBe("hat-crown");
+      expect(freeAvatarEquip.state.equipped.hair).toBe("hair-twintail");
+      expect(freeAvatarEquip.state.equipped.pet).toBe("pet-shiba");
+    }
+
+    const cheatInvalidAvatar = await metaverseGame.saveAvatarAndRoom({
+      equipped: { hat: "hat-hacked-item" },
+    });
+    expect(cheatInvalidAvatar.success).toBe(false);
 
     const cheatFurniture = await metaverseGame.saveAvatarAndRoom({
       roomLayout: [{ itemId: "furn-trophy", col: 0, row: 0 }],
     });
     expect(cheatFurniture.success).toBe(false);
 
-    // 현금 출금 후 치장/가구 구매 → 정상 장착/배치 + 영구 아이템 중복 구매 차단 검증
+    // 현금 출금 후 영구 아이템 구매 및 중복 구매 차단 검증
     await metaverseGame.bankTransfer({ action: "withdraw", amount: 2100 });
     const buyCap = await metaverseGame.buyShopItem("hat-cap"); // 1200원
     expect(buyCap.success).toBe(true);

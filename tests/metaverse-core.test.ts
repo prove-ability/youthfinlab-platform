@@ -20,8 +20,21 @@ import {
   detectOxPad,
   detectSpeedPad,
   detectDiscoverySpot,
+  detectStaircase,
+  getCampusFloor,
   createInitialNpcs,
   stepNpcActor,
+  CAMPUS_STAIRCASES,
+  CAMPUS_UPPER_FLOOR_Y,
+  FREE_AVATAR_HAIR_STYLES,
+  FREE_AVATAR_OUTFITS,
+  FREE_AVATAR_HATS,
+  FREE_AVATAR_EYEWEAR,
+  FREE_AVATAR_PETS,
+  FREE_HAIR_COLORS,
+  isFreeAvatarOptionForSlot,
+  sanitizeFreeAvatarEquipped,
+  createRandomFreeAvatarStyle,
   METAVERSE_ITEMS,
   SEED_METAVERSE_QUIZZES,
   getItemById,
@@ -532,5 +545,69 @@ describe("2D Town Collision, Zones & NPC AI", () => {
     const waiting = stepNpcActor(npcs[0]!, 0.1, { oxChoiceTarget: null });
     expect(waiting.waitTimer).toBeLessThan(npcs[0]!.waitTimer);
     expect(waiting.vx).toBe(0);
+  });
+
+  it("supports 2F/1F school campus staircases, floor detection, and railing collision", () => {
+    expect(CAMPUS_STAIRCASES).toHaveLength(3);
+    expect(getCampusFloor(200)).toBe("2F");
+    expect(getCampusFloor(CAMPUS_UPPER_FLOOR_Y - 1)).toBe("2F");
+    expect(getCampusFloor(CAMPUS_UPPER_FLOOR_Y)).toBe("1F");
+    expect(getCampusFloor(700)).toBe("1F");
+
+    // 중앙 대계단을 통해 1층 -> 2층으로 자연스럽게 통과 가능
+    const centerStair = CAMPUS_STAIRCASES.find((s) => s.id === "stairs-center")!;
+    const stairEntry = {
+      x: centerStair.rect.x + centerStair.rect.width / 2,
+      y: centerStair.rect.y + centerStair.rect.height - 4,
+    };
+    expect(detectStaircase(stairEntry)?.id).toBe("stairs-center");
+    let pos = stairEntry;
+    for (let i = 0; i < 12; i += 1) {
+      pos = resolvePlayerMovement(pos, { x: 0, y: -12 });
+    }
+    expect(getCampusFloor(pos.y)).toBe("2F");
+
+    // 계단이 없는 층간 난간(x: 600)은 통과 차단
+    const blockedByRailing = resolvePlayerMovement(
+      { x: 600, y: 500 },
+      { x: 0, y: -60 },
+    );
+    expect(blockedByRailing.y).toBeGreaterThanOrEqual(482);
+  });
+
+  it("validates 100% free avatar studio catalog, sanitization, and random coordination", () => {
+    expect(FREE_AVATAR_HAIR_STYLES.length).toBeGreaterThanOrEqual(6);
+    expect(FREE_AVATAR_OUTFITS.length).toBeGreaterThanOrEqual(6);
+    expect(FREE_AVATAR_HATS.length).toBeGreaterThanOrEqual(6);
+    expect(FREE_AVATAR_EYEWEAR.length).toBeGreaterThanOrEqual(3);
+    expect(FREE_AVATAR_PETS.length).toBeGreaterThanOrEqual(4);
+    expect(FREE_HAIR_COLORS.length).toBeGreaterThanOrEqual(8);
+
+    expect(isFreeAvatarOptionForSlot("hair", "hair-twintail")).toBe(true);
+    expect(isFreeAvatarOptionForSlot("outfit", "outfit-uniform")).toBe(true);
+    expect(isFreeAvatarOptionForSlot("hat", "hat-bunny")).toBe(true);
+    expect(isFreeAvatarOptionForSlot("hat", "hair-twintail")).toBe(false);
+    expect(isFreeAvatarOptionForSlot("hat", "hat-unknown")).toBe(false);
+
+    const sanitized = sanitizeFreeAvatarEquipped({
+      hair: "hair-long",
+      hairColor: "#3B2822",
+      outfit: "outfit-varsity",
+      hat: "hat-hacked",
+      eyewear: "eye-blush-star",
+      pet: "pet-drone",
+    });
+    expect(sanitized).toEqual({
+      hair: "hair-long",
+      hairColor: "#3B2822",
+      outfit: "outfit-varsity",
+      eyewear: "eye-blush-star",
+      pet: "pet-drone",
+    });
+
+    const randomStyle = createRandomFreeAvatarStyle(() => 0.25);
+    expect(randomStyle.avatarColor).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(randomStyle.equipped.hair).toBeDefined();
+    expect(randomStyle.equipped.outfit).toBeDefined();
   });
 });

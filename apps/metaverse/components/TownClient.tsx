@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { logoutMetaverse } from "@/actions/auth";
 import {
   getNextQuiz,
+  saveAvatarAndRoom,
   submitQuizAnswer,
   switchGradeTrack,
   useNewspaperHint,
@@ -20,6 +21,7 @@ import {
   TOWN_ZONES,
   type ClassmatePresenceDto,
   type DayAdvanceResult,
+  type EquippedCosmetics,
   type GradeTrack,
   type Point2D,
   type PublicQuizDto,
@@ -32,9 +34,11 @@ import {
   readSfxEnabledPreference,
   writeSfxEnabledPreference,
 } from "@/lib/sound-fx";
+import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
 import { HudBar } from "@/components/metaverse/HudBar";
 import { TownCanvas } from "@/components/metaverse/TownCanvas";
 import { VirtualJoystick } from "@/components/metaverse/VirtualJoystick";
+import { AvatarWardrobeModal } from "@/components/modals/AvatarWardrobeModal";
 import { QuizCenterModal } from "@/components/modals/QuizCenterModal";
 import { BankModal } from "@/components/modals/BankModal";
 import { ShopModal } from "@/components/modals/ShopModal";
@@ -53,6 +57,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   // 실제 친구 3명 이상(나 포함 4명 이상) 접속 시 타운 NPC 자동 숨김 + 수동 토글 지원
   const [npcMode, setNpcMode] = useState<"auto" | "show" | "hide">("auto");
   const [jumpTrigger, setJumpTrigger] = useState(0);
+  const [campusFloor, setCampusFloor] = useState<"2F" | "1F">("1F");
+  const [wardrobeSaving, setWardrobeSaving] = useState(false);
+  const [wardrobeError, setWardrobeError] = useState<string | null>(null);
 
   // 타운 숨겨진 보물 포인트 탐험 도감 (localStorage 저장)
   const [discoveredSpotIds, setDiscoveredSpotIds] = useState<string[]>([]);
@@ -99,6 +106,29 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     playSoundEffect("jump", sfxEnabled);
   };
 
+  const handleSaveFreeAvatar = async (next: {
+    avatarColor: string;
+    equipped: EquippedCosmetics;
+  }) => {
+    setWardrobeSaving(true);
+    setWardrobeError(null);
+    try {
+      const res = await saveAvatarAndRoom({
+        avatarColor: next.avatarColor,
+        equipped: next.equipped,
+      });
+      if (!res.success) {
+        setWardrobeError(res.error);
+        return;
+      }
+      setState(res.state);
+      playSoundEffect("emote_pop", sfxEnabled);
+      setOpenModal(null);
+    } finally {
+      setWardrobeSaving(false);
+    }
+  };
+
   // 열려 있는 모달
   const [openModal, setOpenModal] = useState<
     | "quiz_center"
@@ -108,6 +138,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     | "report"
     | "day_advance"
     | "onboarding"
+    | "wardrobe"
     | null
   >(null);
   const [latestDayAdvance, setLatestDayAdvance] =
@@ -469,7 +500,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         state={state}
         sfxEnabled={sfxEnabled}
         onToggleSfx={handleToggleSfx}
-        onOpenMyRoom={() => setOpenModal("my_room")}
+        onOpenMyRoom={() => {
+          setWardrobeError(null);
+          setOpenModal("wardrobe");
+        }}
         onOpenReport={() => setOpenModal("report")}
         onOpenTutorial={() => setOpenModal("onboarding")}
         onOpenFlashSale={() => {
@@ -668,6 +702,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           disabledInput={openModal !== null}
           onActiveZoneChange={setActiveZone}
           onOxPadChange={setOxPad}
+          onFloorChange={setCampusFloor}
           onZoneActivate={handleZoneActivate}
           onDiscoverySpot={handleDiscoverySpot}
           onSpeedBoost={() => playSoundEffect("speed_boost", sfxEnabled)}
@@ -675,11 +710,17 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onPositionSample={handlePositionSample}
         />
 
-        {/* 같은 반 접속 친구 수 + 타운 탐험 도감 배지 */}
+        {/* 층수 + 같은 반 접속 친구 수 + 타운 탐험 도감 배지 */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 rounded-full bg-blue-600/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
+            <span>{campusFloor}</span>
+            <span className="font-semibold text-blue-100">
+              {campusFloor === "2F" ? "체육관 · 교실동" : "운동장 · 캠퍼스"}
+            </span>
+          </div>
           <div className="flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white shadow backdrop-blur">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span>우리 반 {classmates.length + 1}명 함께 참여 중</span>
+            <span>우리 반 {classmates.length + 1}명 참여 중</span>
           </div>
           <div
             className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow backdrop-blur ${
@@ -690,7 +731,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           >
             <span>
               {discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length
-                ? "🏆 타운 탐험가!"
+                ? "🏆 캠퍼스 탐험가!"
                 : "✨ 보물"}
             </span>
             <span>
@@ -698,6 +739,36 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             </span>
           </div>
         </div>
+
+        {/* ZEP 스타일 좌측 하단 무료 아바타 꾸미기 버튼 */}
+        <button
+          type="button"
+          onClick={() => {
+            setWardrobeError(null);
+            setOpenModal("wardrobe");
+          }}
+          aria-label="무료 아바타 스타일 꾸미기 열기"
+          className="group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-white/25 bg-[#0B1426]/92 py-1.5 pr-3.5 pl-1.5 text-left text-white shadow-xl backdrop-blur-md transition-all hover:border-blue-400/70 hover:bg-[#101E3A]"
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600/35 to-indigo-600/35 ring-1 ring-white/20">
+            <AvatarPreview
+              color={state.avatarColor}
+              equipped={state.equipped}
+              size={38}
+            />
+          </span>
+          <span className="leading-tight">
+            <span className="flex items-center gap-1 text-xs font-extrabold text-white">
+              아바타 꾸미기
+              <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                무료
+              </span>
+            </span>
+            <span className="block text-[10px] text-slate-300">
+              헤어 · 의상 · 펫 즉시 변경
+            </span>
+          </span>
+        </button>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
         {activeZoneDef && !(activeZoneDef.id === "ox_plaza" && oxQuiz) && (
@@ -861,6 +932,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onClose={() => setOpenModal(null)}
           state={state}
           onStateUpdated={(next) => setState(next)}
+          onOpenWardrobe={() => {
+            setWardrobeError(null);
+            setOpenModal("wardrobe");
+          }}
         />
       )}
       {openModal === "my_room" && (
@@ -870,6 +945,22 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           state={state}
           onStateUpdated={(next) => setState(next)}
           onOpenReport={() => setOpenModal("report")}
+          onOpenWardrobe={() => {
+            setWardrobeError(null);
+            setOpenModal("wardrobe");
+          }}
+        />
+      )}
+      {openModal === "wardrobe" && (
+        <AvatarWardrobeModal
+          open
+          nickname={state.nickname}
+          initialColor={state.avatarColor}
+          initialEquipped={state.equipped}
+          saving={wardrobeSaving}
+          errorMessage={wardrobeError}
+          onClose={() => setOpenModal(null)}
+          onApply={handleSaveFreeAvatar}
         />
       )}
       {openModal === "report" && (

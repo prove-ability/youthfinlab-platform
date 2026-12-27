@@ -13,7 +13,7 @@ export type QuizCategory =
   | "investing";
 
 export type ItemKind = "want_cosmetic" | "want_furniture" | "asset_tool";
-export type CosmeticSlot = "hat" | "eyewear" | "outfit" | "pet";
+export type CosmeticSlot = "hair" | "hat" | "eyewear" | "outfit" | "pet";
 
 export type LedgerEntryType =
   | "quiz_reward"
@@ -54,6 +54,8 @@ export interface ItemDef {
 }
 
 export interface EquippedCosmetics {
+  hair?: string;
+  hairColor?: string;
   hat?: string;
   eyewear?: string;
   outfit?: string;
@@ -220,6 +222,12 @@ export interface SpeedBoostPad {
   id: string;
   rect: Rect2D;
   direction: "up" | "down" | "left" | "right";
+}
+
+export interface CampusStaircase {
+  id: string;
+  label: string;
+  rect: Rect2D;
 }
 
 export const TOWN_EMOTES = ["👍", "🎉", "💡", "💖", "👋"] as const;

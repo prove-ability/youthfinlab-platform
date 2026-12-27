@@ -20,9 +20,11 @@ import {
   GRADE_TRACK_META,
   gradeQuizAnswer,
   INSURANCE_ITEM_ID,
+  isFreeAvatarOptionForSlot,
   NEWSPAPER_ITEM_ID,
   QUIZZES_PER_VIRTUAL_DAY,
   resolveDayAdvance,
+  sanitizeFreeAvatarEquipped,
   SEED_METAVERSE_QUIZZES,
   validateBankTransfer,
   validateItemPurchase,
@@ -1142,6 +1144,11 @@ const saveRoomSchema = z.object({
     .optional(),
   equipped: z
     .object({
+      hair: z.string().optional(),
+      hairColor: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
       hat: z.string().optional(),
       eyewear: z.string().optional(),
       outfit: z.string().optional(),
@@ -1184,9 +1191,7 @@ export const saveAvatarAndRoom = withAuth(
       if (!locked.ok) return { ok: false as const, error: locked.error };
       const { profile, classMeta } = locked;
 
-      const needsOwnershipCheck = Boolean(
-        parsed.data.equipped || parsed.data.roomLayout,
-      );
+      const needsOwnershipCheck = Boolean(parsed.data.roomLayout);
       let ownedIds = new Set<string>();
       if (needsOwnershipCheck) {
         const ownedRows = await tx
@@ -1201,23 +1206,21 @@ export const saveAvatarAndRoom = withAuth(
         );
       }
 
+      // 아바타 스타일(헤어·의상·모자·안경·펫)은 100% 무료 자유 장착 (유효 카탈로그 ID만 검증)
       let nextEquipped: EquippedCosmetics = profile.equippedJson;
       if (parsed.data.equipped) {
-        const cleanEquipped: EquippedCosmetics = {};
-        const slots = ["hat", "eyewear", "outfit", "pet"] as const;
+        const slots = ["hair", "hat", "eyewear", "outfit", "pet"] as const;
         for (const slot of slots) {
           const itemId = parsed.data.equipped[slot];
           if (!itemId) continue;
-          const def = getItemById(itemId);
-          if (!def || def.slot !== slot || !ownedIds.has(itemId)) {
+          if (!isFreeAvatarOptionForSlot(slot, itemId)) {
             return {
               ok: false as const,
-              error: "보유하지 않은 치장 아이템은 장착할 수 없습니다.",
+              error: "존재하지 않는 아바타 스타일 아이템입니다.",
             };
           }
-          cleanEquipped[slot] = itemId;
         }
-        nextEquipped = cleanEquipped;
+        nextEquipped = sanitizeFreeAvatarEquipped(parsed.data.equipped);
       }
 
       let nextLayout = profile.roomLayoutJson;

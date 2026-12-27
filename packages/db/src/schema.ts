@@ -548,6 +548,8 @@ export interface MetaversePendingFlashSale {
 }
 
 export interface MetaverseEquippedCosmetics {
+  hair?: string;
+  hairColor?: string;
   hat?: string;
   eyewear?: string;
   outfit?: string;

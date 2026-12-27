@@ -51,14 +51,14 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
 
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "유스핀 타운에 오신 걸 환영해요!" }),
+      page.getByRole("heading", { name: /학교 캠퍼스에서 완성하는/ }),
     ).toBeVisible();
 
     // 중등 트랙 선택 + 닉네임 즉시 입장
     await page.getByRole("button", { name: /중등 트랙/ }).click();
     const nickname = `E2E학생${Date.now().toString().slice(-4)}`;
-    await page.getByLabel(/타운에서 사용할 닉네임/).fill(nickname);
-    await page.getByRole("button", { name: /유스핀 타운 입장하기/ }).click();
+    await page.getByLabel(/캠퍼스 닉네임/).fill(nickname);
+    await page.getByRole("button", { name: /유스핀 캠퍼스 입장하기/ }).click();
 
     await page.waitForURL("**/town");
     await expect(page.getByText(nickname)).toBeVisible();
@@ -84,8 +84,8 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     expect(box?.width ?? 0).toBeGreaterThan(200);
     expect(box?.height ?? 0).toBeGreaterThan(150);
 
-    // 1. 타운 상점: 청소년 경제신문(600원) 구매
-    await page.getByRole("button", { name: /타운 상점/ }).click();
+    // 1. 1F 학교 매점 · 상점: 청소년 경제신문(600원) 구매
+    await page.getByRole("button", { name: /학교 매점/ }).click();
     const shopDialog = page.locator("dialog[open]");
     await expect(shopDialog).toBeVisible();
     const newspaperCard = shopDialog
@@ -97,8 +97,16 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await shopDialog.getByRole("button", { name: "창 닫기" }).click();
     await expect(shopDialog).toHaveCount(0);
 
-    // 2. 단답 퀴즈 아카데미: 경제신문 초성 힌트 사용 → 버튼 수량 1 → 0 즉시 반영 확인
-    await page.getByRole("button", { name: /단답 퀴즈 아카데미/ }).click();
+    // 1-2. 좌측 하단 무료 아바타 꾸미기 스튜디오 열기 및 스타일 저장
+    await page.getByRole("button", { name: /무료 아바타 스타일 꾸미기 열기/ }).click();
+    const wardrobeDialog = page.locator("dialog[open]");
+    await expect(wardrobeDialog).toBeVisible();
+    await wardrobeDialog.getByRole("button", { name: /랜덤 코디/ }).click();
+    await wardrobeDialog.getByRole("button", { name: /스타일 적용하기/ }).click();
+    await expect(wardrobeDialog).toHaveCount(0);
+
+    // 2. 2F 금융 교실: 경제신문 초성 힌트 사용 → 버튼 수량 1 → 0 즉시 반영 확인
+    await page.getByRole("button", { name: /2F 금융 교실/ }).click();
     const quizDialog = page.locator("dialog[open]");
     await expect(quizDialog).toBeVisible();
     const hintBtn = quizDialog.getByRole("button", {
@@ -113,8 +121,8 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await quizDialog.getByRole("button", { name: "창 닫기" }).click();
     await expect(quizDialog).toHaveCount(0);
 
-    // 3. OX 아레나 실시간 라운드 실행 및 O 확정
-    await page.getByRole("button", { name: /OX 퀴즈 아레나/ }).click();
+    // 3. 2F 체육관 · OX 아레나 실시간 라운드 실행 및 O 확정
+    await page.getByRole("button", { name: /체육관 · OX 아레나/ }).click();
     await expect(page.getByText("⭕ OX 광장 진행중 ❌")).toBeVisible();
     await page.getByRole("button", { name: "O 확정" }).click();
     await expect(
@@ -122,8 +130,8 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "OX 광장 종료" }).click();
 
-    // 4. 유스핀 중앙은행: 500원 저축 입금
-    await page.getByRole("button", { name: /유스핀 중앙은행/ }).click();
+    // 4. 2F 학생 중앙은행: 500원 저축 입금
+    await page.getByRole("button", { name: /학생 중앙은행/ }).click();
     const bankDialog = page.locator("dialog[open]");
     await expect(bankDialog).toBeVisible();
     await bankDialog.getByRole("button", { name: "500원", exact: true }).click();
@@ -149,7 +157,7 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await page.getByRole("button", { name: "나가기" }).click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(
-      page.getByRole("heading", { name: "유스핀 타운에 오신 걸 환영해요!" }),
+      page.getByRole("heading", { name: /학교 캠퍼스에서 완성하는/ }),
     ).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
