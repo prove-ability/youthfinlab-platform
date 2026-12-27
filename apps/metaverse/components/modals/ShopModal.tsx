@@ -118,7 +118,7 @@ export function ShopModal({
             <button
               type="button"
               onClick={onOpenWardrobe}
-              className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#1C8254]/25 bg-[#F3FBF7] px-3 py-1.5 text-xs font-bold text-[#156A45] hover:bg-[#DFF6EB]"
             >
               <AvatarPreview
                 color={state.avatarColor}

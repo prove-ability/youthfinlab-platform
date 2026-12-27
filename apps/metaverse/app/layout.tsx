@@ -10,7 +10,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#101318",
+  themeColor: "#1A1D23",
 };
 
 export const metadata: Metadata = {
@@ -65,7 +65,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <body className="min-h-dvh antialiased selection:bg-[#3182F6]/20 selection:text-[#191F28]">
+      <head>
+        <link
+          rel="preconnect"
+          href="https://cdn.jsdelivr.net"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css"
+        />
+      </head>
+      <body className="min-h-dvh antialiased selection:bg-[#1C8254]/20 selection:text-[#0D3525]">
         {children}
       </body>
     </html>

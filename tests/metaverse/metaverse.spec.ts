@@ -51,7 +51,7 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
 
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /금융의 모든 원리/ }),
+      page.getByRole("heading", { name: /함께 플레이하며 익히는/ }),
     ).toBeVisible();
 
     // 스탠다드 코스 선택 + 닉네임 즉시 입장
@@ -157,7 +157,7 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await page.getByRole("button", { name: "나가기" }).click();
     await page.waitForURL((url) => url.pathname === "/");
     await expect(
-      page.getByRole("heading", { name: /금융의 모든 원리/ }),
+      page.getByRole("heading", { name: /함께 플레이하며 익히는/ }),
     ).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
