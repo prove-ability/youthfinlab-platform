@@ -749,10 +749,10 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
   drawRoundedRect(ctx, 1575, 290, 90, 540, 22);
   ctx.fill();
   // 상단 횡단 산책로 (아카데미 ↔ OX 아레나 ↔ 중앙은행)
-  drawRoundedRect(ctx, 390, 205, 1140, 58, 20);
+  drawRoundedRect(ctx, 434, 205, 1052, 58, 20);
   ctx.fill();
   // 하단 횡단 산책로 (상점 ↔ 공원 ↔ 마이룸)
-  drawRoundedRect(ctx, 390, 900, 1140, 58, 20);
+  drawRoundedRect(ctx, 444, 900, 1032, 58, 20);
   ctx.fill();
 
   // 도로 따뜻한 경계선
@@ -831,27 +831,57 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
       continue;
     }
 
-    // 건물 그림자 & 본체
+    // 건물 그림자 & 본체 (지붕 아래로 깔끔하게 정렬된 외벽 테두리)
     ctx.fillStyle = "rgba(15,23,42,0.14)";
-    drawRoundedRect(ctx, rect.x + 8, rect.y + 14, rect.width, rect.height - 6, 22);
+    drawRoundedRect(ctx, rect.x + 8, rect.y + 14, rect.width, rect.height - 6, 20);
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
-    drawRoundedRect(ctx, rect.x, rect.y + 30, rect.width, rect.height - 30, 18);
-    ctx.fill();
-
-    // 창문 디테일
-    ctx.fillStyle = "#e0f2fe";
-    ctx.strokeStyle = "#94a3b8";
+    ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 2;
-    drawRoundedRect(ctx, rect.x + 22, rect.y + 74, 48, 34, 8);
-    ctx.fill();
-    ctx.stroke();
-    drawRoundedRect(ctx, rect.x + rect.width - 70, rect.y + 74, 48, 34, 8);
+    drawRoundedRect(ctx, rect.x, rect.y + 42, rect.width, rect.height - 42, 16);
     ctx.fill();
     ctx.stroke();
 
-    // 지붕
+    // 창문 디테일 (십자 창살 + 창틀, 중앙 문/설명과 겹치지 않게 양옆 배치)
+    const winW = 38;
+    const winH = 30;
+    const winY = rect.y + 92;
+    for (const wx of [rect.x + 20, rect.x + rect.width - 20 - winW]) {
+      ctx.fillStyle = "#e0f2fe";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 1.8;
+      drawRoundedRect(ctx, wx, winY, winW, winH, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(wx + winW / 2, winY + 2);
+      ctx.lineTo(wx + winW / 2, winY + winH - 2);
+      ctx.moveTo(wx + 2, winY + winH / 2);
+      ctx.lineTo(wx + winW - 2, winY + winH / 2);
+      ctx.stroke();
+    }
+
+    // 아치형 출입문 디테일 (중앙 하단)
+    const doorFrameW = 46;
+    const doorFrameH = 38;
+    const doorFrameX = rect.x + rect.width / 2 - doorFrameW / 2;
+    const doorFrameY = rect.y + rect.height - doorFrameH - 6;
+    ctx.fillStyle = "#f1f5f9";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.6;
+    drawRoundedRect(ctx, doorFrameX, doorFrameY, doorFrameW, doorFrameH, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#94a3b8";
+    ctx.beginPath();
+    ctx.arc(doorFrameX + doorFrameW - 10, doorFrameY + doorFrameH / 2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 지붕 (외벽 상단을 깔끔하게 덮음)
     ctx.fillStyle = zone.color;
     drawRoundedRect(ctx, rect.x - 6, rect.y, rect.width + 12, 52, 16);
     ctx.fill();
@@ -872,9 +902,9 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
       rect.y + 27,
     );
 
-    // 건물 설명
+    // 건물 설명 (지붕 바로 아래, 창문/문 위로 여유롭게 배치)
     ctx.fillStyle = "#475569";
-    ctx.font = "600 12px Pretendard, sans-serif";
+    ctx.font = "700 12px Pretendard, sans-serif";
     ctx.fillText(
       zone.id === "quiz_center"
         ? "단답형 금융 퀴즈"
@@ -884,7 +914,7 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
             ? "스타일 꾸미기 · 경제 도구"
             : "방 꾸미기 · 리포트",
       rect.x + rect.width / 2,
-      rect.y + 92,
+      rect.y + 72,
     );
   }
 
@@ -1563,41 +1593,47 @@ export function TownCanvas({
               continue;
             }
 
-            // 호버 글로우 효과
-            if (isHovered) {
+            // 호버/활성 시 건물 전체 외곽을 감싸는 글로우 & 강조 테두리 (지붕/간판을 절대 가로지르지 않음)
+            if (isHovered || isActive) {
               ctx.save();
               ctx.strokeStyle = zone.color;
-              ctx.lineWidth = 8;
-              ctx.globalAlpha = 0.25;
+              ctx.lineWidth = isHovered ? 7 : 4;
+              ctx.globalAlpha = isHovered ? 0.28 : 0.45;
               drawRoundedRect(
                 ctx,
-                rect.x - 4,
+                rect.x - 10,
                 rect.y - 4,
-                rect.width + 8,
+                rect.width + 20,
                 rect.height + 8,
-                22,
+                20,
               );
               ctx.stroke();
               ctx.restore();
+
+              ctx.strokeStyle = zone.color;
+              ctx.lineWidth = 3;
+              drawRoundedRect(
+                ctx,
+                rect.x - 7,
+                rect.y - 1,
+                rect.width + 14,
+                rect.height + 2,
+                18,
+              );
+              ctx.stroke();
             }
 
-            ctx.strokeStyle = isActive || isHovered ? zone.color : "#cbd5e1";
-            ctx.lineWidth = isActive || isHovered ? 4 : 2;
-            drawRoundedRect(
-              ctx,
-              rect.x,
-              rect.y + 30,
-              rect.width,
-              rect.height - 30,
-              18,
-            );
-            ctx.stroke();
-
-            // 출입구 매트
-            const doorY = rect.y < 500 ? rect.y + rect.height - 22 : rect.y + 52;
-            ctx.fillStyle = isActive || isHovered ? zone.color : "#e2e8f0";
-            drawRoundedRect(ctx, rect.x + rect.width / 2 - 34, doorY, 68, 18, 7);
+            // 건물 진입로 앞 웰컴 매트 (북쪽 건물은 아래쪽, 남쪽 건물은 위쪽 진입로에 배치)
+            const matY =
+              rect.y < 500 ? rect.y + rect.height + 4 : rect.y - 22;
+            ctx.fillStyle = isActive || isHovered ? zone.color : "#cbd5e1";
+            drawRoundedRect(ctx, rect.x + rect.width / 2 - 36, matY, 72, 16, 8);
             ctx.fill();
+            ctx.fillStyle = isActive || isHovered ? "#ffffff" : "#475569";
+            ctx.font = "700 9.5px Pretendard, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("입구", rect.x + rect.width / 2, matY + 8.5);
           }
 
           // 숨겨진 6개 금융 보물 포인트 렌더링
