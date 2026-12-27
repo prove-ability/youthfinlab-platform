@@ -203,6 +203,23 @@ export interface NpcActor {
   targetX: number;
   targetY: number;
   waitTimer: number;
+  greeting?: string;
+}
+
+export interface TownDiscoverySpot {
+  id: string;
+  title: string;
+  tip: string;
+  emoji: string;
+  x: number;
+  y: number;
+  district: string;
+}
+
+export interface SpeedBoostPad {
+  id: string;
+  rect: Rect2D;
+  direction: "up" | "down" | "left" | "right";
 }
 
 export const TOWN_EMOTES = ["👍", "🎉", "💡", "💖", "👋"] as const;

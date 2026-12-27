@@ -15,8 +15,11 @@ import {
   escapeCsvCell,
   buildStudentsReportCsv,
   resolvePlayerMovement,
+  computeCameraPosition,
   detectActiveZone,
   detectOxPad,
+  detectSpeedPad,
+  detectDiscoverySpot,
   createInitialNpcs,
   stepNpcActor,
   METAVERSE_ITEMS,
@@ -27,9 +30,15 @@ import {
   INSURANCE_ITEM_ID,
   WORLD_WIDTH,
   WORLD_HEIGHT,
+  VIEWPORT_WIDTH,
+  VIEWPORT_HEIGHT,
+  PLAYER_SPAWN,
   OX_PAD_O,
   OX_PAD_X,
   SOLID_OBSTACLES,
+  SPEED_BOOST_PADS,
+  TOWN_DISCOVERY_SPOTS,
+  TOWN_ZONES,
 } from "@repo/utils/metaverse";
 
 describe("Metaverse Catalog & Seed Data integrity", () => {
@@ -447,18 +456,55 @@ describe("2D Town Collision, Zones & NPC AI", () => {
     expect(blocked.x).toBe(building.x - 18);
   });
 
-  it("accurately detects the 5 town zones and O/X pads", () => {
+  it("accurately detects the 5 town zones, O/X pads, speed pads, discoveries, and camera clamping", () => {
     expect(detectActiveZone({ x: OX_PAD_O.x + 20, y: OX_PAD_O.y + 20 })).toBe(
       "ox_plaza",
     );
     expect(detectOxPad({ x: OX_PAD_O.x + 20, y: OX_PAD_O.y + 20 })).toBe("O");
     expect(detectOxPad({ x: OX_PAD_X.x + 20, y: OX_PAD_X.y + 20 })).toBe("X");
-    expect(detectOxPad({ x: 480, y: 345 })).toBeNull();
-    expect(detectActiveZone({ x: 140, y: 200 })).toBe("quiz_center");
-    expect(detectActiveZone({ x: 800, y: 200 })).toBe("bank");
-    expect(detectActiveZone({ x: 140, y: 420 })).toBe("shop");
-    expect(detectActiveZone({ x: 800, y: 420 })).toBe("my_room");
-    expect(detectActiveZone({ x: 480, y: 345 })).toBeNull();
+    expect(detectOxPad(PLAYER_SPAWN)).toBeNull();
+
+    for (const zone of TOWN_ZONES) {
+      const center = {
+        x: zone.triggerRect.x + zone.triggerRect.width / 2,
+        y: zone.triggerRect.y + zone.triggerRect.height / 2,
+      };
+      expect(detectActiveZone(center)).toBe(zone.id);
+    }
+    expect(detectActiveZone(PLAYER_SPAWN)).toBeNull();
+
+    // 스피드 부스트 패드 & 숨겨진 탐험 포인트 감지
+    const pad = SPEED_BOOST_PADS[0]!;
+    expect(
+      detectSpeedPad({
+        x: pad.rect.x + pad.rect.width / 2,
+        y: pad.rect.y + pad.rect.height / 2,
+      })?.id,
+    ).toBe(pad.id);
+
+    expect(TOWN_DISCOVERY_SPOTS).toHaveLength(6);
+    const spot = TOWN_DISCOVERY_SPOTS[0]!;
+    expect(detectDiscoverySpot({ x: spot.x + 5, y: spot.y - 5 })?.id).toBe(
+      spot.id,
+    );
+
+    // 2D 카메라 경계 클램핑 검증
+    const topLeftCam = computeCameraPosition({
+      player: { x: 20, y: 20 },
+      currentCamera: { x: 0, y: 0 },
+      snap: true,
+    });
+    expect(topLeftCam).toEqual({ x: 0, y: 0 });
+
+    const bottomRightCam = computeCameraPosition({
+      player: { x: WORLD_WIDTH - 10, y: WORLD_HEIGHT - 10 },
+      currentCamera: { x: 0, y: 0 },
+      snap: true,
+    });
+    expect(bottomRightCam).toEqual({
+      x: WORLD_WIDTH - VIEWPORT_WIDTH,
+      y: WORLD_HEIGHT - VIEWPORT_HEIGHT,
+    });
   });
 
   it("moves NPCs toward O/X pads when an OX round is active", () => {

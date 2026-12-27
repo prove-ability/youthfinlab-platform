@@ -127,7 +127,7 @@ export function DialogModal({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="창 닫기"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-900 active:scale-95"
         >
           <X className="h-4 w-4" />
         </button>
