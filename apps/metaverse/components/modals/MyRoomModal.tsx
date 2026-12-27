@@ -141,9 +141,9 @@ export function MyRoomModal({
                 <button
                   type="button"
                   onClick={onOpenWardrobe}
-                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-500"
+                  className="rounded-xl bg-[#1C8254] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#156A45]"
                 >
-                  아바타 스타일 스튜디오 열기 (무료)
+                  캐릭터 스타일 꾸미기 열기 (무료)
                 </button>
               </div>
             )}

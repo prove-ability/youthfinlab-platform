@@ -1,21 +1,34 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "RixYeoljeongdo_Regular";
+  src: url("https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2102-01@1.0/RixYeoljeongdo_Regular.woff")
+    format("woff");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --yfl-bg: #f9fafb;
-  --yfl-ink: #191f28;
-  --yfl-forest: #19391f;
-  --yfl-blue: #3182f6;
+  --yfl-bg: #ffffff;
+  --yfl-surface-sunken: #eaecf0;
+  --yfl-ink: #1a1d23;
+  --yfl-primary: #1c8254;
+  --yfl-primary-hover: #156a45;
+  --yfl-forest: #115437;
+  --yfl-mint: #5cc192;
 }
 
 body {
   background: var(--yfl-bg);
   color: var(--yfl-ink);
+  word-break: keep-all;
   font-family:
-    "Pretendard Variable",
     "Pretendard",
+    "Pretendard Variable",
     -apple-system,
     BlinkMacSystemFont,
-    "Segoe UI",
+    system-ui,
     Roboto,
     "Noto Sans KR",
     sans-serif;
@@ -23,7 +36,15 @@ body {
   overflow-wrap: break-word;
 }
 
-/* Modern Web Guidance (natural-interactions): tactile hover, press, cursor & keyboard focus */
+/* www.youthfinlab.com 히어로 3D 블롭 CSS 폴백 */
+.yfl-blob-fallback {
+  border-radius: 58% 42% 46% 54% / 52% 46% 54% 48%;
+  background:
+    radial-gradient(40% 36% at 15% 20%, rgba(165, 245, 206, 0.72), transparent 65%),
+    radial-gradient(42% 38% at 88% 85%, rgba(111, 220, 178, 0.58), transparent 65%);
+}
+
+/* Modern Web Guidance (natural-interactions): tactile press, cursor & keyboard focus */
 :where(button, [role="button"], select, a) {
   transition:
     transform 140ms ease-out,
@@ -47,7 +68,7 @@ body {
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #3182f6;
+  outline: 2px solid #1c8254;
   outline-offset: 2px;
 }
 
@@ -84,7 +105,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(15, 23, 42, 0.55);
+  background-color: rgba(26, 29, 35, 0.52);
   backdrop-filter: blur(3px);
 }
 

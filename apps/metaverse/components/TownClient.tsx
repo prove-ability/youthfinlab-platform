@@ -712,9 +712,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
         {/* 층수 + 같은 반 접속 친구 수 + 타운 탐험 도감 배지 */}
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1 rounded-full bg-blue-600/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
+          <div className="flex items-center gap-1 rounded-full bg-[#1C8254]/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
             <span>{campusFloor}</span>
-            <span className="font-semibold text-blue-100">
+            <span className="font-semibold text-emerald-100">
               {campusFloor === "2F" ? "체육관 · 교실동" : "운동장 · 캠퍼스"}
             </span>
           </div>
@@ -748,9 +748,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             setOpenModal("wardrobe");
           }}
           aria-label="무료 아바타 스타일 꾸미기 열기"
-          className="group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-white/25 bg-[#0B1426]/92 py-1.5 pr-3.5 pl-1.5 text-left text-white shadow-xl backdrop-blur-md transition-all hover:border-blue-400/70 hover:bg-[#101E3A]"
+          className="group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 py-1.5 pr-3.5 pl-1.5 text-left text-[#1A1D23] shadow-lg backdrop-blur-md transition-all hover:border-[#1C8254] hover:bg-[#F3FBF7]"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600/35 to-indigo-600/35 ring-1 ring-white/20">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F5F4] ring-1 ring-[#E5E7EB]">
             <AvatarPreview
               color={state.avatarColor}
               equipped={state.equipped}
@@ -758,13 +758,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             />
           </span>
           <span className="leading-tight">
-            <span className="flex items-center gap-1 text-xs font-extrabold text-white">
+            <span className="flex items-center gap-1 text-xs font-extrabold text-[#1A1D23]">
               아바타 꾸미기
-              <span className="rounded bg-emerald-500/25 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+              <span className="rounded bg-[#F3FBF7] px-1.5 py-0.5 text-[9px] font-bold text-[#156A45]">
                 무료
               </span>
             </span>
-            <span className="block text-[10px] text-slate-300">
+            <span className="block text-[10px] text-[#6B7280]">
               헤어 · 의상 · 펫 즉시 변경
             </span>
           </span>

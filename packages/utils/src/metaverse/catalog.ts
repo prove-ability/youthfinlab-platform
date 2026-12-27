@@ -33,7 +33,7 @@ export const GRADE_TRACK_META: Record<GradeTrack, GradeTrackMeta> = {
     baseInterestRate: 0.05,
     startingCash: 2000,
     eventCostMultiplier: 0.7,
-    accentColor: "#00B37E",
+    accentColor: "#2E9E6E",
   },
   middle: {
     id: "middle",
@@ -45,7 +45,7 @@ export const GRADE_TRACK_META: Record<GradeTrack, GradeTrackMeta> = {
     baseInterestRate: 0.06,
     startingCash: 3000,
     eventCostMultiplier: 1.0,
-    accentColor: "#3182F6",
+    accentColor: "#1C8254",
   },
   high: {
     id: "high",
@@ -57,7 +57,7 @@ export const GRADE_TRACK_META: Record<GradeTrack, GradeTrackMeta> = {
     baseInterestRate: 0.08,
     startingCash: 5000,
     eventCostMultiplier: 1.4,
-    accentColor: "#191F28",
+    accentColor: "#115437",
   },
 };
 

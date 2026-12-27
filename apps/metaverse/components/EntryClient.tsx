@@ -12,8 +12,16 @@ import {
   type EquippedCosmetics,
   type GradeTrack,
 } from "@repo/utils/metaverse";
-import { ArrowRight, Check, Shuffle, SlidersHorizontal } from "lucide-react";
-import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  RotateCw,
+  Shuffle,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Avatar3DViewer } from "@/components/metaverse/Avatar3DViewer";
+import { CampusBlobCanvas } from "@/components/metaverse/CampusBlobCanvas";
 import { AvatarWardrobeModal } from "@/components/modals/AvatarWardrobeModal";
 
 type TurnstileWidgetId = string;
@@ -62,11 +70,12 @@ export function EntryClient({
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [gradeTrack, setGradeTrack] = useState<GradeTrack>(initialGrade);
-  const [avatarColor, setAvatarColor] = useState("#3182F6");
+  const [avatarColor, setAvatarColor] = useState("#1C8254");
   const [equipped, setEquipped] = useState<EquippedCosmetics>({
     hair: "hair-bob",
     hairColor: "#3B2822",
     outfit: "outfit-uniform",
+    pet: "pet-sprout",
   });
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -155,7 +164,7 @@ export function EntryClient({
   };
 
   return (
-    <main className="min-h-dvh bg-[#F9FAFB] text-[#191F28]">
+    <main className="min-h-dvh bg-white text-[#1A1D23]">
       {Boolean(TURNSTILE_SITE_KEY) && (
         <Script
           src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
@@ -164,104 +173,114 @@ export function EntryClient({
         />
       )}
 
-      {/* 웅장한 토스 톤 풀블리드 히어로 섹션 */}
-      <section className="relative bg-[#101318] pb-28 text-white sm:pb-32">
-        {/* 미니멀 상단 네비게이션 */}
-        <header className="border-b border-white/[0.08]">
-          <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-5 sm:px-8">
+      {/* www.youthfinlab.com과 동일한 스티키 화이트 헤더 */}
+      <header className="sticky top-0 z-40 w-full border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-[1140px] items-center justify-between px-6">
+          <a
+            href={COMPANY.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="youthfinlab 유스핀랩 홈"
+            className="flex items-center gap-2.5 text-[#1A1D23]"
+          >
+            <span
+              className="text-[19px] font-bold"
+              style={{ fontFamily: "RixYeoljeongdo_Regular" }}
+            >
+              {COMPANY.wordmark}
+            </span>
+            <span className="h-3.5 w-px bg-[#D1D5DB]" aria-hidden="true" />
+            <span className="text-[13px] font-semibold text-[#4B5563]">
+              유스핀 타운
+            </span>
+          </a>
+
+          <nav className="flex items-center gap-5 text-[14px] font-medium text-[#4B5563]">
             <a
               href={COMPANY.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-baseline gap-2.5 text-white"
+              className="hidden items-center gap-1 hover:text-[#1A1D23] sm:inline-flex"
             >
-              <span className="text-[20px] font-bold tracking-[-0.04em]">
-                {COMPANY.wordmark}
-              </span>
-              <span className="text-[13px] font-medium text-[#8B95A1]">
-                메타버스
-              </span>
+              <span>홈페이지</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
+            <a
+              href={`${COMPANY.url}/education-inquiry`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center rounded-md bg-[#1C8254] px-4 text-[13px] font-semibold text-white hover:bg-[#156A45]"
+            >
+              교육·연수 문의
+            </a>
+          </nav>
+        </div>
+      </header>
 
-            <div className="hidden items-center gap-6 text-[13px] font-medium text-[#8B95A1] sm:flex">
-              <span>학교 교육</span>
-              <span>기업 연수 · 워크숍</span>
-              <span className="inline-flex items-center gap-1.5 text-white">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#3182F6]" />
-                실시간 세션 운영 중
-              </span>
-            </div>
-          </div>
-        </header>
+      {/* www.youthfinlab.com 히어로 DNA: surface-sunken(#EAECF0) + 3D 민트 블롭 + 대담한 여백 */}
+      <section className="relative isolate overflow-hidden bg-[#EAECF0] py-16 sm:py-20 lg:py-24">
+        <CampusBlobCanvas className="pointer-events-none absolute inset-0 -z-10 opacity-90" />
 
-        {/* 압도적인 타이포그래피 중심 히어로 */}
-        <div className="mx-auto max-w-[1120px] px-5 pt-14 pb-6 sm:px-8 sm:pt-20 sm:pb-8">
-          <div className="max-w-3xl">
-            <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#4E9AF8]">
-              {COMPANY.wordmark} 게이미피케이션 금융 메타버스
-            </p>
-            <h1 className="mt-4 text-[34px] leading-[1.24] font-bold tracking-[-0.035em] text-white sm:text-[48px] lg:text-[54px]">
-              금융의 모든 원리,
-              <br />
-              플레이로 완전히 내 것으로
-            </h1>
-            <p className="mt-5 max-w-2xl text-[16px] leading-[1.65] font-normal text-[#B0B8C1] sm:text-[18px]">
-              학교 수업부터 기업 임직원 연수·팀 워크숍까지.
-              2층 체육관 실시간 OX 퀴즈와 자산 시뮬레이션으로
-              몰입감 있는 금융 의사결정을 경험하세요.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] font-medium text-[#8B95A1]">
-              <span>2F 체육관 실시간 OX 아레나</span>
-              <span aria-hidden="true" className="text-white/20">
-                |
-              </span>
-              <span>단리 · 복리 자산 시뮬레이션</span>
-              <span aria-hidden="true" className="text-white/20">
-                |
-              </span>
-              <span>학교 · 기업 연수 맞춤 분석 리포트</span>
-            </div>
-          </div>
+        <div className="mx-auto max-w-[1140px] px-6 text-center">
+          <p className="text-[14px] font-semibold tracking-[0.06em] text-[#1C8254]">
+            {COMPANY.wordmark} 게이미피케이션 금융 메타버스
+          </p>
+          <h1 className="mt-4 text-[34px]/[1.32] font-bold tracking-[-0.03em] text-[#1A1D23] sm:text-[48px]/[1.28] lg:text-[56px]/[1.24]">
+            함께 플레이하며 익히는
+            <br />
+            가장 생생한 금융의 시작
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-[16px]/[1.8] text-[#4B5563] sm:text-[18px]/[1.8]">
+            학교 금융 수업부터 기업 임직원 연수·워크숍까지,
+            <br className="hidden sm:inline" />
+            2D 메타버스에서 퀴즈와 자산 운용을 직접 결정해 보세요.
+          </p>
         </div>
       </section>
 
-      {/* 히어로 하단에 겹쳐 올라오는 토스식 순백 워크스페이스 */}
-      <section className="relative z-10 mx-auto -mt-20 max-w-[1120px] px-5 pb-20 sm:px-8">
-        <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
-          {/* 좌측 (5컬럼): 아바타 스튜디오 카드 + 활용 분야 안내 */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="rounded-[28px] border border-[#E5E8EB] bg-white p-6 shadow-[0_18px_50px_rgba(16,19,24,0.06)] sm:p-7">
-              <div className="flex items-center justify-between">
+      {/* 메인 입장 섹션: www.youthfinlab.com의 깨끗한 화이트 에디토리얼 톤 */}
+      <section className="mx-auto max-w-[1140px] px-6 py-12 sm:py-16">
+        <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* 좌측 (5컬럼): 실시간 3D 매트 클레이 캐릭터 스테이지 */}
+          <div className="space-y-6 lg:col-span-5">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#191F28]">
+                  <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#1A1D23]">
                     내 캐릭터
                   </h2>
-                  <p className="mt-0.5 text-[13px] text-[#6B7684]">
-                    모든 헤어·의상·액세서리를 무료로 설정할 수 있어요
+                  <p className="mt-1 text-[13px] text-[#6B7280]">
+                    헤어·의상·액세서리·펫을 무료로 조합할 수 있습니다
                   </p>
                 </div>
-                <span className="rounded-full bg-[#E8F3FF] px-2.5 py-1 text-[11px] font-bold text-[#1B64DA]">
-                  무료
+                <span className="rounded-full bg-[#F3FBF7] px-2.5 py-1 text-[12px] font-semibold text-[#156A45]">
+                  전부 무료
                 </span>
               </div>
 
-              <div className="mt-5 flex flex-col items-center justify-center rounded-[22px] bg-[#F2F4F6] px-6 py-7">
-                <AvatarPreview
+              {/* 인터랙티브 3D 캐릭터 피규어 뷰어 */}
+              <div className="relative mt-5 flex flex-col items-center justify-center rounded-2xl bg-[#F3F5F4] px-4 pt-5 pb-4">
+                <Avatar3DViewer
                   color={avatarColor}
                   equipped={equipped}
-                  size={164}
+                  size={224}
                 />
-                <p className="mt-3 text-[15px] font-bold tracking-[-0.01em] text-[#191F28]">
-                  {nickname.trim() || "참여자"}
-                </p>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="text-[15px] font-bold text-[#1A1D23]">
+                    {nickname.trim() || "참여자"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280]">
+                    <RotateCw className="h-3 w-3" aria-hidden="true" />
+                    드래그해 3D 회전
+                  </span>
+                </div>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setWardrobeOpen(true)}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#191F28] text-[13px] font-semibold text-white hover:bg-[#333D4B]"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1C8254] text-[13px] font-semibold text-white hover:bg-[#156A45]"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                   스타일 꾸미기
@@ -269,7 +288,7 @@ export function EntryClient({
                 <button
                   type="button"
                   onClick={handleRandomAvatar}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#F2F4F6] text-[13px] font-semibold text-[#333D4B] hover:bg-[#E5E8EB]"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#D1D5DB] bg-white text-[13px] font-semibold text-[#1A1D23] hover:border-[#1C8254]/40 hover:bg-[#F3FBF7]"
                 >
                   <Shuffle className="h-3.5 w-3.5" />
                   랜덤 조합
@@ -277,54 +296,54 @@ export function EntryClient({
               </div>
             </div>
 
-            {/* 교육·연수 활용 가이드 (군더더기 없는 토스식 리스트) */}
-            <div className="rounded-[24px] border border-[#E5E8EB] bg-white p-6">
-              <p className="text-[13px] font-semibold text-[#8B95A1]">
+            {/* www.youthfinlab.com 에디토리얼 헤어라인 스타일 프로그램 안내 */}
+            <div className="border-t border-[#E5E7EB] pt-6">
+              <p className="text-[13px] font-semibold text-[#1C8254]">
                 {COMPANY.wordmark} 게이미피케이션 프로그램
               </p>
-              <ul className="mt-4 divide-y divide-[#F2F4F6] text-[14px]">
-                <li className="flex items-start justify-between gap-4 pb-3.5">
-                  <span className="font-semibold text-[#191F28]">
+              <ul className="mt-4 divide-y divide-[#E5E7EB] text-[14px]">
+                <li className="flex items-baseline justify-between gap-4 py-3.5">
+                  <span className="font-semibold text-[#1A1D23]">
                     기업 임직원 · 신입사원 연수
                   </span>
-                  <span className="shrink-0 text-[13px] text-[#6B7684]">
+                  <span className="shrink-0 text-[13px] text-[#6B7280]">
                     팀 빌딩 · 재무 의사결정
                   </span>
                 </li>
-                <li className="flex items-start justify-between gap-4 py-3.5">
-                  <span className="font-semibold text-[#191F28]">
+                <li className="flex items-baseline justify-between gap-4 py-3.5">
+                  <span className="font-semibold text-[#1A1D23]">
                     초·중·고 · 대학 금융 교육
                   </span>
-                  <span className="shrink-0 text-[13px] text-[#6B7684]">
-                    퀴즈 · 저축 · 소비 진단
+                  <span className="shrink-0 text-[13px] text-[#6B7280]">
+                    OX 퀴즈 · 저축 · 소비 진단
                   </span>
                 </li>
-                <li className="flex items-start justify-between gap-4 pt-3.5">
-                  <span className="font-semibold text-[#191F28]">
-                    실시간 강사 대시보드 연동
+                <li className="flex items-baseline justify-between gap-4 py-3.5">
+                  <span className="font-semibold text-[#1A1D23]">
+                    실시간 현황판 · 분석 리포트
                   </span>
-                  <span className="shrink-0 text-[13px] text-[#6B7684]">
-                    현황판 · 리포트 자동 생성
+                  <span className="shrink-0 text-[13px] text-[#6B7280]">
+                    결과 카드 · 엑셀 CSV 연동
                   </span>
                 </li>
               </ul>
             </div>
           </div>
 
-          {/* 우측 (7컬럼): 토스식 입장 콘솔 */}
-          <div className="rounded-[28px] border border-[#E5E8EB] bg-white p-6 shadow-[0_18px_50px_rgba(16,19,24,0.06)] sm:p-9 lg:col-span-7">
-            {/* 토스 세그먼트 탭 */}
-            <div className="grid grid-cols-2 rounded-2xl bg-[#F2F4F6] p-1">
+          {/* 우측 (7컬럼): 입장 콘솔 */}
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8 lg:col-span-7">
+            {/* 세그먼트 탭 */}
+            <div className="grid grid-cols-2 rounded-xl bg-[#F3F4F6] p-1">
               <button
                 type="button"
                 onClick={() => {
                   setMode("quick");
                   setError(null);
                 }}
-                className={`h-11 rounded-xl text-[14px] font-semibold transition-all ${
+                className={`h-11 rounded-lg text-[14px] font-semibold transition-all ${
                   mode === "quick"
-                    ? "bg-white text-[#191F28] shadow-[0_2px_8px_rgba(16,19,24,0.08)]"
-                    : "text-[#6B7684] hover:text-[#191F28]"
+                    ? "bg-white text-[#1A1D23] shadow-xs"
+                    : "text-[#6B7280] hover:text-[#1A1D23]"
                 }`}
               >
                 바로 입장하기
@@ -335,10 +354,10 @@ export function EntryClient({
                   setMode("account");
                   setError(null);
                 }}
-                className={`h-11 rounded-xl text-[14px] font-semibold transition-all ${
+                className={`h-11 rounded-lg text-[14px] font-semibold transition-all ${
                   mode === "account"
-                    ? "bg-white text-[#191F28] shadow-[0_2px_8px_rgba(16,19,24,0.08)]"
-                    : "text-[#6B7684] hover:text-[#191F28]"
+                    ? "bg-white text-[#1A1D23] shadow-xs"
+                    : "text-[#6B7280] hover:text-[#1A1D23]"
                 }`}
               >
                 참여자 계정 로그인
@@ -346,13 +365,13 @@ export function EntryClient({
             </div>
 
             <form onSubmit={handleSubmit} className="mt-7 space-y-6">
-              {/* 1. 게이미피케이션 난이도·코스 선택 */}
+              {/* 1. 게이미피케이션 코스 선택 */}
               <div>
                 <div className="mb-3 flex items-baseline justify-between">
-                  <span className="text-[15px] font-bold tracking-[-0.01em] text-[#191F28]">
+                  <span className="text-[15px] font-bold tracking-[-0.01em] text-[#1A1D23]">
                     참여 코스 선택
                   </span>
-                  <span className="text-[12px] text-[#8B95A1]">
+                  <span className="text-[12px] text-[#6B7280]">
                     입장 후에도 언제든 변경할 수 있어요
                   </span>
                 </div>
@@ -366,32 +385,32 @@ export function EntryClient({
                         key={track}
                         type="button"
                         onClick={() => setGradeTrack(track)}
-                        className={`flex w-full items-start justify-between gap-4 rounded-2xl border p-4 text-left transition-all ${
+                        className={`flex w-full items-start justify-between gap-4 rounded-xl border p-4 text-left transition-colors ${
                           active
-                            ? "border-[#3182F6] bg-[#E8F3FF]/50"
-                            : "border-[#E5E8EB] bg-white hover:border-[#D1D6DB] hover:bg-[#F9FAFB]"
+                            ? "border-[#1C8254] bg-[#F3FBF7]"
+                            : "border-[#E5E7EB] bg-white hover:border-[#1C8254]/40 hover:bg-[#F9FAFB]"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[15px] font-bold text-[#191F28]">
+                            <span className="text-[15px] font-bold text-[#1A1D23]">
                               {meta.label}
                             </span>
-                            <span className="text-[12px] font-medium text-[#6B7684]">
+                            <span className="text-[12px] font-medium text-[#6B7280]">
                               {COURSE_AUDIENCE[track]}
                             </span>
                           </div>
-                          <p className="mt-1 text-[13px] leading-snug text-[#4E5968]">
+                          <p className="mt-1 text-[13px] leading-snug text-[#4B5563]">
                             {meta.description}
                           </p>
                         </div>
 
                         <div className="flex shrink-0 items-center gap-3">
                           <div className="text-right tabular-nums">
-                            <p className="text-[13px] font-bold text-[#191F28]">
+                            <p className="text-[13px] font-bold text-[#1A1D23]">
                               시드 {formatWon(meta.startingCash)}
                             </p>
-                            <p className="text-[12px] font-semibold text-[#3182F6]">
+                            <p className="text-[12px] font-semibold text-[#156A45]">
                               {meta.interestType === "simple" ? "단리" : "복리"}{" "}
                               {Math.round(meta.baseInterestRate * 100)}%
                             </p>
@@ -399,8 +418,8 @@ export function EntryClient({
                           <span
                             className={`flex h-6 w-6 items-center justify-center rounded-full border transition-colors ${
                               active
-                                ? "border-[#3182F6] bg-[#3182F6] text-white"
-                                : "border-[#D1D6DB] bg-white text-transparent"
+                                ? "border-[#1C8254] bg-[#1C8254] text-white"
+                                : "border-[#D1D5DB] bg-white text-transparent"
                             }`}
                           >
                             <Check className="h-3.5 w-3.5" />
@@ -418,9 +437,9 @@ export function EntryClient({
                   <div>
                     <label
                       htmlFor="mv-nickname"
-                      className="mb-1.5 block text-[13px] font-semibold text-[#333D4B]"
+                      className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                     >
-                      닉네임 <span className="text-[#3182F6]">*</span>
+                      닉네임 <span className="text-[#1C8254]">*</span>
                     </label>
                     <input
                       id="mv-nickname"
@@ -430,16 +449,16 @@ export function EntryClient({
                       value={nickname}
                       onChange={(e) => setNickname(e.target.value)}
                       placeholder="이름 또는 닉네임 입력"
-                      className="h-12 w-full rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 text-[15px] font-medium text-[#191F28] placeholder:text-[#8B95A1] focus:border-[#3182F6] focus:bg-white focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-[15px] font-medium text-[#1A1D23] placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="mv-class-code"
-                      className="mb-1.5 block text-[13px] font-semibold text-[#333D4B]"
+                      className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                     >
                       세션 코드{" "}
-                      <span className="font-normal text-[#8B95A1]">(선택)</span>
+                      <span className="font-normal text-[#6B7280]">(선택)</span>
                     </label>
                     <input
                       id="mv-class-code"
@@ -449,7 +468,7 @@ export function EntryClient({
                         setClassCode(e.target.value.toUpperCase())
                       }
                       placeholder="미입력 시 자유 체험 입장"
-                      className="h-12 w-full rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 font-mono text-[15px] uppercase tracking-wider text-[#191F28] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#8B95A1] focus:border-[#3182F6] focus:bg-white focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 font-mono text-[15px] uppercase tracking-wider text-[#1A1D23] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -458,9 +477,9 @@ export function EntryClient({
                   <div>
                     <label
                       htmlFor="mv-account-class-code"
-                      className="mb-1.5 block text-[13px] font-semibold text-[#333D4B]"
+                      className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                     >
-                      세션 코드 <span className="text-[#3182F6]">*</span>
+                      세션 코드 <span className="text-[#1C8254]">*</span>
                     </label>
                     <input
                       id="mv-account-class-code"
@@ -471,16 +490,16 @@ export function EntryClient({
                         setClassCode(e.target.value.toUpperCase())
                       }
                       placeholder="안내받은 6자리 코드 입력"
-                      className="h-12 w-full rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 font-mono text-[15px] uppercase text-[#191F28] placeholder:font-sans placeholder:text-[#8B95A1] focus:border-[#3182F6] focus:bg-white focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 font-mono text-[15px] uppercase text-[#1A1D23] placeholder:font-sans placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label
                         htmlFor="mv-login-id"
-                        className="mb-1.5 block text-[13px] font-semibold text-[#333D4B]"
+                        className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                       >
-                        아이디 <span className="text-[#3182F6]">*</span>
+                        아이디 <span className="text-[#1C8254]">*</span>
                       </label>
                       <input
                         id="mv-login-id"
@@ -489,15 +508,15 @@ export function EntryClient({
                         required
                         value={loginId}
                         onChange={(e) => setLoginId(e.target.value)}
-                        className="h-12 w-full rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 text-[15px] text-[#191F28] focus:border-[#3182F6] focus:bg-white focus:outline-none"
+                        className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="mv-password"
-                        className="mb-1.5 block text-[13px] font-semibold text-[#333D4B]"
+                        className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                       >
-                        비밀번호 <span className="text-[#3182F6]">*</span>
+                        비밀번호 <span className="text-[#1C8254]">*</span>
                       </label>
                       <input
                         id="mv-password"
@@ -506,7 +525,7 @@ export function EntryClient({
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="h-12 w-full rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 text-[15px] text-[#191F28] focus:border-[#3182F6] focus:bg-white focus:outline-none"
+                        className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -514,10 +533,10 @@ export function EntryClient({
               )}
 
               {needsTurnstile && (
-                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-[#E5E8EB] bg-[#F9FAFB] px-4 py-3">
+                <div className="flex flex-col items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3">
                   <div ref={turnstileContainerRef} />
                   {!turnstileToken && (
-                    <p className="text-[12px] text-[#6B7684]">
+                    <p className="text-[12px] text-[#6B7280]">
                       안전한 접속을 위해 보안 확인을 진행하고 있어요.
                     </p>
                   )}
@@ -525,7 +544,7 @@ export function EntryClient({
               )}
 
               {error && (
-                <div className="rounded-2xl bg-[#FFF0F1] px-4 py-3 text-[13px] font-medium text-[#E11D48]">
+                <div className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-[13px] font-medium text-[#DC2626]">
                   {error}
                 </div>
               )}
@@ -533,7 +552,7 @@ export function EntryClient({
               <button
                 type="submit"
                 disabled={loading || (needsTurnstile && !turnstileToken)}
-                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#3182F6] text-[16px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-45"
+                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
               >
                 <span>
                   {loading ? "입장하고 있어요..." : "유스핀 타운 시작하기"}
@@ -545,7 +564,7 @@ export function EntryClient({
         </div>
       </section>
 
-      {/* 무료 아바타 스타일 스튜디오 (스크롤 무관 상시 미리보기) */}
+      {/* 무료 3D 아바타 스타일 스튜디오 (스크롤 무관 상시 3D 미리보기) */}
       <AvatarWardrobeModal
         open={wardrobeOpen}
         nickname={nickname.trim() || "참여자"}
