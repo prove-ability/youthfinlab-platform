@@ -38,7 +38,7 @@ const LEDGER_LABELS: Record<string, { label: string; color: string }> = {
   deposit: { label: "은행 저축", color: "text-blue-700 bg-blue-50" },
   withdraw: { label: "저축 출금", color: "text-sky-700 bg-sky-50" },
   interest: { label: "은행 이자", color: "text-teal-700 bg-teal-50" },
-  buy_want: { label: "욕구 소비", color: "text-amber-700 bg-amber-50" },
+  buy_want: { label: "꾸미기 소비", color: "text-amber-700 bg-amber-50" },
   buy_asset: { label: "자산 구매", color: "text-violet-700 bg-violet-50" },
   impulse_buy: { label: "충동 구매", color: "text-rose-700 bg-rose-50" },
   unexpected_expense: { label: "돌발 지출", color: "text-red-700 bg-red-50" },
@@ -333,7 +333,7 @@ export function MetaverseClassDashboard({
                   </p>
                 </div>
                 <div className="rounded-lg bg-white p-2.5">
-                  <span className="text-muted-foreground">욕구 소비</span>
+                  <span className="text-muted-foreground">꾸미기 소비</span>
                   <p className="mt-0.5 text-sm font-bold text-amber-700">
                     {formatWon(detail.report.totalWantSpent)}
                   </p>

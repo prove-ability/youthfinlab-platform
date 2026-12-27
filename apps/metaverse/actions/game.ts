@@ -992,7 +992,7 @@ export const buyShopItem = withAuth(
           description:
             item.kind === "asset_tool"
               ? `[자산] ${item.name} 구매`
-              : `[욕구] ${item.name} 구매`,
+              : `[꾸미기] ${item.name} 구매`,
           virtualDay: profile.virtualDay,
         }),
       ]);

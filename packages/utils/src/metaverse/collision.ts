@@ -45,7 +45,7 @@ export const TOWN_ZONES: readonly TownZoneDef[] = [
   {
     id: "shop",
     label: "타운 상점",
-    subtitle: "치장·가구(욕구) vs 보험·저금통(자산)",
+    subtitle: "스타일·가구(꾸미기) vs 보험·저금통(자산)",
     rect: { x: 48, y: 440, width: 210, height: 135 },
     triggerRect: { x: 75, y: 400, width: 156, height: 52 },
     color: "#f59e0b",

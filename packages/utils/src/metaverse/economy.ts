@@ -280,7 +280,7 @@ const PERSONA_DETAILS: Record<
     title: "자유로운 충동 탐험가",
     badge: "🛍️",
     summary:
-      "욕구 소비와 반짝 세일에 쉽게 끌리는 편이에요. 선저축 후소비 습관을 연습하면 크게 성장해요!",
+      "꾸미기 소비와 반짝 세일에 쉽게 끌리는 편이에요. 선저축 후소비 습관을 연습하면 크게 성장해요!",
   },
   starter_learner: {
     title: "새싹 금융 탐험가",
@@ -398,7 +398,7 @@ export function buildFinancialReportFromAggregates(
   if (totalAssetSpent > 0 || insuranceSavedCount > 0) {
     strengths.push("보험권이나 황금 저금통 같은 경제 도구(자산)의 가치를 잘 이해하고 활용했어요.");
   } else {
-    advice.push("치장 아이템(욕구)뿐만 아니라 황금 저금통·생활 보험권 같은 '자산' 아이템도 함께 비교해 보세요.");
+    advice.push("꾸미기 아이템뿐만 아니라 황금 저금통·생활 보험권 같은 '경제 자산' 아이템도 함께 비교해 보세요.");
   }
 
   if (quizAccuracy >= 75 && input.totalQuizAttempts >= 3) {
@@ -598,7 +598,7 @@ export function buildDetailedClassReportCsv(params: {
     "저축 잔액",
     "총 자산",
     "누적 수입",
-    "욕구 소비",
+    "꾸미기 소비",
     "자산 투자",
     "누적 이자",
     "저축률(%)",

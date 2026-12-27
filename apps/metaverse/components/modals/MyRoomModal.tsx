@@ -121,7 +121,7 @@ export function MyRoomModal({
       open={open}
       onClose={onClose}
       title="마이룸 & 아바타 옷장"
-      subtitle="구매한 치장과 가구를 꾸미고 용돈 리포트를 확인해 보세요."
+      subtitle="구매한 아바타 스타일과 가구를 꾸미고 용돈 리포트를 확인해 보세요."
       icon="🏠"
       maxWidthClass="max-w-3xl"
     >
@@ -147,10 +147,10 @@ export function MyRoomModal({
           </div>
 
           <div>
-            <h2 className="text-sm font-bold text-slate-900">보유 치장 아이템</h2>
+            <h2 className="text-sm font-bold text-slate-900">보유 아바타 스타일</h2>
             {ownedCosmetics.length === 0 ? (
               <p className="mt-2 text-xs text-slate-500">
-                아직 구매한 치장 아이템이 없어요. 타운 상점에서 마음에 드는 아이템을 구경해 보세요!
+                아직 구매한 스타일 아이템이 없어요. 타운 상점에서 마음에 드는 아이템을 구경해 보세요!
               </p>
             ) : (
               <div className="mt-2 flex flex-wrap gap-2">

@@ -18,7 +18,7 @@ const ENTRY_STYLE: Record<string, { label: string; cls: string }> = {
   deposit: { label: "저축 입금", cls: "bg-blue-100 text-blue-800" },
   withdraw: { label: "저축 출금", cls: "bg-sky-100 text-sky-800" },
   interest: { label: "은행 이자", cls: "bg-teal-100 text-teal-800" },
-  buy_want: { label: "욕구 소비", cls: "bg-amber-100 text-amber-800" },
+  buy_want: { label: "꾸미기 소비", cls: "bg-amber-100 text-amber-800" },
   buy_asset: { label: "자산 투자", cls: "bg-violet-100 text-violet-800" },
   impulse_buy: { label: "충동 구매", cls: "bg-rose-100 text-rose-800" },
   unexpected_expense: { label: "돌발 지출", cls: "bg-red-100 text-red-800" },
@@ -132,7 +132,7 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
               {report.assetRatio}%
             </p>
             <p className="text-[11px] text-slate-400">
-              자산 {formatWon(report.totalAssetSpent)} / 욕구{" "}
+              자산 {formatWon(report.totalAssetSpent)} / 꾸미기{" "}
               {formatWon(report.totalWantSpent)}
             </p>
           </div>
