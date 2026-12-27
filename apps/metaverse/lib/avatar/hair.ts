@@ -14,6 +14,7 @@ const smoothstep = (value: number) => {
 
 export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
   const { hair: cut } = look;
+  const male = look.gender === "male";
   const hair = { color: look.hairColor, finish: "hair" } as const;
   const tips = new Color(look.tips);
   const underHat = hat === "hat-cap" || hat === "hat-beret" || hat === "hat-bunny";
@@ -193,25 +194,25 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         [s * 0.063, 0.421, -0.013],
         [s * 0.206, 0.387, 0.046],
         [s * 0.241, 0.285, 0.068],
-        [s * 0.21, 0.149, 0.039],
+        [s * 0.21, male ? 0.182 : 0.149, 0.039],
       ],
       0.053,
       0.092,
       true,
     );
-    const lo = short ? 0.172 : straight ? 0.062 : 0.116;
+    const lo = short ? (male ? 0.191 : 0.131) : straight ? 0.062 : male ? 0.158 : 0.102;
     strand(
       wig,
       [
         [s * 0.125, 0.359, 0.052],
         [s * 0.202, 0.302, 0.141],
         [s * 0.214, 0.218, 0.109],
-        [s * 0.174, lo, 0.121],
+        [s * (male ? 0.184 : 0.17), lo, male ? 0.105 : 0.14],
       ],
       0.032,
       0.036,
     );
-    if (!short && m.detail)
+    if ((!short || !male) && m.detail)
       strand(
         wig,
         [
@@ -231,6 +232,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         [s * (twins ? 0.211 : 0.197), twins ? 0.157 : hat ? 0.212 : 0.358, hat ? -0.158 : -0.1],
         [0.22, 0.22 * s, -s * 0.5],
       );
+      if (male) knot.scale.setScalar(0.82);
       m.ellipsoid(knot, "#129469", [0, -0.034, 0.016], [0.095, 0.041, 0.087]);
       if (twins) {
         strand(
@@ -273,6 +275,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
           ];
         });
       }
+      if (male) continue;
       const ribbon = m.group(knot, [s * 0.046, -0.031, 0.081], [0.09, s * 0.52, s * 0.46]);
       for (const side of sides)
         m.ellipsoid(
@@ -369,7 +372,8 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     for (let i = -3; i <= 3; i++) {
       const x = i * 0.052,
         z = 0.188 - x * x * 2.04;
-      const y = (crop ? 0.275 : 0.255) + 0.005 * Math.sin(3.7 * i) - 0.011 * Math.abs(i / 3) ** 3;
+      const y = (crop ? (male ? 0.308 : 0.263) : 0.255) +
+        (male ? 0.013 : 0.005) * Math.sin(3.7 * i) - 0.011 * Math.abs(i / 3) ** 3;
       const shift = crop ? 0.032 * Math.sin(1.3 * i + 0.4) : 0.008 * Math.cos(i);
       strand(
         wig,
@@ -377,24 +381,28 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
           [x * 0.36, 0.401, -0.04],
           [x * 0.68, crop ? 0.444 : 0.461, z - 0.014],
           [x - shift, 0.312, z + 0.034],
-          [x + shift, y, z - 0.01],
+          [x + shift, y, z - (male && crop ? 0 : 0.01)],
         ],
         crop ? 0.047 : 0.042,
         0.041,
         !crop,
         0.23 * i,
       );
-      if (crop && i % 2 === 0) {
+      if (crop && male && Math.abs(i) < 3) {
+        // Overlap the locks and comb them in one direction across the crown.
+        const lift = 0.451 - 0.008 * (i + 0.5) ** 2;
         strand(
           wig,
           [
-            [x * 0.53, 0.382, 0.01],
-            [x - 0.02, 0.442, 0.089],
-            [x + 0.021, 0.413, z + 0.029],
-            [x + 0.035, y + 0.045, z + 0.01],
+            [x - 0.028, 0.325, z - 0.014],
+            [x - 0.035, 0.384, z + 0.038],
+            [x + 0.023, lift, z - 0.013],
+            [x + 0.079, lift - 0.006, z - 0.097],
           ],
-          0.045,
-          0.036,
+          0.039,
+          0.035,
+          false,
+          0.12,
         );
       }
     }
@@ -410,7 +418,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
             [part + 0.008 * s, 0.392, 0.077],
             [part + 0.017 * s, 0.412, 0.165],
             [part + 0.033 * s, 0.295, 0.21],
-            [part + 0.092 * s, 0.254, 0.161],
+            [part + 0.092 * s, male ? 0.292 : 0.254, 0.161],
           ],
           0.032,
           0.023,
@@ -422,7 +430,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
           [part - s * 0.031, 0.416, -0.04],
           [part + s * 0.108, 0.461, 0.042],
           [s * 0.24, 0.313, 0.128],
-          [s * 0.209, 0.161, 0.044],
+          [s * 0.209, male ? 0.2 : 0.161, 0.044],
         ],
         0.068 - gap * 0.19,
         0.075,
@@ -434,7 +442,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
           [part - s * 0.024, 0.413, 0.046],
           [part + s * 0.115, 0.423, 0.146],
           [s * 0.197, 0.32, 0.174],
-          [s * 0.22, 0.179, 0.097],
+          [s * 0.22, male ? 0.211 : 0.179, 0.097],
         ],
         0.057 - gap * 0.14,
         0.048,
@@ -451,7 +459,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         0.036,
       );
       if (gap < 0.032) {
-        const bias = cut === "part" ? 0.009 : 0;
+        const bias = (cut === "part" ? 0.009 : 0) + (male ? 0.033 : 0);
         strand(
           wig,
           [
@@ -467,7 +475,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     }
   }
 
-  if (!hat && ["buns", "sleek", "bob", "twins"].includes(cut)) {
+  if (!male && !hat && ["buns", "sleek", "bob", "twins"].includes(cut)) {
     const pin = m.group(head, [0.152, 0.304, straight ? 0.19 : 0.195], [-0.35, 0.6, -0.71]);
     for (const i of [0, 1]) {
       const offset = i ? -0.021 : 0;

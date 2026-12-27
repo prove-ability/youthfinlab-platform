@@ -61,10 +61,11 @@ export interface ItemDef {
 
 export interface AvatarAppearance {
   gender: "female" | "male";
+  face: "classic" | "round" | "heart" | "square" | "long";
   hair: "buns" | "bob" | "waves" | "pony" | "twins" | "sleek" | "side" | "crop" | "curls" | "part";
   hairColor: string;
   skin: string;
-  eyes: "round" | "smile" | "sparkle" | "cool";
+  eyes: "round" | "smile" | "sparkle" | "cool" | "heart" | "puppy" | "cat" | "sleepy";
   eyeColor: string;
   /** The human preset whose clothes to wear, independent of face and hair. */
   costume: string;

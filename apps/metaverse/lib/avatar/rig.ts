@@ -86,12 +86,14 @@ export function buildAvatar({
   hasBike = false,
   detail = true,
   display = false,
+  thumbnail,
 }: {
   color: string;
   equipped?: EquippedCosmetics;
   hasBike?: boolean;
   detail?: boolean;
   display?: boolean;
+  thumbnail?: "costume" | "pet";
 }) {
   const id = resolveAvatarCharacterId(equipped);
   const model = new Model(detail);
@@ -110,16 +112,24 @@ export function buildAvatar({
   root.add(actorGroup);
   const head = new Group();
   bones.get("head")!.add(head);
-  const { eyes, mouth, skin } = sculptPortrait(model, head, id, equipped);
-  dressAvatar(
-    model,
-    skeleton,
-    resolveAvatarAppearance(equipped).costume,
-    color,
-    skin,
-  );
-  accessorize(model, head, { ...equipped, character: id });
-  const petType = equipped.pet ?? "";
+  const appearance = resolveAvatarAppearance(equipped);
+  // Sleeves, arms and the collar follow the torso joint. Compensate at the
+  // head so changing the shoulder width never stretches a hat or glasses.
+  if (id !== "char-robot") {
+    const male = appearance.gender === "male";
+    const torso = bones.get("torso")!;
+    torso.scale.set(male ? 1.115 : 0.945, male ? 1.095 : 1, male ? 1.06 : 1);
+    head.scale.setScalar(male ? 0.963 : 1).divide(torso.scale);
+  }
+  // Item cards hide the entire head or actor in frameItem. Keep the same
+  // animated joints, but don't generate geometry for those hidden subtrees.
+  const { eyes, mouth, skin } = thumbnail
+    ? { eyes: new Group(), mouth: null, skin: appearance.skin }
+    : sculptPortrait(model, head, id, equipped);
+  if (thumbnail !== "pet")
+    dressAvatar(model, skeleton, appearance.costume, color, skin);
+  if (!thumbnail) accessorize(model, head, { ...equipped, character: id });
+  const petType = thumbnail === "costume" ? "" : (equipped.pet ?? "");
   const petGroup = new Group();
   const groundedPet = petType === "pet-cat" || petType === "pet-shiba";
   const ledge = display && groundedPet ? 0.022 : 0;

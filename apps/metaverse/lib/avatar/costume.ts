@@ -8,26 +8,679 @@ const cloth = (color: string) => ({ color, finish: "cloth" }) as const;
 const skinPaint = (color: string) => ({ color, finish: "skin" }) as const;
 
 type Cut = "varsity" | "blazer" | "hoodie" | "overalls" | "robot";
-type Outfit = [cut: Cut, jacket: string, trim: string, pants: string];
-const defaultOutfit: Outfit = ["varsity", "#087552", "#094336", ink];
+type Design =
+  | "college"
+  | "track"
+  | "basketball"
+  | "starlight"
+  | "sling"
+  | "bolt"
+  | "daisy"
+  | "trail"
+  | "academy"
+  | "bow"
+  | "sailor"
+  | "biker"
+  | "robot";
+type Outfit = [cut: Cut, jacket: string, trim: string, pants: string, design: Design];
+const defaultOutfit: Outfit = ["varsity", "#087552", "#094336", ink, "college"];
 const outfits: Record<string, Outfit> = {
-  "char-female-a": ["blazer", "#D55572", "#7D264E", "#562E54"],
+  "char-female-a": ["blazer", "#DE5479", "#8C2041", "#932955", "bow"],
   "char-female-b": defaultOutfit,
-  "char-female-c": ["hoodie", "#7766DF", "#44369A", "#383467"],
-  "char-female-d": ["varsity", "#FFAA26", "#952E27", "#355387"],
-  "char-female-e": ["overalls", "#E17946", "#FFD799", "#80403C"],
-  "char-female-f": ["blazer", "#36314B", "#A488EE", "#242035"],
-  "char-male-a": ["blazer", "#2857A1", "#EC5E45", "#253457"],
-  "char-male-b": ["hoodie", "#04AA98", "#155773", "#244168"],
-  "char-male-c": ["varsity", "#2779D6", "#163978", "#243D66"],
-  "char-male-d": ["blazer", "#293650", "#5485B6", ink],
-  "char-male-e": ["overalls", "#3E9487", "#D4EAB1", "#284955"],
-  "char-male-f": ["hoodie", "#E7364C", "#8A1F45", "#30263D"],
-  "char-robot": ["robot", "#E4F4FF", "#5DF4CB", ink],
+  "char-female-c": ["hoodie", "#7961DD", "#49329A", "#3C2B66", "starlight"],
+  "char-female-d": ["varsity", "#FFAD23", "#862D37", "#355387", "basketball"],
+  "char-female-e": ["overalls", "#EE8545", "#FFF1D7", "#D96D36", "daisy"],
+  "char-female-f": ["blazer", "#35334A", "#BD9CFF", "#242035", "biker"],
+  "char-male-a": ["blazer", "#2857A1", "#F34735", "#F1E4CC", "sailor"],
+  "char-male-b": ["hoodie", "#0DB59C", "#135269", "#30466C", "sling"],
+  "char-male-c": ["varsity", "#236AE0", "#163877", "#142D5E", "track"],
+  "char-male-d": ["blazer", "#243451", "#5784B5", ink, "academy"],
+  "char-male-e": ["overalls", "#278065", "#D8BB82", "#295A4A", "trail"],
+  "char-male-f": ["hoodie", "#E8374A", "#352E45", "#30263D", "bolt"],
+  "char-robot": ["robot", "#E4F4FF", "#5DF4CB", ink, "robot"],
 };
 
 export function getAvatarCostume(id: string): Outfit {
   return outfits[id] ?? defaultOutfit;
+}
+
+const yellow = "#FFDA56";
+const lilac = "#C2ADFF";
+const silver = { color: "#E4ECFA", finish: "metal" } as const;
+const leather = "#703A2D";
+const sides = [-1, 1] as const;
+
+// Relief badges use a few rings instead of a separate mesh per petal or point.
+// Face towards +Z. The same stamp can be placed on the back by turning its group.
+function emblem(m: Model, panel: Group, motif: "star" | "flower", radius: number, color: string) {
+  const petals = motif === "flower" ? 6 : 5;
+  const divisions = motif === "flower" ? (m.detail ? 8 : 4) : 2;
+  m.shell(panel, cloth(color), petals * divisions, 3, (angle, t, shade) => {
+    const lobes = Math.cos(petals * angle);
+    const r = radius * (motif === "flower" ? 0.84 + 0.16 * lobes : 0.73 + 0.27 * lobes);
+    const scale = t === 0 ? 0 : t === 1 ? 1 : t < 0.5 ? 0.42 : 0.94;
+    shade.multiplyScalar(1 - 0.25 * t ** 4);
+    return [Math.sin(angle) * r * scale, Math.cos(angle) * r * scale, 0.006 - 0.011 * t ** 3];
+  });
+  if (motif === "flower") {
+    m.ellipsoid(panel, yellow, [0, 0, 0.006], [radius * 0.37, radius * 0.37, 0.007]);
+  }
+}
+
+function seven(m: Model, panel: Group, size: number) {
+  const group = m.group(panel, [0, 0, 0]);
+  group.scale.setScalar(size);
+  m.ellipsoid(group, cloth(ivory), [0, 0.033, 0], [0.036, 0.01, 0.006], undefined, 0.42);
+  m.ellipsoid(group, cloth(ivory), [0.006, -0.005, 0], [0.011, 0.043, 0.006], [0, 0, -0.48], 0.4);
+}
+
+// Cloth and piping follow the garment's curvature in front and behind.
+function chevrons(m: Model, panel: Group, color: string, trim: string) {
+  // A continuous piping strip avoids a gap where two uncapped tubes would meet.
+  const stripe = (y: number, paint: string, radius: number) =>
+    m.tube(
+      panel,
+      cloth(paint),
+      [
+        [-0.1, y + 0.062, 0.045],
+        [-0.058, y + 0.038, 0.082],
+        [-0.027, y + 0.017, 0.091],
+        [0, y, 0.094],
+        [0.027, y + 0.017, 0.091],
+        [0.058, y + 0.038, 0.082],
+        [0.1, y + 0.062, 0.045],
+      ],
+      radius,
+    );
+  stripe(0.071, color, 0.013);
+  if (m.detail) stripe(0.047, trim, 0.004);
+}
+function rolledBand(
+  m: Model,
+  joint: Group,
+  paint: string,
+  height: number,
+  width: number,
+  depth: number,
+  thickness: number,
+) {
+  // At map distance omit the two bevel rings, keeping the same silhouette.
+  if (!m.detail) {
+    m.loft(
+      joint,
+      cloth(paint),
+      [
+        [height - thickness, width, depth],
+        [height + thickness, width, depth],
+      ],
+      0.78,
+    );
+    return;
+  }
+  m.loft(
+    joint,
+    cloth(paint),
+    [
+      [height - thickness, width - 0.004, depth - 0.003],
+      [height - thickness * 0.63, width, depth],
+      [height + thickness * 0.63, width, depth],
+      [height + thickness, width - 0.004, depth - 0.003],
+    ],
+    0.78,
+  );
+}
+
+function ribbon(m: Model, panel: Group, color: string, long: boolean) {
+  for (const s of sides) {
+    m.loft(
+      panel,
+      cloth(color),
+      [
+        [long ? -0.069 : -0.042, 0.014, 0.004, s * (long ? 0.018 : 0.026), 0.004],
+        [-0.026, 0.014, 0.008, s * 0.018, 0.007],
+        [0, 0.01, 0.007, s * 0.006, 0.002],
+      ],
+      0.59,
+    );
+    if (!long) {
+      m.ellipsoid(
+        panel,
+        cloth(color),
+        [s * 0.026, 0.002, 0.01],
+        [0.026, 0.021, 0.013],
+        [0, 0, s * 0.09],
+        0.65,
+      );
+      if (m.detail)
+        m.ellipsoid(panel, cloth("#530F2C"), [s * 0.025, 0.003, 0.023], [0.013, 0.003, 0.001]);
+    }
+  }
+  m.ellipsoid(panel, cloth(color), [0, 0, 0.018], [0.016, 0.015, 0.012], [0, 0, long ? 0.78 : 0], 0.61);
+}
+
+function blazer(m: Model, body: Group, back: Group, outfit: Outfit) {
+  const [, fabric, trim, , design] = outfit;
+  const outer = cloth(fabric);
+  if (design === "bow") {
+    // A flared peplum, a contrasting waist seam and a scalloped round collar.
+    m.loft(
+      body,
+      outer,
+      [
+        [-0.046, 0.139, 0.105],
+        [-0.039, 0.146, 0.11],
+        [0.011, 0.132, 0.097],
+        [0.04, 0.123, 0.088],
+      ],
+      0.81,
+    );
+    rolledBand(m, body, trim, 0.031, 0.127, 0.095, 0.009);
+    if (m.detail) rolledBand(m, body, ivory, -0.034, 0.147, 0.111, 0.005);
+    for (const panel of [body, back]) {
+      for (const side of sides) {
+        m.ellipsoid(
+          panel,
+          cloth(ivory),
+          [side * 0.052, 0.12, 0.074],
+          [0.064, 0.037, 0.019],
+          [-0.2, side * 0.46, side * 0.25],
+          0.74,
+        );
+      }
+    }
+    ribbon(m, m.group(body, [0, 0.108, 0.098]), trim, false);
+    m.ellipsoid(body, gold, [0, 0.108, 0.127], [0.009, 0.009, 0.004]);
+    m.ellipsoid(body, gold, [0, 0.032, 0.095], [0.009, 0.009, 0.005]);
+    if (m.detail) {
+      for (const s of sides)
+        m.tube(
+          back,
+          outer,
+          [
+            [0.041 * s, 0.02, 0.094],
+            [0.05 * s, -0.013, 0.101],
+            [0.065 * s, -0.041, 0.103],
+          ],
+          0.003,
+        );
+    }
+    return;
+  }
+  if (design === "sailor") {
+    // A wide fold-over white collar flows into the square sailor flap on the back.
+    m.loft(
+      back,
+      cloth(ivory),
+      [
+        [0.047, 0.088, 0.01, 0, 0.085],
+        [0.051, 0.094, 0.011, 0, 0.085],
+        [0.1, 0.105, 0.014, 0, 0.081],
+        [0.123, 0.107, 0.015, 0, 0.076],
+        [0.15, 0.087, 0.018, 0, 0.061],
+      ],
+      0.43,
+    );
+    if (m.detail)
+      for (const y of [0.059, 0.073]) {
+        m.ellipsoid(back, outer, [0, y, 0.097], [0.087, 0.003, 0.002], undefined, 0.48);
+      }
+    for (const s of sides) {
+      m.loft(
+        body,
+        cloth(ivory),
+        [
+          [0.063, 0.004, 0.005, 0.009 * s, 0.093],
+          [0.11, 0.029, 0.016, 0.047 * s, 0.081],
+          [0.14, 0.034, 0.02, 0.068 * s, 0.06],
+          [0.154, 0.025, 0.02, 0.065 * s, 0.041],
+        ],
+        0.63,
+      );
+      if (m.detail)
+        m.tube(
+          body,
+          outer,
+          [
+            [0.082 * s, 0.138, 0.081],
+            [0.06 * s, 0.114, 0.095],
+            [0.026 * s, 0.082, 0.098],
+          ],
+          0.004,
+        );
+    }
+    ribbon(m, m.group(body, [0, 0.097, 0.099]), trim, true);
+    rolledBand(m, body, ivory, 0.003, 0.121, 0.087, 0.008);
+    return;
+  }
+  if (design === "biker") {
+    // Asymmetric moto zip with folded violet lining and a low belt buckle.
+    m.loft(
+      body,
+      cloth(trim),
+      [
+        [0.064, 0.003, 0.003, 0.029, 0.095],
+        [0.125, 0.068, 0.014, 0, 0.079],
+        [0.155, 0.056, 0.012, 0, 0.063],
+      ],
+      0.72,
+    );
+    for (const s of sides) {
+      m.loft(
+        body,
+        cloth("#59516F"),
+        [
+          [s > 0 ? 0.07 : 0.102, 0.004, 0.004, 0.035 * s, 0.098],
+          [0.129, 0.026, 0.013, 0.066 * s, 0.078],
+          [0.151, 0.016, 0.007, 0.063 * s, 0.056],
+        ],
+        0.5,
+      );
+      m.ellipsoid(body, silver, [0.062 * s, 0.119, 0.094], [0.007, 0.007, 0.005]);
+      if (m.detail)
+        m.ellipsoid(
+          body,
+          silver,
+          [0.077 * s, 0.057, 0.082],
+          [0.019, 0.003, 0.003],
+          [0, 0.42 * s, 0.64 * s],
+          0.6,
+        );
+    }
+    m.tube(
+      body,
+      silver,
+      [
+        [-0.042, 0.013, 0.087],
+        [0, 0.043, 0.095],
+        [0.038, 0.075, 0.096],
+        [0.064, 0.119, 0.094],
+      ],
+      0.006,
+    );
+    rolledBand(m, body, ink, 0.011, 0.122, 0.089, 0.016);
+    m.ellipsoid(body, silver, [-0.03, 0.01, 0.091], [0.026, 0.014, 0.007], undefined, 0.46);
+    m.ellipsoid(body, ink, [-0.03, 0.01, 0.097], [0.016, 0.007, 0.003], undefined, 0.5);
+    chevrons(m, back, trim, "#59516F");
+    return;
+  }
+  // Exposed shirt, folded lapels and two-piece tie.
+  m.loft(
+    body,
+    cloth(ivory),
+    [
+      [0.051, 0.005, 0.006, 0, 0.093],
+      [0.129, 0.045, 0.01, 0, 0.082],
+      [0.154, 0.05, 0.01, 0, 0.066],
+    ],
+    0.66,
+  );
+  m.loft(
+    body,
+    cloth(trim),
+    [
+      [0.046, 0.002, 0.004, 0, 0.102],
+      [0.066, 0.018, 0.006, 0, 0.102],
+      [0.12, 0.009, 0.006, 0, 0.097],
+    ],
+    0.62,
+  );
+  m.ellipsoid(body, cloth(trim), [0, 0.129, 0.095], [0.016, 0.016, 0.011], [0, 0, 0.78], 0.56);
+  if (m.detail) {
+    m.ellipsoid(body, gold, [0, 0.083, 0.107], [0.017, 0.003, 0.002], undefined, 0.52);
+    m.ellipsoid(body, outer, [0.079, 0.091, 0.078], [0.022, 0.005, 0.004], [0, 0.42, 0.08], 0.56);
+  }
+  for (const side of sides) {
+    // Notched lapel with an inset shirt collar.
+    m.loft(
+      body,
+      outer,
+      [
+        [0.035, 0.003, 0.004, side * 0.005, 0.094],
+        [0.049, 0.011, 0.008, side * 0.015, 0.094],
+        [0.111, 0.022, 0.01, side * 0.052, 0.084],
+        [0.119, 0.012, 0.009, side * 0.049, 0.081],
+        [0.126, 0.022, 0.01, side * 0.061, 0.073],
+        [0.154, 0.014, 0.008, side * 0.057, 0.05],
+      ],
+      0.65,
+    );
+    if (m.detail) {
+      m.loft(body, cloth(ivory), [
+        [0.105, 0.002, 0.004, side * 0.025, 0.098],
+        [0.137, 0.018, 0.008, side * 0.027, 0.086],
+        [0.154, 0.012, 0.005, side * 0.034, 0.067],
+      ]);
+    }
+  }
+
+  for (const side of sides) {
+    for (const y of [0.018, 0.055])
+      m.ellipsoid(body, gold, [side * 0.041, y, y > 0.03 ? 0.091 : 0.086], [0.01, 0.01, 0.006]);
+    if (m.detail) m.ellipsoid(back, gold, [side * 0.052, 0.04, 0.096], [0.008, 0.008, 0.004]);
+  }
+  if (m.detail) m.ellipsoid(back, cloth(trim), [0, 0.04, 0.089], [0.067, 0.011, 0.006], undefined, 0.52);
+}
+
+function overalls(m: Model, body: Group, back: Group, outfit: Outfit) {
+  const [, fabric, trim, pants, design] = outfit;
+  const outer = cloth(fabric);
+  const daisy = design === "daisy";
+  m.ellipsoid(body, outer, [0, 0.02, 0], [0.127, 0.056, 0.096], undefined, daisy ? 0.83 : 0.55);
+  m.ellipsoid(body, outer, [0, 0.075, 0.089], [0.071, 0.04, 0.01], undefined, 0.5);
+
+  if (daisy) {
+    emblem(m, m.group(body, [0, 0.064, 0.101]), "flower", 0.04, ivory);
+    for (const s of sides) {
+      m.ellipsoid(
+        back,
+        cloth(pants),
+        [0.052 * s, 0.018, 0.088],
+        [0.037, 0.029, 0.01],
+        [0, 0.29 * s, 0.11 * s],
+        0.57,
+      );
+    }
+  } else {
+    m.loft(
+      body,
+      cloth(pants),
+      [
+        [0.026, 0.004, 0.004, 0, 0.1],
+        [0.039, 0.036, 0.007, 0, 0.1],
+        [0.08, 0.037, 0.007, 0, 0.101],
+      ],
+      0.6,
+    );
+    m.ellipsoid(body, cloth(trim), [0, 0.076, 0.108], [0.035, 0.002, 0.002], undefined, 0.5);
+    m.ellipsoid(body, gold, [0.024, 0.067, 0.108], [0.007, 0.008, 0.002], undefined, 0.55);
+
+    // A tool loop holds a wooden pencil beside the square workwear bib.
+    if (m.detail) {
+      m.ellipsoid(body, yellow, [-0.072, 0.065, 0.096], [0.006, 0.03, 0.006], [0, 0, 0.16], 0.62);
+      m.ellipsoid(
+        body,
+        cloth(pants),
+        [-0.068, 0.052, 0.102],
+        [0.014, 0.01, 0.006],
+        [0, -0.29, 0.16],
+        0.51,
+      );
+    }
+    m.ellipsoid(back, cloth(pants), [0, 0.074, 0.088], [0.069, 0.034, 0.01], undefined, 0.56);
+    m.ellipsoid(back, leather, [0, 0.077, 0.099], [0.034, 0.016, 0.005], undefined, 0.48);
+  }
+  for (const side of sides) {
+    m.tube(
+      body,
+      outer,
+      [
+        [side * 0.051, 0.088, 0.089],
+        [side * 0.061, 0.15, 0.054],
+        [side * 0.062, 0.16, 0],
+        [side * 0.061, 0.15, -0.054],
+        [side * 0.047, 0.105, -0.081],
+        [side * (daisy ? -0.034 : 0.041), 0.049, -0.091],
+      ],
+      0.015,
+    );
+    m.ellipsoid(body, gold, [side * 0.051, 0.098, 0.101], [0.01, 0.01, 0.006]);
+  }
+}
+
+function crossbody(m: Model, body: Group, back: Group, trim: string) {
+  m.tube(
+    body,
+    cloth(ivory),
+    [
+      [0, 0.014, 0.089],
+      [0, 0.088, 0.091],
+      [0, 0.143, 0.079],
+    ],
+    0.005,
+  );
+  for (const side of sides) {
+    m.tube(
+      side > 0 ? body : back,
+      cloth(trim),
+      [
+        [-side * 0.064, 0.155, 0.048],
+        [-side * 0.044, 0.12, 0.088],
+        [0, 0.086, 0.101],
+        [side * 0.076, 0.037, 0.085],
+        [side * 0.113, 0.018, 0.048],
+        [side * 0.122, 0.013, 0],
+      ],
+      0.014,
+    );
+  }
+  const pack = m.group(body, [0.045, 0.046, 0.11], [0.01, 0.23, 0.28]);
+  m.ellipsoid(pack, cloth(trim), [0, 0, 0], [0.074, 0.04, 0.024], undefined, 0.61);
+  m.ellipsoid(pack, cloth("#257E8A"), [0, -0.006, 0.02], [0.061, 0.023, 0.008], undefined, 0.56);
+  m.ellipsoid(pack, cloth(ivory), [0, 0.012, 0.028], [0.057, 0.003, 0.003], undefined, 0.56);
+  m.ellipsoid(pack, gold, [0.037, 0.004, 0.032], [0.005, 0.011, 0.004], [0, 0, 0.2], 0.58);
+}
+function hoodie(m: Model, body: Group, back: Group, outfit: Outfit) {
+  const [, fabric, trim, , design] = outfit;
+  const outer = cloth(fabric);
+  const star = design === "starlight";
+  const bag = design === "sling";
+  const contrast = star ? lilac : bag ? ivory : trim;
+  rolledBand(m, body, contrast, 0.005, 0.121, 0.087, 0.019);
+  // A tapered hood folded against the back and a scooped kangaroo pocket.
+  m.loft(body, outer, [
+    [0.041, 0.008, 0.009, 0, -0.094],
+    [0.055, 0.051, 0.027, 0, -0.099],
+    [0.093, 0.108, 0.048, 0, -0.093],
+    [0.135, 0.128, 0.073, 0, -0.069],
+    [0.155, 0.121, 0.087, 0, -0.053],
+    [0.171, 0.096, 0.071, 0, -0.049],
+  ]);
+
+  if (m.detail) {
+    m.tube(
+      body,
+      outer,
+      [
+        [0, 0.05, -0.12],
+        [0, 0.091, -0.141],
+        [0, 0.139, -0.142],
+      ],
+      0.003,
+    );
+    m.tube(
+      body,
+      cloth(contrast),
+      [
+        [-0.124, 0.143, -0.053],
+        [-0.091, 0.148, -0.118],
+        [0, 0.148, -0.14],
+        [0.091, 0.148, -0.118],
+        [0.124, 0.143, -0.053],
+      ],
+      0.009,
+    );
+  }
+  if (bag) {
+    crossbody(m, body, back, trim);
+    return;
+  }
+  const pocket = star ? "#AB8BFF" : "#C81D38";
+  m.loft(
+    body,
+    cloth(pocket),
+    [
+      [0.016, 0.066, 0.008, 0, 0.081],
+      [0.024, 0.086, 0.018, 0, 0.082],
+      [0.035, 0.078, 0.016, 0, 0.084],
+      [0.05, 0.052, 0.011, 0, 0.09],
+      [0.057, 0.046, 0.006, 0, 0.091],
+    ],
+    0.82,
+  );
+
+  if (star) {
+    emblem(m, m.group(body, [0, 0.088, 0.101], [-0.12, 0, 0]), "star", 0.042, yellow);
+    emblem(m, m.group(back, [0, 0.099, 0.143]), "star", 0.039, lilac);
+  } else {
+    for (const s of sides)
+      m.ellipsoid(
+        body,
+        cloth(trim),
+        [0.103 * s, 0.066, 0],
+        [0.026, 0.063, 0.065],
+        [0, 0, 0.12 * s],
+        0.69,
+      );
+    for (const panel of [body, back]) {
+      const bolt = m.group(panel, [0, 0.089, panel === body ? 0.102 : 0.145], [-0.08, 0, 0]);
+      m.loft(
+        bolt,
+        cloth(yellow),
+        [
+          [-0.046, 0.001, 0.005, -0.021, panel === body ? 0 : -0.034],
+          [-0.016, 0.014, 0.005, -0.006, panel === body ? 0 : -0.008],
+          [0.004, 0.024, 0.005, 0.005],
+          [0.005, 0.018, 0.005, -0.01],
+          [0.043, 0.019, 0.005, 0.012],
+        ],
+        0.43,
+      );
+    }
+  }
+  for (const side of sides) {
+    m.tube(
+      body,
+      cloth(ivory),
+      [
+        [side * 0.054, 0.142, 0.079],
+        [side * 0.049, 0.118, 0.089],
+        [side * 0.055, 0.084 + side * 0.004, 0.099],
+      ],
+      0.005,
+    );
+    if (m.detail) {
+      m.ellipsoid(
+        body,
+        gold,
+        [side * 0.055, 0.082 + side * 0.004, 0.099],
+        [0.006, 0.009, 0.006],
+        undefined,
+        0.62,
+      );
+      m.ellipsoid(body, gold, [side * 0.054, 0.142, 0.077], [0.009, 0.009, 0.004]);
+      m.tube(
+        body,
+        cloth(pocket),
+        [
+          [side * 0.044, 0.056, 0.094],
+          [side * 0.053, 0.046, 0.096],
+          [side * 0.074, 0.033, 0.091],
+        ],
+        0.004,
+      );
+    }
+  }
+}
+
+function varsity(m: Model, body: Group, back: Group, outfit: Outfit) {
+  const [, fabric, trim, , design] = outfit;
+  const outer = cloth(fabric);
+  m.ellipsoid(body, cloth(trim), [0, 0.005, 0], [0.118, 0.019, 0.086], undefined, 0.58);
+
+  if (design === "track") {
+    for (const panel of [body, back]) chevrons(m, panel, ivory, trim);
+    if (m.detail) {
+      m.tube(
+        body,
+        cloth(trim),
+        [
+          [0, 0.148, 0.073],
+          [0, 0.119, 0.086],
+          [0, 0.09, 0.095],
+        ],
+        0.004,
+      );
+      m.ellipsoid(body, silver, [0, 0.113, 0.095], [0.006, 0.012, 0.005], undefined, 0.58);
+    }
+    return;
+  }
+  if (design === "basketball") {
+    for (const panel of [body, back]) {
+      seven(m, m.group(panel, [0, 0.077, 0.096], [-0.06, 0, 0]), panel === body ? 1 : 1.16);
+      for (const s of sides) {
+        m.loft(
+          panel,
+          cloth(trim),
+          [
+            [0.089, 0.006, 0.006, 0.099 * s, 0.059],
+            [0.126, 0.028, 0.019, 0.084 * s, 0.055],
+            [0.141, 0.025, 0.023, 0.079 * s, 0.047],
+            [0.15, 0.017, 0.023, 0.077 * s, 0.038],
+          ],
+          0.62,
+        );
+      }
+    }
+    if (m.detail) m.ellipsoid(body, cloth(ivory), [0, 0.005, 0], [0.119, 0.004, 0.087], undefined, 0.55);
+    return;
+  }
+  m.tube(
+    body,
+    cloth(trim),
+    [
+      [0, 0.012, 0.086],
+      [0, 0.067, 0.092],
+      [0, 0.116, 0.084],
+      [0, 0.151, 0.071],
+    ],
+    0.007,
+  );
+  if (m.detail) {
+    m.ellipsoid(body, cloth(ivory), [0, 0.002, 0], [0.119, 0.004, 0.087], undefined, 0.55);
+    for (const y of [0.035, 0.074, 0.113]) {
+      const z = y > 0.1 ? 0.092 : 0.099;
+      m.ellipsoid(body, gold, [0, y, z], [0.009, 0.009, 0.004], undefined, 0.68);
+      m.ellipsoid(body, gold, [0, y, z + 0.003], [0.006, 0.006, 0.003]);
+    }
+    for (const side of sides) {
+      const welt = m.group(body, [side * 0.071, 0.045, 0.083], [0, side * 0.42, side * 0.61]);
+      m.ellipsoid(welt, cloth(trim), [0, 0, 0], [0.012, 0.025, 0.003], undefined, 0.54);
+      m.ellipsoid(welt, cloth(ivory), [side * 0.004, 0, 0.003], [0.005, 0.024, 0.004], undefined, 0.55);
+      m.tube(
+        body,
+        outer,
+        [
+          [side * 0.116, 0.088, -0.035],
+          [side * 0.1, 0.102, -0.059],
+          [side * 0.067, 0.112, -0.078],
+          [0, 0.12, -0.084],
+        ],
+        0.003,
+      );
+    }
+  }
+  if (!m.detail) {
+    // Oversize the fasteners slightly so the jacket still reads at map scale.
+    for (const y of [0.035, 0.074, 0.113]) {
+      m.ellipsoid(body, gold, [0, y, y > 0.1 ? 0.093 : 0.101], [0.011, 0.011, 0.005]);
+    }
+    for (const side of sides) {
+      m.ellipsoid(
+        body,
+        ivory,
+        [side * 0.071, 0.045, 0.085],
+        [0.007, 0.024, 0.004],
+        [0, side * 0.42, side * 0.61],
+        0.54,
+      );
+    }
+  }
+  // Raised collegiate letter on the left breast.
+  const patch = m.group(body, [0.053, 0.096, 0.086], [-0.13, 0.21, 0]);
+  patch.scale.setScalar(1.24);
+  m.ellipsoid(patch, cloth(ivory), [-0.01, 0, 0], [0.007, 0.023, 0.005], undefined, 0.45);
+  m.ellipsoid(patch, cloth(ivory), [0.004, 0.017, 0], [0.018, 0.006, 0.005], undefined, 0.45);
+  m.ellipsoid(patch, cloth(ivory), [0, 0, 0], [0.015, 0.005, 0.005], undefined, 0.45);
 }
 
 function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
@@ -65,41 +718,13 @@ function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
   );
   if (cut === "robot") {
     if (m.detail) {
-      m.ellipsoid(
-        body,
-        "#779AB3",
-        [0, 0.082, 0.078],
-        [0.085, 0.056, 0.019],
-        undefined,
-        0.56,
-      );
-      m.ellipsoid(
-        body,
-        ink,
-        [0, 0.081, -0.08],
-        [0.067, 0.046, 0.017],
-        undefined,
-        0.61,
-      );
+      m.ellipsoid(body, "#779AB3", [0, 0.082, 0.078], [0.085, 0.056, 0.019], undefined, 0.56);
+      m.ellipsoid(body, ink, [0, 0.081, -0.08], [0.067, 0.046, 0.017], undefined, 0.61);
       for (const y of [0.066, 0.081, 0.096]) {
-        m.ellipsoid(
-          body,
-          "#A5BFCE",
-          [0, y, -0.097],
-          [0.042, 0.003, 0.004],
-          undefined,
-          0.62,
-        );
+        m.ellipsoid(body, "#A5BFCE", [0, y, -0.097], [0.042, 0.003, 0.004], undefined, 0.62);
       }
     }
-    m.ellipsoid(
-      body,
-      ink,
-      [0, 0.082, 0.084],
-      [0.074, 0.047, 0.016],
-      undefined,
-      0.54,
-    );
+    m.ellipsoid(body, ink, [0, 0.082, 0.084], [0.074, 0.047, 0.016], undefined, 0.54);
     for (const i of [-1, 0, 1]) {
       m.ellipsoid(
         body,
@@ -140,400 +765,81 @@ function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
       );
     }
   }
-  if (cut === "blazer") {
-    // Exposed shirt, folded lapels and two-piece tie.
-    m.loft(
-      body,
-      cloth(ivory),
-      [
-        [0.051, 0.005, 0.006, 0, 0.093],
-        [0.129, 0.045, 0.01, 0, 0.082],
-        [0.154, 0.05, 0.01, 0, 0.066],
-      ],
-      0.66,
-    );
-    m.loft(
-      body,
-      cloth(trim),
-      [
-        [0.046, 0.002, 0.004, 0, 0.102],
-        [0.066, 0.018, 0.006, 0, 0.102],
-        [0.12, 0.009, 0.006, 0, 0.097],
-      ],
-      0.62,
-    );
-    m.ellipsoid(
-      body,
-      cloth(trim),
-      [0, 0.129, 0.095],
-      [0.016, 0.016, 0.011],
-      [0, 0, 0.78],
-      0.56,
-    );
-    if (m.detail) {
-      m.ellipsoid(
-        body,
-        gold,
-        [0, 0.083, 0.107],
-        [0.017, 0.003, 0.002],
-        undefined,
-        0.52,
-      );
-      m.ellipsoid(
-        body,
-        outer,
-        [0.079, 0.091, 0.078],
-        [0.022, 0.005, 0.004],
-        [0, 0.42, 0.08],
-        0.56,
-      );
-    }
-    for (const side of [-1, 1]) {
-      // Notched lapel with an inset shirt collar.
-      m.loft(
-        body,
-        outer,
-        [
-          [0.035, 0.003, 0.004, side * 0.005, 0.094],
-          [0.049, 0.011, 0.008, side * 0.015, 0.094],
-          [0.111, 0.022, 0.01, side * 0.052, 0.084],
-          [0.119, 0.012, 0.009, side * 0.049, 0.081],
-          [0.126, 0.022, 0.01, side * 0.061, 0.073],
-          [0.154, 0.014, 0.008, side * 0.057, 0.05],
-        ],
-        0.65,
-      );
-      if (m.detail) {
-        m.loft(body, cloth(ivory), [
-          [0.105, 0.002, 0.004, side * 0.025, 0.098],
-          [0.137, 0.018, 0.008, side * 0.027, 0.086],
-          [0.154, 0.012, 0.005, side * 0.034, 0.067],
-        ]);
-      }
-    }
-    m.ellipsoid(body, gold, [0, 0.029, 0.092], [0.009, 0.009, 0.005]);
-  } else if (cut === "overalls") {
-    m.ellipsoid(
-      body,
-      outer,
-      [0, 0.02, 0],
-      [0.127, 0.056, 0.096],
-      undefined,
-      0.55,
-    );
-    m.ellipsoid(
-      body,
-      outer,
-      [0, 0.075, 0.089],
-      [0.071, 0.04, 0.01],
-      undefined,
-      0.5,
-    );
-    if (m.detail) {
-      m.loft(
-        body,
-        outer,
-        [
-          [0.026, 0.004, 0.004, 0, 0.1],
-          [0.039, 0.036, 0.007, 0, 0.1],
-          [0.08, 0.037, 0.007, 0, 0.101],
-        ],
-        0.6,
-      );
-      m.ellipsoid(
-        body,
-        cloth(trim),
-        [0, 0.076, 0.108],
-        [0.035, 0.002, 0.002],
-        undefined,
-        0.5,
-      );
-      m.ellipsoid(
-        body,
-        cloth(pants),
-        [0.024, 0.067, 0.108],
-        [0.007, 0.008, 0.002],
-        undefined,
-        0.55,
-      );
-    }
-    for (const side of [-1, 1]) {
-      m.tube(
-        body,
-        outer,
-        [
-          [side * 0.051, 0.088, 0.089],
-          [side * 0.061, 0.15, 0.054],
-          [side * 0.062, 0.16, 0],
-          [side * 0.061, 0.15, -0.054],
-          [side * 0.051, 0.038, -0.084],
-        ],
-        0.015,
-      );
-      m.ellipsoid(
-        body,
-        gold,
-        [side * 0.051, 0.098, 0.101],
-        [0.01, 0.01, 0.006],
-      );
-    }
-  } else {
-    m.ellipsoid(
-      body,
-      cloth(trim),
-      [0, 0.005, 0],
-      [0.118, 0.019, 0.086],
-      undefined,
-      0.58,
-    );
-    if (cut === "hoodie") {
-      // A tapered hood folded against the back and a scooped kangaroo pocket.
-      m.loft(body, outer, [
-        [0.041, 0.008, 0.009, 0, -0.094],
-        [0.055, 0.051, 0.027, 0, -0.099],
-        [0.093, 0.108, 0.048, 0, -0.093],
-        [0.135, 0.128, 0.073, 0, -0.069],
-        [0.155, 0.121, 0.087, 0, -0.053],
-        [0.171, 0.096, 0.071, 0, -0.049],
-      ]);
-      m.loft(
-        body,
-        outer,
-        [
-          [0.016, 0.066, 0.008, 0, 0.081],
-          [0.024, 0.08, 0.015, 0, 0.082],
-          [0.035, 0.078, 0.016, 0, 0.084],
-          [0.057, 0.052, 0.011, 0, 0.09],
-          [0.068, 0.046, 0.006, 0, 0.091],
-        ],
-        0.82,
-      );
-      if (m.detail) {
-        m.tube(
-          body,
-          outer,
-          [
-            [0, 0.05, -0.12],
-            [0, 0.091, -0.141],
-            [0, 0.139, -0.142],
-          ],
-          0.003,
-        );
-        m.tube(
-          body,
-          outer,
-          [
-            [-0.124, 0.143, -0.053],
-            [-0.091, 0.148, -0.118],
-            [0, 0.148, -0.14],
-            [0.091, 0.148, -0.118],
-            [0.124, 0.143, -0.053],
-          ],
-          0.009,
-        );
-      }
-      for (const side of [-1, 1]) {
-        m.tube(
-          body,
-          cloth(ivory),
-          [
-            [side * 0.027, 0.142, 0.079],
-            [side * 0.023, 0.118, 0.093],
-            [side * 0.03, 0.084 + side * 0.004, 0.099],
-          ],
-          0.005,
-        );
-        if (m.detail) {
-          m.ellipsoid(
-            body,
-            gold,
-            [side * 0.03, 0.082 + side * 0.004, 0.099],
-            [0.006, 0.009, 0.006],
-            undefined,
-            0.62,
-          );
-          m.ellipsoid(
-            body,
-            gold,
-            [side * 0.027, 0.142, 0.077],
-            [0.009, 0.009, 0.004],
-          );
-          m.tube(
-            body,
-            outer,
-            [
-              [side * 0.044, 0.066, 0.093],
-              [side * 0.053, 0.049, 0.096],
-              [side * 0.074, 0.033, 0.091],
-            ],
-            0.004,
-          );
-        }
-      }
-    } else {
-      m.tube(
-        body,
-        cloth(trim),
-        [
-          [0, 0.012, 0.086],
-          [0, 0.067, 0.092],
-          [0, 0.116, 0.084],
-          [0, 0.151, 0.071],
-        ],
-        0.007,
-      );
-      if (m.detail) {
-        m.ellipsoid(
-          body,
-          cloth(ivory),
-          [0, 0.002, 0],
-          [0.119, 0.004, 0.087],
-          undefined,
-          0.55,
-        );
-        for (const y of [0.035, 0.074, 0.113]) {
-          const z = y > 0.1 ? 0.092 : 0.099;
-          m.ellipsoid(
-            body,
-            gold,
-            [0, y, z],
-            [0.009, 0.009, 0.004],
-            undefined,
-            0.68,
-          );
-          m.ellipsoid(body, gold, [0, y, z + 0.003], [0.006, 0.006, 0.003]);
-        }
-        for (const side of [-1, 1]) {
-          const welt = m.group(
-            body,
-            [side * 0.071, 0.045, 0.083],
-            [0, side * 0.42, side * 0.61],
-          );
-          m.ellipsoid(
-            welt,
-            cloth(trim),
-            [0, 0, 0],
-            [0.012, 0.025, 0.003],
-            undefined,
-            0.54,
-          );
-          m.ellipsoid(
-            welt,
-            cloth(ivory),
-            [side * 0.004, 0, 0.003],
-            [0.005, 0.024, 0.004],
-            undefined,
-            0.55,
-          );
-          m.tube(
-            body,
-            outer,
-            [
-              [side * 0.116, 0.088, -0.035],
-              [side * 0.1, 0.102, -0.059],
-              [side * 0.067, 0.112, -0.078],
-              [0, 0.12, -0.084],
-            ],
-            0.003,
-          );
-        }
-      }
-      if (!m.detail) {
-        // Oversize the fasteners slightly so the jacket still reads at map scale.
-        for (const y of [0.035, 0.074, 0.113]) {
-          m.ellipsoid(
-            body,
-            gold,
-            [0, y, y > 0.1 ? 0.093 : 0.101],
-            [0.011, 0.011, 0.005],
-          );
-        }
-        for (const side of [-1, 1]) {
-          m.ellipsoid(
-            body,
-            ivory,
-            [side * 0.071, 0.045, 0.085],
-            [0.007, 0.024, 0.004],
-            [0, side * 0.42, side * 0.61],
-            0.54,
-          );
-        }
-      }
-      // Raised collegiate letter on the left breast.
-      const patch = m.group(body, [0.053, 0.096, 0.086], [-0.13, 0.21, 0]);
-      m.ellipsoid(
-        patch,
-        cloth(ivory),
-        [-0.01, 0, 0],
-        [0.007, 0.023, 0.005],
-        undefined,
-        0.45,
-      );
-      m.ellipsoid(
-        patch,
-        cloth(ivory),
-        [0.004, 0.017, 0],
-        [0.018, 0.006, 0.005],
-        undefined,
-        0.45,
-      );
-      m.ellipsoid(
-        patch,
-        cloth(ivory),
-        [0, 0, 0],
-        [0.015, 0.005, 0.005],
-        undefined,
-        0.45,
-      );
-    }
+
+  const back = m.group(body, [0, 0, 0], [0, Math.PI, 0]);
+  switch (cut) {
+    case "varsity":
+      return varsity(m, body, back, outfit);
+    case "hoodie":
+      return hoodie(m, body, back, outfit);
+    case "overalls":
+      return overalls(m, body, back, outfit);
+    case "blazer":
+      return blazer(m, body, back, outfit);
   }
 }
 
-function sleeve(
-  m: Model,
-  arm: Group,
-  side: number,
-  outfit: Outfit,
-  skin: string,
-) {
-  const [cut, fabric, trim] = outfit;
+function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string) {
+  const [cut, fabric, trim, , design] = outfit;
   const robot = cut === "robot";
   const sleeveColor =
-    cut === "varsity" ? ivory : cut === "overalls" ? trim : fabric;
-  m.loft(
-    arm,
-    robot ? sleeveColor : cloth(sleeveColor),
-    [
-      [-0.105, 0.035, 0.035],
-      [-0.089, 0.048, 0.048],
-      [-0.065, 0.052, 0.051],
-      [-0.012, 0.05, 0.048],
-      [0.015, 0.041, 0.042],
-      [0.031, 0.022, 0.025],
-      [0.035, 0.008, 0.009],
-    ],
-    1,
-    (c, x, y) =>
-      c.multiplyScalar(1 - Math.max(0, -side * x) * 7 - Math.max(0, y) * 6),
-  );
-  m.ellipsoid(
-    arm,
-    robot ? ink : cloth(fabric),
-    [0, -0.105, 0],
-    [0.044, 0.018, 0.044],
-    undefined,
-    0.6,
-  );
-  m.ellipsoid(
-    arm,
-    robot ? trim : cloth(ivory),
-    [0, -0.106, 0],
-    [0.045, m.detail ? 0.005 : 0.007, 0.045],
-    undefined,
-    0.58,
-  );
-  if (m.detail) {
-    if (!robot) {
+    design === "college" ? ivory : cut === "overalls" || design === "basketball" ? trim : fabric;
+  const cuff =
+    design === "academy" || design === "sailor" || design === "sling"
+      ? ivory
+      : design === "starlight"
+        ? lilac
+        : design === "bolt" || design === "bow" || design === "biker"
+          ? trim
+          : fabric;
+  if (design === "daisy" || design === "trail") {
+    const puff = design === "daisy";
+    m.ellipsoid(arm, skinPaint(skin), [0, -0.099, 0], [0.032, 0.034, 0.032]);
+    m.loft(arm, cloth(sleeveColor), [
+      [-0.082, 0.037, 0.038],
+      [-0.067, 0.051, 0.052],
+      [-0.046, puff ? 0.061 : 0.051, puff ? 0.06 : 0.05],
+      [-0.014, puff ? 0.06 : 0.05, puff ? 0.058 : 0.049],
+      [0.021, 0.042, 0.043],
+      [0.033, 0.021, 0.026],
+    ]);
+    rolledBand(m, arm, puff ? fabric : "#F6DCA6", -0.078, 0.052, 0.052, puff ? 0.009 : 0.016);
+    if (!puff) rolledBand(m, arm, leather, -0.108, 0.037, 0.038, 0.007);
+  } else {
+    m.loft(
+      arm,
+      robot ? sleeveColor : cloth(sleeveColor),
+      [
+        [-0.105, 0.035, 0.035],
+        [-0.089, 0.048, 0.048],
+        [-0.065, 0.052, 0.051],
+        [-0.012, 0.05, 0.048],
+        [0.015, 0.041, 0.042],
+        [0.031, 0.022, 0.025],
+        [0.035, 0.008, 0.009],
+      ],
+      1,
+      (c, x, y) => c.multiplyScalar(1 - Math.max(0, -side * x) * 7 - Math.max(0, y) * 6),
+    );
+    m.ellipsoid(arm, robot ? ink : cloth(cuff), [0, -0.105, 0], [0.044, 0.018, 0.044], undefined, 0.6);
+
+    if (cut === "varsity" || robot || design === "sailor" || design === "academy") {
+      m.ellipsoid(
+        arm,
+        robot ? trim : cloth(cuff === ivory ? fabric : ivory),
+        [0, -0.106, 0],
+        [0.045, m.detail ? 0.005 : 0.007, 0.045],
+        undefined,
+        0.58,
+      );
+    }
+    if (design === "track" || design === "basketball") {
+      rolledBand(m, arm, ivory, -0.039, 0.054, 0.054, 0.01);
+      rolledBand(m, arm, design === "track" ? trim : fabric, -0.06, 0.055, 0.054, 0.006);
+    }
+    if (design === "bolt") rolledBand(m, arm, trim, -0.051, 0.055, 0.055, 0.017);
+    if (design === "biker") rolledBand(m, arm, trim, -0.021, 0.052, 0.052, 0.007);
+    if (m.detail && !robot) {
       // Tension fold where a roomy sleeve gathers into its cuff.
       m.ellipsoid(
         arm,
@@ -576,8 +882,7 @@ function sleeve(
         [0.025, 0.018, 0.011],
         [0, 0, -side * 0.11],
         robot ? 0.62 : 0.87,
-        (c, _, y, z) =>
-          c.multiplyScalar(1 - 0.32 * (z / 0.011) ** 2 - Math.max(0, y) * 9),
+        (c, _, y, z) => c.multiplyScalar(1 - 0.32 * (z / 0.011) ** 2 - Math.max(0, y) * 9),
       );
     }
     m.ellipsoid(
@@ -590,16 +895,56 @@ function sleeve(
   }
 }
 
-function sneaker(
-  m: Model,
-  leg: Group,
-  side: number,
-  outfit: Outfit,
-  accent: string,
-) {
-  const [cut, fabric, trim, pants] = outfit;
+// Keep footwear coordinated with the selected garment even when the player's
+// platform accent is a different color.
+function shoeColors([, fabric, trim, , design]: Outfit): [upper: string, stripe: string] {
+  switch (design) {
+    case "academy":
+      return [ink, leather];
+    case "trail":
+      return [leather, "#DE9D50"];
+    case "starlight":
+      return [lilac, fabric];
+    case "bow":
+      return [trim, ivory];
+    case "bolt":
+      return [fabric, ivory];
+    case "basketball":
+    case "biker":
+      return [fabric, trim];
+    case "robot":
+      return [ivory, trim];
+    default:
+      return [ivory, fabric];
+  }
+}
+function sneaker(m: Model, leg: Group, side: number, outfit: Outfit) {
+  const [cut, fabric, trim, pants, design] = outfit;
   const robot = cut === "robot";
-  if (m.detail && !robot) {
+  const boots = design === "trail" || design === "biker";
+  const dress = design === "academy" || design === "bow";
+  const high = design === "basketball" || design === "starlight" || boots;
+  if (design === "track" || design === "daisy") {
+    // Knee socks are continuous under the shorts so the walking cycle can never expose a gap.
+    const track = design === "track";
+    m.ellipsoid(leg, cloth(ivory), [0, -0.073, 0], [0.043, 0.06, 0.044], undefined, 0.68);
+    m.loft(
+      leg,
+      cloth(pants),
+      [
+        [-0.047, 0.056, 0.056],
+        [-0.036, 0.06, 0.061],
+        [-0.019, 0.06, 0.063],
+        [0.028, 0.049, 0.049],
+      ],
+      track ? 0.65 : 0.9,
+    );
+    rolledBand(m, leg, track ? fabric : "#FFA872", -0.041, 0.061, 0.062, 0.01);
+    if (track) {
+      rolledBand(m, leg, trim, -0.061, 0.045, 0.046, 0.005);
+      if (m.detail) rolledBand(m, leg, fabric, -0.074, 0.046, 0.046, 0.003);
+    }
+  } else if (m.detail && !robot) {
     // Ease at the knee and a double fold above the ankle.
     m.loft(
       leg,
@@ -628,19 +973,23 @@ function sneaker(
       0.003,
     );
   } else {
-    m.ellipsoid(
-      leg,
-      pants,
-      [0, -0.034, 0],
-      [0.054, 0.086, 0.056],
-      undefined,
-      0.69,
-      (c, _, y) => c.multiplyScalar(1 - Math.abs(y + 0.023) * 5),
+    m.ellipsoid(leg, pants, [0, -0.034, 0], [0.054, 0.086, 0.056], undefined, 0.69, (c, _, y) =>
+      c.multiplyScalar(1 - Math.abs(y + 0.023) * 5),
     );
   }
+
+  if (design === "trail") {
+    const pouch = m.group(leg, [side * 0.045, -0.043, 0.036], [0, side * 0.67, 0]);
+    m.ellipsoid(pouch, cloth(fabric), [0, 0, 0], [0.032, 0.029, 0.013], undefined, 0.56);
+    if (m.detail) {
+      m.ellipsoid(pouch, cloth("#459478"), [0, 0.013, 0.012], [0.033, 0.012, 0.005], undefined, 0.6);
+      m.ellipsoid(pouch, gold, [0, 0.009, 0.016], [0.005, 0.005, 0.003]);
+    }
+  }
   const shoe = m.group(leg, [0, -0.176, 0]);
-  const upper = cut === "blazer" ? ink : ivory;
-  const stripe = robot ? trim : accent;
+  const [upper, stripe] = shoeColors(outfit);
+  const toe = boots ? ink : dress ? upper : design === "bolt" ? trim : "#F5E7D5";
+  const sole = boots ? "#2B2731" : dress ? "#45263A" : "#F4EADB";
   m.loft(
     shoe,
     upper,
@@ -654,30 +1003,22 @@ function sneaker(
     ],
     0.8,
   );
-  m.ellipsoid(shoe, stripe, [0, 0.074, 0], [0.06, 0.016, 0.06], undefined, 0.6);
+
+  if (high) {
+    rolledBand(m, shoe, stripe, 0.094, 0.062, 0.061, 0.019);
+    if (m.detail) rolledBand(m, shoe, boots ? upper : ivory, 0.094, 0.063, 0.062, 0.005);
+  } else {
+    m.ellipsoid(shoe, stripe, [0, 0.074, 0], [0.06, 0.016, 0.06], undefined, 0.6);
+  }
   if (!m.detail) {
-    m.ellipsoid(
-      shoe,
-      "#E0D8C9",
-      [0, 0.014, 0.023],
-      [0.065, 0.014, 0.091],
-      undefined,
-      0.55,
-    );
-    m.ellipsoid(
-      shoe,
-      stripe,
-      [0, 0.058, 0.073],
-      [0.038, 0.014, 0.028],
-      [0.35, 0, 0],
-      0.65,
-    );
+    m.ellipsoid(shoe, sole, [0, 0.014, 0.023], [0.065, 0.014, 0.091], undefined, 0.55);
+    m.ellipsoid(shoe, stripe, [0, 0.058, 0.073], [0.038, 0.014, 0.028], [0.35, 0, 0], 0.65);
     return;
   }
   // Moulded midsole, wraparound toe guard and contrast heel counter.
   m.loft(
     shoe,
-    "#BBA089",
+    boots ? ink : "#BBA089",
     [
       [0, 0.058, 0.084, 0, 0.023],
       [0.004, 0.064, 0.09, 0, 0.023],
@@ -687,7 +1028,7 @@ function sneaker(
   );
   m.loft(
     shoe,
-    "#F4EADB",
+    sole,
     [
       [0.008, 0.063, 0.09, 0, 0.023],
       [0.012, 0.067, 0.093, 0, 0.023],
@@ -698,7 +1039,7 @@ function sneaker(
   );
   m.loft(
     shoe,
-    cut === "blazer" ? "#303C50" : "#EDDEC7",
+    toe,
     [
       [0.022, 0.056, 0.038, 0, 0.075],
       [0.041, 0.055, 0.036, 0, 0.076],
@@ -717,21 +1058,38 @@ function sneaker(
     ],
     0.64,
   );
-  m.ellipsoid(
-    shoe,
-    upper,
-    [0, 0.062, -0.061],
-    [0.014, 0.027, 0.006],
-    [-0.15, 0, 0],
-    0.55,
-  );
+  m.ellipsoid(shoe, upper, [0, 0.062, -0.061], [0.014, 0.027, 0.006], [-0.15, 0, 0], 0.55);
+  if (dress) {
+    const strap = m.group(shoe, [0, 0.066, 0.073], [0.51, 0, 0]);
+    m.ellipsoid(strap, upper, [0, 0, 0], [0.052, 0.009, 0.016], undefined, 0.5);
+    if (design === "bow") {
+      for (const s of sides)
+        m.ellipsoid(
+          strap,
+          fabric,
+          [0.016 * s, 0.012, 0],
+          [0.016, 0.009, 0.014],
+          [0, s * 0.1, s * 0.08],
+          0.57,
+        );
+      m.ellipsoid(strap, gold, [0, 0.015, 0], [0.007, 0.007, 0.007]);
+    } else m.ellipsoid(strap, gold, [0, 0.009, 0], [0.024, 0.005, 0.006], undefined, 0.52);
+    return;
+  }
   // The tongue and laces follow the slope of the vamp.
   const tongue = m.group(shoe, [0, 0.065, 0.068], [0.45, 0, 0]);
-  m.ellipsoid(tongue, fabric, [0, 0, 0], [0.038, 0.01, 0.026], undefined, 0.55);
-  for (const s of [-1, 1]) {
+  m.ellipsoid(
+    tongue,
+    boots || design === "basketball" ? stripe : fabric,
+    [0, 0, 0],
+    [0.038, 0.01, 0.026],
+    undefined,
+    0.55,
+  );
+  for (const s of sides) {
     m.tube(
       tongue,
-      ivory,
+      design === "trail" ? yellow : ivory,
       [
         [s * 0.031, 0.006, -0.014],
         [s * 0.017, 0.012, -0.01],
@@ -744,13 +1102,7 @@ function sneaker(
   }
 }
 
-export function dressAvatar(
-  m: Model,
-  rig: Group,
-  id: string,
-  accent: string,
-  skin: string,
-): void {
+export function dressAvatar(m: Model, rig: Group, id: string, accent: string, skin: string): void {
   const outfit = getAvatarCostume(id);
   const body = m.group(rig.getObjectByName("torso")!, [0, 0, 0.018]);
   m.ellipsoid(
@@ -760,7 +1112,7 @@ export function dressAvatar(
     [0.054, 0.053, 0.053],
   );
   jacket(m, body, outfit, accent);
-  for (const side of [-1, 1]) {
+  for (const side of sides) {
     const name = side > 0 ? "left" : "right";
     // The source clips rotate each arm inward 30–45° from the bind pose.
     const arm = m.group(
@@ -774,6 +1126,6 @@ export function dressAvatar(
       [-side * 0.012, 0, 0.016],
       [0, side * 0.13, 0],
     );
-    sneaker(m, leg, side, outfit, accent);
+    sneaker(m, leg, side, outfit);
   }
 }

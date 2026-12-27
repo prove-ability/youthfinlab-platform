@@ -6,6 +6,7 @@ import {
   applyAvatarPreset,
   AVATAR_EYES,
   AVATAR_EYE_COLORS,
+  AVATAR_FACES,
   AVATAR_HAIRCUTS,
   AVATAR_SKIN_COLORS,
   customizeAvatar,
@@ -19,6 +20,27 @@ import {
 import "./AvatarAppearanceEditor.css";
 
 type Choice = { id: string; name: string };
+
+const facePaths: Record<AvatarAppearance["face"], string> = {
+  classic: "M6 16C6 -1 34 -1 34 16C34 26 27 35 20 35S6 26 6 16Z",
+  round: "M3 19C3 -2 37 -2 37 19C37 39 3 39 3 19Z",
+  heart: "M4 14C4 5 13 1 20 6C27 1 36 5 36 14C36 22 25 35 20 35S4 22 4 14Z",
+  square: "M5 14Q5 4 16 4H24Q35 4 35 14V26Q35 34 27 34H13Q5 34 5 26Z",
+  long: "M8 18C8 -4 32 -4 32 18C32 43 8 43 8 18Z",
+};
+
+function FaceIcon({ shape, skin }: { shape: AvatarAppearance["face"]; skin: string }) {
+  return (
+    <svg width="38" height="36" viewBox="0 0 40 38" aria-hidden="true">
+      <path d={facePaths[shape]} fill={skin} stroke="#503434" strokeWidth="1.5" />
+      <g fill="#34202b">
+        <ellipse cx="14.5" cy="18.5" rx="1.8" ry="2.5" />
+        <ellipse cx="25.5" cy="18.5" rx="1.8" ry="2.5" />
+      </g>
+      <path d="M17 24Q20 27 23 24" stroke="#65253c" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 // Small silhouettes keep all ten cuts visible without allocating another set of WebGL previews.
 const hairPaths: Record<AvatarAppearance["hair"], string> = {
@@ -65,26 +87,44 @@ function HairIcon({
 }
 
 function EyeIcon({ shape, color }: { shape: AvatarAppearance["eyes"]; color: string }) {
+  const ink = "#24142b";
   return (
-    <svg width="34" height="19" viewBox="0 0 34 19" aria-hidden="true">
+    <svg width="38" height="22" viewBox="0 0 38 22" aria-hidden="true">
       {[-1, 1].map((s) => (
-        <g key={s} transform={`translate(${17 + s * 9} 10) scale(${s} 1)`}>
+        <g key={s} transform={`translate(${19 + s * 9.5} 11) scale(${s} 1)`}>
           {shape === "smile" ? (
-            <path
-              d="M-5 2Q0-7 5 2"
-              fill="none"
-              stroke="#231E2A"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-            />
+            <path d="M-6 2Q0-8 6 2" fill="none" stroke={ink} strokeWidth="3" strokeLinecap="round" />
           ) : (
-            <g transform={shape === "cool" ? "rotate(-18) scale(1 .64)" : undefined}>
-              <ellipse rx="5.1" ry="6.4" fill={color} stroke="#211725" strokeWidth="1.5" />
-              <ellipse cy="-1" rx="3.2" ry="4" fill="#211725" />
-              {shape === "sparkle" ? (
-                <path d="M0-5L1.4-1.5L4 0L1.4 1L0 5L-1.4 1L-4 0L-1.4-1.5Z" fill="white" />
+            <g transform={shape === "puppy" ? "rotate(19)" : undefined}>
+              <g fill={color} stroke={ink} strokeWidth="1.6" strokeLinejoin="round">
+                {shape === "cat" ? (
+                  <path d="M-7 2Q-4-5 7-6Q4 8-7 2Z" />
+                ) : shape === "cool" ? (
+                  <path d="M-6-1L6-4Q6 4 0 4Q-5 4-6-1Z" />
+                ) : shape === "sleepy" ? (
+                  <path d="M-6 0H6Q5 6 0 6Q-5 6-6 0Z" />
+                ) : (
+                  <ellipse rx={shape === "puppy" ? 6.3 : 5.8} ry="6.8" />
+                )}
+              </g>
+              {shape === "heart" ? (
+                <path d="M0 5C-9-2-4-7 0-3C4-7 9-2 0 5Z" fill="#ff476c" stroke="white" strokeWidth=".8" />
+              ) : shape === "sparkle" ? (
+                <path d="M0-6L1.5-1.6L5 0L1.5 1.5L0 6L-1.5 1.5L-5 0L-1.5-1.6Z" fill="white" />
               ) : (
-                <circle cx="-1.5" cy="-2.4" r="1.5" fill="white" />
+                <>
+                  {shape === "cat" ? (
+                    <path d="M0-4Q3.5-1 0 3Q-3.5-1 0-4Z" fill={ink} />
+                  ) : shape === "sleepy" ? (
+                    <path d="M-3 0H3C3 5-3 5-3 0Z" fill={ink} />
+                  ) : shape === "cool" ? (
+                    <path d="M-3-1L3-3C4 4-3 4-3-1Z" fill={ink} />
+                  ) : (
+                    <ellipse cy="-.5" rx={shape === "puppy" ? 4.4 : 3.2} ry="4.3" fill={ink} />
+                  )}
+                  <circle cx="-1.6" cy={shape === "sleepy" ? 1.8 : shape === "cool" ? 0 : -1.9} r={shape === "puppy" ? 2.1 : 1.3} fill="white" />
+                  {shape === "puppy" && <circle cx="2.4" cy="2" r="1.2" fill="white" />}
+                </>
               )}
             </g>
           )}
@@ -101,6 +141,7 @@ function Choices<T extends Choice>({
   onPick,
   icon,
   palette = false,
+  columns = 5,
 }: {
   label: string;
   options: readonly T[];
@@ -108,6 +149,7 @@ function Choices<T extends Choice>({
   onPick: (id: T["id"]) => void;
   icon?: (option: T) => ReactNode;
   palette?: boolean;
+  columns?: number;
 }) {
   const name = useId();
   return (
@@ -119,7 +161,7 @@ function Choices<T extends Choice>({
       <div
         className={palette ? "fp-swatches" : "fp-tiles"}
         style={{
-          gridTemplateColumns: `repeat(${palette ? options.length : Math.min(5, options.length)}, minmax(0,1fr))`,
+          gridTemplateColumns: `repeat(${palette ? options.length : Math.min(columns, options.length)}, minmax(0,1fr))`,
         }}
       >
         {options.map((option) => (
@@ -229,6 +271,13 @@ export function AvatarAppearanceEditor({
             />
           </div>
           <Choices
+            label="얼굴형"
+            options={AVATAR_FACES}
+            value={look.face}
+            onPick={(face) => edit({ face })}
+            icon={(c) => <FaceIcon shape={c.id} skin={look.skin} />}
+          />
+          <Choices
             label="헤어스타일"
             value={look.hair}
             options={AVATAR_HAIRCUTS}
@@ -246,6 +295,7 @@ export function AvatarAppearanceEditor({
           />
           <Choices
             label="눈 모양"
+            columns={4}
             value={look.eyes}
             options={AVATAR_EYES}
             onPick={(eyes) => edit({ eyes })}

@@ -210,11 +210,23 @@ export const AVATAR_HAIRCUTS = [
   { id: "part", name: "가르마" },
 ] as const;
 
+export const AVATAR_FACES = [
+  { id: "classic", name: "달걀형" },
+  { id: "round", name: "둥근형" },
+  { id: "heart", name: "하트형" },
+  { id: "square", name: "사각형" },
+  { id: "long", name: "긴 얼굴" },
+] as const;
+
 export const AVATAR_EYES = [
   { id: "round", name: "동그란 눈" },
   { id: "sparkle", name: "별빛 눈" },
   { id: "cool", name: "시크한 눈" },
   { id: "smile", name: "눈웃음" },
+  { id: "heart", name: "하트 눈" },
+  { id: "puppy", name: "강아지 눈" },
+  { id: "cat", name: "고양이 눈" },
+  { id: "sleepy", name: "졸린 눈" },
 ] as const;
 
 export const AVATAR_EYE_COLORS = [
@@ -269,6 +281,8 @@ export function sanitizeAvatarAppearance(
   if (!input) return;
   const clean: Partial<AvatarAppearance> = {};
   if (input.gender === "female" || input.gender === "male") clean.gender = input.gender;
+  const face = AVATAR_FACES.find((item) => item.id === input.face);
+  if (face) clean.face = face.id;
   const hair = AVATAR_HAIRCUTS.find((item) => item.id === input.hair);
   const eyes = AVATAR_EYES.find((item) => item.id === input.eyes);
   if (hair) clean.hair = hair.id;
@@ -294,11 +308,12 @@ export function resolveAvatarAppearance(equipped?: EquippedCosmetics): AvatarApp
   const edit = id === "char-robot" ? undefined : equipped?.appearance;
   return {
     gender: edit?.gender ?? (id.startsWith("char-male") ? "male" : "female"),
+    face: AVATAR_FACES.find((item) => item.id === edit?.face)?.id ?? "classic",
     hair: edit?.hair ?? hair,
     skin: edit?.skin ?? skin,
     hairColor: edit?.hairColor ?? hairColor,
     tips: (edit?.hairColor && hairHighlights.get(edit.hairColor)) || tips,
-    eyes: edit?.eyes ?? "round",
+    eyes: AVATAR_EYES.find((item) => item.id === edit?.eyes)?.id ?? "round",
     eyeColor: edit?.eyeColor ?? AVATAR_EYE_COLORS[0].hex,
     costume: edit?.costume ?? id,
   };
@@ -632,6 +647,7 @@ export function createRandomFreeAvatarStyle(
         appearance: {
           hair: pick(AVATAR_HAIRCUTS).id,
           hairColor: hairColor.hex,
+          face: pick(AVATAR_FACES).id,
           eyes: pick(AVATAR_EYES).id,
           eyeColor: pick(AVATAR_EYE_COLORS).hex,
         },

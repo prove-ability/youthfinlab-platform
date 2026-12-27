@@ -371,6 +371,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
   it("persists custom avatars through entry, wardrobe, room-only updates and reload", async () => {
     const appearance = {
       gender: "female",
+      face: "round",
       hair: "twins",
       hairColor: "#765FA8",
       skin: "#AE6547",
@@ -395,7 +396,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
     const updated = {
       character: "char-male-d",
-      appearance: { gender: "male", hair: "part", eyes: "cool" },
+      appearance: { gender: "male", face: "square", hair: "part", eyes: "cat" },
       eyewear: "eye-glasses",
     } as const;
     const saved = await metaverseGame.saveAvatarAndRoom({ equipped: updated });
@@ -405,6 +406,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect((await metaverseGame.getTownState()).equipped).toEqual(updated);
 
     for (const invalid of [
+      { face: "not-in-catalog" },
+      { eyes: "not-in-catalog" },
       { costume: "hat-cat-ears" },
       { eyeColor: "not-a-color" },
       { skin: "#000001" },

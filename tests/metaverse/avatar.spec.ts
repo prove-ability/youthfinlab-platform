@@ -90,7 +90,12 @@ test.describe("핀플레이 아바타", () => {
     await pick("여성").press("ArrowRight");
     await expect(pick("남성")).toBeChecked();
     await expect(pick("더블 번")).toBeChecked();
-    const changes = ["웨이브", "라벤더 퍼플", "캐러멜", "별빛 눈", "에메랄드"];
+    await expect(pick("달걀형")).toBeChecked();
+    for (const shape of ["둥근형", "사각형", "긴 얼굴", "하트 눈", "강아지 눈", "졸린 눈"]) {
+      await pick(shape).check();
+      await expect(pick(shape)).toBeChecked();
+    }
+    const changes = ["하트형", "웨이브", "라벤더 퍼플", "캐러멜", "고양이 눈", "에메랄드"];
     for (const name of changes) await pick(name).check();
     await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
     expect(await canvas.evaluate((el, original) => el === original, first)).toBe(true);
@@ -150,11 +155,14 @@ test.describe("핀플레이 아바타", () => {
     await expect(button("캠퍼스 볼캡")).toHaveAttribute("aria-pressed", "true");
     await tab("외모").click();
     await pick("단발").check();
+    await pick("사각형").check();
     await expect(pick("단발")).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await open.click();
     await expect(pick("웨이브")).toBeChecked();
+    await expect(pick("하트형")).toBeChecked();
+    await expect(pick("고양이 눈")).toBeChecked();
     await tab("의상 · 아이템").click();
     await tab("펫").click();
     await expect(button("치즈 고양이 펫")).toHaveAttribute("aria-pressed", "true");

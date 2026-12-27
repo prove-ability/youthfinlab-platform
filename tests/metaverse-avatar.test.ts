@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { avatarInputSchema } from "../apps/metaverse/lib/avatar-input";
 import {
   applyAvatarPreset,
   AVATAR_COSTUMES,
   AVATAR_EYES,
+  AVATAR_FACES,
   AVATAR_HAIRCUTS,
   createInitialNpcs,
   customizeAvatar,
@@ -56,6 +58,7 @@ describe("Finplay character rendering", () => {
     );
     const edits = {
       gender: "male",
+      face: "heart",
       hair: "waves",
       skin: "#AE6547",
       hairColor: "#765FA8",
@@ -77,6 +80,7 @@ describe("Finplay character rendering", () => {
     expect(next.appearance).toBeUndefined();
     expect(resolveAvatarAppearance(next)).toMatchObject({
       gender: "female",
+      face: "classic",
       hair: "bob",
       costume: "char-female-c",
     });
@@ -87,7 +91,25 @@ describe("Finplay character rendering", () => {
     ).toBeUndefined();
   });
 
-  it("renders distinct hair and eye geometry and recolours the avatar at both detail levels", async () => {
+  it("round-trips each face and eye combination through entry and wardrobe validation", () => {
+    expect(AVATAR_FACES).toHaveLength(5);
+    expect(AVATAR_EYES).toHaveLength(8);
+    for (const { id: face } of AVATAR_FACES) {
+      for (const { id: eyes } of AVATAR_EYES) {
+        const appearance = { face, eyes };
+        const { equipped } = avatarInputSchema.parse({ equipped: { appearance } });
+        expect(resolveAvatarAppearance(sanitizeFreeAvatarEquipped(equipped))).toMatchObject(appearance);
+      }
+    }
+    for (const appearance of [{ face: "unknown" }, { eyes: "unknown" }]) {
+      expect(avatarInputSchema.safeParse({ equipped: { appearance } }).success).toBe(false);
+    }
+    // Presence may come from a newer client than the current renderer.
+    const remote = JSON.parse('{"appearance":{"face":"new-face","eyes":"new-eye"}}');
+    expect(resolveAvatarAppearance(remote)).toMatchObject({ face: "classic", eyes: "round" });
+  });
+
+  it("renders distinct faces, hair, eyes and clothing geometry at both detail levels", async () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
     for (const detail of [true, false]) {
       const fingerprint = (
@@ -120,10 +142,13 @@ describe("Finplay character rendering", () => {
       const eyes = AVATAR_EYES.map((c) =>
         fingerprint({ eyes: c.id }, "position"),
       );
-      const costumes = AVATAR_COSTUMES.map((c) =>
-        fingerprint({ costume: c.id }, "color"),
+      const faces = AVATAR_FACES.map((c) =>
+        fingerprint({ face: c.id }, "position"),
       );
-      for (const group of [cuts, eyes, costumes])
+      const costumes = AVATAR_COSTUMES.map((c) =>
+        fingerprint({ costume: c.id }, "position"),
+      );
+      for (const group of [cuts, eyes, faces, costumes])
         expect(new Set(group).size).toBe(group.length);
       for (const patch of [
         { skin: "#AE6547" },

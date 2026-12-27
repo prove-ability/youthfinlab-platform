@@ -1716,15 +1716,20 @@ export function TownCanvas({
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
-    let lastPaint = -Infinity;
+    // A covered canvas can reuse its last frame until the viewport changes
+    // or a resource arrives. The simulation and O/X rounds keep their timing.
+    let coveredView: typeof viewRef.current | null = null;
+    const invalidateView = () => { coveredView = null; };
     let walkPhase = 0;
     let trailAccum = 0;
     const scenery = new Image();
     scenery.decoding = "async";
+    scenery.onload = invalidateView;
     scenery.src = "/campus/finplay-park.webp";
     let depth: Uint8ClampedArray | null = null;
     const releaseDepth = loadCampusDepth((pixels) => {
       depth = pixels;
+      invalidateView();
     });
     const overview = document.createElement("canvas");
     overview.width = MINIMAP_W * 2;
@@ -1762,6 +1767,7 @@ export function TownCanvas({
     };
 
     const stopOverlay = () => {
+      invalidateView();
       threeState.ready = false;
       // Release handles while the lost context is still current. Recreate the
       // player first, then the other actors progressively when WebGL returns.
@@ -1826,6 +1832,7 @@ export function TownCanvas({
             renderer.domElement.style.display = "block";
             if (hudCanvasRef.current) hudCanvasRef.current.hidden = false;
             threeState.ready = true;
+            invalidateView();
           } catch {
             stopOverlay();
           }
@@ -1895,6 +1902,7 @@ export function TownCanvas({
           nextRig.root.visible = false;
           threeState.scene.add(nextRig.root);
           entry.rig = nextRig;
+          invalidateView();
         })
         .catch(() => {
           // 같은 코디를 매 프레임 재요청하지 않고 해당 인물만 2D로 유지합니다.
@@ -2138,12 +2146,12 @@ export function TownCanvas({
         }
       }
 
-      // 모달 뒤에서도 게임 로직을 유지하고 배경 그리기만 줄입니다.
-      if (p.disabledInput && !p.oxRoundActive && now - lastPaint < 80) {
+      const covered = p.disabledInput && !p.oxRoundActive;
+      if (covered && coveredView === viewRef.current) {
         rafId = requestAnimationFrame(renderFrame);
         return;
       }
-      lastPaint = now;
+      coveredView = covered ? viewRef.current : null;
       // 캔버스 렌더링
       const canvas = canvasRef.current;
       if (canvas) {
@@ -2660,6 +2668,7 @@ export function TownCanvas({
           rafId = 0;
         }
       } else if (!rafId) {
+        invalidateView();
         lastTime = performance.now();
         rafId = requestAnimationFrame(renderFrame);
       }
@@ -2669,6 +2678,7 @@ export function TownCanvas({
     rafId = requestAnimationFrame(renderFrame);
     return () => {
       disposed = true;
+      scenery.onload = null;
       releaseDepth();
       removeContextListeners?.();
       document.removeEventListener("visibilitychange", handleVisibilityChange);

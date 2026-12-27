@@ -5,6 +5,7 @@ import type { EquippedCosmetics } from "@repo/utils/metaverse";
 import {
   applyStudioLighting3D,
   frameCharacter,
+  getCharacterThumbnailCacheKey,
   loadThreeCharacterDeps,
   updateCharacterRig3D,
   type Character3DRig,
@@ -46,6 +47,9 @@ function createStudio(
   let closeUp = false;
   let rig: Character3DRig | undefined;
   let style: Style;
+  let styleKey: string | undefined;
+  let width = 0;
+  let height = 0;
   let rotation = -0.23;
   let target = rotation;
   let hover = 0;
@@ -82,20 +86,25 @@ function createStudio(
     if (frame) cancelAnimationFrame(frame);
     frame = visible && !paused && !document.hidden ? requestAnimationFrame(draw) : 0;
   };
+  const reframe = () => {
+    if (!rig) return;
+    frameCharacter(camera, rig, style.equipped, false, closeUp);
+    rig.petGroup.visible = !closeUp;
+    invalidate();
+  };
+  // Outfit and zoom changes only move the camera. Resize the multisampled
+  // drawing buffer once per actual size change, preserving supersampling.
   const resize = () => {
     const w = host.clientWidth,
       h = host.clientHeight;
-    if (!w || !h) return;
-    // Supersample the small studio canvas while bounding the GPU work on high-DPI devices.
-    renderer.setPixelRatio(Math.min(2, 768 / Math.max(w, h)));
-    renderer.setSize(w, h, false);
+    if (!w || !h || (w === width && h === height)) return;
+    width = w;
+    height = h;
+    renderer.setDrawingBufferSize(w, h, Math.min(2, 768 / Math.max(w, h)));
     camera.aspect = w / h;
-    if (rig) {
-      frameCharacter(camera, rig, style.equipped, false, closeUp);
-      rig.petGroup.visible = !closeUp;
-    }
-    invalidate();
+    reframe();
   };
+  resize();
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(host);
   const visibilityObserver = new IntersectionObserver(([entry]) => {
@@ -177,22 +186,32 @@ function createStudio(
     setCloseUp(value: boolean) {
       if (closeUp === value) return;
       closeUp = value;
-      resize();
+      reframe();
     },
     setPaused(value: boolean) {
       paused = value;
       invalidate();
     },
     show(next: Style) {
+      const key = getCharacterThumbnailCacheKey(next.color, next.equipped);
+      if (styleKey === key) return;
       const newRig = deps.buildAvatar({ ...next, display: true });
-      if (rig) {
-        scene.remove(rig.root);
-        rig.dispose();
-      }
+      const previous = rig;
       style = next;
+      styleKey = key;
       rig = newRig;
+      if (previous) {
+        scene.remove(previous.root);
+        // Let Three reuse matching shaders before disposing the materials
+        // that hold their last references. Only the new mesh is drawn.
+        try {
+          renderer.compile(rig.root, camera, scene);
+        } finally {
+          previous.dispose();
+        }
+      }
       scene.add(rig.root);
-      resize();
+      reframe();
     },
     dispose() {
       cancelAnimationFrame(frame);
