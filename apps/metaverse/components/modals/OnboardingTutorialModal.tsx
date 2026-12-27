@@ -14,6 +14,7 @@ interface OnboardingTutorialModalProps {
   nickname: string;
   gradeTrack: GradeTrack;
   onClose: () => void;
+  onStart?: () => void;
   onQuickStart?: (zone: TownZoneId) => void;
 }
 
@@ -24,6 +25,7 @@ export function OnboardingTutorialModal({
   nickname,
   gradeTrack,
   onClose,
+  onStart,
   onQuickStart,
 }: OnboardingTutorialModalProps) {
   const [step, setStep] = useState(0);
@@ -203,8 +205,11 @@ export function OnboardingTutorialModal({
               )}
               <button
                 type="button"
-                onClick={() => handleFinish()}
-                className="rounded-xl bg-[#19391f] px-5 py-2 text-xs font-extrabold text-white hover:bg-emerald-900"
+                onClick={() => {
+                  onStart?.();
+                  handleFinish();
+                }}
+                className="min-h-11 rounded-xl bg-[#19391f] px-5 py-2 text-xs font-extrabold text-white hover:bg-emerald-900"
               >
                 핀플레이 시작하기!
               </button>

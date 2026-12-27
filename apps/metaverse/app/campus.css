@@ -157,6 +157,22 @@
   .fp-events {
     top: calc(var(--top) + 53px);
   }
+  .fp-wallet {
+    display: none;
+  }
+  .fp-events:has(> .fp-discovery:only-child[data-expanded="false"]) {
+    top: var(--top);
+    width: min(210px, 100% - 340px);
+  }
+  .fp-events .fp-discovery[data-expanded="false"] {
+    padding: 0;
+  }
+  .fp-events .fp-discovery[data-expanded="false"] .fp-tip-open {
+    display: flex;
+  }
+  .fp-events .fp-discovery[data-expanded="false"] > :not(.fp-tip-open) {
+    display: none;
+  }
   .fp-immersive .fp-badges {
     display: none;
   }

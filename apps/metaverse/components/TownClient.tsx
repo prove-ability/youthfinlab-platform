@@ -71,6 +71,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [discoveredSpotIds, setDiscoveredSpotIds] = useState<string[]>([]);
   const [activeDiscovery, setActiveDiscovery] =
     useState<TownDiscoverySpot | null>(null);
+  const [tipExpanded, setTipExpanded] = useState(false);
 
   useEffect(() => {
     const key = `yfl_metaverse_discoveries_v1_${state.profileId}`;
@@ -90,6 +91,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   }, [state.profileId]);
 
   const handleDiscoverySpot = (spot: TownDiscoverySpot) => {
+    setTipExpanded(false);
     setActiveDiscovery(spot);
     setDiscoveredSpotIds((prev) => {
       if (prev.includes(spot.id)) return prev;
@@ -885,9 +887,17 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         {activeDiscovery && (
           <section
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 px-4 py-3 shadow-md"
+            data-expanded={tipExpanded}
+            className="fp-discovery flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 px-4 py-3 shadow-md"
           >
-            <div className="flex items-start gap-3 min-w-0">
+            <button
+              type="button"
+              className="fp-tip-open hidden min-h-11 w-full items-center justify-center gap-1 text-xs font-bold text-amber-950"
+              onClick={() => setTipExpanded(true)}
+            >
+              {activeDiscovery.emoji} 보물 발견 · 팁 보기
+            </button>
+            <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-amber-200">
                 {activeDiscovery.emoji}
               </span>
@@ -912,7 +922,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             <button
               type="button"
               onClick={() => setActiveDiscovery(null)}
-              className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              className="min-h-11 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
             >
               확인했어요
             </button>
@@ -1184,6 +1194,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           nickname={state.nickname}
           gradeTrack={state.gradeTrack}
           onClose={dismissOnboarding}
+          onStart={immersive ? enter : undefined}
           onQuickStart={(zone) => {
             dismissOnboarding();
             handleZoneActivate(zone);

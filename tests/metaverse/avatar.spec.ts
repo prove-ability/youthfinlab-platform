@@ -160,6 +160,31 @@ test.describe("핀플레이 아바타", () => {
     await expect(button("치즈 고양이 펫")).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("작은 가로 화면에서도 목록과 적용 버튼을 함께 보고 회전 후 선택을 유지한다", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.goto("/");
+    await page.locator('[aria-label^="3D"] canvas').first().waitFor();
+    await page.getByRole("button", { name: "스타일 꾸미기", exact: true }).click();
+    const wardrobe = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
+    const apply = wardrobe.getByRole("button", { name: /스타일 적용하기/ });
+    const list = wardrobe.getByRole("tabpanel", { name: "외모" });
+    await expect.poll(() => list.evaluate((el) => el.clientHeight)).toBeGreaterThan(160);
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    await wardrobe.getByRole("tab", { name: "의상 · 아이템" }).click();
+    const hoodie = wardrobe.getByRole("button", { name: "레드 후디" });
+    await hoodie.click();
+    for (const [width, height] of [[667, 375], [844, 390], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      await expect(apply).toBeInViewport({ ratio: 1 });
+      await expect(hoodie).toHaveAttribute("aria-pressed", "true");
+      expect(await wardrobe.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await apply.click();
+    await expect(wardrobe).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await expect(page.getByLabel(/닉네임/)).toBeVisible();
+  });
+
   test("WebGL을 사용할 수 없을 때 모바일에서 2D 미리보기와 선택 기능을 유지한다", async ({
     page,
   }) => {
