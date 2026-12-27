@@ -49,6 +49,8 @@ import {
 } from "@/lib/campus";
 import { getAvatarIllustration } from "./AvatarPreview";
 import { campusCoordinates, campusViewport } from "@/lib/campus-viewport";
+import { planCampusWalk, stepCampusWalk, type CampusWalk } from "@/lib/campus-walk";
+import { campusKey } from "@/lib/campus-pad";
 
 interface TownCanvasProps {
   immersive?: boolean;
@@ -325,6 +327,7 @@ interface MapActorStyle {
   walkPhase?: number;
   emote?: TownEmote | null;
   speechText?: string | null;
+  speechLift?: number;
   boosted?: boolean;
   nowMs?: number;
 }
@@ -853,7 +856,7 @@ function drawCharacter(
     ctx.font = "600 10.5px Pretendard, sans-serif";
     const textW = ctx.measureText(options.speechText).width;
     const bw = textW + 18;
-    const by = -48 + bob;
+    const by = -48 + bob - (options.speechLift ?? 0);
     ctx.fillStyle = "rgba(255,255,255,0.96)";
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 1.4;
@@ -951,7 +954,7 @@ function drawActorNameAndBubble(
     ctx.font = "600 10.5px Pretendard, sans-serif";
     const textW = ctx.measureText(options.speechText).width;
     const bw = textW + 18;
-    const by = bubbleY;
+    const by = bubbleY - (options.speechLift ?? 0);
     ctx.fillStyle = "rgba(255,255,255,0.96)";
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 1.4;
@@ -1500,8 +1503,7 @@ export function TownCanvas({
   );
   const lastReportedPosRef = useRef<Point2D>({ ...initialPosition });
   const classmateSmoothPosRef = useRef<Map<string, Point2D>>(new Map());
-  const targetPointRef = useRef<{
-    point: Point2D;
+  const targetPointRef = useRef<CampusWalk & {
     openZone?: TownZoneId;
     spot?: TownDiscoverySpot;
   } | null>(null);
@@ -1666,7 +1668,7 @@ export function TownCanvas({
             e.target.closest('button,a,[role="button"],summary')) return;
       }
 
-      const key = e.key.toLowerCase();
+      const key = campusKey(e);
       if (
         [
           "arrowup",
@@ -1696,7 +1698,7 @@ export function TownCanvas({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(e.key.toLowerCase());
+      keysRef.current.delete(campusKey(e));
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -1907,7 +1909,8 @@ export function TownCanvas({
         return;
       }
 
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const elapsed = Math.max(0, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, elapsed);
       lastTime = now;
 
       const p = propsRef.current;
@@ -1940,25 +1943,29 @@ export function TownCanvas({
 
       let isMoving = false;
       const prevPlayer = { ...playerRef.current };
+      // Allow 10–20 fps devices to keep pace, but never step across a narrow
+      // obstacle or a boost pad in one frame after a long pause.
+      const stride = Math.min(28, speed * Math.min(0.1, elapsed));
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         playerRef.current = resolvePlayerMovement(playerRef.current, {
-          x: (dx / len) * speed * dt,
-          y: (dy / len) * speed * dt,
+          x: (dx / len) * stride,
+          y: (dy / len) * stride,
         });
         isMoving = true;
       } else if (targetPointRef.current && !p.disabledInput) {
-        const tgt = targetPointRef.current.point;
-        const tdx = tgt.x - playerRef.current.x;
-        const tdy = tgt.y - playerRef.current.y;
-        const dist = Math.hypot(tdx, tdy);
-        if (dist <= 10) {
+        const { position, arrived, blocked } = stepCampusWalk(
+          playerRef.current, targetPointRef.current, stride,
+        );
+        playerRef.current = position;
+        isMoving = !arrived && !blocked;
+        if (arrived || blocked) {
           const zoneToOpen = targetPointRef.current.openZone;
           const spotToOpen = targetPointRef.current.spot;
           targetPointRef.current = null;
-          if (zoneToOpen) {
+          if (zoneToOpen && detectActiveZone(position) === zoneToOpen) {
             p.onZoneActivate(zoneToOpen);
-          } else if (spotToOpen) {
+          } else if (arrived && spotToOpen) {
             spawnBurst(spotToOpen.x, spotToOpen.y, 14, [
               "#facc15",
               "#34d399",
@@ -1966,22 +1973,6 @@ export function TownCanvas({
               "#f472b6",
             ]);
             p.onDiscoverySpot?.(spotToOpen);
-          }
-        } else {
-          const step = Math.min(dist, speed * dt);
-          const before = playerRef.current;
-          const after = resolvePlayerMovement(before, {
-            x: (tdx / dist) * step,
-            y: (tdy / dist) * step,
-          });
-          playerRef.current = after;
-          isMoving = true;
-          if (Math.hypot(after.x - before.x, after.y - before.y) < 0.3) {
-            const zoneToOpen = targetPointRef.current.openZone;
-            targetPointRef.current = null;
-            if (zoneToOpen && detectActiveZone(after) === zoneToOpen) {
-              p.onZoneActivate(zoneToOpen);
-            }
           }
         }
       }
@@ -2082,15 +2073,17 @@ export function TownCanvas({
       if (touchedSpot) {
         if (lastTriggeredSpotIdRef.current !== touchedSpot.id) {
           lastTriggeredSpotIdRef.current = touchedSpot.id;
-          if (!p.discoveredSpotIds.includes(touchedSpot.id)) {
+          // Explicit taps can reopen a tip. Simply walking past it should not.
+          if (!p.discoveredSpotIds.includes(touchedSpot.id) &&
+              targetPointRef.current?.spot?.id !== touchedSpot.id) {
             spawnBurst(touchedSpot.x, touchedSpot.y, 16, [
               "#facc15",
               "#34d399",
               "#60a5fa",
               "#f472b6",
             ]);
+            p.onDiscoverySpot?.(touchedSpot);
           }
-          p.onDiscoverySpot?.(touchedSpot);
         }
       } else {
         lastTriggeredSpotIdRef.current = null;
@@ -2432,6 +2425,8 @@ export function TownCanvas({
                   bobOffset: animate && npcMoving ? Math.sin(now / 110 + npc.homeX) * 2 : 0,
                   walkPhase: animate && npcMoving ? now / 95 + npc.homeX : 0,
                   speechText: !p.oxRoundActive && distToPlayer < 110 ? npc.greeting : null,
+                  // When a greeter stands below us, clear both characters' heads.
+                  speechLift: Math.max(0, npc.y - playerRef.current.y + jumpHeightRef.current + 15),
                   nowMs: animationTime,
                 },
               );
@@ -2750,7 +2745,7 @@ export function TownCanvas({
     // 1. 미니맵 클릭 이동
     if (coords.mapPoint) {
       ripplesRef.current.push({ ...coords.mapPoint, age: 0 });
-      targetPointRef.current = { point: coords.mapPoint };
+      targetPointRef.current = planCampusWalk(playerRef.current, coords.mapPoint);
       return;
     }
 
@@ -2774,7 +2769,7 @@ export function TownCanvas({
         return;
       }
       targetPointRef.current = {
-        point: { x: clickedSpot.x, y: clickedSpot.y },
+        ...planCampusWalk(playerRef.current, { x: clickedSpot.x, y: clickedSpot.y }),
         spot: clickedSpot,
       };
       return;
@@ -2787,18 +2782,15 @@ export function TownCanvas({
         onZoneActivate(clickedZone.id);
         return;
       }
-      const dest = {
-        x: clickedZone.triggerRect.x + clickedZone.triggerRect.width / 2,
-        y: clickedZone.triggerRect.y + clickedZone.triggerRect.height / 2,
-      };
-      ripplesRef.current.push({ x: dest.x, y: dest.y, age: 0 });
-      targetPointRef.current = { point: dest, openZone: clickedZone.id };
+      const walk = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy });
+      ripplesRef.current.push({ ...walk.point, age: 0 });
+      targetPointRef.current = { ...walk, openZone: clickedZone.id };
       return;
     }
 
     // 4. 일반 바닥 클릭 이동
     ripplesRef.current.push({ x: coords.wx, y: coords.wy, age: 0 });
-    targetPointRef.current = { point: { x: coords.wx, y: coords.wy } };
+    targetPointRef.current = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy });
   };
 
   return (

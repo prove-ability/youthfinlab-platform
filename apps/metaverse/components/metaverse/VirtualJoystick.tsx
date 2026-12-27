@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { CampusPad, padDirectionAt, type PadDirection } from "../../lib/campus-pad";
 
 interface VirtualJoystickProps {
   onDirectionChange: (dx: number, dy: number) => void;
@@ -19,19 +21,64 @@ export function VirtualJoystick({
   actionLabel,
   forceVisible = false,
 }: VirtualJoystickProps) {
-  const bindDir = (dx: number, dy: number) => ({
+  const [pad] = useState(() => new CampusPad());
+  const [active, setActive] = useState({ dx: 0, dy: 0 });
+  const keyTimer = useRef<number | undefined>(undefined);
+
+  function publish(next: { dx: number; dy: number } | undefined) {
+    if (!next) return;
+    setActive(next);
+    onDirectionChange(next.dx, next.dy);
+  }
+
+  const stop = useEffectEvent(() => {
+    window.clearTimeout(keyTimer.current);
+    publish(pad.clear());
+  });
+
+  useEffect(() => {
+    window.addEventListener("blur", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      window.removeEventListener("blur", stop);
+      document.removeEventListener("visibilitychange", stop);
+      stop();
+    };
+  }, [forceVisible]);
+
+  const release = (e: React.PointerEvent<HTMLButtonElement>) => {
+    publish(pad.update(e.pointerId));
+  };
+
+  const bindDir = (direction: PadDirection, pressed: boolean) => ({
+    "data-active": pressed,
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.button !== 0) return;
       e.preventDefault();
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      onDirectionChange(dx, dy);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      publish(pad.update(e.pointerId, direction));
     },
-    onPointerUp: () => onDirectionChange(0, 0),
-    onPointerCancel: () => onDirectionChange(0, 0),
-    onLostPointerCapture: () => onDirectionChange(0, 0),
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!pad.has(e.pointerId)) return;
+      const grid = e.currentTarget.parentElement;
+      if (!grid) return;
+      const next = padDirectionAt(grid.getBoundingClientRect(), e.clientX, e.clientY);
+      publish(pad.update(e.pointerId, next));
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onLostPointerCapture: release,
+    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+      // Keyboard and screen-reader activation has no pointer hold/release pair.
+      if (e.detail !== 0) return;
+      window.clearTimeout(keyTimer.current);
+      publish(pad.update("keyboard", direction));
+      keyTimer.current = window.setTimeout(() => publish(pad.update("keyboard")), 160);
+    },
   });
 
   const btnCls =
-    "flex h-12 w-12 items-center justify-center rounded-2xl bg-white/95 text-slate-800 shadow-md ring-1 ring-slate-900/10 active:scale-95 active:bg-emerald-100 touch-none select-none";
+    "flex h-12 w-12 items-center justify-center rounded-2xl bg-white/95 text-slate-800 shadow-md ring-1 ring-slate-900/10 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 data-[active=true]:bg-emerald-700 data-[active=true]:text-white data-[active=true]:shadow-inner touch-none select-none [-webkit-user-select:none]";
 
   const visibilityCls = forceVisible
     ? "flex"
@@ -51,7 +98,7 @@ export function VirtualJoystick({
           type="button"
           aria-label="위로 이동"
           className={btnCls}
-          {...bindDir(0, -1)}
+          {...bindDir("up", active.dy < 0)}
         >
           <ArrowUp className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -60,7 +107,7 @@ export function VirtualJoystick({
           type="button"
           aria-label="왼쪽 이동"
           className={btnCls}
-          {...bindDir(-1, 0)}
+          {...bindDir("left", active.dx < 0)}
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -68,7 +115,7 @@ export function VirtualJoystick({
           type="button"
           aria-label="아래로 이동"
           className={btnCls}
-          {...bindDir(0, 1)}
+          {...bindDir("down", active.dy > 0)}
         >
           <ArrowDown className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -76,7 +123,7 @@ export function VirtualJoystick({
           type="button"
           aria-label="오른쪽 이동"
           className={btnCls}
-          {...bindDir(1, 0)}
+          {...bindDir("right", active.dx > 0)}
         >
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </button>

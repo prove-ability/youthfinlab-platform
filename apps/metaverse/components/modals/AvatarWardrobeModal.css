@@ -1,0 +1,73 @@
+.fp-wardrobe {
+  container: fp-wardrobe / size;
+}
+
+/* Short landscape dialogs need a usable list beside the avatar at phone widths. */
+@container fp-wardrobe (min-width: 460px) and (max-height: 480px) {
+  .fp-wardrobe-layout {
+    padding-left: max(0px, env(safe-area-inset-left, 0px) - 2vw);
+    padding-right: max(0px, env(safe-area-inset-right, 0px) - 2vw);
+    padding-bottom: max(0px, env(safe-area-inset-bottom, 0px) - 3dvh);
+  }
+  .fp-wardrobe-heading {
+    padding: 2px 12px;
+  }
+  .fp-wardrobe-heading p,
+  .fp-wardrobe-caption {
+    display: none;
+  }
+  .fp-wardrobe-body {
+    flex-direction: row;
+  }
+  .fp-wardrobe-body > aside {
+    inline-size: clamp(184px, 36%, 280px);
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 6px;
+    padding: 6px;
+    border-block-end: 0;
+    border-inline-end: 1px solid #e5e7eb;
+  }
+  /* Size the square canvas from the space left after the controls. */
+  .fp-wardrobe-stage {
+    container-type: size;
+    flex: 1 0 96px;
+    justify-content: center;
+  }
+  .fp-wardrobe-preview {
+    inline-size: min(100cqi, 100cqb, 292px);
+  }
+  .fp-wardrobe-actions {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .fp-wardrobe-actions button {
+    block-size: auto;
+    min-block-size: 44px;
+    padding-inline: 2px;
+    gap: 4px;
+  }
+  .fp-wardrobe-actions > :is([role="alert"], :last-child) {
+    grid-column: 1 / -1;
+  }
+  .fp-wardrobe-body > div > [role="tabpanel"] {
+    padding: 8px 12px;
+  }
+  /* Wrap the seven skin swatches below gender when they would crowd each other. */
+  .fp-wardrobe-body .fp-basis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .fp-wardrobe-body .fp-basis > :first-child {
+    flex: 1 1 104px;
+  }
+  .fp-wardrobe-body .fp-basis > :last-child {
+    flex: 3 1 calc(7 * 44px);
+  }
+}
