@@ -18,7 +18,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { AvatarPreview } from "./AvatarPreview";
+import { Avatar3DSnapshot } from "./Avatar3DSnapshot";
 
 interface HudBarProps {
   state: TownStateDto;
@@ -64,7 +64,7 @@ export function HudBar({
             aria-label="아바타 옷장 및 마이룸 열기"
             className="rounded-xl bg-emerald-50/80 p-0.5 ring-1 ring-emerald-200/70 hover:bg-emerald-100/80 hover:ring-emerald-400"
           >
-            <AvatarPreview
+            <Avatar3DSnapshot
               color={state.avatarColor}
               equipped={state.equipped}
               size={44}

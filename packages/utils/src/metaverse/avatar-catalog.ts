@@ -7,10 +7,170 @@ import type { EquippedCosmetics } from "./types";
 export interface FreeAvatarOption {
   id: string;
   name: string;
-  slot: "hair" | "outfit" | "hat" | "eyewear" | "pet";
+  slot: "character" | "hair" | "outfit" | "hat" | "eyewear" | "pet";
   tag: string;
   swatch: string;
   description: string;
+  modelFile?: string;
+}
+
+/**
+ * CC0 Kenney Mini Characters 2.0 기반 13종 리깅 3D 캐릭터 프리셋.
+ * 스튜디오 미리보기·아바타 꾸미기·실시간 2D 캠퍼스 맵 3D 오버레이에서 동일 모델을 공유합니다.
+ */
+export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
+  {
+    id: "char-female-b",
+    name: "하린",
+    slot: "character",
+    tag: "인기",
+    swatch: "#1C8254",
+    description: "산뜻한 컬러 매치가 돋보이는 캠퍼스 대표 캐릭터",
+    modelFile: "character-female-b.gltf",
+  },
+  {
+    id: "char-male-d",
+    name: "민재",
+    slot: "character",
+    tag: "오피스",
+    swatch: "#334155",
+    description: "깔끔한 수트 감성의 스마트 연수·캠퍼스 룩",
+    modelFile: "character-male-d.gltf",
+  },
+  {
+    id: "char-female-c",
+    name: "서연",
+    slot: "character",
+    tag: "트렌디",
+    swatch: "#4F46E5",
+    description: "세련된 포인트가 돋보이는 데일리 스타일",
+    modelFile: "character-female-c.gltf",
+  },
+  {
+    id: "char-male-a",
+    name: "서준",
+    slot: "character",
+    tag: "스마트",
+    swatch: "#2563EB",
+    description: "안경 포인트가 매력적인 지적인 클래식 스타일",
+    modelFile: "character-male-a.gltf",
+  },
+  {
+    id: "char-female-d",
+    name: "지민",
+    slot: "character",
+    tag: "액티브",
+    swatch: "#F59E0B",
+    description: "에너지 넘치는 밝은 무드의 캐릭터",
+    modelFile: "character-female-d.gltf",
+  },
+  {
+    id: "char-male-c",
+    name: "지훈",
+    slot: "character",
+    tag: "아카데미",
+    swatch: "#0EA5E9",
+    description: "모자 포인트가 돋보이는 활동적인 아카데미 룩",
+    modelFile: "character-male-c.gltf",
+  },
+  {
+    id: "char-female-e",
+    name: "채원",
+    slot: "character",
+    tag: "감성",
+    swatch: "#D97706",
+    description: "따뜻한 톤의 부드러운 데일리 스타일",
+    modelFile: "character-female-e.gltf",
+  },
+  {
+    id: "char-male-b",
+    name: "도윤",
+    slot: "character",
+    tag: "스포티",
+    swatch: "#10B981",
+    description: "체육관 OX 퀴즈에 잘 어울리는 캐주얼 룩",
+    modelFile: "character-male-b.gltf",
+  },
+  {
+    id: "char-female-f",
+    name: "수아",
+    slot: "character",
+    tag: "시크",
+    swatch: "#7C3AED",
+    description: "세련된 포인트가 매력적인 스튜디오 룩",
+    modelFile: "character-female-f.gltf",
+  },
+  {
+    id: "char-male-e",
+    name: "현우",
+    slot: "character",
+    tag: "내추럴",
+    swatch: "#0D9488",
+    description: "편안하고 균형 잡힌 캠퍼스 룩",
+    modelFile: "character-male-e.gltf",
+  },
+  {
+    id: "char-male-f",
+    name: "태현",
+    slot: "character",
+    tag: "어반",
+    swatch: "#E11D48",
+    description: "도회적인 감각의 아카데미 캐릭터",
+    modelFile: "character-male-f.gltf",
+  },
+  {
+    id: "char-female-a",
+    name: "유나",
+    slot: "character",
+    tag: "캠퍼스",
+    swatch: "#EC4899",
+    description: "함께하는 포용적 캠퍼스 데일리 캐릭터",
+    modelFile: "character-female-a.gltf",
+  },
+  {
+    id: "char-robot",
+    name: "핀봇",
+    slot: "character",
+    tag: "스페셜",
+    swatch: "#5CC192",
+    description: "핀플레이 시그니처 스마트 AI 로봇 아바타",
+    modelFile: "character-robot.gltf",
+  },
+];
+
+export const DEFAULT_AVATAR_CHARACTER_ID = "char-female-b";
+
+const CHARACTER_MODEL_FILE_MAP = new Map<string, string>(
+  FREE_AVATAR_CHARACTERS.map((c) => [c.id, c.modelFile ?? "character-female-b.gltf"]),
+);
+
+/**
+ * 기존 hair/outfit 조합을 보유한 프로필도 끊김 없이 13종 3D 캐릭터 중 하나로 매핑합니다.
+ */
+export function resolveAvatarCharacterId(
+  equipped?: EquippedCosmetics,
+): string {
+  if (equipped?.character && CHARACTER_MODEL_FILE_MAP.has(equipped.character)) {
+    return equipped.character;
+  }
+  const seedKey = `${equipped?.hair ?? ""}|${equipped?.outfit ?? ""}`;
+  if (seedKey === "|") return DEFAULT_AVATAR_CHARACTER_ID;
+
+  const humanChars = FREE_AVATAR_CHARACTERS.filter((c) => c.id !== "char-robot");
+  let hash = 0;
+  for (let i = 0; i < seedKey.length; i += 1) {
+    hash = (hash * 31 + seedKey.charCodeAt(i)) >>> 0;
+  }
+  return humanChars[hash % humanChars.length]?.id ?? DEFAULT_AVATAR_CHARACTER_ID;
+}
+
+export function getAvatarCharacterModelUrl(
+  equipped?: EquippedCosmetics,
+): string {
+  const id = resolveAvatarCharacterId(equipped);
+  const file =
+    CHARACTER_MODEL_FILE_MAP.get(id) ?? "character-female-a.gltf";
+  return `/models/characters/${file}`;
 }
 
 export const FREE_HAIR_COLORS: ReadonlyArray<{ id: string; name: string; hex: string }> = [
@@ -255,6 +415,7 @@ export const FREE_AVATAR_PETS: readonly FreeAvatarOption[] = [
 ];
 
 export const ALL_FREE_AVATAR_OPTIONS: readonly FreeAvatarOption[] = [
+  ...FREE_AVATAR_CHARACTERS,
   ...FREE_AVATAR_HAIR_STYLES,
   ...FREE_AVATAR_OUTFITS,
   ...FREE_AVATAR_HATS,
@@ -281,6 +442,9 @@ export function sanitizeFreeAvatarEquipped(
   if (!input) return {};
   const clean: EquippedCosmetics = {};
 
+  if (input.character && isFreeAvatarOptionForSlot("character", input.character)) {
+    clean.character = input.character;
+  }
   if (input.hair && isFreeAvatarOptionForSlot("hair", input.hair)) {
     clean.hair = input.hair;
   }
@@ -312,17 +476,19 @@ export function createRandomFreeAvatarStyle(
   const pick = <T,>(arr: readonly T[]): T =>
     arr[Math.floor(rng() * arr.length) % arr.length]!;
 
+  const character = pick(FREE_AVATAR_CHARACTERS);
   const accent = pick(FREE_AVATAR_ACCENT_COLORS);
   const hair = pick(FREE_AVATAR_HAIR_STYLES);
   const hairColor = pick(FREE_HAIR_COLORS);
   const outfit = pick(FREE_AVATAR_OUTFITS);
-  const hat = rng() < 0.72 ? pick(FREE_AVATAR_HATS).id : undefined;
-  const eyewear = rng() < 0.45 ? pick(FREE_AVATAR_EYEWEAR).id : undefined;
-  const pet = rng() < 0.7 ? pick(FREE_AVATAR_PETS).id : undefined;
+  const hat = rng() < 0.55 ? pick(FREE_AVATAR_HATS).id : undefined;
+  const eyewear = rng() < 0.35 ? pick(FREE_AVATAR_EYEWEAR).id : undefined;
+  const pet = rng() < 0.65 ? pick(FREE_AVATAR_PETS).id : undefined;
 
   return {
     avatarColor: accent.hex,
     equipped: {
+      character: character.id,
       hair: hair.id,
       hairColor: hairColor.hex,
       outfit: outfit.id,

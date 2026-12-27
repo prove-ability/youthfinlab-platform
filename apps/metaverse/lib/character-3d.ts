@@ -1,226 +1,165 @@
 import type * as THREE_NS from "three";
-import type { EquippedCosmetics } from "@repo/utils/metaverse";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  getAvatarCharacterModelUrl,
+  type EquippedCosmetics,
+} from "@repo/utils/metaverse";
 
 export type ThreeModule = typeof THREE_NS;
+
+export type CharacterAnimState = "idle" | "walk" | "sprint" | "jump" | "emote";
 
 export interface Character3DRig {
   root: THREE_NS.Group;
   actorGroup: THREE_NS.Group;
-  bodyGroup: THREE_NS.Group;
-  headGroup: THREE_NS.Group;
-  leftArmPivot: THREE_NS.Group;
-  rightArmPivot: THREE_NS.Group;
-  leftLegPivot: THREE_NS.Group;
-  rightLegPivot: THREE_NS.Group;
   petGroup: THREE_NS.Group;
   shadowDisc: THREE_NS.Mesh;
+  auraRing: THREE_NS.Mesh;
+  mixer: THREE_NS.AnimationMixer;
+  actions: Partial<Record<CharacterAnimState, THREE_NS.AnimationAction>>;
+  currentAnim: CharacterAnimState;
   hasPet: boolean;
   petType: string;
   dispose: () => void;
 }
 
-/**
- * POP MART / 동물의 숲 감성의 512×512 고해상도 스타일라이즈드 얼굴 텍스처 생성.
- * 투박한 구체 눈 대신 또렷한 홍채 그라데이션·속눈썹·캐치라이트·에어브러시 볼터치를 구현합니다.
- */
-function createFaceCanvasTexture(
-  THREE: ThreeModule,
-  options: {
-    hairColor: string;
-    eyewear?: string;
-  },
-): THREE_NS.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext("2d");
+type ThreeDeps = {
+  THREE: ThreeModule;
+  GLTFLoader: typeof import("three/examples/jsm/loaders/GLTFLoader.js").GLTFLoader;
+  SkeletonUtils: typeof import("three/examples/jsm/utils/SkeletonUtils.js");
+  RoomEnvironment: typeof import("three/examples/jsm/environments/RoomEnvironment.js").RoomEnvironment;
+};
 
-  if (ctx) {
-    // 따뜻한 복숭아빛 매트 피부 베이스
-    const skinGrad = ctx.createLinearGradient(0, 0, 0, 512);
-    skinGrad.addColorStop(0, "#FFE9D6");
-    skinGrad.addColorStop(0.65, "#FFE0C6");
-    skinGrad.addColorStop(1, "#F7CBA9");
-    ctx.fillStyle = skinGrad;
-    ctx.fillRect(0, 0, 512, 512);
+let depsPromise: Promise<ThreeDeps> | null = null;
 
-    // SphereGeometry UV에서 정면(+Z)은 u = 0.25 (x = 128) 또는 회전 보정 후 u = 0.5 (x = 256)
-    // 머리를 rotation.y = -Math.PI/2 로 배치하므로 정면 중앙 = x: 256, y: 268
-    const cx = 256;
-    const eyeY = 264;
-    const eyeSpan = 42;
-
-    // 1. 에어브러시 소프트 볼터치
-    for (const dir of [-1, 1]) {
-      const bx = cx + dir * 64;
-      const by = eyeY + 34;
-      const rg = ctx.createRadialGradient(bx, by, 4, bx, by, 30);
-      rg.addColorStop(0, "rgba(255, 130, 152, 0.52)");
-      rg.addColorStop(0.55, "rgba(255, 148, 166, 0.22)");
-      rg.addColorStop(1, "rgba(255, 148, 166, 0)");
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.ellipse(bx, by, 32, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 2. 별빛 치크 스티커 (선택 시)
-    if (options.eyewear === "eye-blush-star") {
-      ctx.fillStyle = "#FACC15";
-      ctx.strokeStyle = "#CA8A04";
-      ctx.lineWidth = 2;
-      for (const dir of [-1, 1]) {
-        const sx = cx + dir * 68;
-        const sy = eyeY + 32;
-        ctx.beginPath();
-        for (let i = 0; i < 10; i += 1) {
-          const rad = i % 2 === 0 ? 11 : 5;
-          const ang = (i * Math.PI) / 5 - Math.PI / 2;
-          const px = sx + Math.cos(ang) * rad;
-          const py = sy + Math.sin(ang) * rad;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-
-    // 3. 눈썹 (헤어 컬러 조화)
-    ctx.strokeStyle = options.hairColor;
-    ctx.lineWidth = 6;
-    ctx.lineCap = "round";
-    for (const dir of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(cx + dir * (eyeSpan - 15), eyeY - 36);
-      ctx.quadraticCurveTo(
-        cx + dir * eyeSpan,
-        eyeY - 43,
-        cx + dir * (eyeSpan + 16),
-        eyeY - 34,
-      );
-      ctx.stroke();
-    }
-
-    // 4. 또렷하고 생기 있는 스타일라이즈드 대형 눈
-    for (const dir of [-1, 1]) {
-      const ex = cx + dir * eyeSpan;
-
-      // 흰자 베이스 (부드러운 입체감)
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.ellipse(ex, eyeY, 20, 22, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 딥 플럼-에스프레소 홍채 그라데이션
-      const irisGrad = ctx.createLinearGradient(ex, eyeY - 19, ex, eyeY + 20);
-      irisGrad.addColorStop(0, "#1A1426");
-      irisGrad.addColorStop(0.55, "#2C2242");
-      irisGrad.addColorStop(1, "#554275");
-      ctx.fillStyle = irisGrad;
-      ctx.beginPath();
-      ctx.ellipse(ex, eyeY + 1, 16.5, 19.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 하단 은은한 하이라이트 반사
-      ctx.fillStyle = "rgba(186, 230, 253, 0.34)";
-      ctx.beginPath();
-      ctx.ellipse(ex, eyeY + 12, 10, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 동공
-      ctx.fillStyle = "#120D1C";
-      ctx.beginPath();
-      ctx.ellipse(ex, eyeY + 1, 8.5, 10.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 듀얼 캐치라이트 (생기감의 핵심)
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.arc(ex - 6.5, eyeY - 7, 5.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ex + 6.5, eyeY + 7.5, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 부드러운 위 속눈썹 아치
-      ctx.strokeStyle = "#1E162B";
-      ctx.lineWidth = 5.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(ex - 21 * dir, eyeY - 6);
-      ctx.quadraticCurveTo(ex, eyeY - 26, ex + 22 * dir, eyeY - 8);
-      ctx.stroke();
-    }
-
-    // 5. 은은한 코 음영 + 밝고 따뜻한 미소
-    ctx.fillStyle = "rgba(217, 146, 114, 0.35)";
-    ctx.beginPath();
-    ctx.ellipse(cx, eyeY + 24, 5, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "#9C4A3C";
-    ctx.lineWidth = 4.6;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(cx - 15, eyeY + 42);
-    ctx.quadraticCurveTo(cx, eyeY + 56, cx + 15, eyeY + 42);
-    ctx.stroke();
+export function loadThreeCharacterDeps(): Promise<ThreeDeps> {
+  if (!depsPromise) {
+    depsPromise = Promise.all([
+      import("three"),
+      import("three/examples/jsm/loaders/GLTFLoader.js"),
+      import("three/examples/jsm/utils/SkeletonUtils.js"),
+      import("three/examples/jsm/environments/RoomEnvironment.js"),
+    ]).then(([THREE, gltfMod, skelMod, envMod]) => ({
+      THREE,
+      GLTFLoader: gltfMod.GLTFLoader,
+      SkeletonUtils: skelMod,
+      RoomEnvironment: envMod.RoomEnvironment,
+    }));
   }
+  return depsPromise;
+}
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
+const gltfCache = new Map<string, Promise<GLTF>>();
+
+/**
+ * CC0 Kenney Mini Characters 2.0 `.gltf` 모델을 브라우저 세션당 1회만 로드·파싱해 캐시합니다.
+ */
+export function loadCharacterGltfTemplate(modelUrl: string): Promise<GLTF> {
+  const existing = gltfCache.get(modelUrl);
+  if (existing) return existing;
+
+  const promise = loadThreeCharacterDeps().then(({ GLTFLoader }) => {
+    const loader = new GLTFLoader();
+    return new Promise<GLTF>((resolve, reject) => {
+      loader.load(
+        modelUrl,
+        (gltf) => {
+          // Kenney 2.0 기본 colormap 머티리얼을 닌텐도 스타일 매트-새틴 피니시로 미세 보정
+          gltf.scene.traverse((obj) => {
+            const mesh = obj as THREE_NS.Mesh;
+            if (!mesh.isMesh) return;
+            const mats = Array.isArray(mesh.material)
+              ? mesh.material
+              : [mesh.material];
+            for (const m of mats) {
+              if (m && "roughness" in m) {
+                const std = m as THREE_NS.MeshStandardMaterial;
+                std.roughness = 0.72;
+                std.metalness = 0.04;
+                if (std.map) {
+                  std.map.colorSpace = "srgb";
+                }
+                std.needsUpdate = true;
+              }
+            }
+          });
+          resolve(gltf);
+        },
+        undefined,
+        (err) => {
+          gltfCache.delete(modelUrl);
+          reject(err);
+        },
+      );
+    });
+  });
+
+  gltfCache.set(modelUrl, promise);
+  return promise;
 }
 
 /**
- * 스튜디오 3D 뷰어와 실시간 2D 캠퍼스 맵 3D 오버레이가 함께 공유하는
- * 고품질 스타일라이즈드 3D 클레이 캐릭터 빌더.
+ * RoomEnvironment IBL + 3점 스튜디오 조명을 구성해 GLTF 캐릭터가 선명하고 입체적으로 보이도록 합니다.
  */
-export function createCharacter3D(
+export function applyStudioLighting3D(
+  deps: Pick<ThreeDeps, "THREE" | "RoomEnvironment">,
+  renderer: THREE_NS.WebGLRenderer,
+  scene: THREE_NS.Scene,
+): () => void {
+  const { THREE, RoomEnvironment } = deps;
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const roomEnv = new RoomEnvironment();
+  const envRT = pmrem.fromScene(roomEnv, 0.04);
+  roomEnv.dispose();
+  scene.environment = envRT.texture;
+  if ("environmentIntensity" in scene) {
+    (scene as THREE_NS.Scene & { environmentIntensity: number }).environmentIntensity =
+      0.68;
+  }
+
+  const hemi = new THREE.HemisphereLight(0xf8fffb, 0xd8e2ec, 0.95);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfff9ee, 1.35);
+  keyLight.position.set(3.2, 5.8, 4.6);
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(0xdff7ec, 0.52);
+  fillLight.position.set(-3.6, 2.4, 2.8);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(0x7ddbb0, 0.45);
+  rimLight.position.set(0.2, 3.4, -4.4);
+  scene.add(rimLight);
+
+  return () => {
+    scene.environment = null;
+    envRT.dispose();
+    pmrem.dispose();
+  };
+}
+
+/**
+ * Kenney 2.0 `head` 본 로컬 좌표계(y: 0.00 턱 ~ 0.43 정수리, x: ±0.22, 정면 +Z: +0.20)에
+ * 맞춰 모자·헤드셋·안경을 본에 직접 마운트합니다.
+ */
+function buildHeadAttachments(
   THREE: ThreeModule,
-  params: {
-    color: string;
-    equipped?: EquippedCosmetics;
-    hasBike?: boolean;
-  },
-): Character3DRig {
-  const { color, equipped = {}, hasBike = false } = params;
-  const hair = equipped.hair ?? "hair-bob";
-  const hairColor = equipped.hairColor ?? "#3B2822";
-  const outfit = equipped.outfit ?? "outfit-uniform";
+  equipped: EquippedCosmetics,
+  trackGeo: <T extends { dispose: () => void }>(g: T) => T,
+  trackMat: <T extends { dispose: () => void }>(m: T) => T,
+): THREE_NS.Group {
+  const group = new THREE.Group();
   const hat = equipped.hat ?? "";
   const eyewear = equipped.eyewear ?? "";
-  const pet = equipped.pet ?? "";
 
-  const geometries: Array<{ dispose: () => void }> = [];
-  const materials: Array<{ dispose: () => void }> = [];
-  const textures: Array<{ dispose: () => void }> = [];
-
-  const trackGeo = <T extends { dispose: () => void }>(g: T): T => {
-    geometries.push(g);
-    return g;
-  };
-  const trackMat = <T extends { dispose: () => void }>(m: T): T => {
-    materials.push(m);
-    return m;
-  };
-
-  const clayMat = (
-    hex: string | number,
-    roughness = 0.62,
-    clearcoat = 0.08,
-  ) =>
+  const satinMat = (hex: string | number, roughness = 0.56) =>
     trackMat(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: hex,
         roughness,
-        metalness: 0.0,
-        clearcoat,
-        clearcoatRoughness: 0.35,
+        metalness: 0.05,
       }),
     );
 
@@ -233,807 +172,663 @@ export function createCharacter3D(
       }),
     );
 
-  const primaryTone =
-    outfit === "outfit-uniform"
-      ? "#15543A"
-      : outfit === "outfit-hoodie"
-        ? "#3FA87B"
-        : outfit === "outfit-knit"
-          ? "#F4E5C7"
-          : outfit === "outfit-gym"
-            ? "#1C8254"
-            : color;
-
-  const skinM = clayMat("#FFE0C6", 0.56, 0.06);
-  const hairM = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: hairColor,
-      roughness: 0.42,
-      metalness: 0.02,
-      clearcoat: 0.22,
-      clearcoatRoughness: 0.35,
-    }),
-  );
-  const outfitM = clayMat(primaryTone, 0.72, 0.05);
-  const accentM = clayMat(color, 0.54, 0.12);
-  const whiteM = clayMat("#FAFBF9", 0.64, 0.06);
-  const pantsM = clayMat("#242B35", 0.74, 0.04);
-  const eyeM = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      color: "#1B1624",
-      roughness: 0.08,
-      clearcoat: 1.0,
-    }),
-  );
-
-  const faceTex = createFaceCanvasTexture(THREE, { hairColor, eyewear });
-  textures.push(faceTex);
-  const faceM = trackMat(
-    new THREE.MeshPhysicalMaterial({
-      map: faceTex,
-      roughness: 0.54,
-      metalness: 0.0,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.4,
-    }),
-  );
-
-  const root = new THREE.Group();
-  const actorGroup = new THREE.Group();
-  root.add(actorGroup);
-
-  const bodyGroup = new THREE.Group();
-  actorGroup.add(bodyGroup);
-
-  // 바닥 소프트 섀도우
-  const shadowDisc = new THREE.Mesh(
-    trackGeo(new THREE.CircleGeometry(0.68, 28)),
-    trackMat(
-      new THREE.MeshBasicMaterial({
-        color: "#1A1D23",
-        transparent: true,
-        opacity: 0.14,
-      }),
-    ),
-  );
-  shadowDisc.rotation.x = -Math.PI / 2;
-  shadowDisc.position.y = -1.06;
-  root.add(shadowDisc);
-
-  // ---------------- 다리 피벗 (자연스러운 3D 보행 스윙) ----------------
-  const legGeo = trackGeo(new THREE.CapsuleGeometry(0.13, 0.24, 10, 16));
-  const shoeGeo = trackGeo(new THREE.CapsuleGeometry(0.135, 0.15, 10, 14));
-  const soleGeo = trackGeo(new THREE.CylinderGeometry(0.145, 0.155, 0.05, 16));
-
-  const buildLeg = (x: number) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, -0.52, 0);
-
-    const leg = new THREE.Mesh(legGeo, pantsM);
-    leg.position.set(0, -0.2, 0);
-    pivot.add(leg);
-
-    const shoe = new THREE.Mesh(shoeGeo, whiteM);
-    shoe.rotation.x = Math.PI / 2;
-    shoe.position.set(0, -0.42, 0.06);
-    pivot.add(shoe);
-
-    const sole = new THREE.Mesh(soleGeo, outfitM);
-    sole.position.set(0, -0.48, 0.04);
-    sole.scale.set(1, 1, 1.32);
-    pivot.add(sole);
-
-    bodyGroup.add(pivot);
-    return pivot;
-  };
-
-  const leftLegPivot = buildLeg(-0.185);
-  const rightLegPivot = buildLeg(0.185);
-
-  // ---------------- 테이퍼드 디자이너 토이 상체 (LatheGeometry) ----------------
-  const torsoPts = [
-    new THREE.Vector2(0.01, -0.56),
-    new THREE.Vector2(0.37, -0.54),
-    new THREE.Vector2(0.41, -0.36),
-    new THREE.Vector2(0.36, -0.1),
-    new THREE.Vector2(0.28, 0.08),
-    new THREE.Vector2(0.15, 0.14),
-    new THREE.Vector2(0.01, 0.14),
-  ];
-  const torso = new THREE.Mesh(
-    trackGeo(new THREE.LatheGeometry(torsoPts, 28)),
-    outfitM,
-  );
-  torso.scale.set(1.02, 1.0, 0.84);
-  bodyGroup.add(torso);
-
-  // ---------------- 팔 피벗 (어깨 관절 스윙) ----------------
-  const sleeveM = outfit === "outfit-varsity" ? whiteM : outfitM;
-  const armGeo = trackGeo(new THREE.CapsuleGeometry(0.11, 0.28, 10, 14));
-  const handGeo = trackGeo(new THREE.SphereGeometry(0.105, 16, 14));
-
-  const buildArm = (x: number, tiltZ: number) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, -0.02, 0);
-
-    const arm = new THREE.Mesh(armGeo, sleeveM);
-    arm.position.set(tiltZ > 0 ? -0.07 : 0.07, -0.22, 0.02);
-    arm.rotation.z = tiltZ;
-    pivot.add(arm);
-
-    const hand = new THREE.Mesh(handGeo, skinM);
-    hand.position.set(tiltZ > 0 ? -0.14 : 0.14, -0.42, 0.04);
-    pivot.add(hand);
-
-    bodyGroup.add(pivot);
-    return pivot;
-  };
-
-  const leftArmPivot = buildArm(-0.37, 0.24);
-  const rightArmPivot = buildArm(0.37, -0.24);
-
-  // ---------------- 의상별 3D 디테일 ----------------
-  if (outfit === "outfit-uniform") {
-    const shirt = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(0.17, 0.3, 4)),
-      whiteM,
-    );
-    shirt.rotation.x = Math.PI;
-    shirt.rotation.y = Math.PI / 4;
-    shirt.position.set(0, -0.04, 0.27);
-    shirt.scale.set(1, 1, 0.35);
-    bodyGroup.add(shirt);
-
-    const tie = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.04, 0.22, 8, 10)),
-      accentM,
-    );
-    tie.position.set(0, -0.16, 0.33);
-    bodyGroup.add(tie);
-
-    const badge = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 16)),
-      metalMat("#FACC15", 0.22),
-    );
-    badge.rotation.x = Math.PI / 2;
-    badge.position.set(0.2, -0.14, 0.32);
-    bodyGroup.add(badge);
-  } else if (outfit === "outfit-varsity") {
-    const collar = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.22, 0.048, 10, 22)),
-      whiteM,
-    );
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 0.08, 0);
-    bodyGroup.add(collar);
-
-    for (const by of [-0.08, -0.22, -0.36]) {
-      const btn = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.028, 10, 10)),
-        whiteM,
-      );
-      btn.position.set(0, by, 0.34);
-      bodyGroup.add(btn);
-    }
-  } else if (outfit === "outfit-hoodie") {
-    const hood = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.26, 0.075, 12, 22)),
-      outfitM,
-    );
-    hood.rotation.x = Math.PI / 2 + 0.16;
-    hood.position.set(0, 0.08, -0.02);
-    bodyGroup.add(hood);
-
-    const pocket = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.38, 0.16, 0.1)),
-      clayMat("#2C8A61", 0.72),
-    );
-    pocket.position.set(0, -0.38, 0.32);
-    bodyGroup.add(pocket);
-
-    const strGeo = trackGeo(new THREE.CapsuleGeometry(0.016, 0.15, 6, 8));
-    for (const sx of [-0.08, 0.08]) {
-      const s = new THREE.Mesh(strGeo, whiteM);
-      s.position.set(sx, -0.12, 0.33);
-      bodyGroup.add(s);
-    }
-  } else if (outfit === "outfit-knit") {
-    const collar = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.22, 0.05, 10, 22)),
-      whiteM,
-    );
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 0.09, 0.02);
-    bodyGroup.add(collar);
-  } else if (outfit === "outfit-gym") {
-    const zip = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.045, 0.5, 0.08)),
-      whiteM,
-    );
-    zip.position.set(0, -0.24, 0.32);
-    bodyGroup.add(zip);
-  } else if (outfit === "outfit-cape") {
-    const cape = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(0.66, 0.94, 20, 1, true)),
-      clayMat("#114A32", 0.65, 0.06),
-    );
-    cape.position.set(0, -0.34, -0.16);
-    cape.rotation.x = 0.15;
-    bodyGroup.add(cape);
-
-    const brooch = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.065, 14, 14)),
-      metalMat("#FACC15", 0.2),
-    );
-    brooch.position.set(0, 0.02, 0.32);
-    bodyGroup.add(brooch);
-  }
-
-  // 자전거 (스피드 자전거 보유 시 3D 휠 링 표시)
-  if (hasBike) {
-    const wheelGeo = trackGeo(new THREE.TorusGeometry(0.22, 0.032, 10, 20));
-    const wheelM = clayMat("#1C8254", 0.45);
-    const w1 = new THREE.Mesh(wheelGeo, wheelM);
-    w1.position.set(-0.42, -0.82, 0.1);
-    const w2 = new THREE.Mesh(wheelGeo, wheelM);
-    w2.position.set(0.42, -0.82, 0.1);
-    bodyGroup.add(w1, w2);
-  }
-
-  // ---------------- 목 & 스타일라이즈드 3D 헤드 ----------------
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.65, 0);
-  bodyGroup.add(headGroup);
-
-  const neck = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.125, 0.145, 0.2, 16)),
-    skinM,
-  );
-  neck.position.set(0, -0.5, 0);
-  headGroup.add(neck);
-
-  // 정면 UV(u=0.5)가 +Z를 향하도록 -PI/2 회전한 고해상도 페이스 텍스처 헤드
-  const headMesh = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.55, 36, 30)),
-    faceM,
-  );
-  headMesh.rotation.y = -Math.PI / 2;
-  headMesh.scale.set(0.95, 0.97, 1.04); // 회전 적용 후 X가 1.04(부드러운 볼), Z가 0.95
-  headGroup.add(headMesh);
-
-  // 귀
-  const earGeo = trackGeo(new THREE.SphereGeometry(0.115, 16, 14));
-  for (const sx of [-0.55, 0.55]) {
-    const ear = new THREE.Mesh(earGeo, skinM);
-    ear.position.set(sx, -0.04, -0.02);
-    ear.scale.set(0.62, 0.98, 0.78);
-    headGroup.add(ear);
-  }
-
-  // ---------------- 6종 조각 3D 헤어 ----------------
-  const hairCap = new THREE.Mesh(
-    trackGeo(
-      new THREE.SphereGeometry(0.6, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    ),
-    hairM,
-  );
-  hairCap.position.set(0, 0.04, -0.02);
-  hairCap.scale.set(1.05, 1.01, 1.0);
-  headGroup.add(hairCap);
-
-  const backVolume = new THREE.Mesh(
-    trackGeo(new THREE.SphereGeometry(0.59, 28, 22)),
-    hairM,
-  );
-  backVolume.position.set(0, -0.02, -0.14);
-  backVolume.scale.set(1.03, 1.0, 0.86);
-  headGroup.add(backVolume);
-
-  // 부드러운 곡면 앞머리 가닥 (TubeGeometry 커브로 자연스러운 흐름)
-  const makeBangStrand = (
-    xTop: number,
-    xTip: number,
-    yTip: number,
-    zTip: number,
-    radius: number,
-  ) => {
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(xTop * 0.7, 0.52, 0.16),
-      new THREE.Vector3((xTop + xTip) * 0.52, 0.42, 0.5),
-      new THREE.Vector3(xTip, yTip, zTip),
-    );
-    const tube = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(curve, 12, radius, 10, false)),
-      hairM,
-    );
-    headGroup.add(tube);
-  };
-
-  if (hair === "hair-short") {
-    makeBangStrand(-0.36, -0.44, 0.16, 0.36, 0.1);
-    makeBangStrand(-0.14, -0.22, 0.22, 0.48, 0.115);
-    makeBangStrand(0.08, 0.0, 0.24, 0.5, 0.115);
-    makeBangStrand(0.28, 0.26, 0.18, 0.46, 0.105);
-    makeBangStrand(0.42, 0.48, 0.12, 0.32, 0.095);
-  } else {
-    makeBangStrand(-0.4, -0.48, 0.12, 0.34, 0.105);
-    makeBangStrand(-0.2, -0.24, 0.18, 0.48, 0.115);
-    makeBangStrand(0.0, 0.0, 0.2, 0.51, 0.115);
-    makeBangStrand(0.2, 0.24, 0.18, 0.48, 0.115);
-    makeBangStrand(0.4, 0.48, 0.12, 0.34, 0.105);
-  }
-
-  if (hair === "hair-bob" || hair === "hair-long") {
-    const sideDrop = hair === "hair-long" ? -0.78 : -0.4;
-    for (const dir of [-1, 1]) {
-      const sideCurve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(dir * 0.46, 0.26, 0.05),
-        new THREE.Vector3(dir * 0.62, -0.08, 0.08),
-        new THREE.Vector3(dir * 0.5, sideDrop, 0.04),
-      );
-      const sideLock = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(sideCurve, 14, 0.145, 10, false)),
-        hairM,
-      );
-      headGroup.add(sideLock);
-    }
-    if (hair === "hair-long") {
-      const longBack = new THREE.Mesh(
-        trackGeo(new THREE.CapsuleGeometry(0.46, 0.64, 12, 20)),
-        hairM,
-      );
-      longBack.position.set(0, -0.46, -0.25);
-      longBack.scale.set(1.14, 1.0, 0.52);
-      headGroup.add(longBack);
-    }
-  } else if (hair === "hair-twintail") {
-    const tieGeo = trackGeo(new THREE.TorusGeometry(0.11, 0.036, 8, 16));
-    for (const dir of [-1, 1]) {
-      const tailCurve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(dir * 0.56, 0.14, -0.05),
-        new THREE.Vector3(dir * 0.84, -0.08, -0.08),
-        new THREE.Vector3(dir * 0.72, -0.58, -0.04),
-      );
-      const tail = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(tailCurve, 14, 0.16, 12, false)),
-        hairM,
-      );
-      headGroup.add(tail);
-
-      const tie = new THREE.Mesh(tieGeo, accentM);
-      tie.position.set(dir * 0.58, 0.14, -0.05);
-      tie.rotation.y = Math.PI / 2;
-      headGroup.add(tie);
-    }
-  } else if (hair === "hair-ponytail") {
-    const ponyCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(0.08, 0.36, -0.46),
-      new THREE.Vector3(0.32, 0.3, -0.78),
-      new THREE.Vector3(0.38, -0.22, -0.72),
-    );
-    const pony = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(ponyCurve, 14, 0.18, 12, false)),
-      hairM,
-    );
-    headGroup.add(pony);
-
-    const tie = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.125, 0.04, 8, 16)),
-      accentM,
-    );
-    tie.position.set(0.12, 0.35, -0.5);
-    tie.rotation.x = 0.65;
-    headGroup.add(tie);
-  } else if (hair === "hair-fluffy") {
-    const puffGeo = trackGeo(new THREE.SphereGeometry(0.24, 16, 14));
-    const puffs = [
-      [-0.46, 0.24, 0.06],
-      [0.46, 0.24, 0.06],
-      [-0.3, 0.46, 0.04],
-      [0.3, 0.46, 0.04],
-      [0, 0.52, 0.02],
-      [-0.52, -0.06, 0.0],
-      [0.52, -0.06, 0.0],
-    ] as const;
-    for (const [px, py, pz] of puffs) {
-      const puff = new THREE.Mesh(puffGeo, hairM);
-      puff.position.set(px, py, pz);
-      headGroup.add(puff);
-    }
-  }
-
-  // ---------------- 3D 안경 / 선글라스 ----------------
+  // ---------------- 안경 / 선글라스 / 별빛 스티커 ----------------
   if (eyewear === "eye-glasses") {
-    const frameM = metalMat("#334155", 0.24);
+    const frameM = metalMat("#1E293B", 0.22);
     const lensM = trackMat(
       new THREE.MeshPhysicalMaterial({
-        color: "#F0FDF4",
+        color: "#ECFEFF",
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.26,
         roughness: 0.05,
-        clearcoat: 1.0,
+        clearcoat: 1,
       }),
     );
-    for (const gx of [-0.22, 0.22]) {
-      const rim = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.15, 0.017, 10, 24)),
-        frameM,
-      );
-      rim.position.set(gx, -0.04, 0.55);
-      headGroup.add(rim);
+    const rimGeo = trackGeo(new THREE.TorusGeometry(0.058, 0.009, 10, 22));
+    const lensGeo = trackGeo(new THREE.CircleGeometry(0.053, 18));
+    for (const gx of [-0.072, 0.072]) {
+      const rim = new THREE.Mesh(rimGeo, frameM);
+      rim.position.set(gx, 0.195, 0.215);
+      group.add(rim);
 
-      const lens = new THREE.Mesh(
-        trackGeo(new THREE.CircleGeometry(0.14, 20)),
-        lensM,
-      );
-      lens.position.set(gx, -0.04, 0.548);
-      headGroup.add(lens);
+      const lens = new THREE.Mesh(lensGeo, lensM);
+      lens.position.set(gx, 0.195, 0.213);
+      group.add(lens);
     }
     const bridge = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.014, 0.014, 0.13, 8)),
+      trackGeo(new THREE.CylinderGeometry(0.007, 0.007, 0.036, 8)),
       frameM,
     );
     bridge.rotation.z = Math.PI / 2;
-    bridge.position.set(0, -0.03, 0.55);
-    headGroup.add(bridge);
+    bridge.position.set(0, 0.20, 0.215);
+    group.add(bridge);
   } else if (eyewear === "eye-sunglasses") {
     const shadeM = trackMat(
       new THREE.MeshPhysicalMaterial({
-        color: "#111827",
+        color: "#0F172A",
         roughness: 0.08,
-        metalness: 0.18,
-        clearcoat: 1.0,
+        metalness: 0.25,
+        clearcoat: 1,
       }),
     );
-    for (const gx of [-0.22, 0.22]) {
-      const lens = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.31, 0.19, 0.045)),
-        shadeM,
-      );
-      lens.position.set(gx, -0.04, 0.55);
-      headGroup.add(lens);
+    const lensGeo = trackGeo(new THREE.BoxGeometry(0.115, 0.072, 0.022));
+    for (const gx of [-0.074, 0.074]) {
+      const lens = new THREE.Mesh(lensGeo, shadeM);
+      lens.position.set(gx, 0.195, 0.218);
+      group.add(lens);
     }
     const bar = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.15, 0.036, 0.04)),
+      trackGeo(new THREE.BoxGeometry(0.055, 0.018, 0.018)),
       shadeM,
     );
-    bar.position.set(0, -0.01, 0.55);
-    headGroup.add(bar);
+    bar.position.set(0, 0.212, 0.218);
+    group.add(bar);
+  } else if (eyewear === "eye-blush-star") {
+    const starM = metalMat("#FACC15", 0.28);
+    const starGeo = trackGeo(new THREE.OctahedronGeometry(0.026, 0));
+    for (const gx of [-0.115, 0.115]) {
+      const star = new THREE.Mesh(starGeo, starM);
+      star.scale.set(1, 1, 0.35);
+      star.position.set(gx, 0.135, 0.212);
+      group.add(star);
+    }
   }
 
-  // ---------------- 6종 3D 모자 ----------------
-  if (hat === "hat-beret") {
-    const beret = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.55, 24, 20)),
-      clayMat("#BE123C", 0.78),
-    );
-    beret.scale.set(1.15, 0.4, 1.08);
-    beret.position.set(0.08, 0.55, -0.02);
-    beret.rotation.z = -0.18;
-    headGroup.add(beret);
-
-    const stem = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.028, 0.1, 6, 8)),
-      clayMat("#881337", 0.78),
-    );
-    stem.position.set(0.12, 0.76, -0.02);
-    stem.rotation.z = -0.22;
-    headGroup.add(stem);
-  } else if (hat === "hat-headset") {
+  // ---------------- 6종 3D 모자 / 헤드웨어 (Kenney 머리 상단에 밀착 정렬) ----------------
+  if (hat === "hat-crown") {
+    const goldM = metalMat("#FACC15", 0.2);
     const band = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.63, 0.045, 10, 26, Math.PI)),
-      clayMat("#1F2937", 0.4, 0.25),
+      trackGeo(new THREE.CylinderGeometry(0.132, 0.125, 0.068, 16)),
+      goldM,
     );
-    band.position.set(0, 0.04, 0);
-    headGroup.add(band);
+    band.position.set(0, 0.382, -0.01);
+    group.add(band);
 
-    const cupGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.16, 0.13, 18));
-    const ringGeo = trackGeo(new THREE.TorusGeometry(0.135, 0.02, 8, 18));
-    const glowM = clayMat("#5CC192", 0.25, 0.6);
-    for (const hx of [-0.64, 0.64]) {
-      const cup = new THREE.Mesh(cupGeo, clayMat("#111827", 0.35, 0.3));
+    const tipGeo = trackGeo(new THREE.ConeGeometry(0.036, 0.085, 6));
+    const gemGeo = trackGeo(new THREE.SphereGeometry(0.019, 10, 10));
+    const gemColors = ["#EF4444", "#10B981", "#3B82F6", "#F97316", "#A855F7"];
+    for (let i = 0; i < 5; i += 1) {
+      const ang = (i / 5) * Math.PI * 2;
+      const tip = new THREE.Mesh(tipGeo, goldM);
+      tip.position.set(
+        Math.sin(ang) * 0.112,
+        0.442,
+        Math.cos(ang) * 0.112 - 0.01,
+      );
+      group.add(tip);
+
+      const gem = new THREE.Mesh(gemGeo, satinMat(gemColors[i]!, 0.2));
+      gem.position.set(
+        Math.sin(ang) * 0.132,
+        0.382,
+        Math.cos(ang) * 0.132 - 0.01,
+      );
+      group.add(gem);
+    }
+  } else if (hat === "hat-headset") {
+    const darkM = satinMat("#1E293B", 0.38);
+    const glowM = satinMat("#5CC192", 0.25);
+    const band = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.238, 0.022, 10, 26, Math.PI)),
+      darkM,
+    );
+    band.position.set(0, 0.195, -0.005);
+    group.add(band);
+
+    const cupGeo = trackGeo(new THREE.CylinderGeometry(0.072, 0.072, 0.055, 16));
+    const ringGeo = trackGeo(new THREE.TorusGeometry(0.056, 0.01, 8, 16));
+    for (const dir of [-1, 1]) {
+      const cup = new THREE.Mesh(cupGeo, darkM);
       cup.rotation.z = Math.PI / 2;
-      cup.position.set(hx, -0.03, 0);
-      headGroup.add(cup);
+      cup.position.set(dir * 0.232, 0.185, -0.005);
+      group.add(cup);
 
       const ring = new THREE.Mesh(ringGeo, glowM);
       ring.rotation.y = Math.PI / 2;
-      ring.position.set(hx + (hx < 0 ? -0.07 : 0.07), -0.03, 0);
-      headGroup.add(ring);
+      ring.position.set(dir * 0.262, 0.185, -0.005);
+      group.add(ring);
     }
-  } else if (hat === "hat-bunny") {
-    const beanieM = clayMat("#FFF5F7", 0.8);
-    const pinkM = clayMat("#F9A8D4", 0.72);
-    const cap = new THREE.Mesh(
-      trackGeo(
-        new THREE.SphereGeometry(0.615, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.42),
-      ),
-      beanieM,
+  } else if (hat === "hat-beret") {
+    const beret = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.225, 22, 16)),
+      satinMat("#BE123C", 0.72),
     );
-    cap.position.set(0, 0.12, 0);
-    headGroup.add(cap);
+    beret.scale.set(1.12, 0.36, 1.06);
+    beret.position.set(0.028, 0.382, -0.015);
+    beret.rotation.z = -0.18;
+    group.add(beret);
 
-    const earOut = trackGeo(new THREE.CapsuleGeometry(0.12, 0.4, 10, 14));
-    const earIn = trackGeo(new THREE.CapsuleGeometry(0.064, 0.26, 8, 10));
-    for (const sx of [-0.23, 0.23]) {
-      const e = new THREE.Mesh(earOut, beanieM);
-      e.position.set(sx, 0.86, 0.02);
-      e.rotation.z = sx < 0 ? 0.16 : -0.16;
-      headGroup.add(e);
+    const stem = new THREE.Mesh(
+      trackGeo(new THREE.CapsuleGeometry(0.014, 0.04, 6, 8)),
+      satinMat("#881337", 0.72),
+    );
+    stem.position.set(0.048, 0.468, -0.015);
+    stem.rotation.z = -0.22;
+    group.add(stem);
+  } else if (hat === "hat-bunny") {
+    const whiteM = satinMat("#FFF5F7", 0.72);
+    const pinkM = satinMat("#F9A8D4", 0.68);
+    const earOutGeo = trackGeo(new THREE.CapsuleGeometry(0.048, 0.175, 10, 14));
+    const earInGeo = trackGeo(new THREE.CapsuleGeometry(0.025, 0.115, 8, 10));
+    const band = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.202, 0.022, 8, 22, Math.PI)),
+      whiteM,
+    );
+    band.position.set(0, 0.215, 0);
+    group.add(band);
 
-      const ei = new THREE.Mesh(earIn, pinkM);
-      ei.position.set(sx, 0.84, 0.095);
-      ei.rotation.z = sx < 0 ? 0.16 : -0.16;
-      headGroup.add(ei);
+    for (const dir of [-1, 1]) {
+      const ear = new THREE.Mesh(earOutGeo, whiteM);
+      ear.position.set(dir * 0.095, 0.505, 0.0);
+      ear.rotation.z = dir * -0.15;
+      group.add(ear);
+
+      const inner = new THREE.Mesh(earInGeo, pinkM);
+      inner.position.set(dir * 0.095, 0.498, 0.036);
+      inner.rotation.z = dir * -0.15;
+      group.add(inner);
     }
   } else if (hat === "hat-cat-ears") {
     const band = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.59, 0.03, 8, 22, Math.PI)),
-      clayMat("#DB2777", 0.45),
+      trackGeo(new THREE.TorusGeometry(0.21, 0.016, 8, 22, Math.PI)),
+      satinMat("#DB2777", 0.45),
     );
-    band.position.set(0, 0.06, 0.02);
-    headGroup.add(band);
+    band.position.set(0, 0.2, 0.01);
+    group.add(band);
 
-    const earGeo = trackGeo(new THREE.ConeGeometry(0.17, 0.32, 4));
-    for (const sx of [-0.31, 0.31]) {
-      const e = new THREE.Mesh(earGeo, clayMat("#F472B6", 0.55));
-      e.position.set(sx, 0.67, 0.05);
-      e.rotation.z = sx < 0 ? 0.25 : -0.25;
+    const earGeo = trackGeo(new THREE.ConeGeometry(0.072, 0.145, 4));
+    const innerGeo = trackGeo(new THREE.ConeGeometry(0.04, 0.09, 4));
+    const outerM = satinMat("#F472B6", 0.52);
+    const innerM = satinMat("#FBCFE8", 0.62);
+    for (const dir of [-1, 1]) {
+      const e = new THREE.Mesh(earGeo, outerM);
+      e.position.set(dir * 0.132, 0.428, 0.01);
+      e.rotation.z = dir * -0.24;
       e.rotation.y = Math.PI / 4;
-      headGroup.add(e);
+      group.add(e);
+
+      const ei = new THREE.Mesh(innerGeo, innerM);
+      ei.position.set(dir * 0.13, 0.422, 0.034);
+      ei.rotation.z = dir * -0.24;
+      ei.rotation.y = Math.PI / 4;
+      group.add(ei);
     }
   } else if (hat === "hat-cap") {
-    const capM = clayMat("#1C8254", 0.68);
+    const capM = satinMat("#1C8254", 0.62);
     const dome = new THREE.Mesh(
       trackGeo(
-        new THREE.SphereGeometry(0.62, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.44),
+        new THREE.SphereGeometry(0.228, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.46),
       ),
       capM,
     );
-    dome.position.set(0, 0.12, 0);
-    headGroup.add(dome);
+    dome.position.set(0, 0.25, -0.01);
+    group.add(dome);
 
     const brim = new THREE.Mesh(
       trackGeo(
         new THREE.CylinderGeometry(
-          0.55,
-          0.57,
-          0.055,
-          24,
+          0.21,
+          0.22,
+          0.025,
+          18,
           1,
           false,
           -Math.PI * 0.42,
           Math.PI * 0.84,
         ),
       ),
-      clayMat("#156A45", 0.68),
+      satinMat("#156A45", 0.62),
     );
-    brim.position.set(0, 0.23, 0.3);
+    brim.position.set(0, 0.295, 0.115);
     brim.rotation.x = 0.08;
-    headGroup.add(brim);
-  } else if (hat === "hat-crown") {
-    const goldM = metalMat("#FACC15", 0.22);
-    const ring = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.27, 0.24, 0.15, 22)),
-      goldM,
-    );
-    ring.position.set(0, 0.67, 0.02);
-    headGroup.add(ring);
+    group.add(brim);
 
-    for (let i = 0; i < 5; i += 1) {
-      const ang = (i / 5) * Math.PI * 2;
-      const spike = new THREE.Mesh(
-        trackGeo(new THREE.ConeGeometry(0.075, 0.19, 8)),
-        goldM,
-      );
-      spike.position.set(
-        Math.cos(ang) * 0.21,
-        0.8,
-        Math.sin(ang) * 0.21 + 0.02,
-      );
-      headGroup.add(spike);
-    }
-    const gem = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.05, 12, 12)),
-      clayMat("#EF4444", 0.15, 0.9),
+    const emblem = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.03, 10, 10)),
+      satinMat("#FFFFFF", 0.4),
     );
-    gem.position.set(0, 0.67, 0.27);
-    headGroup.add(gem);
+    emblem.scale.set(1, 1, 0.35);
+    emblem.position.set(0, 0.37, 0.205);
+    group.add(emblem);
   }
 
-  // ---------------- 4종 3D 플로팅 반려 펫 ----------------
-  const petGroup = new THREE.Group();
-  petGroup.position.set(0.9, -0.24, 0.16);
-  actorGroup.add(petGroup);
+  return group;
+}
 
-  if (pet === "pet-sprout") {
-    const body = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.25, 20, 18)),
-      clayMat("#B7D89C", 0.86, 0.02),
+/**
+ * 4종 3D 플로팅 반려 펫 (유스핀 새싹 / 코기 강아지 / 치즈 고양이 / 미니 드론).
+ */
+function buildCompanionPet(
+  THREE: ThreeModule,
+  petType: string,
+  trackGeo: <T extends { dispose: () => void }>(g: T) => T,
+  trackMat: <T extends { dispose: () => void }>(m: T) => T,
+): THREE_NS.Group {
+  const petGroup = new THREE.Group();
+  petGroup.position.set(0.42, 0.22, 0.06);
+
+  const satinMat = (hex: string | number, roughness = 0.52) =>
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: hex,
+        roughness,
+        metalness: 0.05,
+      }),
     );
-    body.scale.set(1.05, 0.92, 0.95);
+  const eyeM = satinMat("#1B1624", 0.12);
+
+  if (petType === "pet-sprout") {
+    const body = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.105, 18, 16)),
+      satinMat("#7AE0A8", 0.46),
+    );
+    body.scale.set(1.06, 0.94, 1);
     petGroup.add(body);
 
-    const leafGeo = trackGeo(new THREE.SphereGeometry(0.135, 14, 12));
-    const leafM = clayMat("#6EA954", 0.82);
-    const l1 = new THREE.Mesh(leafGeo, leafM);
-    l1.scale.set(0.65, 1.35, 0.35);
-    l1.position.set(-0.09, 0.3, 0);
-    l1.rotation.z = 0.55;
-    const l2 = new THREE.Mesh(leafGeo, leafM);
-    l2.scale.set(0.75, 1.55, 0.35);
-    l2.position.set(0.1, 0.34, 0);
-    l2.rotation.z = -0.45;
-    petGroup.add(l1, l2);
+    const leafGeo = trackGeo(new THREE.SphereGeometry(0.052, 12, 10));
+    const leafM = satinMat("#1C8254", 0.48);
+    for (const dir of [-1, 1]) {
+      const leaf = new THREE.Mesh(leafGeo, leafM);
+      leaf.scale.set(1.3, 0.48, 0.72);
+      leaf.position.set(dir * 0.052, 0.115, 0);
+      leaf.rotation.z = dir * -0.45;
+      petGroup.add(leaf);
+    }
+    const eyeGeo = trackGeo(new THREE.SphereGeometry(0.016, 10, 10));
+    for (const ex of [-0.036, 0.036]) {
+      const pe = new THREE.Mesh(eyeGeo, eyeM);
+      pe.position.set(ex, 0.008, 0.098);
+      petGroup.add(pe);
+    }
+  } else if (petType === "pet-shiba" || petType === "pet-cat") {
+    const furM = satinMat(petType === "pet-shiba" ? "#F59E0B" : "#FB923C", 0.6);
+    const body = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.102, 16, 14)),
+      furM,
+    );
+    petGroup.add(body);
 
-    for (const px of [-0.075, 0.075]) {
-      const pe = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.03, 10, 10)),
-        eyeM,
-      );
-      pe.position.set(px, 0.02, 0.23);
+    const earGeo = trackGeo(new THREE.ConeGeometry(0.036, 0.075, 4));
+    for (const dir of [-1, 1]) {
+      const pe = new THREE.Mesh(earGeo, furM);
+      pe.position.set(dir * 0.06, 0.1, 0);
+      pe.rotation.z = dir * -0.25;
       petGroup.add(pe);
     }
-  } else if (pet === "pet-shiba") {
-    const furM = clayMat("#F59E0B", 0.72);
-    petGroup.add(
-      new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 20, 16)), furM),
+    const snout = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.048, 12, 10)),
+      satinMat("#FFFBEB", 0.65),
     );
-    const muzzle = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.145, 14, 12)),
-      whiteM,
-    );
-    muzzle.position.set(0, -0.06, 0.14);
-    muzzle.scale.set(1.1, 0.8, 0.8);
-    petGroup.add(muzzle);
+    snout.scale.set(1.15, 0.78, 0.72);
+    snout.position.set(0, -0.022, 0.085);
+    petGroup.add(snout);
 
-    const earG = trackGeo(new THREE.ConeGeometry(0.085, 0.17, 4));
-    for (const sx of [-0.15, 0.15]) {
-      const e = new THREE.Mesh(earG, furM);
-      e.position.set(sx, 0.23, 0);
-      e.rotation.z = sx < 0 ? 0.2 : -0.2;
-      petGroup.add(e);
-    }
-    for (const px of [-0.085, 0.085]) {
-      const pe = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.028, 10, 10)),
-        eyeM,
-      );
-      pe.position.set(px, 0.04, 0.22);
+    const eyeGeo = trackGeo(new THREE.SphereGeometry(0.015, 8, 8));
+    for (const ex of [-0.036, 0.036]) {
+      const pe = new THREE.Mesh(eyeGeo, eyeM);
+      pe.position.set(ex, 0.018, 0.095);
       petGroup.add(pe);
     }
-  } else if (pet === "pet-cat") {
-    const furM = clayMat("#FDBA74", 0.72);
-    petGroup.add(
-      new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.23, 20, 16)), furM),
+  } else if (petType === "pet-drone") {
+    const hull = new THREE.Mesh(
+      trackGeo(new THREE.CapsuleGeometry(0.068, 0.065, 10, 14)),
+      satinMat("#1E293B", 0.28),
     );
-    const earG = trackGeo(new THREE.ConeGeometry(0.08, 0.17, 4));
-    for (const sx of [-0.14, 0.14]) {
-      const e = new THREE.Mesh(earG, furM);
-      e.position.set(sx, 0.22, 0);
-      e.rotation.z = sx < 0 ? 0.2 : -0.2;
-      petGroup.add(e);
-    }
-    for (const px of [-0.08, 0.08]) {
-      const pe = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.028, 10, 10)),
-        eyeM,
-      );
-      pe.position.set(px, 0.03, 0.21);
-      petGroup.add(pe);
-    }
-  } else if (pet === "pet-drone") {
-    petGroup.position.set(0.9, 0.26, 0.1);
-    const shell = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.21, 20, 16)),
-      clayMat("#1A1D23", 0.3, 0.5),
-    );
-    shell.scale.set(1.25, 0.85, 0.95);
-    petGroup.add(shell);
+    hull.rotation.z = Math.PI / 2;
+    petGroup.add(hull);
 
     const visor = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.3, 0.1, 0.08)),
-      clayMat("#5CC192", 0.15, 0.9),
+      trackGeo(new THREE.BoxGeometry(0.11, 0.042, 0.025)),
+      satinMat("#5CC192", 0.2),
     );
-    visor.position.set(0, 0, 0.17);
+    visor.position.set(0, 0, 0.062);
     petGroup.add(visor);
+
+    const antenna = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 8)),
+      satinMat("#38BDF8", 0.3),
+    );
+    antenna.position.set(0, 0.095, 0);
+    petGroup.add(antenna);
+  }
+
+  return petGroup;
+}
+
+/**
+ * 스튜디오 3D 뷰어와 실시간 2D 캠퍼스 맵 3D 오버레이가 100% 동일하게 사용하는
+ * CC0 Kenney Mini Characters 2.0 리깅 GLTF 3D 캐릭터 인스턴스 빌더.
+ */
+export async function createCharacterRig3D(params: {
+  color: string;
+  equipped?: EquippedCosmetics;
+  hasBike?: boolean;
+}): Promise<Character3DRig> {
+  const { color, equipped = {}, hasBike = false } = params;
+  const modelUrl = getAvatarCharacterModelUrl(equipped);
+  const [deps, gltf] = await Promise.all([
+    loadThreeCharacterDeps(),
+    loadCharacterGltfTemplate(modelUrl),
+  ]);
+  const { THREE, SkeletonUtils } = deps;
+
+  const ownedGeometries: Array<{ dispose: () => void }> = [];
+  const ownedMaterials: Array<{ dispose: () => void }> = [];
+  const trackGeo = <T extends { dispose: () => void }>(g: T): T => {
+    ownedGeometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends { dispose: () => void }>(m: T): T => {
+    ownedMaterials.push(m);
+    return m;
+  };
+
+  const root = new THREE.Group();
+  const actorGroup = new THREE.Group();
+  root.add(actorGroup);
+
+  // 바닥 소프트 그림자
+  const shadowDisc = new THREE.Mesh(
+    trackGeo(new THREE.CircleGeometry(0.28, 28)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        color: "#0F172A",
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+      }),
+    ),
+  );
+  shadowDisc.rotation.x = -Math.PI / 2;
+  shadowDisc.position.y = 0.004;
+  root.add(shadowDisc);
+
+  // 선택 포인트 컬러 바닥 아우라 링 (자전거 보유 시 더 선명한 민트 링 강조)
+  const auraRing = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(0.24, hasBike ? 0.31 : 0.285, 32)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        color: hasBike ? "#10B981" : color,
+        transparent: true,
+        opacity: hasBike ? 0.62 : 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    ),
+  );
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.008;
+  root.add(auraRing);
+
+  // SkeletonUtils.clone으로 스켈레톤·본을 독립 복제
+  const clonedScene = SkeletonUtils.clone(gltf.scene);
+  clonedScene.traverse((obj) => {
+    const mesh = obj as THREE_NS.Mesh;
+    if (mesh.isMesh) {
+      // SkinnedMesh가 오소그래픽 카메라 경계에서 깜빡이지 않도록 frustumCulled 해제
+      mesh.frustumCulled = false;
+    }
+  });
+  actorGroup.add(clonedScene);
+
+  // `head` 본을 찾아 모자·안경·헤드셋 부착 (본 애니메이션에 자동 연동!)
+  const headBone = clonedScene.getObjectByName("head");
+  const headAttachments = buildHeadAttachments(
+    THREE,
+    equipped,
+    trackGeo,
+    trackMat,
+  );
+  if (headBone) {
+    headBone.add(headAttachments);
+  } else {
+    headAttachments.position.set(0, 0.343, 0);
+    actorGroup.add(headAttachments);
+  }
+
+  // 반려 펫
+  const petType = equipped.pet ?? "";
+  const petGroup = buildCompanionPet(THREE, petType, trackGeo, trackMat);
+  const hasPet = petGroup.children.length > 0;
+  if (hasPet) {
+    root.add(petGroup);
+  }
+
+  // AnimationMixer & 핵심 스켈레탈 클립 등록
+  const mixer = new THREE.AnimationMixer(clonedScene);
+  const findClip = (names: readonly string[]) => {
+    for (const name of names) {
+      const c = gltf.animations.find((clip) => clip.name === name);
+      if (c) return c;
+    }
+    return undefined;
+  };
+
+  const actions: Partial<Record<CharacterAnimState, THREE_NS.AnimationAction>> =
+    {};
+  const clipMap: Record<CharacterAnimState, readonly string[]> = {
+    idle: ["idle", "static"],
+    walk: ["walk", "sprint"],
+    sprint: ["sprint", "walk"],
+    jump: ["jump", "fall"],
+    emote: ["emote-yes", "interact-right", "idle"],
+  };
+
+  for (const state of Object.keys(clipMap) as CharacterAnimState[]) {
+    const clip = findClip(clipMap[state]);
+    if (!clip) continue;
+    const action = mixer.clipAction(clip);
+    if (state === "jump" || state === "emote") {
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = false;
+    }
+    actions[state] = action;
+  }
+
+  // 기본 idle 즉시 재생
+  const initialAction = actions.idle;
+  if (initialAction) {
+    initialAction.reset().play();
   }
 
   return {
     root,
     actorGroup,
-    bodyGroup,
-    headGroup,
-    leftArmPivot,
-    rightArmPivot,
-    leftLegPivot,
-    rightLegPivot,
     petGroup,
     shadowDisc,
-    hasPet: Boolean(pet),
-    petType: pet,
+    auraRing,
+    mixer,
+    actions,
+    currentAnim: "idle",
+    hasPet,
+    petType,
     dispose: () => {
-      geometries.forEach((g) => g.dispose());
-      materials.forEach((m) => m.dispose());
-      textures.forEach((t) => t.dispose());
+      mixer.stopAllAction();
+      mixer.uncacheRoot(clonedScene);
+      for (const g of ownedGeometries) g.dispose();
+      for (const m of ownedMaterials) m.dispose();
     },
   };
 }
 
 /**
- * 3D 캐릭터의 보행 스윙·계단 바운스·점프·시선 추적·반려 펫 부유를 갱신합니다.
+ * 스튜디오 뷰어와 2D 캠퍼스 맵 오버레이가 공유하는 리깅 스켈레탈 애니메이션 업데이터.
  */
-export function animateCharacter3D(
+export function updateCharacterRig3D(
   rig: Character3DRig,
   params: {
+    dt: number;
     timeSec: number;
-    walkPhase?: number;
     isMoving?: boolean;
+    isSprinting?: boolean;
     facingY?: number;
     jumpUnits?: number;
-    onStairs?: boolean;
-    hoverX?: number;
-    hoverY?: number;
+    emoting?: boolean;
   },
-) {
+): void {
   const {
+    dt,
     timeSec,
-    walkPhase = 0,
     isMoving = false,
+    isSprinting = false,
     facingY = 0,
     jumpUnits = 0,
-    onStairs = false,
-    hoverX = 0,
-    hoverY = 0,
+    emoting = false,
   } = params;
 
-  const swing = isMoving ? Math.sin(walkPhase) * 0.62 : 0;
-  rig.leftLegPivot.rotation.x = swing;
-  rig.rightLegPivot.rotation.x = -swing;
-  rig.leftArmPivot.rotation.x = -swing * 0.75;
-  rig.rightArmPivot.rotation.x = swing * 0.75;
+  const targetAnim: CharacterAnimState =
+    jumpUnits > 0.04
+      ? "jump"
+      : isMoving
+        ? isSprinting
+          ? "sprint"
+          : "walk"
+        : emoting
+          ? "emote"
+          : "idle";
 
-  const stairBounce =
-    isMoving && onStairs ? Math.abs(Math.sin(walkPhase * 1.4)) * 0.14 : 0;
-  const walkBob = isMoving
-    ? Math.abs(Math.sin(walkPhase)) * 0.08 + stairBounce
-    : Math.sin(timeSec * 2.1) * 0.032;
+  if (targetAnim !== rig.currentAnim) {
+    const prevAction = rig.actions[rig.currentAnim];
+    const nextAction = rig.actions[targetAnim] ?? rig.actions.idle;
+    if (nextAction && nextAction !== prevAction) {
+      nextAction.reset();
+      nextAction.setEffectiveTimeScale(
+        targetAnim === "sprint" ? 1.25 : targetAnim === "walk" ? 1.15 : 1.0,
+      );
+      nextAction.setEffectiveWeight(1);
+      nextAction.play();
+      if (prevAction) {
+        prevAction.crossFadeTo(nextAction, 0.14, false);
+      }
+    }
+    rig.currentAnim = targetAnim;
+  }
 
-  rig.bodyGroup.position.y = walkBob + jumpUnits;
-  rig.bodyGroup.rotation.y = facingY;
-  rig.headGroup.rotation.y = hoverX * 0.24;
-  rig.headGroup.rotation.x = hoverY * 0.12;
+  rig.mixer.update(Math.min(0.05, Math.max(0, dt)));
 
-  const shadowScale = Math.max(0.62, 1 - jumpUnits * 0.45);
-  rig.shadowDisc.scale.setScalar(shadowScale);
+  rig.actorGroup.rotation.y = facingY;
+  rig.actorGroup.position.y = jumpUnits;
+
+  const shadowScale = Math.max(0.65, 1 - jumpUnits * 0.45);
+  rig.shadowDisc.scale.set(shadowScale, shadowScale, 1);
 
   if (rig.hasPet) {
-    const baseY = rig.petType === "pet-drone" ? 0.26 : -0.22;
+    const hoverBase = rig.petType === "pet-drone" ? 0.44 : 0.2;
     rig.petGroup.position.y =
-      baseY + jumpUnits * 0.55 + Math.sin(timeSec * 3.0 + 1.2) * 0.065;
-    rig.petGroup.rotation.y = facingY * 0.4 + Math.sin(timeSec * 1.4) * 0.22;
+      hoverBase + Math.sin(timeSec * 3.8) * 0.045 + jumpUnits * 0.4;
+    rig.petGroup.rotation.y = Math.sin(timeSec * 1.8) * 0.24 + facingY * 0.35;
   }
 }
 
-/**
- * 스튜디오 3점 소프트박스 조명 프리셋을 씬에 추가합니다.
- */
-export function addStudioLights3D(
-  THREE: ThreeModule,
-  scene: THREE_NS.Scene,
-) {
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xd8e8de, 1.65);
-  scene.add(hemi);
+// ---------------- 공용 오프스크린 3D 썸네일 스냅샷 렌더러 ----------------
+// 단일 WebGL 컨텍스트를 재사용해 아바타 꾸미기 카드·좌하단 버튼에 실제 3D 포트레이트 이미지를 제공합니다.
 
-  const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.35);
-  keyLight.position.set(2.8, 4.4, 4.2);
-  scene.add(keyLight);
+const thumbnailCache = new Map<string, string>();
+let snapshotQueue: Promise<void> = Promise.resolve();
 
-  const rimLight = new THREE.DirectionalLight(0xcbf5df, 0.85);
-  rimLight.position.set(-3.0, 2.5, -2.6);
-  scene.add(rimLight);
+interface SharedSnapshotRenderer {
+  deps: ThreeDeps;
+  renderer: THREE_NS.WebGLRenderer;
+  scene: THREE_NS.Scene;
+  camera: THREE_NS.PerspectiveCamera;
+}
 
-  const fillLight = new THREE.DirectionalLight(0xf3f7f4, 0.48);
-  fillLight.position.set(2.4, 0.3, 2.5);
-  scene.add(fillLight);
+let sharedSnapshotPromise: Promise<SharedSnapshotRenderer | null> | null = null;
+
+function getSharedSnapshotRenderer(): Promise<SharedSnapshotRenderer | null> {
+  if (!sharedSnapshotPromise) {
+    sharedSnapshotPromise = loadThreeCharacterDeps()
+      .then((deps) => {
+        if (typeof document === "undefined") return null;
+        const { THREE } = deps;
+        let renderer: THREE_NS.WebGLRenderer;
+        try {
+          renderer = new THREE.WebGLRenderer({
+            alpha: true,
+            antialias: true,
+            preserveDrawingBuffer: true,
+            powerPreference: "default",
+          });
+        } catch {
+          return null;
+        }
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.06;
+        renderer.setPixelRatio(2);
+        renderer.setSize(128, 128, false);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(27, 1, 0.1, 20);
+        camera.position.set(0.28, 0.62, 2.05);
+        camera.lookAt(0, 0.42, 0);
+
+        applyStudioLighting3D(deps, renderer, scene);
+        return { deps, renderer, scene, camera };
+      })
+      .catch(() => null);
+  }
+  return sharedSnapshotPromise;
+}
+
+export function getCharacterThumbnailCacheKey(
+  color: string,
+  equipped?: EquippedCosmetics,
+): string {
+  const modelUrl = getAvatarCharacterModelUrl(equipped);
+  return `${modelUrl}|${color}|${equipped?.hat ?? ""}|${equipped?.eyewear ?? ""}|${equipped?.pet ?? ""}`;
+}
+
+export function getCachedCharacterThumbnail(
+  color: string,
+  equipped?: EquippedCosmetics,
+): string | null {
+  return thumbnailCache.get(getCharacterThumbnailCacheKey(color, equipped)) ?? null;
+}
+
+export function renderCharacterThumbnail3D(
+  color: string,
+  equipped?: EquippedCosmetics,
+): Promise<string | null> {
+  const key = getCharacterThumbnailCacheKey(color, equipped);
+  const cached = thumbnailCache.get(key);
+  if (cached) return Promise.resolve(cached);
+
+  const task = snapshotQueue.then(async () => {
+    const again = thumbnailCache.get(key);
+    if (again) return again;
+
+    const ctx = await getSharedSnapshotRenderer();
+    if (!ctx) return null;
+
+    let rig: Character3DRig | null = null;
+    try {
+      rig = await createCharacterRig3D({ color, equipped });
+      // 살짝 비스듬한 3/4 정면 앵글로 입체감 극대화
+      updateCharacterRig3D(rig, {
+        dt: 0.016,
+        timeSec: 0.4,
+        facingY: -0.24,
+      });
+      ctx.scene.add(rig.root);
+      ctx.renderer.render(ctx.scene, ctx.camera);
+      const dataUrl = ctx.renderer.domElement.toDataURL("image/png");
+      thumbnailCache.set(key, dataUrl);
+      return dataUrl;
+    } catch {
+      return null;
+    } finally {
+      if (rig) {
+        ctx.scene.remove(rig.root);
+        rig.dispose();
+      }
+    }
+  });
+
+  snapshotQueue = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
 }

@@ -4,32 +4,29 @@ import { useEffect, useState } from "react";
 import {
   createRandomFreeAvatarStyle,
   FREE_AVATAR_ACCENT_COLORS,
+  FREE_AVATAR_CHARACTERS,
   FREE_AVATAR_EYEWEAR,
   FREE_AVATAR_HATS,
-  FREE_AVATAR_HAIR_STYLES,
-  FREE_AVATAR_OUTFITS,
   FREE_AVATAR_PETS,
-  FREE_HAIR_COLORS,
+  resolveAvatarCharacterId,
   type EquippedCosmetics,
   type FreeAvatarOption,
 } from "@repo/utils/metaverse";
 import { Check, RotateCw, Shuffle, X } from "lucide-react";
+import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
 import { Avatar3DViewer } from "@/components/metaverse/Avatar3DViewer";
-import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
 
-type WardrobeTab = "hair" | "outfit" | "hat" | "eyewear" | "pet";
+type WardrobeTab = "character" | "hat" | "eyewear" | "pet";
 
 const TABS: ReadonlyArray<{ id: WardrobeTab; label: string }> = [
-  { id: "hair", label: "헤어" },
-  { id: "outfit", label: "의상" },
-  { id: "hat", label: "모자" },
-  { id: "eyewear", label: "얼굴·안경" },
+  { id: "character", label: "3D 캐릭터" },
+  { id: "hat", label: "모자 · 헤드웨어" },
+  { id: "eyewear", label: "얼굴 · 안경" },
   { id: "pet", label: "반려 펫" },
 ];
 
 const OPTIONS_BY_TAB: Record<WardrobeTab, readonly FreeAvatarOption[]> = {
-  hair: FREE_AVATAR_HAIR_STYLES,
-  outfit: FREE_AVATAR_OUTFITS,
+  character: FREE_AVATAR_CHARACTERS,
   hat: FREE_AVATAR_HATS,
   eyewear: FREE_AVATAR_EYEWEAR,
   pet: FREE_AVATAR_PETS,
@@ -51,7 +48,7 @@ interface AvatarWardrobeModalProps {
 
 /**
  * 100% 무료 3D 캐릭터 스타일 스튜디오 (www.youthfinlab.com 그린 브랜드 톤).
- * 스크롤 위치와 무관하게 좌측(모바일 상단) 3D 캐릭터 미리보기가 항상 고정 노출됩니다.
+ * 스크롤 위치와 무관하게 좌측(모바일 상단) 리깅 3D 캐릭터 미리보기가 항상 고정 노출됩니다.
  */
 export function AvatarWardrobeModal({
   open,
@@ -63,7 +60,7 @@ export function AvatarWardrobeModal({
   onClose,
   onApply,
 }: AvatarWardrobeModalProps) {
-  const [tab, setTab] = useState<WardrobeTab>("hair");
+  const [tab, setTab] = useState<WardrobeTab>("character");
   const [avatarColor, setAvatarColor] = useState(initialColor);
   const [equipped, setEquipped] = useState<EquippedCosmetics>(initialEquipped);
 
@@ -85,14 +82,12 @@ export function AvatarWardrobeModal({
 
   if (!open) return null;
 
-  const activeHair = equipped.hair ?? "hair-bob";
-  const activeHairColor = equipped.hairColor ?? "#3B2822";
-  const activeOutfit = equipped.outfit ?? "outfit-uniform";
+  const activeCharacter = resolveAvatarCharacterId(equipped);
 
   const handleSelectOption = (opt: FreeAvatarOption) => {
     setEquipped((prev) => {
-      if (opt.slot === "hair" || opt.slot === "outfit") {
-        return { ...prev, [opt.slot]: opt.id };
+      if (opt.slot === "character") {
+        return { ...prev, character: opt.id };
       }
       return {
         ...prev,
@@ -115,7 +110,7 @@ export function AvatarWardrobeModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1D23]/60 p-3 backdrop-blur-xs sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label="무료 아바타 스타일 꾸미기"
+      aria-label="무료 3D 캐릭터 스타일 꾸미기"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -125,10 +120,10 @@ export function AvatarWardrobeModal({
         <div className="flex shrink-0 items-center justify-between border-b border-[#E5E7EB] px-6 py-4">
           <div>
             <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#1A1D23]">
-              캐릭터 스타일 꾸미기
+              3D 캐릭터 스타일 꾸미기
             </h2>
             <p className="mt-0.5 text-[12px] text-[#6B7280]">
-              모든 헤어 · 의상 · 액세서리 · 펫을 무료로 조합하고 3D로 확인하세요
+              13종 3D 캐릭터 · 액세서리 · 반려 펫을 무료로 조합하고 맵에서 그대로 플레이하세요
             </p>
           </div>
           <button
@@ -160,7 +155,7 @@ export function AvatarWardrobeModal({
                 </p>
                 <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280]">
                   <RotateCw className="h-3 w-3" aria-hidden="true" />
-                  드래그해 3D 회전 · 전체 무료
+                  드래그 회전 · 클릭 인사
                 </p>
               </div>
             </div>
@@ -216,51 +211,11 @@ export function AvatarWardrobeModal({
 
             {/* 스크롤 영역 */}
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-              {/* 헤어 컬러 선택 */}
-              {tab === "hair" && (
+              {/* 발밑 포인트 링 컬러 */}
+              {tab === "character" && (
                 <div className="rounded-xl bg-[#F9FAFB] p-4">
                   <p className="mb-2.5 text-[12px] font-semibold text-[#4B5563]">
-                    헤어 컬러
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {FREE_HAIR_COLORS.map((hc) => {
-                      const selected =
-                        activeHairColor.toUpperCase() === hc.hex.toUpperCase();
-                      return (
-                        <button
-                          key={hc.id}
-                          type="button"
-                          onClick={() =>
-                            setEquipped((prev) => ({
-                              ...prev,
-                              hairColor: hc.hex,
-                            }))
-                          }
-                          title={hc.name}
-                          aria-label={`헤어 컬러 ${hc.name}`}
-                          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                            selected
-                              ? "border-[#1C8254] bg-[#F3FBF7] text-[#156A45]"
-                              : "border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F3F4F6]"
-                          }`}
-                        >
-                          <span
-                            className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                            style={{ backgroundColor: hc.hex }}
-                          />
-                          <span>{hc.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 포인트 컬러 */}
-              {tab === "outfit" && (
-                <div className="rounded-xl bg-[#F9FAFB] p-4">
-                  <p className="mb-2.5 text-[12px] font-semibold text-[#4B5563]">
-                    포인트 컬러 (넥타이 · 바시티 · 리본)
+                    포인트 아우라 컬러
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {FREE_AVATAR_ACCENT_COLORS.map((ac) => {
@@ -291,7 +246,7 @@ export function AvatarWardrobeModal({
                 </div>
               )}
 
-              {/* 아이템 카드 그리드 */}
+              {/* 아이템 카드 그리드 (실제 3D GLTF 스냅샷 썸네일) */}
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {isOptionalSlot && (
                   <button
@@ -323,16 +278,18 @@ export function AvatarWardrobeModal({
 
                 {options.map((opt) => {
                   const selected =
-                    opt.slot === "hair"
-                      ? activeHair === opt.id
-                      : opt.slot === "outfit"
-                        ? activeOutfit === opt.id
-                        : equipped[opt.slot] === opt.id;
+                    opt.slot === "character"
+                      ? activeCharacter === opt.id
+                      : equipped[opt.slot] === opt.id;
 
-                  const cardEquipped: EquippedCosmetics = {
-                    ...equipped,
-                    [opt.slot]: opt.id,
-                  };
+                  const cardEquipped: EquippedCosmetics =
+                    opt.slot === "character"
+                      ? { character: opt.id }
+                      : {
+                          ...equipped,
+                          character: activeCharacter,
+                          [opt.slot]: opt.id,
+                        };
 
                   return (
                     <button
@@ -346,10 +303,11 @@ export function AvatarWardrobeModal({
                       }`}
                     >
                       <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#F3F5F4]">
-                        <AvatarPreview
+                        <Avatar3DSnapshot
                           color={avatarColor}
                           equipped={cardEquipped}
-                          size={50}
+                          size={52}
+                          alt={opt.name}
                         />
                       </div>
                       <div className="min-w-0 flex-1">

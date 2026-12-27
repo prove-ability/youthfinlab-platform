@@ -1144,6 +1144,7 @@ const saveRoomSchema = z.object({
     .optional(),
   equipped: z
     .object({
+      character: z.string().optional(),
       hair: z.string().optional(),
       hairColor: z
         .string()
@@ -1206,10 +1207,17 @@ export const saveAvatarAndRoom = withAuth(
         );
       }
 
-      // 아바타 스타일(헤어·의상·모자·안경·펫)은 100% 무료 자유 장착 (유효 카탈로그 ID만 검증)
+      // 아바타 스타일(캐릭터·헤어·의상·모자·안경·펫)은 100% 무료 자유 장착 (유효 카탈로그 ID만 검증)
       let nextEquipped: EquippedCosmetics = profile.equippedJson;
       if (parsed.data.equipped) {
-        const slots = ["hair", "hat", "eyewear", "outfit", "pet"] as const;
+        const slots = [
+          "character",
+          "hair",
+          "hat",
+          "eyewear",
+          "outfit",
+          "pet",
+        ] as const;
         for (const slot of slots) {
           const itemId = parsed.data.equipped[slot];
           if (!itemId) continue;
