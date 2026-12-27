@@ -64,6 +64,19 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await expect(page.getByText(nickname)).toBeVisible();
     await expect(page.getByText("3,000원")).toBeVisible();
 
+    // 최초 입장 3단계 튜토리얼 자동 표시 확인 및 완료
+    const tutorialDialog = page.locator("dialog[open]");
+    await expect(tutorialDialog).toBeVisible();
+    await expect(
+      tutorialDialog.getByText("유스핀 타운 3단계 이용 안내"),
+    ).toBeVisible();
+    await tutorialDialog.getByRole("button", { name: /다음 단계/ }).click();
+    await tutorialDialog.getByRole("button", { name: /다음 단계/ }).click();
+    await tutorialDialog
+      .getByRole("button", { name: "타운 탐험 시작하기!" })
+      .click();
+    await expect(tutorialDialog).toHaveCount(0);
+
     // 2D 메타버스 캔버스 렌더링 확인
     const canvas = page.locator("canvas");
     await expect(canvas).toBeVisible();
@@ -119,11 +132,17 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await bankDialog.getByRole("button", { name: "창 닫기" }).click();
     await expect(bankDialog).toHaveCount(0);
 
-    // 5. 용돈 리포트 & 용돈기입장 모달 확인
+    // 5. 용돈 리포트 & 용돈기입장 모달 + PNG 저장/인쇄 버튼 확인
     await page.getByRole("button", { name: "용돈 리포트" }).click();
     const reportDialog = page.locator("dialog[open]");
     await expect(reportDialog).toBeVisible();
     await expect(reportDialog.getByText("나의 용돈기입장")).toBeVisible();
+    await expect(
+      reportDialog.getByRole("button", { name: /이미지 저장 \(PNG\)/ }),
+    ).toBeVisible();
+    await expect(
+      reportDialog.getByRole("button", { name: "인쇄" }),
+    ).toBeVisible();
     await reportDialog.getByRole("button", { name: "창 닫기" }).click();
 
     // 6. 로그아웃 → 입구 페이지 복귀
