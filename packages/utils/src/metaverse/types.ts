@@ -204,3 +204,17 @@ export interface NpcActor {
   targetY: number;
   waitTimer: number;
 }
+
+export const TOWN_EMOTES = ["👍", "🎉", "💡", "💖", "👋"] as const;
+export type TownEmote = (typeof TOWN_EMOTES)[number];
+
+export interface ClassmatePresenceDto {
+  profileId: string;
+  nickname: string;
+  avatarColor: string;
+  equipped: EquippedCosmetics;
+  x: number;
+  y: number;
+  emote: TownEmote | null;
+  emoteAt: string | null;
+}

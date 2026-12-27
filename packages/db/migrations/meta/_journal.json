@@ -288,6 +288,13 @@
       "when": 1798266815427,
       "tag": "0040_cultured_redwing",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798332600000,
+      "tag": "0041_metaverse_presence",
+      "breakpoints": true
     }
   ]
 }

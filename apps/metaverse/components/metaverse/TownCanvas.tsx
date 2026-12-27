@@ -16,9 +16,11 @@ import {
   TOWN_ZONES,
   WORLD_HEIGHT,
   WORLD_WIDTH,
+  type ClassmatePresenceDto,
   type EquippedCosmetics,
   type NpcActor,
   type Point2D,
+  type TownEmote,
   type TownZoneId,
 } from "@repo/utils/metaverse";
 
@@ -27,6 +29,8 @@ interface TownCanvasProps {
   avatarColor: string;
   equipped: EquippedCosmetics;
   ownedItemIds: readonly string[];
+  classmates?: readonly ClassmatePresenceDto[];
+  playerEmote?: TownEmote | null;
   joystickDir: { dx: number; dy: number };
   oxRoundActive: boolean;
   /** NPC가 OX 라운드에서 나뉘어 몰려갈 목표(군중심리 연출) */
@@ -35,6 +39,7 @@ interface TownCanvasProps {
   onActiveZoneChange: (zone: TownZoneId | null) => void;
   onOxPadChange: (pad: "O" | "X" | null) => void;
   onZoneActivate: (zone: TownZoneId) => void;
+  onPositionSample?: (pos: Point2D) => void;
 }
 
 function drawRoundedRect(
@@ -81,9 +86,12 @@ function drawCharacter(
   label: string,
   options?: {
     isPlayer?: boolean;
+    isClassmate?: boolean;
     equipped?: EquippedCosmetics;
     hasBike?: boolean;
     bobOffset?: number;
+    emote?: TownEmote | null;
+    nowMs?: number;
   },
 ) {
   const bob = options?.bobOffset ?? 0;
@@ -209,21 +217,42 @@ function drawCharacter(
   }
 
   // 이름표
-  ctx.font = options?.isPlayer
-    ? "700 11px Pretendard, sans-serif"
-    : "600 10px Pretendard, sans-serif";
+  ctx.font =
+    options?.isPlayer || options?.isClassmate
+      ? "700 11px Pretendard, sans-serif"
+      : "600 10px Pretendard, sans-serif";
   const textW = ctx.measureText(label).width;
-  const pillW = textW + 12;
+  const pillW = textW + 14;
   ctx.fillStyle = options?.isPlayer
-    ? "rgba(15,23,42,0.88)"
-    : "rgba(255,255,255,0.88)";
+    ? "rgba(15,23,42,0.9)"
+    : options?.isClassmate
+      ? "rgba(5,150,105,0.92)"
+      : "rgba(255,255,255,0.88)";
   drawRoundedRect(ctx, -pillW / 2, 18, pillW, 17, 8);
   ctx.fill();
 
-  ctx.fillStyle = options?.isPlayer ? "#ffffff" : "#334155";
+  ctx.fillStyle =
+    options?.isPlayer || options?.isClassmate ? "#ffffff" : "#334155";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label, 0, 26.5);
+
+  // 이모티콘 말풍선 (플레이어 & 같은 반 친구)
+  if (options?.emote) {
+    const floatY = Math.sin((options.nowMs ?? 0) / 220) * 2.5;
+    const bubbleY = -44 + bob + floatY;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = options.isPlayer ? "#0f172a" : "#059669";
+    ctx.lineWidth = 1.8;
+    drawRoundedRect(ctx, -16, bubbleY - 14, 32, 26, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "16px Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(options.emote, 0, bubbleY - 1);
+  }
 
   ctx.restore();
 }
@@ -343,6 +372,8 @@ export function TownCanvas({
   avatarColor,
   equipped,
   ownedItemIds,
+  classmates = [],
+  playerEmote = null,
   joystickDir,
   oxRoundActive,
   oxNpcBias,
@@ -350,9 +381,12 @@ export function TownCanvas({
   onActiveZoneChange,
   onOxPadChange,
   onZoneActivate,
+  onPositionSample,
 }: TownCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const lastReportedPosRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const classmateSmoothPosRef = useRef<Map<string, Point2D>>(new Map());
   const targetPointRef = useRef<{ point: Point2D; openZone?: TownZoneId } | null>(
     null,
   );
@@ -369,6 +403,8 @@ export function TownCanvas({
     avatarColor,
     equipped,
     hasBike,
+    classmates,
+    playerEmote,
     joystickDir,
     oxRoundActive,
     oxNpcBias,
@@ -376,6 +412,7 @@ export function TownCanvas({
     onActiveZoneChange,
     onOxPadChange,
     onZoneActivate,
+    onPositionSample,
   });
 
   useEffect(() => {
@@ -384,6 +421,8 @@ export function TownCanvas({
       avatarColor,
       equipped,
       hasBike,
+      classmates,
+      playerEmote,
       joystickDir,
       oxRoundActive,
       oxNpcBias,
@@ -391,12 +430,15 @@ export function TownCanvas({
       onActiveZoneChange,
       onOxPadChange,
       onZoneActivate,
+      onPositionSample,
     };
   }, [
     nickname,
     avatarColor,
     equipped,
     hasBike,
+    classmates,
+    playerEmote,
     joystickDir,
     oxRoundActive,
     oxNpcBias,
@@ -404,6 +446,7 @@ export function TownCanvas({
     onActiveZoneChange,
     onOxPadChange,
     onZoneActivate,
+    onPositionSample,
   ]);
 
   useEffect(() => {
@@ -520,6 +563,14 @@ export function TownCanvas({
 
       if (isMoving) {
         walkPhase += dt * 12;
+        const movedDist = Math.hypot(
+          playerRef.current.x - lastReportedPosRef.current.x,
+          playerRef.current.y - lastReportedPosRef.current.y,
+        );
+        if (movedDist >= 16) {
+          lastReportedPosRef.current = { ...playerRef.current };
+          p.onPositionSample?.(lastReportedPosRef.current);
+        }
       }
 
       // 구역 및 O/X 발판 감지
@@ -684,7 +735,7 @@ export function TownCanvas({
             ctx.stroke();
           }
 
-          // 깊이(Y좌표) 정렬 후 NPC + 플레이어 렌더링
+          // 깊이(Y좌표) 정렬 후 NPC + 같은 반 친구 + 플레이어 렌더링
           const actors: Array<{ y: number; draw: () => void }> = [];
           for (const npc of npcs) {
             actors.push({
@@ -697,6 +748,39 @@ export function TownCanvas({
                       : 0,
                 }),
             });
+          }
+
+          // 같은 반 친구 아바타 부드러운 보간(Lerp) 렌더링
+          const smoothMap = classmateSmoothPosRef.current;
+          const activeClassmateIds = new Set<string>();
+          for (const mate of p.classmates) {
+            activeClassmateIds.add(mate.profileId);
+            const cur = smoothMap.get(mate.profileId) ?? {
+              x: mate.x,
+              y: mate.y,
+            };
+            const lerpFactor = Math.min(1, dt * 4.5);
+            const nextX = cur.x + (mate.x - cur.x) * lerpFactor;
+            const nextY = cur.y + (mate.y - cur.y) * lerpFactor;
+            const movingMate = Math.hypot(mate.x - cur.x, mate.y - cur.y) > 2;
+            smoothMap.set(mate.profileId, { x: nextX, y: nextY });
+
+            actors.push({
+              y: nextY,
+              draw: () =>
+                drawCharacter(ctx, nextX, nextY, mate.avatarColor, mate.nickname, {
+                  isClassmate: true,
+                  equipped: mate.equipped,
+                  emote: mate.emote,
+                  nowMs: now,
+                  bobOffset: movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
+                }),
+            });
+          }
+          for (const id of smoothMap.keys()) {
+            if (!activeClassmateIds.has(id)) {
+              smoothMap.delete(id);
+            }
           }
 
           actors.push({
@@ -712,6 +796,8 @@ export function TownCanvas({
                   isPlayer: true,
                   equipped: p.equipped,
                   hasBike: p.hasBike,
+                  emote: p.playerEmote,
+                  nowMs: now,
                   bobOffset: isMoving ? Math.sin(walkPhase) * 2.5 : 0,
                 },
               ),

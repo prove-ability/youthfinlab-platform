@@ -6,6 +6,7 @@ import {
   type MetaverseStudentSummaryRow,
 } from "@/actions/metaverseActions";
 import {
+  buildDetailedClassReportCsv,
   formatWon,
   GRADE_TRACK_META,
   type GradeTrack,
@@ -27,6 +28,7 @@ interface DashboardSummary {
   }>;
   students: MetaverseStudentSummaryRow[];
   csvContent: string;
+  detailedCsvContent?: string;
 }
 
 type StudentDetailData = Awaited<ReturnType<typeof getMetaverseStudentDetail>>;
@@ -62,17 +64,69 @@ export function MetaverseClassDashboard({
     });
   }, [summary.students, gradeFilter, search]);
 
-  const handleDownloadCsv = useCallback(() => {
-    const blob = new Blob([summary.csvContent], {
+  const triggerCsvDownload = useCallback((content: string, filename: string) => {
+    const blob = new Blob([content], {
       type: "text/csv;charset=utf-8;",
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `youthfin-metaverse-${summary.classData.code}.csv`;
+    link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
-  }, [summary.csvContent, summary.classData.code]);
+  }, []);
+
+  const handleDownloadCsv = useCallback(() => {
+    const isFiltered =
+      gradeFilter !== "all" || search.trim().length > 0;
+
+    if (!isFiltered && summary.detailedCsvContent) {
+      triggerCsvDownload(
+        summary.detailedCsvContent,
+        `youthfin-metaverse-report-${summary.classData.code}.csv`,
+      );
+      return;
+    }
+
+    const detailed = buildDetailedClassReportCsv({
+      className: summary.classData.name,
+      classCode: summary.classData.code,
+      exportedAtIso: new Date().toISOString(),
+      rows: filteredStudents.map((s) => ({
+        nickname: s.nickname,
+        gradeTrack: GRADE_TRACK_META[s.gradeTrack].shortLabel,
+        virtualDay: s.virtualDay,
+        cash: s.report.cash,
+        savings: s.report.savings,
+        totalAssets: s.report.totalAssets,
+        totalEarned: s.report.totalEarned,
+        totalWantSpent: s.report.totalWantSpent,
+        totalAssetSpent: s.report.totalAssetSpent,
+        totalInterestEarned: s.report.totalInterestEarned,
+        savingsRate: s.report.savingsRate,
+        assetRatio: s.report.assetRatio,
+        quizAccuracy: s.report.quizAccuracy,
+        totalQuizAttempts: s.report.totalQuizAttempts,
+        impulseControlRate: s.report.impulseControlRate,
+        ownedItemCount: s.ownedItemCount,
+        personaTitle: s.report.personaTitle,
+        updatedAt: s.updatedAt,
+      })),
+    });
+
+    triggerCsvDownload(
+      detailed,
+      `youthfin-metaverse-report-${summary.classData.code}${isFiltered ? "-filtered" : ""}.csv`,
+    );
+  }, [
+    filteredStudents,
+    gradeFilter,
+    search,
+    summary.classData.code,
+    summary.classData.name,
+    summary.detailedCsvContent,
+    triggerCsvDownload,
+  ]);
 
   const handleOpenDetail = useCallback(async (profileId: string) => {
     setLoadingDetail(true);
@@ -175,9 +229,9 @@ export function MetaverseClassDashboard({
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="rounded-lg border bg-card px-3 py-1.5 text-sm font-medium hover:bg-muted"
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
-              ⬇ CSV 내보내기
+              ⬇ 엑셀 결과 리포트 (CSV)
             </button>
           </div>
         </div>

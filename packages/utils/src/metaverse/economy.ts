@@ -539,3 +539,102 @@ export function buildStudentsReportCsv(rows: readonly StudentCsvRow[]): string {
   // UTF-8 BOM 포함 (Excel 한글 깨짐 방지)
   return `\uFEFF${[header.join(","), ...lines].join("\r\n")}`;
 }
+
+export interface DetailedStudentCsvRow extends StudentCsvRow {
+  totalEarned: number;
+  totalWantSpent: number;
+  totalAssetSpent: number;
+  totalInterestEarned: number;
+  assetRatio: number;
+  impulseControlRate: number;
+  ownedItemCount: number;
+  updatedAt: string;
+}
+
+/**
+ * 학교·기관 보고서용 상세 학급 결과 CSV (요약 KPI + 학생별 전체 금융 지표, UTF-8 BOM).
+ */
+export function buildDetailedClassReportCsv(params: {
+  className: string;
+  classCode: string;
+  exportedAtIso: string;
+  rows: readonly DetailedStudentCsvRow[];
+}): string {
+  const { className, classCode, exportedAtIso, rows } = params;
+  const count = rows.length;
+  const avgAssets =
+    count > 0
+      ? Math.round(rows.reduce((s, r) => s + r.totalAssets, 0) / count)
+      : 0;
+  const avgSavingsRate =
+    count > 0
+      ? Math.round(rows.reduce((s, r) => s + r.savingsRate, 0) / count)
+      : 0;
+  const avgAccuracy =
+    count > 0
+      ? Math.round(rows.reduce((s, r) => s + r.quizAccuracy, 0) / count)
+      : 0;
+
+  const metaLines = [
+    ["수업명", className, "수업 코드", classCode, "추출 시각", exportedAtIso],
+    [
+      "참여 학생 수",
+      `${count}명`,
+      "평균 총자산",
+      avgAssets,
+      "평균 저축률(%)",
+      avgSavingsRate,
+      "평균 정답률(%)",
+      avgAccuracy,
+    ],
+    [],
+  ].map((r) => r.map(escapeCsvCell).join(","));
+
+  const header = [
+    "학생명",
+    "학년 트랙",
+    "가상 일자",
+    "보유 현금",
+    "저축 잔액",
+    "총 자산",
+    "누적 수입",
+    "욕구 소비",
+    "자산 투자",
+    "누적 이자",
+    "저축률(%)",
+    "자산투자비율(%)",
+    "퀴즈 정답률(%)",
+    "퀴즈 풀이 수",
+    "충동방어율(%)",
+    "보유 아이템 수",
+    "소비 성향",
+    "최근 활동",
+  ].map(escapeCsvCell);
+
+  const dataLines = rows.map((row) =>
+    [
+      row.nickname,
+      row.gradeTrack,
+      row.virtualDay,
+      row.cash,
+      row.savings,
+      row.totalAssets,
+      row.totalEarned,
+      row.totalWantSpent,
+      row.totalAssetSpent,
+      row.totalInterestEarned,
+      row.savingsRate,
+      row.assetRatio,
+      row.quizAccuracy,
+      row.totalQuizAttempts,
+      row.impulseControlRate,
+      row.ownedItemCount,
+      row.personaTitle,
+      row.updatedAt,
+    ]
+      .map(escapeCsvCell)
+      .join(","),
+  );
+
+  return `\uFEFF${[...metaLines, header.join(","), ...dataLines].join("\r\n")}`;
+}

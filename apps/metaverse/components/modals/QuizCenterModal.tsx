@@ -14,9 +14,11 @@ import {
   type PublicQuizDto,
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
+import { playSoundEffect } from "@/lib/sound-fx";
 
 interface QuizCenterModalProps {
   open: boolean;
+  sfxEnabled?: boolean;
   onClose: () => void;
   state: TownStateDto;
   onStateUpdated: (nextState: TownStateDto, dayAdvance: SubmitQuizResult["dayAdvance"]) => void;
@@ -25,6 +27,7 @@ interface QuizCenterModalProps {
 
 export function QuizCenterModal({
   open,
+  sfxEnabled = true,
   onClose,
   state,
   onStateUpdated,
@@ -91,6 +94,7 @@ export function QuizCenterModal({
         return;
       }
       setResult(res);
+      playSoundEffect(res.isCorrect ? "quiz_correct" : "quiz_wrong", sfxEnabled);
       onStateUpdated(res.state, res.dayAdvance);
     } finally {
       setSubmitting(false);

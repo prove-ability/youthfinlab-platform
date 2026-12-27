@@ -651,6 +651,70 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     });
     expect(loginOk.success).toBe(true);
 
+    // 8. 강사 행정 편의성: 학년별 프리셋 팩 멱등 불러오기 + CSV 일괄 등록 + 상세 리포트 CSV 검증
+    const preset1 = await adminMetaverse.importMetaverseQuizPresetPack({
+      packId: "elementary_daily_pack",
+      classId: acctClass.data!.id,
+    });
+    expect(preset1.success).toBe(true);
+    if (preset1.success) {
+      expect(preset1.insertedCount).toBe(8);
+      expect(preset1.skippedCount).toBe(0);
+    }
+
+    // 동일 프리셋 재불러오기 시 8문항 모두 중복 스킵
+    const preset2 = await adminMetaverse.importMetaverseQuizPresetPack({
+      packId: "elementary_daily_pack",
+      classId: acctClass.data!.id,
+    });
+    expect(preset2.success).toBe(true);
+    if (preset2.success) {
+      expect(preset2.insertedCount).toBe(0);
+      expect(preset2.skippedCount).toBe(8);
+    }
+
+    // 커스텀 일괄 등록 & 중복 제외 검증
+    const bulkRes = await adminMetaverse.bulkCreateMetaverseQuizzes({
+      classId: acctClass.data!.id,
+      items: [
+        {
+          gradeTrack: "middle",
+          quizType: "ox",
+          category: "saving",
+          prompt: "일괄 등록 테스트 OX 문제입니다.",
+          acceptedAnswersRaw: "O",
+          explanation: "일괄 등록 테스트 해설입니다.",
+          rewardAmount: 1000,
+        },
+        {
+          gradeTrack: "middle",
+          quizType: "ox",
+          category: "saving",
+          prompt: "일괄 등록 테스트 OX 문제입니다.",
+          acceptedAnswersRaw: "O",
+          explanation: "중복 문항은 자동 제외되어야 합니다.",
+          rewardAmount: 1000,
+        },
+      ],
+    });
+    expect(bulkRes.success).toBe(true);
+    if (bulkRes.success) {
+      expect(bulkRes.insertedCount).toBe(1);
+      expect(bulkRes.skippedCount).toBe(1);
+    }
+
+    // 상세 학급 리포트 CSV 포함 검증
+    const summaryWithDetailed = await adminMetaverse.getMetaverseClassSummary(
+      acctClass.data!.id,
+    );
+    expect("detailedCsvContent" in summaryWithDetailed).toBe(true);
+    if ("detailedCsvContent" in summaryWithDetailed) {
+      expect(summaryWithDetailed.detailedCsvContent.startsWith("\uFEFF")).toBe(
+        true,
+      );
+      expect(summaryWithDetailed.detailedCsvContent).toContain("충동방어율(%)");
+    }
+
     await deleteSession();
   });
 });

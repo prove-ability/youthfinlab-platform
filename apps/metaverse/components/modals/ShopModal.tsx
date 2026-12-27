@@ -10,9 +10,11 @@ import {
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
+import { playSoundEffect } from "@/lib/sound-fx";
 
 interface ShopModalProps {
   open: boolean;
+  sfxEnabled?: boolean;
   onClose: () => void;
   state: TownStateDto;
   onStateUpdated: (nextState: TownStateDto) => void;
@@ -41,6 +43,7 @@ const TABS: Array<{ id: ItemKind; label: string; tag: string; desc: string }> = 
 
 export function ShopModal({
   open,
+  sfxEnabled = true,
   onClose,
   state,
   onStateUpdated,
@@ -79,6 +82,7 @@ export function ShopModal({
         return;
       }
       onStateUpdated(res.state);
+      playSoundEffect("shop_purchase", sfxEnabled);
       setFeedback({
         type: "ok",
         text: `${item.emoji} ${item.name} 구매 완료! (${item.educationNote})`,

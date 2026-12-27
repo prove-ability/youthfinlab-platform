@@ -11,11 +11,14 @@ import {
   metaverseLedgerEntries,
 } from "@repo/db";
 import {
+  buildDetailedClassReportCsv,
   buildFinancialReportFromAggregates,
   buildStudentsReportCsv,
   generateInitialHint,
   getItemById,
+  getQuizPresetPackById,
   GRADE_TRACK_META,
+  MAX_CSV_QUIZ_UPLOAD_ROWS,
   parseAcceptedAnswersInput,
   SEED_METAVERSE_QUIZZES,
   type FinancialReport,
@@ -25,7 +28,7 @@ import {
   type QuizCategory,
   type QuizType,
 } from "@repo/utils/metaverse";
-import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { withAuth } from "@/lib/safe-action";
@@ -315,6 +318,32 @@ export const getMetaverseClassSummary = withAuth(
       })),
     );
 
+    const detailedCsvContent = buildDetailedClassReportCsv({
+      className: classData.name,
+      classCode: classData.code,
+      exportedAtIso: new Date().toISOString(),
+      rows: students.map((s) => ({
+        nickname: s.nickname,
+        gradeTrack: GRADE_TRACK_META[s.gradeTrack].shortLabel,
+        virtualDay: s.virtualDay,
+        cash: s.report.cash,
+        savings: s.report.savings,
+        totalAssets: s.report.totalAssets,
+        totalEarned: s.report.totalEarned,
+        totalWantSpent: s.report.totalWantSpent,
+        totalAssetSpent: s.report.totalAssetSpent,
+        totalInterestEarned: s.report.totalInterestEarned,
+        savingsRate: s.report.savingsRate,
+        assetRatio: s.report.assetRatio,
+        quizAccuracy: s.report.quizAccuracy,
+        totalQuizAttempts: s.report.totalQuizAttempts,
+        impulseControlRate: s.report.impulseControlRate,
+        ownedItemCount: s.ownedItemCount,
+        personaTitle: s.report.personaTitle,
+        updatedAt: s.updatedAt,
+      })),
+    });
+
     return {
       classData,
       studentCount: studentCountRow[0]?.count ?? 0,
@@ -327,6 +356,7 @@ export const getMetaverseClassSummary = withAuth(
       ),
       students,
       csvContent,
+      detailedCsvContent,
     };
   },
 );
@@ -703,3 +733,159 @@ export const deleteMetaverseQuiz = withAuth(async (user, quizId: string) => {
   revalidatePath("/protected/metaverse/quizzes");
   return { success: true as const };
 });
+
+async function insertBatchCustomQuizzes(
+  userId: string,
+  classId: string | null,
+  rawItems: readonly MetaverseQuizInput[],
+) {
+  if (rawItems.length === 0) {
+    return {
+      success: false as const,
+      error: "등록할 문제가 없습니다.",
+    };
+  }
+  if (rawItems.length > MAX_CSV_QUIZ_UPLOAD_ROWS) {
+    return {
+      success: false as const,
+      error: `한 번에 최대 ${MAX_CSV_QUIZ_UPLOAD_ROWS}문항까지 일괄 등록할 수 있습니다.`,
+    };
+  }
+
+  if (!(await verifyOwnedClassAccess(userId, classId))) {
+    return {
+      success: false as const,
+      error: "선택한 메타버스 수업에 대한 권한이 없습니다.",
+    };
+  }
+
+  const normalizedRows: Array<{
+    classId: string | null;
+    createdBy: string;
+    gradeTrack: GradeTrack;
+    quizType: QuizType;
+    category: QuizCategory;
+    prompt: string;
+    acceptedAnswersJson: string[];
+    hintText: string;
+    explanation: string;
+    rewardAmount: number;
+    isCustom: boolean;
+    isActive: boolean;
+  }> = [];
+
+  for (let i = 0; i < rawItems.length; i += 1) {
+    const item = rawItems[i];
+    const parsed = quizMutationSchema.safeParse({
+      ...item,
+      classId,
+    });
+    if (!parsed.success) {
+      const firstErr = Object.values(parsed.error.flatten().fieldErrors)[0]?.[0];
+      return {
+        success: false as const,
+        error: `${i + 1}번째 문항 오류: ${firstErr ?? "입력 값을 확인해 주세요."}`,
+      };
+    }
+
+    const normalized = normalizeQuizSubmission(parsed.data);
+    if (!normalized.ok) {
+      return {
+        success: false as const,
+        error: `${i + 1}번째 문항 오류: ${normalized.error}`,
+      };
+    }
+
+    normalizedRows.push({
+      classId,
+      createdBy: userId,
+      gradeTrack: parsed.data.gradeTrack,
+      quizType: parsed.data.quizType,
+      category: parsed.data.category,
+      prompt: parsed.data.prompt,
+      acceptedAnswersJson: normalized.acceptedAnswers,
+      hintText: normalized.computedHint,
+      explanation: parsed.data.explanation,
+      rewardAmount: parsed.data.rewardAmount,
+      isCustom: true,
+      isActive: true,
+    });
+  }
+
+  // 동일 범위(강사 + 수업)의 기존 커스텀 문항 중복 자동 건너뛰기
+  const existingPrompts = await db
+    .select({ prompt: metaverseQuizzes.prompt })
+    .from(metaverseQuizzes)
+    .where(
+      and(
+        eq(metaverseQuizzes.createdBy, userId),
+        eq(metaverseQuizzes.isCustom, true),
+        eq(metaverseQuizzes.isActive, true),
+        classId
+          ? eq(metaverseQuizzes.classId, classId)
+          : isNull(metaverseQuizzes.classId),
+      ),
+    );
+
+  const seenPrompts = new Set(existingPrompts.map((r) => r.prompt.trim()));
+  const toInsert: typeof normalizedRows = [];
+  let skippedCount = 0;
+
+  for (const row of normalizedRows) {
+    const key = row.prompt.trim();
+    if (seenPrompts.has(key)) {
+      skippedCount += 1;
+      continue;
+    }
+    seenPrompts.add(key);
+    toInsert.push(row);
+  }
+
+  const inserted =
+    toInsert.length > 0
+      ? await db.insert(metaverseQuizzes).values(toInsert).returning()
+      : [];
+
+  revalidatePath("/protected/metaverse/quizzes");
+  return {
+    success: true as const,
+    insertedCount: inserted.length,
+    skippedCount,
+    data: inserted,
+  };
+}
+
+export const bulkCreateMetaverseQuizzes = withAuth(
+  async (
+    user,
+    input: { classId?: string | null; items: MetaverseQuizInput[] },
+  ) => {
+    return insertBatchCustomQuizzes(user.id, input.classId ?? null, input.items);
+  },
+);
+
+export const importMetaverseQuizPresetPack = withAuth(
+  async (user, input: { packId: string; classId?: string | null }) => {
+    const pack = getQuizPresetPackById(input.packId);
+    if (!pack) {
+      return {
+        success: false as const,
+        error: "선택한 학년별 프리셋 팩을 찾을 수 없습니다.",
+      };
+    }
+
+    const items: MetaverseQuizInput[] = pack.items.map((q) => ({
+      gradeTrack: q.gradeTrack,
+      quizType: q.quizType,
+      category: q.category,
+      prompt: q.prompt,
+      acceptedAnswersRaw: q.acceptedAnswers.join(", "),
+      hintText: q.hintText,
+      explanation: q.explanation,
+      rewardAmount: q.rewardAmount,
+      classId: input.classId ?? null,
+    }));
+
+    return insertBatchCustomQuizzes(user.id, input.classId ?? null, items);
+  },
+);
