@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { requestCampusFullscreen } from "@/lib/campus-screen";
 import Script from "next/script";
@@ -15,6 +15,8 @@ import {
 import {
   ArrowRight,
   ArrowUpRight,
+  CircleCheck,
+  ShieldCheck,
   RotateCw,
   Shuffle,
   SlidersHorizontal,
@@ -33,13 +35,15 @@ type TurnstileApi = {
       action: string;
       theme?: "light" | "dark" | "auto";
       size: "normal" | "compact";
+      appearance: "interaction-only";
       callback: (token: string) => void;
+      "before-interactive-callback": () => void;
+      "timeout-callback": () => void;
       "expired-callback"?: () => void;
       "error-callback"?: () => void;
     },
   ) => TurnstileWidgetId;
-  reset: (widgetId: TurnstileWidgetId) => void;
-  remove?: (widgetId: TurnstileWidgetId) => void;
+  remove: (widgetId: TurnstileWidgetId) => void;
 };
 
 declare global {
@@ -76,39 +80,82 @@ export function EntryClient({
   const [error, setError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
+  const [entering, startEntering] = useTransition();
+  const [verification, setVerification] = useState<"checking" | "interactive" | "error">("checking");
+  const [challengeRevision, setChallengeRevision] = useState(0);
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
 
   const needsTurnstile = Boolean(TURNSTILE_SITE_KEY) && mode === "quick";
 
   useEffect(() => {
-    if (!needsTurnstile || !turnstileScriptReady) return;
+    if (!needsTurnstile || !turnstileScriptReady || entering) return;
     const container = turnstileContainerRef.current;
     const api = window.turnstile;
-    if (!container || !api || turnstileWidgetIdRef.current !== null) return;
+    if (!container || turnstileWidgetIdRef.current !== null) return;
+    if (!api?.render) {
+      setTurnstileScriptReady(false);
+      setVerification("error");
+      return;
+    }
 
-    // Keep the same challenge on rotation, even when starting in landscape.
-    const shortSide = Math.min(window.innerWidth, window.innerHeight);
-    const compact = container.clientWidth < 300 ||
-      (shortSide < 440 && window.matchMedia("(pointer: coarse)").matches);
-    turnstileWidgetIdRef.current = api.render(container, {
+    // Turnstile sizes are in CSS pixels. Never scale or clip its cross-origin frame.
+    const compact = container.clientWidth < 300;
+    let active = true;
+    let verified = false;
+    const fit = () => {
+      // Only replace a pending normal widget when it no longer fits.
+      // A completed token and a compact challenge survive device rotation.
+      if (active && !verified && !compact && container.clientWidth > 0 && container.clientWidth < 300) {
+        setChallengeRevision((n) => n + 1);
+      }
+    };
+    const clear = (state: "checking" | "error") => {
+      if (!active) return;
+      verified = false;
+      setTurnstileToken("");
+      setVerification(state);
+      fit();
+    };
+    setVerification("checking");
+    const options: Parameters<TurnstileApi["render"]>[1] = {
       sitekey: TURNSTILE_SITE_KEY,
       action: TURNSTILE_ACTION,
       theme: "light",
       size: compact ? "compact" : "normal",
-      callback: (token: string) => setTurnstileToken(token),
-      "expired-callback": () => setTurnstileToken(""),
-      "error-callback": () => setTurnstileToken(""),
-    });
+      appearance: "interaction-only",
+      callback: (token: string) => {
+        if (!active) return;
+        verified = true;
+        setTurnstileToken(token);
+      },
+      "before-interactive-callback": () => {
+        if (active) setVerification("interactive");
+      },
+      "expired-callback": () => clear("checking"),
+      "timeout-callback": () => clear("checking"),
+      "error-callback": () => clear("error"),
+    };
+    try {
+      turnstileWidgetIdRef.current = api.render(container, options);
+    } catch {
+      active = false;
+      setVerification("error");
+      return;
+    }
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
 
     return () => {
+      active = false;
+      observer.disconnect();
       if (turnstileWidgetIdRef.current !== null) {
-        window.turnstile?.remove?.(turnstileWidgetIdRef.current);
+        api.remove(turnstileWidgetIdRef.current);
         turnstileWidgetIdRef.current = null;
         setTurnstileToken("");
       }
     };
-  }, [needsTurnstile, turnstileScriptReady]);
+  }, [needsTurnstile, turnstileScriptReady, challengeRevision, entering]);
 
   const handleRandomAvatar = () => {
     const next = createRandomFreeAvatarStyle();
@@ -150,15 +197,17 @@ export function EntryClient({
       }
 
       requestCampusFullscreen();
-      router.push("/town");
-      router.refresh();
+      startEntering(() => {
+        router.push("/town");
+        router.refresh();
+      });
     } catch {
       setError("입장 처리 중 오류가 발생했습니다. 다시 시도해 주세요.");
     } finally {
       setLoading(false);
       if (turnstileWidgetIdRef.current !== null) {
-        window.turnstile?.reset(turnstileWidgetIdRef.current);
         setTurnstileToken("");
+        setChallengeRevision((n) => n + 1);
       }
     }
   };
@@ -170,6 +219,7 @@ export function EntryClient({
           src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
           strategy="afterInteractive"
           onReady={() => setTurnstileScriptReady(true)}
+          onError={() => setVerification("error")}
         />
       )}
 
@@ -250,7 +300,7 @@ export function EntryClient({
                     내 3D 캐릭터
                   </h2>
                   <p className="mt-1 text-[13px] text-[#6B7280]">
-                    성별부터 헤어, 눈, 의상까지 직접 꾸며 보세요.
+                    얼굴형과 눈 모양부터 머리와 의상까지 직접 꾸며 보세요.
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[#F3FBF7] px-2.5 py-1 text-[12px] font-semibold text-[#156A45]">
@@ -480,12 +530,27 @@ export function EntryClient({
               )}
 
               {needsTurnstile && (
-                <div className="flex flex-col items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3">
-                  <div ref={turnstileContainerRef} className="flex w-full justify-center" />
-                  {!turnstileToken && (
-                    <p className="text-center text-[12px] text-[#4B5563]">
-                      보안 확인이 끝나면 시작 버튼이 활성화돼요.
-                    </p>
+                <div className="fp-verification flex w-full min-w-0 flex-col items-center rounded-xl bg-[#F9FAFB] py-3 ring-1 ring-inset ring-[#E5E7EB]">
+                  <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
+                  <p role="status" className="flex items-center gap-1.5 px-3 text-center text-[13px] leading-5 text-[#4B5563]">
+                    {turnstileToken ? (
+                      <><CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />보안 확인 완료</>
+                    ) : verification === "error" ? (
+                      "보안 확인에 연결하지 못했습니다."
+                    ) : verification === "interactive" ? (
+                      <span className="mt-2">위의 보안 확인을 완료해 주세요.</span>
+                    ) : (
+                      <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />보안 확인 중입니다.</>
+                    )}
+                  </p>
+                  {!turnstileToken && verification === "error" && (
+                    <button
+                      type="button"
+                      className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
+                      onClick={() => turnstileScriptReady ? setChallengeRevision((n) => n + 1) : window.location.reload()}
+                    >
+                      {turnstileScriptReady ? "다시 확인하기" : "페이지 새로고침"}
+                    </button>
                   )}
                 </div>
               )}
@@ -498,11 +563,11 @@ export function EntryClient({
 
               <button
                 type="submit"
-                disabled={loading || (needsTurnstile && !turnstileToken)}
+                disabled={loading || entering || (needsTurnstile && !turnstileToken)}
                 className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
               >
                 <span>
-                  {loading ? "입장하고 있어요..." : "핀플레이 시작하기"}
+                  {loading || entering ? "입장하고 있어요..." : "핀플레이 시작하기"}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>

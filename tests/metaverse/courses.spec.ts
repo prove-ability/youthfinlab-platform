@@ -35,6 +35,42 @@ test.describe("핀플레이 참여 코스", () => {
   test.describe("고해상도 모바일", () => {
     test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
+    test("보안 확인란은 세로와 가로에서 입장 폼 너비에 맞고 계정 로그인에서는 제거된다", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      const panel = page.locator(".fp-verification");
+      test.skip(
+        (await panel.count()) === 0,
+        "보안 위젯이 설정된 환경에서 실행",
+      );
+      await expect(panel.getByRole("status")).toBeVisible();
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+        [320, 680],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await panel.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() =>
+            panel.evaluate((el) => {
+              const bounds = el.getBoundingClientRect();
+              return (
+                el.scrollWidth <= el.clientWidth &&
+                bounds.left >= 0 &&
+                bounds.right <= innerWidth
+              );
+            }),
+          )
+          .toBe(true);
+      }
+      await page.getByRole("button", { name: "참여자 계정 로그인" }).click();
+      await expect(panel).toHaveCount(0);
+      await page.getByRole("button", { name: "바로 입장하기" }).click();
+      await expect(panel).toHaveCount(1);
+    });
+
     test("좁은 화면에서도 카드 전체를 눌러 선택할 수 있다", async ({
       page,
     }) => {

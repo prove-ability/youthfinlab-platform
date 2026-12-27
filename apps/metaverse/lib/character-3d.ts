@@ -225,6 +225,7 @@ export function getCharacterThumbnailCacheKey(
   equipped?: EquippedCosmetics,
   focus: ThumbnailFocus = "portrait",
 ) {
+  if (focus === "pet") return `pet|${equipped?.pet ?? ""}`;
   return [
     focus,
     resolveAvatarCharacterId(equipped),
@@ -233,6 +234,7 @@ export function getCharacterThumbnailCacheKey(
     equipped?.eyewear,
     equipped?.pet,
     equipped?.appearance?.gender,
+    equipped?.appearance?.face,
     equipped?.appearance?.hair,
     equipped?.appearance?.hairColor,
     equipped?.appearance?.skin,
@@ -269,6 +271,10 @@ function frameItem(
   if (!pet) {
     rig.actorGroup.traverse((part) => {
       if (part.name === "head" || part.name === "skin") part.visible = false;
+      // Keep the full mannequin's draw order for overlapping seams. Skipping
+      // the head changes the material IDs that Three normally sorts by.
+      if (part.name === "satin") part.renderOrder = -2;
+      if (part.name === "metal") part.renderOrder = -1;
     });
   }
   const x = pet ? rig.petGroup.position.x : 0;
@@ -316,6 +322,7 @@ export function renderCharacterThumbnail3D(
       if (cached) return cached;
       if (signal?.aborted || typeof document === "undefined") return null;
       const deps = await loadThreeCharacterDeps();
+      if (signal?.aborted) return null;
       const studio = (snapshotStudio ??= createSnapshotStudio(deps));
       if (!studio) return null;
       await new Promise<void>((resolve) =>
@@ -327,7 +334,11 @@ export function renderCharacterThumbnail3D(
         studio.renderer.getContext().isContextLost()
       )
         return null;
-      const rig = deps.buildAvatar({ color, equipped });
+      const rig = deps.buildAvatar({
+        color,
+        equipped,
+        thumbnail: focus === "portrait" ? undefined : focus,
+      });
       try {
         const { scene, camera, renderer } = studio;
         updateCharacterRig3D(rig, { dt: 0.016, timeSec: 0.4, facingY: -0.22 });
