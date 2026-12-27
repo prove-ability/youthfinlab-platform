@@ -23,7 +23,7 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
       short_name?: string;
       display?: string;
     };
-    expect(manifestJson.short_name).toBe("유스핀 타운");
+    expect(manifestJson.short_name).toBe("핀플레이");
     expect(manifestJson.display).toBe("standalone");
 
     expect(homeRes.status()).toBe(200);
@@ -58,22 +58,22 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await page.getByRole("button", { name: /스탠다드 코스/ }).click();
     const nickname = `E2E참여자${Date.now().toString().slice(-4)}`;
     await page.getByLabel(/닉네임/).fill(nickname);
-    await page.getByRole("button", { name: /유스핀 타운 시작하기/ }).click();
+    await page.getByRole("button", { name: /핀플레이 시작하기/ }).click();
 
     await page.waitForURL("**/town");
     await expect(page.getByText(nickname)).toBeVisible();
-    await expect(page.getByText("3,000원")).toBeVisible();
+    await expect(page.getByText("300,000원")).toBeVisible();
 
     // 최초 입장 3단계 튜토리얼 자동 표시 확인 및 완료
     const tutorialDialog = page.locator("dialog[open]");
     await expect(tutorialDialog).toBeVisible();
     await expect(
-      tutorialDialog.getByText("유스핀 타운 3단계 이용 안내"),
+      tutorialDialog.getByText("핀플레이 3단계 이용 안내"),
     ).toBeVisible();
     await tutorialDialog.getByRole("button", { name: /다음 단계/ }).click();
     await tutorialDialog.getByRole("button", { name: /다음 단계/ }).click();
     await tutorialDialog
-      .getByRole("button", { name: "타운 탐험 시작하기!" })
+      .getByRole("button", { name: "핀플레이 시작하기!" })
       .click();
     await expect(tutorialDialog).toHaveCount(0);
 
@@ -130,13 +130,13 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "OX 광장 종료" }).click();
 
-    // 4. 2F 학생 중앙은행: 500원 저축 입금
+    // 4. 2F 학생 중앙은행: 50,000원 저축 입금
     await page.getByRole("button", { name: /학생 중앙은행/ }).click();
     const bankDialog = page.locator("dialog[open]");
     await expect(bankDialog).toBeVisible();
-    await bankDialog.getByRole("button", { name: "500원", exact: true }).click();
+    await bankDialog.getByRole("button", { name: "50,000원", exact: true }).click();
     await bankDialog.getByRole("button", { name: "입금하기" }).click();
-    await expect(bankDialog.getByText(/500원 저축 완료/)).toBeVisible();
+    await expect(bankDialog.getByText(/50,000원 저축 완료/)).toBeVisible();
     await bankDialog.getByRole("button", { name: "창 닫기" }).click();
     await expect(bankDialog).toHaveCount(0);
 

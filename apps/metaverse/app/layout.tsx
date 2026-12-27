@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { COMPANY } from "@repo/brand";
 import "./globals.css";
 
-const APP_NAME = "유스핀 타운";
+const APP_NAME = "핀플레이";
 const APP_DESCRIPTION =
-  "학교 수업부터 기업 연수·워크숍까지 — 2D 메타버스에서 OX·단답 금융 퀴즈, 자산 운용, 합리적 의사결정을 게이미피케이션으로 체험하는 youthfinlab 플랫폼";
+  "학교 수업부터 기업 연수·워크숍까지 — 3D 캐릭터와 함께 OX·단답 금융 퀴즈, 자산 운용, 합리적 의사결정을 체험하는 youthfinlab 인터랙티브 금융 플레이그라운드";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -18,15 +18,15 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_METAVERSE_APP_URL || "http://localhost:3400",
   ),
   title: {
-    default: `${APP_NAME} | ${COMPANY.wordmark} 게이미피케이션 금융 메타버스`,
+    default: `${APP_NAME} | ${COMPANY.wordmark} 인터랙티브 금융 플레이그라운드`,
     template: `%s | ${COMPANY.wordmark}`,
   },
   description: APP_DESCRIPTION,
   keywords: [
     "금융 교육",
-    "게이미피케이션",
+    "핀플레이",
+    "금융 플레이그라운드",
     "기업 금융 연수",
-    "금융 메타버스",
     "자산 관리 시뮬레이션",
     "금융 퀴즈",
     COMPANY.wordmark,
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ko_KR",
     siteName: `${COMPANY.wordmark} ${APP_NAME}`,
-    title: `${APP_NAME} | ${COMPANY.wordmark} 게이미피케이션 금융 메타버스`,
+    title: `${APP_NAME} | ${COMPANY.wordmark} 인터랙티브 금융 플레이그라운드`,
     description: APP_DESCRIPTION,
   },
   appleWebApp: {

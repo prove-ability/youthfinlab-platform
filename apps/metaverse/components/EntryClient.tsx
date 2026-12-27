@@ -191,7 +191,7 @@ export function EntryClient({
             </span>
             <span className="h-3.5 w-px bg-[#D1D5DB]" aria-hidden="true" />
             <span className="text-[13px] font-semibold text-[#4B5563]">
-              유스핀 타운
+              핀플레이
             </span>
           </a>
 
@@ -223,7 +223,7 @@ export function EntryClient({
 
         <div className="mx-auto max-w-[1140px] px-6 text-center">
           <p className="text-[14px] font-semibold tracking-[0.06em] text-[#1C8254]">
-            {COMPANY.wordmark} 게이미피케이션 금융 메타버스
+            인터랙티브 금융 플레이그라운드
           </p>
           <h1 className="mt-4 text-[34px]/[1.32] font-bold tracking-[-0.03em] text-[#1A1D23] sm:text-[48px]/[1.28] lg:text-[56px]/[1.24]">
             함께 플레이하며 익히는
@@ -233,7 +233,7 @@ export function EntryClient({
           <p className="mx-auto mt-5 max-w-2xl text-[16px]/[1.8] text-[#4B5563] sm:text-[18px]/[1.8]">
             학교 금융 수업부터 기업 임직원 연수·워크숍까지,
             <br className="hidden sm:inline" />
-            2D 메타버스에서 퀴즈와 자산 운용을 직접 결정해 보세요.
+            3D 캐릭터와 함께 퀴즈와 자산 운용을 직접 결정해 보세요.
           </p>
         </div>
       </section>
@@ -299,7 +299,7 @@ export function EntryClient({
             {/* www.youthfinlab.com 에디토리얼 헤어라인 스타일 프로그램 안내 */}
             <div className="border-t border-[#E5E7EB] pt-6">
               <p className="text-[13px] font-semibold text-[#1C8254]">
-                {COMPANY.wordmark} 게이미피케이션 프로그램
+                {COMPANY.wordmark} 핀플레이 프로그램
               </p>
               <ul className="mt-4 divide-y divide-[#E5E7EB] text-[14px]">
                 <li className="flex items-baseline justify-between gap-4 py-3.5">
@@ -555,7 +555,7 @@ export function EntryClient({
                 className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
               >
                 <span>
-                  {loading ? "입장하고 있어요..." : "유스핀 타운 시작하기"}
+                  {loading ? "입장하고 있어요..." : "핀플레이 시작하기"}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>

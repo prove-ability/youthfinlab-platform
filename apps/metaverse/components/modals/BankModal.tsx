@@ -31,7 +31,7 @@ export function BankModal({
   onStateUpdated,
 }: BankModalProps) {
   const [tab, setTab] = useState<"deposit" | "withdraw">("deposit");
-  const [amount, setAmount] = useState("1000");
+  const [amount, setAmount] = useState("50000");
   const [goalLabel, setGoalLabel] = useState(state.savingsGoalLabel);
   const [goalAmount, setGoalAmount] = useState(String(state.savingsGoalAmount));
   const [busy, setBusy] = useState(false);
@@ -118,8 +118,8 @@ export function BankModal({
     <DialogModal
       open={open}
       onClose={onClose}
-      title="유스핀 은행"
-      subtitle={`현재 적용 금리: ${Math.round(state.interestRate * 100)}% (${trackMeta.interestType === "simple" ? "초등 단리" : "중·고등 복리"}${hasPiggy ? " + 황금저금통 보너스" : ""})`}
+      title="핀플레이 중앙은행"
+      subtitle={`현재 적용 금리: ${Math.round(state.interestRate * 100)}% (${trackMeta.interestType === "simple" ? "스타터 단리" : "스탠다드·마스터 복리"}${hasPiggy ? " + 황금저금통 보너스" : ""})`}
       icon="🏦"
     >
       <div className="space-y-5">
@@ -174,7 +174,7 @@ export function BankModal({
 
           <form onSubmit={handleTransfer} className="space-y-3">
             <div className="flex flex-wrap gap-1.5">
-              {[500, 1000, 2000].map((v) => (
+              {[10_000, 50_000, 100_000].map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -198,8 +198,8 @@ export function BankModal({
             <div className="flex gap-2">
               <input
                 type="number"
-                min={100}
-                step={100}
+                min={1000}
+                step={1000}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
@@ -252,8 +252,8 @@ export function BankModal({
             />
             <input
               type="number"
-              min={500}
-              step={500}
+              min={10000}
+              step={10000}
               value={goalAmount}
               onChange={(e) => setGoalAmount(e.target.value)}
               className="rounded-lg border bg-white px-3 py-1.5 text-xs"

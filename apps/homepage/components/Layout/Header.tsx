@@ -57,7 +57,7 @@ const Header = () => {
             target="_blank"
             rel="noopener noreferrer"
           >
-            유스핀 타운<span className="sr-only"> (새 창)</span>
+            핀플레이<span className="sr-only"> (새 창)</span>
           </a>
           <Link href="/financial-consulting">재무상담</Link>
           <Link href="/blog" prefetch={false}>
@@ -166,7 +166,7 @@ const Header = () => {
             rel="noopener noreferrer"
             className="block py-2 text-sm hover:text-muted-foreground transition-colors"
           >
-            유스핀 타운<span className="sr-only"> (새 창)</span>
+            핀플레이<span className="sr-only"> (새 창)</span>
           </a>
           <Link
             href="/financial-consulting"

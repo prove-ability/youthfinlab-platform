@@ -97,7 +97,7 @@ async function ensureOpenMetaverseClass() {
     const [created] = await tx
       .insert(classes)
       .values({
-        name: "유스핀 타운 자유 체험반",
+        name: "핀플레이 자유 체험반",
         code: OPEN_CLASS_CODE,
         totalDays: 1,
         currentDay: 1,

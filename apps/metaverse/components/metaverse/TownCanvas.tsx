@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type * as THREE_NS from "three";
 import {
   BASE_PLAYER_SPEED,
   BICYCLE_ITEM_ID,
@@ -36,6 +37,13 @@ import {
   type TownEmote,
   type TownZoneId,
 } from "@repo/utils/metaverse";
+import {
+  addStudioLights3D,
+  animateCharacter3D,
+  createCharacter3D,
+  type Character3DRig,
+  type ThreeModule,
+} from "@/lib/character-3d";
 
 interface TownCanvasProps {
   nickname: string;
@@ -1079,6 +1087,114 @@ function drawCharacter(
   ctx.restore();
 }
 
+function drawActorNameAndBubble(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  options?: {
+    isPlayer?: boolean;
+    isClassmate?: boolean;
+    emote?: TownEmote | null;
+    speechText?: string | null;
+    jumpOffset?: number;
+    nowMs?: number;
+  },
+) {
+  const isNpc = !options?.isPlayer && !options?.isClassmate;
+  const jump = options?.jumpOffset ?? 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  if (isNpc) {
+    const npcTag = "NPC";
+    ctx.font = "800 8.5px Pretendard, sans-serif";
+    const tagW = ctx.measureText(npcTag).width + 8;
+    ctx.font = "600 10px Pretendard, sans-serif";
+    const nameW = ctx.measureText(label).width;
+    const pillW = tagW + nameW + 14;
+    const startX = -pillW / 2;
+
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.strokeStyle = "rgba(148,163,184,0.75)";
+    ctx.lineWidth = 1.1;
+    drawRoundedRect(ctx, startX, 24, pillW, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#64748b";
+    drawRoundedRect(ctx, startX + 3, 26.5, tagW, 13, 6.5);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 8.5px Pretendard, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(npcTag, startX + 3 + tagW / 2, 33.2);
+
+    ctx.fillStyle = "#1f2937";
+    ctx.font = "600 10px Pretendard, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(label, startX + tagW + 7, 33.2);
+  } else {
+    ctx.font = "700 11px Pretendard, sans-serif";
+    const textW = ctx.measureText(label).width;
+    const pillW = textW + 14;
+    ctx.fillStyle = options?.isPlayer
+      ? "rgba(26,29,35,0.92)"
+      : "rgba(28,130,84,0.94)";
+    drawRoundedRect(ctx, -pillW / 2, 24, pillW, 18, 9);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, 0, 33.2);
+  }
+
+  if (options?.emote) {
+    const floatY = Math.sin((options.nowMs ?? 0) / 220) * 2.5;
+    const bubbleY = -48 - jump + floatY;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = options.isPlayer ? "#1a1d23" : "#1c8254";
+    ctx.lineWidth = 1.8;
+    drawRoundedRect(ctx, -16, bubbleY - 14, 32, 26, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font =
+      "16px Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(options.emote, 0, bubbleY - 1);
+  } else if (options?.speechText) {
+    ctx.font = "600 10.5px Pretendard, sans-serif";
+    const textW = ctx.measureText(options.speechText).width;
+    const bw = textW + 18;
+    const by = -48 - jump;
+    ctx.fillStyle = "rgba(255,255,255,0.96)";
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 1.4;
+    drawRoundedRect(ctx, -bw / 2, by - 12, bw, 23, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#1a1d23";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(options.speechText, 0, by - 0.5);
+  }
+
+  ctx.restore();
+}
+
+function shortestAngleLerp(current: number, target: number, alpha: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
 /**
  * 1920×1280 2층 학교 캠퍼스 (2F 체육관 OX 아레나·교실동 ↔ 3개 계단 ↔ 1F 학교 운동장·매점·동아리실)
  * 오프스크린 1회 캐싱.
@@ -1588,8 +1704,11 @@ export function TownCanvas({
   onPositionSample,
 }: TownCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const threeHostRef = useRef<HTMLDivElement>(null);
+  const hudCanvasRef = useRef<HTMLCanvasElement>(null);
   const [cursorMode, setCursorMode] = useState<"default" | "pointer">("default");
   const playerRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const playerFacingRef = useRef<number>(0);
   const cameraRef = useRef<Point2D>(
     computeCameraPosition({
       player: PLAYER_SPAWN,
@@ -1776,6 +1895,109 @@ export function TownCanvas({
     let trailAccum = 0;
     let staticLayer: HTMLCanvasElement | null = null;
     let staticLayerScale = 0;
+    let disposed = false;
+
+    // 2D 캠퍼스 맵 위에서 실제 3D 캐릭터(플레이어·동료·NPC)를 렌더링하는 Three.js 오버레이 엔진
+    const threeState: {
+      ready: boolean;
+      THREE: ThreeModule | null;
+      renderer: THREE_NS.WebGLRenderer | null;
+      scene: THREE_NS.Scene | null;
+      camera: THREE_NS.OrthographicCamera | null;
+      rigs: Map<
+        string,
+        {
+          sig: string;
+          rig: Character3DRig;
+          facingY: number;
+        }
+      >;
+    } = {
+      ready: false,
+      THREE: null,
+      renderer: null,
+      scene: null,
+      camera: null,
+      rigs: new Map(),
+    };
+
+    const initThreeOverlay = async () => {
+      const host = threeHostRef.current;
+      if (!host) return;
+      try {
+        const THREE = await import("three");
+        if (disposed || !threeHostRef.current) return;
+
+        const renderer = new THREE.WebGLRenderer({
+          alpha: true,
+          antialias: true,
+          powerPreference: "high-performance",
+        });
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, false);
+        renderer.domElement.style.width = "100%";
+        renderer.domElement.style.height = "100%";
+        renderer.domElement.style.display = "block";
+        threeHostRef.current.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.OrthographicCamera(
+          0,
+          VIEWPORT_WIDTH,
+          0,
+          -VIEWPORT_HEIGHT,
+          -400,
+          400,
+        );
+        camera.position.set(0, 0, 200);
+        addStudioLights3D(THREE, scene);
+
+        threeState.THREE = THREE;
+        threeState.renderer = renderer;
+        threeState.scene = scene;
+        threeState.camera = camera;
+        threeState.ready = true;
+      } catch {
+        // WebGL 미지원 환경은 자동으로 2D 캐릭터 폴백 유지
+      }
+    };
+    void initThreeOverlay();
+
+    const ensureRig3D = (
+      id: string,
+      color: string,
+      equipped: EquippedCosmetics | undefined,
+      hasBike = false,
+    ) => {
+      if (!threeState.ready || !threeState.THREE || !threeState.scene) {
+        return null;
+      }
+      const sig = `${color}|${hasBike ? 1 : 0}|${JSON.stringify(equipped ?? {})}`;
+      const existing = threeState.rigs.get(id);
+      if (existing && existing.sig === sig) {
+        return existing;
+      }
+      if (existing) {
+        threeState.scene.remove(existing.rig.root);
+        existing.rig.dispose();
+      }
+      const rig = createCharacter3D(threeState.THREE, {
+        color,
+        equipped,
+        hasBike,
+      });
+      rig.root.scale.setScalar(22);
+      rig.actorGroup.rotation.x = 0.22;
+      threeState.scene.add(rig.root);
+      const entry = { sig, rig, facingY: existing?.facingY ?? 0 };
+      threeState.rigs.set(id, entry);
+      return entry;
+    };
 
     const renderFrame = (now: number) => {
       if (document.hidden) {
@@ -1815,6 +2037,7 @@ export function TownCanvas({
       }
 
       let isMoving = false;
+      const prevPlayer = { ...playerRef.current };
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         playerRef.current = resolvePlayerMovement(playerRef.current, {
@@ -1859,6 +2082,17 @@ export function TownCanvas({
             }
           }
         }
+      }
+
+      const moveDx = playerRef.current.x - prevPlayer.x;
+      const moveDy = playerRef.current.y - prevPlayer.y;
+      if (Math.hypot(moveDx, moveDy) > 0.25) {
+        const targetFacing = Math.atan2(moveDx, moveDy);
+        playerFacingRef.current = shortestAngleLerp(
+          playerFacingRef.current,
+          targetFacing,
+          Math.min(1, dt * 14),
+        );
       }
 
       // 점프 물리
@@ -2308,8 +2542,37 @@ export function TownCanvas({
             ctx.restore();
           }
 
-          // 깊이(Y좌표) 정렬 후 NPC + 같은 반 친구 + 플레이어 렌더링
+          // 깊이(Y좌표) 정렬 후 NPC + 같은 반 친구 + 플레이어 렌더링 (3D WebGL 우선, 미지원 시 2D 폴백)
+          const use3D =
+            threeState.ready &&
+            threeState.renderer !== null &&
+            threeState.scene !== null &&
+            threeState.camera !== null;
+          const hudCanvas = hudCanvasRef.current;
+          let hudCtx: CanvasRenderingContext2D | null = null;
+          if (use3D && hudCanvas) {
+            if (
+              hudCanvas.width !== VIEWPORT_WIDTH * dpr ||
+              hudCanvas.height !== VIEWPORT_HEIGHT * dpr
+            ) {
+              hudCanvas.width = VIEWPORT_WIDTH * dpr;
+              hudCanvas.height = VIEWPORT_HEIGHT * dpr;
+            }
+            hudCtx = hudCanvas.getContext("2d");
+            if (hudCtx) {
+              hudCtx.setTransform(1, 0, 0, 1, 0, 0);
+              hudCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+              hudCtx.save();
+              hudCtx.scale(dpr, dpr);
+              hudCtx.save();
+              hudCtx.translate(-camX, -camY);
+            }
+          }
+
+          const used3DIds = new Set<string>();
+          const timeSec = now / 1000;
           const actors: Array<{ y: number; draw: () => void }> = [];
+
           if (p.showNpcs) {
             for (let idx = 0; idx < npcs.length; idx += 1) {
               const npc = npcs[idx]!;
@@ -2322,19 +2585,60 @@ export function TownCanvas({
                 !p.oxRoundActive && distToPlayer < 110 ? npc.greeting : null;
               const npcStyle = NPC_STYLES[idx % NPC_STYLES.length];
 
-              actors.push({
-                y: npc.y,
-                draw: () =>
-                  drawCharacter(ctx, npc.x, npc.y, npc.color, npc.name, {
-                    equipped: npcStyle,
-                    bobOffset: npcMoving
-                      ? Math.sin(now / 110 + npc.homeX) * 2
-                      : 0,
-                    walkPhase: npcMoving ? now / 95 + npc.homeX : 0,
-                    speechText: showGreeting,
-                    nowMs: now,
-                  }),
-              });
+              if (use3D) {
+                const screenX = npc.x - camX;
+                const screenY = npc.y - camY;
+                const inView =
+                  screenX > -60 &&
+                  screenX < VIEWPORT_WIDTH + 60 &&
+                  screenY > -80 &&
+                  screenY < VIEWPORT_HEIGHT + 80;
+                const entry = ensureRig3D(npc.id, npc.color, npcStyle, false);
+                if (entry) {
+                  used3DIds.add(npc.id);
+                  entry.rig.root.visible = inView;
+                  if (inView) {
+                    if (npcMoving) {
+                      entry.facingY = shortestAngleLerp(
+                        entry.facingY,
+                        Math.atan2(npc.vx, npc.vy),
+                        Math.min(1, dt * 10),
+                      );
+                    }
+                    entry.rig.root.position.set(
+                      screenX,
+                      -screenY + 6,
+                      npc.y * 0.05,
+                    );
+                    animateCharacter3D(entry.rig, {
+                      timeSec,
+                      isMoving: npcMoving,
+                      walkPhase: npcMoving ? now / 95 + npc.homeX : 0,
+                      facingY: entry.facingY,
+                    });
+                    if (hudCtx) {
+                      drawActorNameAndBubble(hudCtx, npc.x, npc.y, npc.name, {
+                        speechText: showGreeting,
+                        nowMs: now,
+                      });
+                    }
+                  }
+                }
+              } else {
+                actors.push({
+                  y: npc.y,
+                  draw: () =>
+                    drawCharacter(ctx, npc.x, npc.y, npc.color, npc.name, {
+                      equipped: npcStyle,
+                      bobOffset: npcMoving
+                        ? Math.sin(now / 110 + npc.homeX) * 2
+                        : 0,
+                      walkPhase: npcMoving ? now / 95 + npc.homeX : 0,
+                      speechText: showGreeting,
+                      nowMs: now,
+                    }),
+                });
+              }
             }
           }
 
@@ -2349,21 +2653,77 @@ export function TownCanvas({
             const lerpFactor = Math.min(1, dt * 4.5);
             const nextX = cur.x + (mate.x - cur.x) * lerpFactor;
             const nextY = cur.y + (mate.y - cur.y) * lerpFactor;
-            const movingMate = Math.hypot(mate.x - cur.x, mate.y - cur.y) > 2;
+            const mDx = mate.x - cur.x;
+            const mDy = mate.y - cur.y;
+            const movingMate = Math.hypot(mDx, mDy) > 2;
             smoothMap.set(mate.profileId, { x: nextX, y: nextY });
 
-            actors.push({
-              y: nextY,
-              draw: () =>
-                drawCharacter(ctx, nextX, nextY, mate.avatarColor, mate.nickname, {
-                  isClassmate: true,
-                  equipped: mate.equipped,
-                  emote: mate.emote,
-                  nowMs: now,
-                  bobOffset: movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
-                  walkPhase: movingMate ? now / 90 + nextX : 0,
-                }),
-            });
+            if (use3D) {
+              const id = `mate:${mate.profileId}`;
+              const screenX = nextX - camX;
+              const screenY = nextY - camY;
+              const inView =
+                screenX > -60 &&
+                screenX < VIEWPORT_WIDTH + 60 &&
+                screenY > -80 &&
+                screenY < VIEWPORT_HEIGHT + 80;
+              const entry = ensureRig3D(
+                id,
+                mate.avatarColor,
+                mate.equipped,
+                false,
+              );
+              if (entry) {
+                used3DIds.add(id);
+                entry.rig.root.visible = inView;
+                if (inView) {
+                  if (movingMate) {
+                    entry.facingY = shortestAngleLerp(
+                      entry.facingY,
+                      Math.atan2(mDx, mDy),
+                      Math.min(1, dt * 10),
+                    );
+                  }
+                  entry.rig.root.position.set(
+                    screenX,
+                    -screenY + 6,
+                    nextY * 0.05,
+                  );
+                  animateCharacter3D(entry.rig, {
+                    timeSec,
+                    isMoving: movingMate,
+                    walkPhase: movingMate ? now / 90 + nextX : 0,
+                    facingY: entry.facingY,
+                  });
+                  if (hudCtx) {
+                    drawActorNameAndBubble(
+                      hudCtx,
+                      nextX,
+                      nextY,
+                      mate.nickname,
+                      {
+                        isClassmate: true,
+                        emote: mate.emote,
+                        nowMs: now,
+                      },
+                    );
+                  }
+                }
+              }
+            } else {
+              actors.push({
+                y: nextY,
+                draw: () =>
+                  drawCharacter(ctx, nextX, nextY, mate.avatarColor, mate.nickname, {
+                    isClassmate: true,
+                    equipped: mate.equipped,
+                    emote: mate.emote,
+                    nowMs: now,
+                    bobOffset: movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
+                    walkPhase: movingMate ? now / 90 + nextX : 0,
+                  }),
+              });
+            }
           }
           for (const id of smoothMap.keys()) {
             if (!activeClassmateIds.has(id)) {
@@ -2373,33 +2733,102 @@ export function TownCanvas({
 
           const stairStepBob =
             onStairs && isMoving ? Math.abs(Math.sin(walkPhase * 1.4)) * 3.8 : 0;
-          actors.push({
-            y: playerRef.current.y,
-            draw: () =>
-              drawCharacter(
-                ctx,
+
+          if (use3D) {
+            const playerId = "player";
+            const entry = ensureRig3D(
+              playerId,
+              p.avatarColor,
+              p.equipped,
+              p.hasBike,
+            );
+            if (entry) {
+              used3DIds.add(playerId);
+              entry.rig.root.visible = true;
+              entry.rig.root.position.set(
+                playerRef.current.x - camX,
+                -(playerRef.current.y - camY) + 6,
+                playerRef.current.y * 0.05 + 0.5,
+              );
+              animateCharacter3D(entry.rig, {
+                timeSec,
+                isMoving,
+                walkPhase,
+                facingY: playerFacingRef.current,
+                jumpUnits: jumpHeightRef.current / 22,
+                onStairs: Boolean(onStairs),
+              });
+            }
+            if (hudCtx) {
+              if (isBoosted) {
+                hudCtx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+                hudCtx.lineWidth = 2.4;
+                hudCtx.beginPath();
+                hudCtx.ellipse(
+                  playerRef.current.x,
+                  playerRef.current.y + 18,
+                  18 + Math.sin(now / 90) * 3,
+                  7,
+                  0,
+                  0,
+                  Math.PI * 2,
+                );
+                hudCtx.stroke();
+              }
+              drawActorNameAndBubble(
+                hudCtx,
                 playerRef.current.x,
                 playerRef.current.y,
-                p.avatarColor,
                 p.nickname,
                 {
                   isPlayer: true,
-                  equipped: p.equipped,
-                  hasBike: p.hasBike,
                   emote: p.playerEmote,
-                  boosted: isBoosted,
-                  nowMs: now,
-                  bobOffset: isMoving
-                    ? Math.sin(walkPhase) * 2.4 - stairStepBob
-                    : 0,
                   jumpOffset: jumpHeightRef.current,
-                  walkPhase: isMoving ? walkPhase : 0,
+                  nowMs: now,
                 },
-              ),
-          });
+              );
+            }
 
-          actors.sort((a, b) => a.y - b.y);
-          for (const a of actors) a.draw();
+            // 사용하지 않는 3D 리그 정리 (NPC 숨김 / 퇴장한 동료)
+            for (const [id, item] of threeState.rigs.entries()) {
+              if (!used3DIds.has(id)) {
+                threeState.scene!.remove(item.rig.root);
+                item.rig.dispose();
+                threeState.rigs.delete(id);
+              }
+            }
+            threeState.renderer!.render(threeState.scene!, threeState.camera!);
+          } else {
+            actors.push({
+              y: playerRef.current.y,
+              draw: () =>
+                drawCharacter(
+                  ctx,
+                  playerRef.current.x,
+                  playerRef.current.y,
+                  p.avatarColor,
+                  p.nickname,
+                  {
+                    isPlayer: true,
+                    equipped: p.equipped,
+                    hasBike: p.hasBike,
+                    emote: p.playerEmote,
+                    boosted: isBoosted,
+                    nowMs: now,
+                    bobOffset: isMoving
+                      ? Math.sin(walkPhase) * 2.4 - stairStepBob
+                      : 0,
+                    jumpOffset: jumpHeightRef.current,
+                    walkPhase: isMoving ? walkPhase : 0,
+                  },
+                ),
+            });
+
+            actors.sort((a, b) => a.y - b.y);
+            for (const a of actors) a.draw();
+          }
+
+          const overlayCtx = hudCtx ?? ctx;
 
           // 호버 툴팁
           if (hovered && hovered.kind !== "minimap") {
@@ -2411,41 +2840,42 @@ export function TownCanvas({
             const ty =
               hovered.kind === "zone" ? hovered.y - 16 : hovered.spot.y - 32;
 
-            ctx.font = "700 11.5px Pretendard, sans-serif";
-            const tw = ctx.measureText(text).width + 20;
-            ctx.fillStyle = "rgba(11, 20, 38, 0.92)";
-            drawRoundedRect(ctx, tx - tw / 2, ty - 14, tw, 26, 13);
-            ctx.fill();
-            ctx.fillStyle = "#ffffff";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(text, tx, ty - 1);
+            overlayCtx.font = "700 11.5px Pretendard, sans-serif";
+            const tw = overlayCtx.measureText(text).width + 20;
+            overlayCtx.fillStyle = "rgba(26, 29, 35, 0.92)";
+            drawRoundedRect(overlayCtx, tx - tw / 2, ty - 14, tw, 26, 13);
+            overlayCtx.fill();
+            overlayCtx.fillStyle = "#ffffff";
+            overlayCtx.textAlign = "center";
+            overlayCtx.textBaseline = "middle";
+            overlayCtx.fillText(text, tx, ty - 1);
           }
 
           ctx.restore(); // 월드 좌표계 종료
+          if (hudCtx) hudCtx.restore(); // HUD 월드 좌표계 종료
 
-          // 3. 우측 상단 인터랙티브 캠퍼스 미니맵
-          ctx.save();
-          ctx.translate(MINIMAP_X, MINIMAP_Y);
+          // 3. 우측 상단 인터랙티브 캠퍼스 미니맵 (3D 캐릭터 위 최상단 HUD에 렌더)
+          overlayCtx.save();
+          overlayCtx.translate(MINIMAP_X, MINIMAP_Y);
 
-          ctx.fillStyle = "rgba(11, 20, 38, 0.84)";
-          ctx.strokeStyle =
+          overlayCtx.fillStyle = "rgba(26, 29, 35, 0.86)";
+          overlayCtx.strokeStyle =
             hovered?.kind === "minimap"
-              ? "rgba(56, 189, 248, 0.95)"
+              ? "rgba(92, 193, 146, 0.95)"
               : "rgba(255, 255, 255, 0.25)";
-          ctx.lineWidth = hovered?.kind === "minimap" ? 2.4 : 1.5;
-          drawRoundedRect(ctx, 0, 0, MINIMAP_W, MINIMAP_H, 12);
-          ctx.fill();
-          ctx.stroke();
+          overlayCtx.lineWidth = hovered?.kind === "minimap" ? 2.4 : 1.5;
+          drawRoundedRect(overlayCtx, 0, 0, MINIMAP_W, MINIMAP_H, 12);
+          overlayCtx.fill();
+          overlayCtx.stroke();
 
           const sx = MINIMAP_W / WORLD_WIDTH;
           const sy = MINIMAP_H / WORLD_HEIGHT;
 
           // 미니맵 2층 / 1층 배경 구분
-          ctx.fillStyle = "rgba(148, 163, 184, 0.22)";
-          ctx.fillRect(2, 2, MINIMAP_W - 4, CAMPUS_UPPER_FLOOR_Y * sy - 2);
-          ctx.fillStyle = "rgba(34, 197, 94, 0.16)";
-          ctx.fillRect(
+          overlayCtx.fillStyle = "rgba(148, 163, 184, 0.22)";
+          overlayCtx.fillRect(2, 2, MINIMAP_W - 4, CAMPUS_UPPER_FLOOR_Y * sy - 2);
+          overlayCtx.fillStyle = "rgba(34, 197, 94, 0.16)";
+          overlayCtx.fillRect(
             2,
             CAMPUS_UPPER_FLOOR_Y * sy,
             MINIMAP_W - 4,
@@ -2453,22 +2883,22 @@ export function TownCanvas({
           );
 
           // 1F 운동장 트랙
-          ctx.strokeStyle = "rgba(224, 122, 95, 0.7)";
-          ctx.lineWidth = 2;
-          drawRoundedRect(ctx, 510 * sx, 560 * sy, 900 * sx, 324 * sy, 12);
-          ctx.stroke();
+          overlayCtx.strokeStyle = "rgba(224, 122, 95, 0.7)";
+          overlayCtx.lineWidth = 2;
+          drawRoundedRect(overlayCtx, 510 * sx, 560 * sy, 900 * sx, 324 * sy, 12);
+          overlayCtx.stroke();
 
           // 2F/1F 경계선 & 3개 계단 마커
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(2, CAMPUS_UPPER_FLOOR_Y * sy);
-          ctx.lineTo(MINIMAP_W - 2, CAMPUS_UPPER_FLOOR_Y * sy);
-          ctx.stroke();
+          overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+          overlayCtx.lineWidth = 1;
+          overlayCtx.beginPath();
+          overlayCtx.moveTo(2, CAMPUS_UPPER_FLOOR_Y * sy);
+          overlayCtx.lineTo(MINIMAP_W - 2, CAMPUS_UPPER_FLOOR_Y * sy);
+          overlayCtx.stroke();
 
-          ctx.fillStyle = "#fde047";
+          overlayCtx.fillStyle = "#fde047";
           for (const stair of CAMPUS_STAIRCASES) {
-            ctx.fillRect(
+            overlayCtx.fillRect(
               stair.rect.x * sx,
               stair.rect.y * sy,
               Math.max(5, stair.rect.width * sx),
@@ -2478,39 +2908,39 @@ export function TownCanvas({
 
           // 5대 캠퍼스 구역 블록
           for (const zone of TOWN_ZONES) {
-            ctx.fillStyle = zone.color;
+            overlayCtx.fillStyle = zone.color;
             drawRoundedRect(
-              ctx,
+              overlayCtx,
               zone.rect.x * sx,
               zone.rect.y * sy,
               zone.rect.width * sx,
               zone.rect.height * sy,
               3,
             );
-            ctx.fill();
+            overlayCtx.fill();
           }
 
           // 미발견 보물 포인트
           for (const spot of TOWN_DISCOVERY_SPOTS) {
             if (discoveredSet.has(spot.id)) continue;
-            ctx.fillStyle = "#facc15";
-            ctx.beginPath();
-            ctx.arc(spot.x * sx, spot.y * sy, 2.5, 0, Math.PI * 2);
-            ctx.fill();
+            overlayCtx.fillStyle = "#facc15";
+            overlayCtx.beginPath();
+            overlayCtx.arc(spot.x * sx, spot.y * sy, 2.5, 0, Math.PI * 2);
+            overlayCtx.fill();
           }
 
           // 접속 친구
           for (const mate of p.classmates) {
-            ctx.fillStyle = "#34d399";
-            ctx.beginPath();
-            ctx.arc(mate.x * sx, mate.y * sy, 2.8, 0, Math.PI * 2);
-            ctx.fill();
+            overlayCtx.fillStyle = "#5cc192";
+            overlayCtx.beginPath();
+            overlayCtx.arc(mate.x * sx, mate.y * sy, 2.8, 0, Math.PI * 2);
+            overlayCtx.fill();
           }
 
           // 카메라 시야 박스
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-          ctx.lineWidth = 1;
-          ctx.strokeRect(
+          overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+          overlayCtx.lineWidth = 1;
+          overlayCtx.strokeRect(
             camX * sx,
             camY * sy,
             VIEWPORT_WIDTH * sx,
@@ -2518,28 +2948,28 @@ export function TownCanvas({
           );
 
           // 플레이어 점
-          ctx.fillStyle = "#ffffff";
-          ctx.strokeStyle = "#38bdf8";
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(
+          overlayCtx.fillStyle = "#ffffff";
+          overlayCtx.strokeStyle = "#5cc192";
+          overlayCtx.lineWidth = 1.8;
+          overlayCtx.beginPath();
+          overlayCtx.arc(
             playerRef.current.x * sx,
             playerRef.current.y * sy,
             3.8,
             0,
             Math.PI * 2,
           );
-          ctx.fill();
-          ctx.stroke();
+          overlayCtx.fill();
+          overlayCtx.stroke();
 
           // 미니맵 라벨
-          ctx.fillStyle = "rgba(255,255,255,0.88)";
-          ctx.font = "700 8.5px Pretendard, sans-serif";
-          ctx.textAlign = "left";
-          ctx.textBaseline = "bottom";
-          ctx.fillText("2F/1F 캠퍼스 미니맵", 6, MINIMAP_H - 4);
+          overlayCtx.fillStyle = "rgba(255,255,255,0.88)";
+          overlayCtx.font = "700 8.5px Pretendard, sans-serif";
+          overlayCtx.textAlign = "left";
+          overlayCtx.textBaseline = "bottom";
+          overlayCtx.fillText("2F/1F 캠퍼스 미니맵", 6, MINIMAP_H - 4);
 
-          ctx.restore();
+          overlayCtx.restore();
 
           // 부스트 활성 배지 (좌상단 HUD 배지 아래 배치해 좌하단 아바타 버튼과 겹치지 않음)
           if (isBoosted) {
@@ -2547,16 +2977,21 @@ export function TownCanvas({
               0.1,
               (speedBoostUntilRef.current - now) / 1000,
             );
-            ctx.fillStyle = "rgba(245, 158, 11, 0.94)";
-            drawRoundedRect(ctx, 14, 46, 132, 24, 12);
-            ctx.fill();
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "800 11px Pretendard, sans-serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(`⚡ 스피드 부스트 ${remain.toFixed(1)}s`, 80, 58);
+            overlayCtx.fillStyle = "rgba(245, 158, 11, 0.94)";
+            drawRoundedRect(overlayCtx, 14, 46, 132, 24, 12);
+            overlayCtx.fill();
+            overlayCtx.fillStyle = "#ffffff";
+            overlayCtx.font = "800 11px Pretendard, sans-serif";
+            overlayCtx.textAlign = "center";
+            overlayCtx.textBaseline = "middle";
+            overlayCtx.fillText(
+              `⚡ 스피드 부스트 ${remain.toFixed(1)}s`,
+              80,
+              58,
+            );
           }
 
+          if (hudCtx) hudCtx.restore();
           ctx.restore();
         }
       }
@@ -2579,8 +3014,17 @@ export function TownCanvas({
     document.addEventListener("visibilitychange", handleVisibilityChange);
     rafId = requestAnimationFrame(renderFrame);
     return () => {
+      disposed = true;
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (rafId) cancelAnimationFrame(rafId);
+      for (const item of threeState.rigs.values()) {
+        item.rig.dispose();
+      }
+      threeState.rigs.clear();
+      if (threeState.renderer) {
+        threeState.renderer.dispose();
+        threeState.renderer.domElement.remove();
+      }
     };
   }, []);
 
@@ -2727,16 +3171,35 @@ export function TownCanvas({
   };
 
   return (
-    <canvas
-      ref={canvasRef}
-      onClick={handleCanvasClick}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      aria-label="유스핀 캠퍼스 2F/1F 2D 메타버스 맵 (방향키, 계단 이동, 미니맵 클릭으로 탐험)"
-      className={`mx-auto block h-auto max-h-[66dvh] w-full max-w-full rounded-2xl border-2 border-slate-900/15 bg-slate-100 shadow-lg touch-none object-contain transition-shadow hover:shadow-xl ${
-        cursorMode === "pointer" ? "cursor-pointer" : "cursor-crosshair"
-      }`}
-      style={{ aspectRatio: `${VIEWPORT_WIDTH} / ${VIEWPORT_HEIGHT}` }}
-    />
+    <div
+      className="relative mx-auto w-full max-w-full overflow-hidden rounded-2xl border-2 border-slate-900/15 bg-slate-100 shadow-lg transition-shadow hover:shadow-xl"
+      style={{
+        aspectRatio: `${VIEWPORT_WIDTH} / ${VIEWPORT_HEIGHT}`,
+        maxHeight: "66dvh",
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        onClick={handleCanvasClick}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        aria-label="핀플레이 2F/1F 인터랙티브 캠퍼스 맵 (방향키, 계단 이동, 미니맵 클릭으로 탐험)"
+        className={`block h-full w-full touch-none ${
+          cursorMode === "pointer" ? "cursor-pointer" : "cursor-crosshair"
+        }`}
+      />
+      {/* 실시간 Three.js 3D 캐릭터 오버레이 레이어 */}
+      <div
+        ref={threeHostRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      />
+      {/* 최상단 이름표 · 말풍선 · 미니맵 HUD 레이어 */}
+      <canvas
+        ref={hudCanvasRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      />
+    </div>
   );
 }

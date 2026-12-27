@@ -15,7 +15,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "선저축 후소비 원칙을 떠올려 보세요!",
     explanation: "저축할 돈을 먼저 따로 떼어놓고 남은 돈으로 소비하는 '선저축 후소비'가 올바른 용돈 습관이에요.",
-    rewardAmount: 600,
+    rewardAmount: 12000,
     category: "saving",
   },
   {
@@ -26,7 +26,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "생활이나 공부에 꼭 있어야 하는지 생각해 보세요.",
     explanation: "생활이나 학습에 꼭 필요한 물건은 '필요(Needs)', 있으면 기분 좋지만 없어도 되는 것은 '욕구(Wants)'예요.",
-    rewardAmount: 600,
+    rewardAmount: 12000,
     category: "spending",
   },
   {
@@ -37,7 +37,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "은행이 돈을 안전하게 보관하고 빌려준 대가로 주는 것이 있어요.",
     explanation: "은행에 저축하면 은행이 그 돈을 활용하는 대가로 약속된 '이자'를 줍니다.",
-    rewardAmount: 600,
+    rewardAmount: 12000,
     category: "saving",
   },
   {
@@ -48,7 +48,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "어릴 때부터 돈의 흐름을 기록하면 어떤 점이 좋을까요?",
     explanation: "어릴 때부터 용돈기입장을 쓰면 내가 돈을 어디에 자주 쓰는지 알고 낭비를 줄일 수 있어요.",
-    rewardAmount: 600,
+    rewardAmount: 12000,
     category: "allowance",
   },
   {
@@ -59,7 +59,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "필요 없는 물건을 싸게 사면 돈을 아낀 걸까요, 쓴 걸까요?",
     explanation: "할인하더라도 필요 없는 물건을 사면 100% 낭비예요. 사기 전에 꼭 필요한지 먼저 확인하세요.",
-    rewardAmount: 700,
+    rewardAmount: 14000,
     category: "spending",
   },
   {
@@ -70,7 +70,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "돈을 쓰기 전에 미리 세우는 계획표예요.",
     explanation: "예산을 미리 세우면 충동구매를 막고 목표한 물건을 사기 위해 돈을 모을 수 있어요.",
-    rewardAmount: 700,
+    rewardAmount: 14000,
     category: "allowance",
   },
   {
@@ -81,7 +81,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "남을 따라 급하게 돈을 쓰는 행동을 무엇이라고 할까요?",
     explanation: "친구를 따라 계획 없이 사는 것은 모방 소비·충동구매예요. 내 예산과 우선순위에 맞춰 결정해야 해요.",
-    rewardAmount: 700,
+    rewardAmount: 14000,
     category: "spending",
   },
   {
@@ -92,7 +92,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "예상하지 못한 비상 상황에 쓰는 돈이에요.",
     explanation: "비상금을 조금씩 마련해 두면 갑작스러운 지출이 생겨도 당황하지 않고 해결할 수 있어요.",
-    rewardAmount: 700,
+    rewardAmount: 14000,
     category: "saving",
   },
   {
@@ -103,7 +103,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "내 계좌 잔액과 바로 연결되는 카드예요.",
     explanation: "체크카드는 계좌에 있는 잔액만큼만 바로 빠져나가므로 과소비를 막는 데 도움이 돼요.",
-    rewardAmount: 800,
+    rewardAmount: 16000,
     category: "allowance",
   },
   {
@@ -114,7 +114,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["용돈기입장", "용돈 기입장", "가계부"],
     hintText: "ㅇㄷㄱㅇㅈ",
     explanation: "용돈기입장을 기록하면 수입·지출·잔액을 한눈에 파악해 계획적인 소비 습관을 기를 수 있어요.",
-    rewardAmount: 900,
+    rewardAmount: 18000,
     category: "allowance",
   },
   {
@@ -125,7 +125,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["이자"],
     hintText: "ㅇㅈ",
     explanation: "저축한 원금에 일정 비율로 더해지는 보상금을 '이자'라고 해요.",
-    rewardAmount: 900,
+    rewardAmount: 18000,
     category: "saving",
   },
   {
@@ -136,7 +136,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["충동구매", "충동 구매", "충동소비"],
     hintText: "ㅊㄷㄱㅁ",
     explanation: "충동구매를 줄이려면 사고 싶은 물건이 생겼을 때 하루 정도 기다려 보는 '쿨링오프'가 효과적이에요.",
-    rewardAmount: 900,
+    rewardAmount: 18000,
     category: "spending",
   },
   {
@@ -147,7 +147,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["예산", "예산안"],
     hintText: "ㅇㅅ",
     explanation: "예산을 세우면 저축·필요 소비·욕구 소비의 균형을 맞출 수 있어요.",
-    rewardAmount: 900,
+    rewardAmount: 18000,
     category: "allowance",
   },
   {
@@ -158,7 +158,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["저축", "예금", "저금"],
     hintText: "ㅈㅊ",
     explanation: "저축은 미래의 목표를 이루고 갑작스러운 위험에 대비하는 가장 기본적인 금융 습관이에요.",
-    rewardAmount: 900,
+    rewardAmount: 18000,
     category: "saving",
   },
   {
@@ -169,7 +169,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["보험"],
     hintText: "ㅂㅎ",
     explanation: "보험은 여러 사람이 조금씩 돈을 모아 갑작스러운 사고나 질병, 손실이 생겼을 때 보호받는 제도예요.",
-    rewardAmount: 1000,
+    rewardAmount: 20000,
     category: "saving",
   },
 
@@ -184,7 +184,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "단리와 복리의 설명이 서로 바뀌어 있지 않을까요?",
     explanation: "반대입니다! 단리는 원금에만 이자가 붙고, 복리는 원금+이자에 다시 이자가 붙어 시간이 길수록 눈덩이처럼 커집니다.",
-    rewardAmount: 1200,
+    rewardAmount: 24000,
     category: "saving",
   },
   {
@@ -195,7 +195,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "선택에는 항상 포기해야 하는 대가가 따릅니다.",
     explanation: "1만 원으로 모자를 사면 그 돈으로 저축해 얻을 이자나 다른 책 구매 기회를 포기하게 되며, 이것이 기회비용입니다.",
-    rewardAmount: 1200,
+    rewardAmount: 24000,
     category: "spending",
   },
   {
@@ -206,7 +206,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "'적금'의 '적'은 쌓을 적(積)이에요.",
     explanation: "정기예금은 목돈을 한 번에 예치하는 상품이고, 정기적금은 매달 일정액을 차곡차곡 쌓아 목돈을 만드는 상품입니다.",
-    rewardAmount: 1300,
+    rewardAmount: 26000,
     category: "saving",
   },
   {
@@ -217,7 +217,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "달걀을 한 바구니에 담지 말라는 격언을 떠올려 보세요.",
     explanation: "분산 투자는 특정 기업이나 산업이 흔들려도 전체 자산 손실을 완화하는 핵심 투자 원칙입니다.",
-    rewardAmount: 1300,
+    rewardAmount: 26000,
     category: "investing",
   },
   {
@@ -228,7 +228,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "예금보험공사가 금융기관별 일정 금액까지 보호해 줍니다.",
     explanation: "예금자보호제도는 금융회사가 영업정지·파산하더라도 예금보험공사가 일정 한도(원금+이자 포함)까지 보호하는 안전장치입니다.",
-    rewardAmount: 1300,
+    rewardAmount: 26000,
     category: "saving",
   },
   {
@@ -239,7 +239,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "주가는 오를 수도, 내릴 수도 있어요.",
     explanation: "주식은 기업 가치와 시장 상황에 따라 수익을 얻을 수도 있지만 원금 손실 위험도 함께 존재합니다.",
-    rewardAmount: 1200,
+    rewardAmount: 24000,
     category: "investing",
   },
   {
@@ -250,7 +250,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "50-30-20 예산 법칙을 들어보셨나요?",
     explanation: "50-30-20 법칙처럼 비율을 정해 예산을 관리하면 소비와 저축의 균형을 쉽게 유지할 수 있습니다.",
-    rewardAmount: 1200,
+    rewardAmount: 24000,
     category: "allowance",
   },
   {
@@ -261,7 +261,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "이자에 이자가 붙는 효과는 시간이 지날수록 커집니다.",
     explanation: "복리는 시간이 길어질수록 눈덩이 효과(스노우볼)가 커져 단리와의 격차가 점점 벌어집니다.",
-    rewardAmount: 1300,
+    rewardAmount: 26000,
     category: "saving",
   },
   {
@@ -272,7 +272,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "매달 자동으로 빠져나가는 고정지출을 점검하지 않으면 어떻게 될까요?",
     explanation: "잘 쓰지 않는 정기 구독료가 쌓이면 매달 용돈의 큰 비중을 차지합니다. 주기적으로 구독 목록을 점검해야 합니다.",
-    rewardAmount: 1300,
+    rewardAmount: 26000,
     category: "spending",
   },
   {
@@ -283,7 +283,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["복리"],
     hintText: "ㅂㄹ",
     explanation: "복리는 시간의 힘을 활용해 자산을 기하급수적으로 불려주는 핵심 금융 원리입니다.",
-    rewardAmount: 1600,
+    rewardAmount: 32000,
     category: "saving",
   },
   {
@@ -294,7 +294,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["기회비용", "기회 비용"],
     hintText: "ㄱㅎㅂㅇ",
     explanation: "합리적 의사결정은 눈에 보이는 가격뿐 아니라 기회비용까지 함께 고려하는 것입니다.",
-    rewardAmount: 1600,
+    rewardAmount: 32000,
     category: "spending",
   },
   {
@@ -305,7 +305,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["적금", "정기적금", "정기 적금"],
     hintText: "ㅈㄱ",
     explanation: "적금은 정기적인 용돈이나 소득에서 조금씩 모아 목돈을 만드는 대표적인 저축 상품입니다.",
-    rewardAmount: 1500,
+    rewardAmount: 30000,
     category: "saving",
   },
   {
@@ -316,7 +316,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["분산투자", "분산 투자"],
     hintText: "ㅂㅅㅌㅈ",
     explanation: "분산 투자는 서로 다른 성격의 자산에 나누어 투자해 포트폴리오 전체의 위험을 낮추는 전략입니다.",
-    rewardAmount: 1600,
+    rewardAmount: 32000,
     category: "investing",
   },
   {
@@ -327,7 +327,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["인플레이션", "인플레"],
     hintText: "ㅇㅍㄹㅇㅅ",
     explanation: "인플레이션이 발생하면 같은 돈으로 살 수 있는 물건이 줄어들므로 저축과 투자 전략을 함께 고민해야 합니다.",
-    rewardAmount: 1700,
+    rewardAmount: 34000,
     category: "investing",
   },
   {
@@ -338,7 +338,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["신용", "신용도"],
     hintText: "ㅅㅇ",
     explanation: "신용은 금융 생활의 핵심 자산으로, 작은 연체라도 반복되면 신용점수가 하락할 수 있습니다.",
-    rewardAmount: 1600,
+    rewardAmount: 32000,
     category: "credit",
   },
 
@@ -353,7 +353,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "실질금리 ≈ 명목금리 - 물가상승률 공식을 떠올려 보세요.",
     explanation: "명목금리(3%)보다 물가상승률(4%)이 높으면 실질금리가 마이너스(-1%)가 되어 화폐의 실질 구매력이 감소합니다.",
-    rewardAmount: 2200,
+    rewardAmount: 44000,
     category: "investing",
   },
   {
@@ -364,7 +364,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "반복되거나 장기화된 연체 이력은 신용평가에 반영될 수 있어요.",
     explanation: "통신비·소액결제·카드대금의 장기 또는 상습 연체는 신용평가에 부정적인 영향을 주며 추후 대출 금리 상승으로 이어질 수 있습니다.",
-    rewardAmount: 2200,
+    rewardAmount: 44000,
     category: "credit",
   },
   {
@@ -375,7 +375,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "'하이 리스크, 하이 리턴' 원칙을 생각해 보세요.",
     explanation: "위험 없이 높은 확정 수익을 보장한다는 제안은 금융 사기(불법 유사수신)일 가능성이 매우 높습니다.",
-    rewardAmount: 2200,
+    rewardAmount: 44000,
     category: "investing",
   },
   {
@@ -386,7 +386,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "결제일에 갚아야 할 의무가 생기는지 생각해 보세요.",
     explanation: "신용카드 결제와 할부는 금융회사로부터 단기 신용을 제공받는 것이므로 상환 능력 안에서 계획적으로 사용해야 합니다.",
-    rewardAmount: 2300,
+    rewardAmount: 46000,
     category: "credit",
   },
   {
@@ -397,7 +397,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "72를 연이율(%)로 나누어 보세요.",
     explanation: "72 ÷ 6 = 12년! 72의 법칙은 복리로 자산이 2배가 되는 기간을 빠르게 어림잡는 유용한 공식입니다.",
-    rewardAmount: 2400,
+    rewardAmount: 48000,
     category: "saving",
   },
   {
@@ -408,7 +408,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "시중 금리와 비교해 비정상적으로 높은 확정 수익을 의심하세요.",
     explanation: "원금 보장과 초고수익을 동시에 약속하는 광고는 전형적인 금융 사기(폰지 사기/리딩방 사기) 신호입니다.",
-    rewardAmount: 2400,
+    rewardAmount: 48000,
     category: "credit",
   },
   {
@@ -419,7 +419,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "지수를 추종하는 펀드를 거래소에 상장시킨 상품이에요.",
     explanation: "ETF는 소액으로도 코스피200·S&P500 같은 지수나 특정 산업 전체에 쉽게 분산 투자할 수 있는 상품입니다.",
-    rewardAmount: 2400,
+    rewardAmount: 48000,
     category: "investing",
   },
   {
@@ -430,7 +430,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["X"],
     hintText: "비상금은 급할 때 손실 없이 바로 꺼내 쓸 수 있는 '유동성'과 '안정성'이 핵심입니다.",
     explanation: "비상금은 급히 필요할 때 원금 손실 없이 즉시 인출할 수 있도록 CMA·파킹통장·예금 등 안전하고 유동성 높은 곳에 두어야 합니다.",
-    rewardAmount: 2300,
+    rewardAmount: 46000,
     category: "saving",
   },
   {
@@ -441,7 +441,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["O"],
     hintText: "'지금까지 쓴 돈이 아까워서' 더 큰 손실을 보는 오류를 떠올려 보세요.",
     explanation: "합리적 의사결정은 이미 지나간 매몰비용이 아니라 앞으로 발생할 미래 편익과 비용을 기준으로 판단해야 합니다.",
-    rewardAmount: 2400,
+    rewardAmount: 48000,
     category: "spending",
   },
   {
@@ -452,7 +452,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["72", "72의법칙", "72의 법칙"],
     hintText: "두 자리 숫자 (7_)",
     explanation: "72의 법칙(72 ÷ 수익률%)은 복리 투자에서 수익률 1~2% 차이가 장기적으로 얼마나 큰 차이를 만드는지 보여줍니다.",
-    rewardAmount: 2800,
+    rewardAmount: 56000,
     category: "saving",
   },
   {
@@ -463,7 +463,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["ETF", "상장지수펀드"],
     hintText: "E_F",
     explanation: "ETF(Exchange Traded Fund)는 낮은 수수료와 간편한 분산 투자 장점 덕분에 대표적인 장기 투자 수단으로 활용됩니다.",
-    rewardAmount: 2800,
+    rewardAmount: 56000,
     category: "investing",
   },
   {
@@ -474,7 +474,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["실질금리", "실질 금리", "실질이자율"],
     hintText: "ㅅㅈㄱㄹ",
     explanation: "실질금리를 확인해야 내 저축이 물가 상승을 이기고 실제로 자산을 늘리고 있는지 정확히 판단할 수 있습니다.",
-    rewardAmount: 2900,
+    rewardAmount: 58000,
     category: "investing",
   },
   {
@@ -485,7 +485,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["매몰비용", "매몰 비용"],
     hintText: "ㅁㅁㅂㅇ",
     explanation: "매몰비용의 오류에 빠지지 않고 현재와 미래의 가치만으로 냉정하게 판단하는 습관이 중요합니다.",
-    rewardAmount: 2800,
+    rewardAmount: 56000,
     category: "spending",
   },
   {
@@ -496,7 +496,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["신용점수", "신용 점수", "개인신용평점", "신용평점"],
     hintText: "ㅅㅇㅈㅅ",
     explanation: "신용점수는 대출 한도와 금리, 카드 발급 등 성인이 된 후 모든 금융 거래의 조건을 결정하는 중요한 지표입니다.",
-    rewardAmount: 2800,
+    rewardAmount: 56000,
     category: "credit",
   },
   {
@@ -507,7 +507,7 @@ export const SEED_METAVERSE_QUIZZES: readonly SeedQuizDef[] = [
     acceptedAnswers: ["유동성", "환금성"],
     hintText: "ㅇㄷㅅ",
     explanation: "비상자금은 수익성보다 유동성과 안전성이 높은 금융 상품에 보관하는 것이 원칙입니다.",
-    rewardAmount: 2900,
+    rewardAmount: 58000,
     category: "saving",
   },
 ];

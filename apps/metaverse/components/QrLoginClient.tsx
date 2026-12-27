@@ -56,7 +56,7 @@ export function QrLoginClient({
             {className}
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            닉네임과 학년 트랙을 선택하면 유스핀 타운에 바로 입장해요.
+            닉네임과 참여 코스를 선택하면 핀플레이에 바로 입장해요.
           </p>
         </div>
 
@@ -126,7 +126,7 @@ export function QrLoginClient({
           disabled={loading}
           className="w-full rounded-2xl bg-emerald-700 py-3 text-sm font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
         >
-          {loading ? "입장 중..." : "유스핀 타운 시작하기"}
+          {loading ? "입장 중..." : "핀플레이 시작하기"}
         </button>
       </form>
     </main>

@@ -174,7 +174,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const state0 = await metaverseGame.getTownState();
     expect(state0.nickname).toBe("초등민수");
     expect(state0.gradeTrack).toBe("elementary");
-    expect(state0.cash).toBe(2000);
+    expect(state0.cash).toBe(100_000);
     expect(state0.savings).toBe(0);
     expect(state0.virtualDay).toBe(1);
 
@@ -191,11 +191,11 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const hintFail = await metaverseGame.useNewspaperHint(nextShort!.id);
     expect(hintFail.success).toBe(false);
 
-    // 경제신문(600원) 구매 후 힌트 사용 성공 & 1장 소모 검증
+    // 경제신문(10,000원) 구매 후 힌트 사용 성공 & 1장 소모 검증
     const buyPaper = await metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID);
     expect(buyPaper.success).toBe(true);
     if (!buyPaper.success) throw new Error("Failed buying paper");
-    expect(buyPaper.state.cash).toBe(1400);
+    expect(buyPaper.state.cash).toBe(90_000);
 
     const hintOk = await metaverseGame.useNewspaperHint(nextShort!.id);
     expect(hintOk.success).toBe(true);
@@ -214,7 +214,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     if (!submit1.success) throw new Error("Submit failed");
     expect(submit1.isCorrect).toBe(true);
     expect(submit1.rewardEarned).toBe(1800);
-    expect(submit1.state.cash).toBe(3200);
+    expect(submit1.state.cash).toBe(91_800);
     expect(submit1.state.streak).toBe(1);
     expect(submit1.state.quizzesSinceDay).toBe(1);
 
@@ -241,14 +241,14 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
     const depRes = await metaverseGame.bankTransfer({
       action: "deposit",
-      amount: 2000,
+      amount: 50_000,
     });
     expect(depRes.success).toBe(true);
     if (!depRes.success) throw new Error("Deposit failed");
-    expect(depRes.state.savings).toBe(2000);
-    expect(depRes.state.cash).toBe(1600);
+    expect(depRes.state.savings).toBe(50_000);
+    expect(depRes.state.cash).toBe(42_200);
 
-    // 8. 생활 보험권(1,000원) 구매 후 3번째 퀴즈 풀이 → 가상 하루(Day 2) 정산 + 이자 지급!
+    // 8. 생활 보험권(20,000원) 구매 후 3번째 퀴즈 풀이 → 가상 하루(Day 2) 정산 + 이자 지급!
     const buyIns = await metaverseGame.buyShopItem(INSURANCE_ITEM_ID);
     expect(buyIns.success).toBe(true);
 
@@ -262,11 +262,11 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     if (!submit3.success) throw new Error("3rd quiz submit failed");
     expect(submit3.dayAdvance).not.toBeNull();
     expect(submit3.dayAdvance!.newVirtualDay).toBe(2);
-    // 초등 단리 5% * 2,000원 = 100원 이자 지급 검증!
-    expect(submit3.dayAdvance!.interestEarned).toBe(100);
+    // 스타터 단리 5% * 50,000원 = 2,500원 이자 지급 검증!
+    expect(submit3.dayAdvance!.interestEarned).toBe(2500);
     expect(submit3.state.virtualDay).toBe(2);
     expect(submit3.state.quizzesSinceDay).toBe(0);
-    expect(submit3.state.savings).toBe(2100);
+    expect(submit3.state.savings).toBe(52_500);
 
     // 9. 무료 아바타 스타일 장착 허용 + 비허용 치팅 ID / 미보유 가구 배치 차단 검증
     const freeAvatarEquip = await metaverseGame.saveAvatarAndRoom({
@@ -297,8 +297,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(cheatFurniture.success).toBe(false);
 
     // 현금 출금 후 영구 아이템 구매 및 중복 구매 차단 검증
-    await metaverseGame.bankTransfer({ action: "withdraw", amount: 2100 });
-    const buyCap = await metaverseGame.buyShopItem("hat-cap"); // 1200원
+    await metaverseGame.bankTransfer({ action: "withdraw", amount: 52_500 });
+    const buyCap = await metaverseGame.buyShopItem("hat-cap"); // 20,000원
     expect(buyCap.success).toBe(true);
     // 영구 아이템 재구매 차단
     const buyCapAgain = await metaverseGame.buyShopItem("hat-cap");
@@ -380,15 +380,15 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(state.nickname).toBe("고등지민");
     expect(state.classCode).toBe("OPEN");
     expect(state.gradeTrack).toBe("high");
-    expect(state.cash).toBe(5000);
+    expect(state.cash).toBe(500_000);
     expect(state.interestRate).toBe(0.08);
 
-    // 황금 저금통(3,500원) 구매 → 이자율 8% -> 11% 영구 상승 검증!
+    // 황금 저금통(70,000원) 구매 → 이자율 8% -> 11% 영구 상승 검증!
     const buyPiggy = await metaverseGame.buyShopItem(GOLDEN_PIGGYBANK_ITEM_ID);
     expect(buyPiggy.success).toBe(true);
     if (buyPiggy.success) {
       expect(buyPiggy.state.interestRate).toBe(0.11);
-      expect(buyPiggy.state.cash).toBe(1500);
+      expect(buyPiggy.state.cash).toBe(430_000);
     }
 
     // 존재하지 않는 수업 코드 거부
@@ -527,8 +527,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
         pendingFlashSaleJson: {
           itemId: "furn-plant",
           itemName: "몬스테라 화분",
-          originalPrice: 1400,
-          salePrice: 1100,
+          originalPrice: 30_000,
+          salePrice: 24_000,
           discountPercent: 20,
           headline: "반짝 20% 세일!",
           emoji: "🪴",
@@ -539,7 +539,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const buySale = await metaverseGame.respondToFlashSale("buy");
     expect(buySale.success).toBe(true);
     if (buySale.success) {
-      expect(buySale.state.cash).toBe(900); // 2000 - 1100
+      expect(buySale.state.cash).toBe(76_000); // 100,000 - 24,000
       expect(buySale.state.report.impulseBuyCount).toBe(1);
       expect(buySale.state.pendingFlashSale).toBeNull();
     }
@@ -591,7 +591,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
     const endedReadState = await metaverseGame.getTownState();
     expect(endedReadState.classStatus).toBe("ended");
-    expect(endedReadState.report.totalAssets).toBe(900);
+    expect(endedReadState.report.totalAssets).toBe(76_000);
 
     // 6. 수업 삭제 시 메타버스 관련 모든 테이블 Cascade 정리 확인
     const delRes = await classes.deleteClass(mvClass.id);

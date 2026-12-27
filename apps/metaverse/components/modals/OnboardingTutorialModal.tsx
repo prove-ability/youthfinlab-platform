@@ -40,7 +40,7 @@ export function OnboardingTutorialModal({
     <DialogModal
       open={open}
       onClose={onClose}
-      title="유스핀 타운 3단계 이용 안내"
+      title="핀플레이 3단계 이용 안내"
       subtitle={`${nickname}님 환영해요! (${trackMeta.label} · 시작 시드 ${formatWon(trackMeta.startingCash)})`}
       icon="🗺️"
       maxWidthClass="max-w-xl"
@@ -70,7 +70,7 @@ export function OnboardingTutorialModal({
                 🏀 2F 체육관 OX 아레나 · 🏫 2F 금융 교실
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                유스핀 타운에는 <strong>두 가지 게이미피케이션 금융 퀴즈</strong>가 준비되어 있어요!
+                핀플레이에는 <strong>두 가지 금융 퀴즈</strong>가 준비되어 있어요!
                 정답을 맞히면 시드 자금을 획득하고, 연속 정답 보너스도 받을 수 있어요.
               </p>
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
@@ -206,7 +206,7 @@ export function OnboardingTutorialModal({
                 onClick={() => handleFinish()}
                 className="rounded-xl bg-[#19391f] px-5 py-2 text-xs font-extrabold text-white hover:bg-emerald-900"
               >
-                타운 탐험 시작하기!
+                핀플레이 시작하기!
               </button>
             </div>
           )}
