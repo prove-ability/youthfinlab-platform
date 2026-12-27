@@ -286,7 +286,7 @@ const PERSONA_DETAILS: Record<
     title: "새싹 금융 탐험가",
     badge: "🌱",
     summary:
-      "이제 막 유스핀 타운에서 용돈 관리를 시작했어요. 퀴즈·저축·상점을 고루 체험해 보세요!",
+      "이제 막 핀플레이에서 자산 관리를 시작했어요. 퀴즈·저축·상점을 고루 체험해 보세요!",
   },
 };
 
@@ -415,7 +415,7 @@ export function buildFinancialReportFromAggregates(
   }
 
   if (strengths.length === 0) {
-    strengths.push("유스핀 타운에서 첫 금융 체험을 시작했어요!");
+    strengths.push("핀플레이에서 첫 금융 체험을 시작했어요!");
   }
   if (advice.length === 0) {
     advice.push("목표 저축 금액을 정하고 황금 저금통과 복리 이자로 더 큰 목표에 도전해 보세요.");

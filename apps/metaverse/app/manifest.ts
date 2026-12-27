@@ -3,14 +3,14 @@ import { COMPANY } from "@repo/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${COMPANY.wordmark} | 유스핀 타운`,
-    short_name: "유스핀 타운",
+    name: `${COMPANY.wordmark} | 핀플레이`,
+    short_name: "핀플레이",
     description:
-      "학교 수업부터 기업 연수·워크숍까지 2D 메타버스에서 금융 퀴즈와 자산 운용을 체험하는 youthfinlab 게이미피케이션 플랫폼",
+      "학교 수업부터 기업 연수·워크숍까지 3D 캐릭터로 금융 퀴즈와 자산 운용을 체험하는 youthfinlab 인터랙티브 금융 플레이그라운드",
     start_url: "/",
     display: "standalone",
-    background_color: "#F9FAFB",
-    theme_color: "#101318",
+    background_color: "#FFFFFF",
+    theme_color: "#1C8254",
     icons: [
       {
         src: "/icon",

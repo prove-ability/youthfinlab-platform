@@ -216,28 +216,28 @@ describe("Economy Engine: Interest, Validation, Day Advance & Reports", () => {
 
     const piggy = getItemById(GOLDEN_PIGGYBANK_ITEM_ID)!;
     expect(
-      validateItemPurchase({ item: piggy, cash: 10000, ownedQuantity: 1 }).ok,
+      validateItemPurchase({ item: piggy, cash: 200_000, ownedQuantity: 1 }).ok,
     ).toBe(false);
     expect(
-      validateItemPurchase({ item: piggy, cash: 2000, ownedQuantity: 0 }).ok,
+      validateItemPurchase({ item: piggy, cash: 20_000, ownedQuantity: 0 }).ok,
     ).toBe(false);
 
     const insurance = getItemById(INSURANCE_ITEM_ID)!;
     // Consumable allows repeat purchase
     expect(
-      validateItemPurchase({ item: insurance, cash: 3000, ownedQuantity: 2 }),
-    ).toEqual({ ok: true, finalPrice: 1000 });
+      validateItemPurchase({ item: insurance, cash: 50_000, ownedQuantity: 2 }),
+    ).toEqual({ ok: true, finalPrice: 20_000 });
 
     // 20% flash sale discount
     const cap = getItemById("hat-cap")!;
     expect(
       validateItemPurchase({
         item: cap,
-        cash: 1000,
+        cash: 20_000,
         ownedQuantity: 0,
         discountPercent: 20,
       }),
-    ).toEqual({ ok: true, finalPrice: 1000 });
+    ).toEqual({ ok: true, finalPrice: 16_000 });
   });
 
   it("resolves virtual day advance with interest, insurance protection, and flash sale", () => {
@@ -410,11 +410,11 @@ describe("Economy Engine: Interest, Validation, Day Advance & Reports", () => {
     expect(
       validateItemPurchase({
         item: cap,
-        cash: 10000,
+        cash: 100_000,
         ownedQuantity: 0,
         discountPercent: 99,
       }),
-    ).toEqual({ ok: true, finalPrice: 600 });
+    ).toEqual({ ok: true, finalPrice: 10_000 });
 
     // 존재하지 않는 아이템 거부
     expect(

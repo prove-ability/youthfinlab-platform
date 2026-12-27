@@ -11,14 +11,14 @@ export default function NotFound() {
           페이지를 찾을 수 없어요
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          주소가 잘못되었거나 이동된 페이지입니다. 유스핀 타운 입구로 돌아가 볼까요?
+          주소가 잘못되었거나 이동된 페이지입니다. 핀플레이 입구로 돌아가 볼까요?
         </p>
         <div className="mt-5">
           <Link
             href="/"
             className="inline-flex rounded-xl bg-[#19391f] px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-900"
           >
-            유스핀 타운 입구로 이동
+            핀플레이 입구로 이동
           </Link>
         </div>
       </div>

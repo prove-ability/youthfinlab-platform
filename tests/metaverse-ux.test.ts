@@ -73,10 +73,10 @@ function makeSampleState(overrides?: Partial<TownStateDto>): TownStateDto {
 describe("Metaverse student report card export helpers", () => {
   it("sanitizes unsafe filename characters and preserves Korean nickname", () => {
     expect(buildReportCardFilename("초등 민수/1반:*?", 3)).toBe(
-      "유스핀타운_금융리포트_초등_민수_1반_Day3.png",
+      "핀플레이_금융리포트_초등_민수_1반_Day3.png",
     );
     expect(buildReportCardFilename("   ", 1)).toBe(
-      "유스핀타운_금융리포트_참여자_Day1.png",
+      "핀플레이_금융리포트_참여자_Day1.png",
     );
   });
 

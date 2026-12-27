@@ -86,7 +86,7 @@ export function ShopModal({
     <DialogModal
       open={open}
       onClose={onClose}
-      title="유스핀 타운 상점"
+      title="핀플레이 매점 · 상점"
       subtitle={`보유 현금: ${formatWon(state.cash)} · 구매 전 '꾸미기 소비'와 '경제 자산'을 비교해 보세요!`}
       icon="🛍️"
       maxWidthClass="max-w-3xl"

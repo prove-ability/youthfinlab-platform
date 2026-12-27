@@ -40,7 +40,7 @@ export function buildReportCardFilename(
       .replace(/[\\/:*?"<>|\s]+/g, "_")
       .replace(/^_+|_+$/g, "")
       .slice(0, 24) || "참여자";
-  return `유스핀타운_금융리포트_${safeName}_Day${virtualDay}.png`;
+  return `핀플레이_금융리포트_${safeName}_Day${virtualDay}.png`;
 }
 
 /**
@@ -194,7 +194,7 @@ export async function renderReportCardToBlob(
   // 타이틀 & 학생 정보
   ctx.fillStyle = "#ffffff";
   ctx.font = `800 48px ${fontBase}`;
-  ctx.fillText("유스핀 타운 금융 리포트", 64, 146);
+  ctx.fillText("핀플레이 금융 리포트", 64, 146);
 
   ctx.fillStyle = "#a7f3d0";
   ctx.font = `600 24px ${fontBase}`;
@@ -374,7 +374,7 @@ export async function renderReportCardToBlob(
   ctx.font = `600 20px ${fontBase}`;
   ctx.textAlign = "center";
   ctx.fillText(
-    "youthfinlab · 금융 게이미피케이션 메타버스 · metaverse.youthfinlab.com",
+    "youthfinlab · 핀플레이 인터랙티브 금융 플레이그라운드 · metaverse.youthfinlab.com",
     width / 2,
     height - 54,
   );

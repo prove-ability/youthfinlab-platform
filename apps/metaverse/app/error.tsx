@@ -18,7 +18,7 @@ export default function ErrorPage({
           잠시 연결이 원활하지 않아요
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          유스핀 타운을 불러오는 중 일시적인 오류가 발생했습니다. 아래 버튼을 눌러 다시 시도해 주세요.
+          핀플레이를 불러오는 중 일시적인 오류가 발생했습니다. 아래 버튼을 눌러 다시 시도해 주세요.
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button

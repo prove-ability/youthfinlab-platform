@@ -105,7 +105,7 @@ const Footer: FC = () => {
                 rel="noopener noreferrer"
                 className="text-neutral-300 hover:text-on-surface-inverse transition-colors"
               >
-                유스핀 타운<span className="sr-only"> (새 창)</span>
+                핀플레이<span className="sr-only"> (새 창)</span>
               </a>
               <Link
                 href="/blog"

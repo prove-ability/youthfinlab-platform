@@ -43,16 +43,16 @@ export default function MetaverseTown() {
       <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14">
         <div className="lg:col-span-5">
           <Typography.Eyebrow className="mb-5 text-primary">
-            게이미피케이션 · 2D 금융 메타버스
+            인터랙티브 금융 플레이그라운드
           </Typography.Eyebrow>
           <Typography.H2 className="text-balance text-foreground">
             직접 플레이하며 익히는
             <br />
-            유스핀 타운
+            핀플레이
           </Typography.H2>
           <p className="mt-6 text-lg/[1.8] text-muted-foreground">
-            학교 금융 수업부터 기업 임직원 연수·워크숍까지. youthfinlab 메타버스에서
-            퀴즈·자산 운용·합리적 의사결정을 게이미피케이션으로 경험해 보세요.
+            학교 금융 수업부터 기업 임직원 연수·워크숍까지. 3D 캐릭터와 함께
+            퀴즈·자산 운용·합리적 의사결정을 생생하게 경험해 보세요.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -62,7 +62,7 @@ export default function MetaverseTown() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                유스핀 타운 입장하기
+                핀플레이 시작하기
                 <ArrowUpRight className="h-4 w-4" aria-hidden />
                 <span className="sr-only"> (새 창)</span>
               </a>

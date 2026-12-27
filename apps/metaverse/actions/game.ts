@@ -353,7 +353,7 @@ async function loadTownStateForGuest(
     profile,
     profile.guest?.nickname || profile.guest?.name || fallbackName,
     {
-      name: profile.class?.name ?? "유스핀 타운",
+      name: profile.class?.name ?? "핀플레이",
       code: profile.class?.code ?? "OPEN",
       status: profile.class?.status ?? "active",
     },
