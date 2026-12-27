@@ -596,6 +596,11 @@ export const metaverseProfiles = pgTable(
       .default([])
       .notNull(),
     pendingFlashSaleJson: jsonb("pending_flash_sale_json").$type<MetaversePendingFlashSale | null>(),
+    posX: integer("pos_x").default(480).notNull(),
+    posY: integer("pos_y").default(320).notNull(),
+    lastEmote: text("last_emote"),
+    lastEmoteAt: timestamp("last_emote_at", { withTimezone: true }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -607,6 +612,10 @@ export const metaverseProfiles = pgTable(
     index("metaverse_profiles_class_updated_idx").on(
       table.classId,
       table.updatedAt,
+    ),
+    index("metaverse_profiles_class_seen_idx").on(
+      table.classId,
+      table.lastSeenAt,
     ),
   ],
 );

@@ -1,0 +1,46 @@
+name: 유스핀 타운 프로덕션 모니터링 및 슬랙 알림
+
+on:
+  schedule:
+    # 매 30분마다 라이브 엔드포인트 & DB 헬스체크 (장애 시에만 Slack 경보 발송)
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      notify_on_success:
+        description: '정상 통과 시에도 Slack 알림 전송'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - 'apps/metaverse/**'
+      - 'apps/admin/**'
+      - 'apps/homepage/**'
+      - 'packages/**'
+      - 'scripts/metaverse-smoke-check.mjs'
+      - '.github/workflows/metaverse-smoke-monitor.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: metaverse-smoke-monitor
+  cancel-in-progress: true
+
+jobs:
+  smoke-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 프로덕션 라이브 헬스체크 및 슬랙 알림
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SMOKE_TRIGGER: ${{ github.event_name }}
+          TARGET_COMMIT_SHA: ${{ github.event_name == 'push' && github.sha || '' }}
+          NOTIFY_ON_SUCCESS: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.notify_on_success) }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/metaverse-smoke-check.mjs

@@ -13,9 +13,11 @@ import {
   GRADE_TRACK_META,
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
+import { playSoundEffect } from "@/lib/sound-fx";
 
 interface BankModalProps {
   open: boolean;
+  sfxEnabled?: boolean;
   onClose: () => void;
   state: TownStateDto;
   onStateUpdated: (nextState: TownStateDto) => void;
@@ -23,6 +25,7 @@ interface BankModalProps {
 
 export function BankModal({
   open,
+  sfxEnabled = true,
   onClose,
   state,
   onStateUpdated,
@@ -77,6 +80,7 @@ export function BankModal({
         return;
       }
       onStateUpdated(res.state);
+      playSoundEffect("coin_deposit", sfxEnabled);
       setMessage({
         type: "ok",
         text:
@@ -103,6 +107,7 @@ export function BankModal({
         return;
       }
       onStateUpdated(res.state);
+      playSoundEffect("coin_deposit", sfxEnabled);
       setMessage({ type: "ok", text: "목표 저축이 저장되었습니다!" });
     } finally {
       setBusy(false);

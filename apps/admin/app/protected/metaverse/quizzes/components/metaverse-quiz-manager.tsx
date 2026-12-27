@@ -2,16 +2,22 @@
 
 import { useMemo, useState } from "react";
 import {
+  bulkCreateMetaverseQuizzes,
   createMetaverseQuiz,
   deleteMetaverseQuiz,
+  importMetaverseQuizPresetPack,
   updateMetaverseQuiz,
   type MetaverseQuizInput,
 } from "@/actions/metaverseActions";
 import {
+  buildQuizTemplateCsv,
   formatWon,
   generateInitialHint,
   GRADE_TRACK_META,
   parseAcceptedAnswersInput,
+  parseQuizzesCsv,
+  QUIZ_PRESET_PACKS,
+  type CsvQuizParseResult,
   type GradeTrack,
   type QuizCategory,
   type QuizType,
@@ -70,6 +76,22 @@ export function MetaverseQuizManager({
   const [form, setForm] = useState<MetaverseQuizInput>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+
+  // 프리셋 팩 불러오기 모달 상태
+  const [isPresetOpen, setIsPresetOpen] = useState(false);
+  const [presetClassId, setPresetClassId] = useState<string | null>(null);
+  const [importingPackId, setImportingPackId] = useState<string | null>(null);
+  const [presetError, setPresetError] = useState<string | null>(null);
+
+  // CSV 일괄 업로드 모달 상태
+  const [isCsvOpen, setIsCsvOpen] = useState(false);
+  const [csvClassId, setCsvClassId] = useState<string | null>(null);
+  const [csvRawText, setCsvRawText] = useState("");
+  const [csvParseResult, setCsvParseResult] =
+    useState<CsvQuizParseResult | null>(null);
+  const [csvUploading, setCsvUploading] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     return quizzes.filter((q) => {
@@ -166,8 +188,154 @@ export function MetaverseQuizManager({
     }
   };
 
+  const appendInsertedRows = (
+    inserted: Array<{
+      id: string;
+      classId: string | null;
+      gradeTrack: GradeTrack;
+      quizType: QuizType;
+      category: QuizCategory;
+      prompt: string;
+      acceptedAnswersJson: string[];
+      hintText: string;
+      explanation: string;
+      rewardAmount: number;
+      createdAt: Date | string;
+    }>,
+  ) => {
+    if (inserted.length === 0) return;
+    const newRows: AdminQuizRow[] = inserted.map((saved) => {
+      const cls = classes.find((c) => c.id === saved.classId);
+      return {
+        id: saved.id,
+        classId: saved.classId,
+        className: cls?.name ?? null,
+        gradeTrack: saved.gradeTrack,
+        quizType: saved.quizType,
+        category: saved.category,
+        prompt: saved.prompt,
+        acceptedAnswers: saved.acceptedAnswersJson,
+        hintText: saved.hintText,
+        explanation: saved.explanation,
+        rewardAmount: saved.rewardAmount,
+        isCustom: true,
+        createdAt: new Date(saved.createdAt).toISOString(),
+      };
+    });
+    setQuizzes((prev) => [...newRows, ...prev]);
+  };
+
+  const handleImportPreset = async (packId: string, packTitle: string) => {
+    setImportingPackId(packId);
+    setPresetError(null);
+    try {
+      const res = await importMetaverseQuizPresetPack({
+        packId,
+        classId: presetClassId,
+      });
+      if (!res.success || !("data" in res)) {
+        setPresetError(
+          "error" in res && typeof res.error === "string"
+            ? res.error
+            : "프리셋 팩을 불러오지 못했습니다.",
+        );
+        return;
+      }
+      appendInsertedRows(res.data);
+      setBannerMsg(
+        `📦 "${packTitle}" 적용 완료: ${res.insertedCount}문항 등록${res.skippedCount > 0 ? ` (중복 ${res.skippedCount}문항 건너뜀)` : ""}`,
+      );
+      setIsPresetOpen(false);
+    } finally {
+      setImportingPackId(null);
+    }
+  };
+
+  const handleDownloadCsvTemplate = () => {
+    const csv = buildQuizTemplateCsv();
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "youthfin-metaverse-quiz-template.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCsvTextUpdate = (text: string) => {
+    setCsvRawText(text);
+    setCsvError(null);
+    if (!text.trim()) {
+      setCsvParseResult(null);
+      return;
+    }
+    setCsvParseResult(parseQuizzesCsv(text));
+  };
+
+  const handleCsvFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    handleCsvTextUpdate(text);
+    e.target.value = "";
+  };
+
+  const handleCsvBulkUpload = async () => {
+    if (!csvParseResult || csvParseResult.valid.length === 0) return;
+    setCsvUploading(true);
+    setCsvError(null);
+    try {
+      const res = await bulkCreateMetaverseQuizzes({
+        classId: csvClassId,
+        items: csvParseResult.valid.map((row) => ({
+          gradeTrack: row.gradeTrack,
+          quizType: row.quizType,
+          category: row.category,
+          prompt: row.prompt,
+          acceptedAnswersRaw: row.acceptedAnswersRaw,
+          hintText: row.hintText,
+          explanation: row.explanation,
+          rewardAmount: row.rewardAmount,
+          classId: csvClassId,
+        })),
+      });
+      if (!res.success || !("data" in res)) {
+        setCsvError(
+          "error" in res && typeof res.error === "string"
+            ? res.error
+            : "CSV 일괄 등록에 실패했습니다.",
+        );
+        return;
+      }
+      appendInsertedRows(res.data);
+      setBannerMsg(
+        `📄 CSV 일괄 등록 완료: ${res.insertedCount}문항 추가${res.skippedCount > 0 ? ` (중복 ${res.skippedCount}문항 건너뜀)` : ""}`,
+      );
+      setCsvRawText("");
+      setCsvParseResult(null);
+      setIsCsvOpen(false);
+    } finally {
+      setCsvUploading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {bannerMsg && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-900">
+          <span>{bannerMsg}</span>
+          <button
+            type="button"
+            onClick={() => setBannerMsg(null)}
+            className="text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            닫기
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -204,13 +372,35 @@ export function MetaverseQuizManager({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
-        >
-          + 커스텀 퀴즈 추가
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPresetError(null);
+              setIsPresetOpen(true);
+            }}
+            className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100"
+          >
+            📦 학년별 프리셋 팩
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCsvError(null);
+              setIsCsvOpen(true);
+            }}
+            className="rounded-lg border bg-card px-3.5 py-2 text-sm font-medium hover:bg-muted"
+          >
+            📄 CSV 일괄 업로드
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
+          >
+            + 커스텀 퀴즈 추가
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3">
@@ -500,6 +690,244 @@ export function MetaverseQuizManager({
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* 학년별 퀴즈 프리셋 팩 불러오기 모달 */}
+      <Modal
+        isOpen={isPresetOpen}
+        onClose={() => setIsPresetOpen(false)}
+        title="📦 학년별 퀴즈 프리셋 팩 불러오기"
+        size="lg"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            기본 45문항 외에 수업 심화용으로 검증된 OX·단답형 문제 세트를 클릭 한 번으로 추가합니다. 이미 등록된 문항은 자동으로 중복 제외됩니다.
+          </p>
+
+          {presetError && (
+            <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
+              {presetError}
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs font-medium">
+              프리셋 적용 대상 수업
+            </label>
+            <select
+              value={presetClassId ?? ""}
+              onChange={(e) => setPresetClassId(e.target.value || null)}
+              className="w-full rounded-lg border px-3 py-2 text-sm"
+            >
+              <option value="">내 모든 메타버스 수업</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-3">
+            {QUIZ_PRESET_PACKS.map((pack) => (
+              <div
+                key={pack.id}
+                className="rounded-xl border bg-muted/20 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                      {pack.badge}
+                    </span>
+                    <h3 className="mt-1.5 text-base font-bold">{pack.title}</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {pack.subtitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={importingPackId !== null}
+                    onClick={() => handleImportPreset(pack.id, pack.title)}
+                    className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {importingPackId === pack.id
+                      ? "불러오는 중..."
+                      : `${pack.items.length}문항 불러오기`}
+                  </button>
+                </div>
+                <ul className="mt-3 space-y-1 border-t pt-2.5 text-xs text-muted-foreground">
+                  {pack.items.slice(0, 3).map((item) => (
+                    <li key={item.prompt} className="truncate">
+                      · [{item.quizType === "ox" ? "OX" : "단답"}] {item.prompt}
+                    </li>
+                  ))}
+                  {pack.items.length > 3 && (
+                    <li className="text-[11px] font-medium text-violet-700">
+                      외 {pack.items.length - 3}문항 포함
+                    </li>
+                  )}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      {/* CSV 일괄 업로드 모달 */}
+      <Modal
+        isOpen={isCsvOpen}
+        onClose={() => setIsCsvOpen(false)}
+        title="📄 퀴즈 CSV 일괄 업로드"
+        size="xl"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3 text-xs">
+            <span className="text-muted-foreground">
+              Excel에서 작성한 CSV(UTF-8) 파일을 업로드하면 최대 100문항까지 한 번에 등록됩니다.
+            </span>
+            <button
+              type="button"
+              onClick={handleDownloadCsvTemplate}
+              className="rounded-lg border bg-card px-3 py-1.5 font-semibold hover:bg-muted"
+            >
+              ⬇ CSV 템플릿 다운로드
+            </button>
+          </div>
+
+          {csvError && (
+            <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
+              {csvError}
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                적용 수업 (선택)
+              </label>
+              <select
+                value={csvClassId ?? ""}
+                onChange={(e) => setCsvClassId(e.target.value || null)}
+                className="w-full rounded-lg border px-2.5 py-2 text-sm"
+              >
+                <option value="">내 모든 메타버스 수업</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                CSV 파일 선택 (.csv)
+              </label>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleCsvFileChange}
+                className="w-full rounded-lg border px-2.5 py-1.5 text-sm file:mr-2 file:rounded file:border-0 file:bg-violet-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-violet-700"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium">
+              또는 CSV 내용 직접 붙여넣기
+            </label>
+            <textarea
+              rows={4}
+              value={csvRawText}
+              onChange={(e) => handleCsvTextUpdate(e.target.value)}
+              placeholder={"학년트랙,유형,카테고리,문제,정답,힌트,해설,보상금액(원)\n초등,OX,저축,용돈을 받으면 먼저 저축하는 습관이 좋다.,O,선저축,계획적 저축이 좋아요.,1000"}
+              className="w-full rounded-lg border px-3 py-2 font-mono text-xs"
+            />
+          </div>
+
+          {csvParseResult && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-800">
+                  등록 가능 {csvParseResult.valid.length}문항
+                </span>
+                {csvParseResult.errors.length > 0 && (
+                  <span className="rounded-full bg-rose-100 px-2.5 py-1 text-rose-700">
+                    오류 {csvParseResult.errors.length}건
+                  </span>
+                )}
+              </div>
+
+              {csvParseResult.errors.length > 0 && (
+                <div className="max-h-32 overflow-y-auto rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 text-xs text-rose-800">
+                  {csvParseResult.errors.map((err, idx) => (
+                    <p key={`${err.rowNumber}-${idx}`}>
+                      · {err.rowNumber}행: {err.reason}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {csvParseResult.valid.length > 0 && (
+                <div className="max-h-48 overflow-y-auto rounded-lg border">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 bg-muted">
+                      <tr>
+                        <th className="p-2">트랙</th>
+                        <th className="p-2">유형</th>
+                        <th className="p-2">문제</th>
+                        <th className="p-2">정답</th>
+                        <th className="p-2 text-right">보상</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {csvParseResult.valid.map((row) => (
+                        <tr key={row.rowNumber}>
+                          <td className="p-2">
+                            {GRADE_TRACK_META[row.gradeTrack].shortLabel}
+                          </td>
+                          <td className="p-2">
+                            {row.quizType === "ox" ? "OX" : "단답"}
+                          </td>
+                          <td className="max-w-xs truncate p-2">{row.prompt}</td>
+                          <td className="p-2 font-medium">
+                            {row.acceptedAnswers.join(", ")}
+                          </td>
+                          <td className="p-2 text-right">
+                            {formatWon(row.rewardAmount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsCsvOpen(false)}
+              className="rounded-lg border px-4 py-2 text-sm hover:bg-muted"
+            >
+              닫기
+            </button>
+            <button
+              type="button"
+              disabled={
+                csvUploading ||
+                !csvParseResult ||
+                csvParseResult.valid.length === 0
+              }
+              onClick={handleCsvBulkUpload}
+              className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
+            >
+              {csvUploading
+                ? "등록 중..."
+                : `${csvParseResult?.valid.length ?? 0}문항 일괄 등록`}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

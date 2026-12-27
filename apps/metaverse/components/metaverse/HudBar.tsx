@@ -10,11 +10,20 @@ import {
   NEWSPAPER_ITEM_ID,
   type GradeTrack,
 } from "@repo/utils/metaverse";
-import { BarChart3, HelpCircle, LogOut, Sparkles } from "lucide-react";
+import {
+  BarChart3,
+  HelpCircle,
+  LogOut,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { AvatarPreview } from "./AvatarPreview";
 
 interface HudBarProps {
   state: TownStateDto;
+  sfxEnabled: boolean;
+  onToggleSfx: () => void;
   onOpenReport: () => void;
   onOpenTutorial: () => void;
   onOpenFlashSale: () => void;
@@ -24,6 +33,8 @@ interface HudBarProps {
 
 export function HudBar({
   state,
+  sfxEnabled,
+  onToggleSfx,
   onOpenReport,
   onOpenTutorial,
   onOpenFlashSale,
@@ -178,6 +189,24 @@ export function HudBar({
               반짝 세일!
             </button>
           )}
+          <button
+            type="button"
+            onClick={onToggleSfx}
+            aria-label={sfxEnabled ? "효과음 끄기" : "효과음 켜기"}
+            aria-pressed={sfxEnabled}
+            title={sfxEnabled ? "효과음 켜짐 (클릭해 음소거)" : "효과음 꺼짐 (클릭해 켜기)"}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition-colors ${
+              sfxEnabled
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                : "border-slate-200 bg-slate-100 text-slate-400 hover:text-slate-700"
+            }`}
+          >
+            {sfxEnabled ? (
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
           <button
             type="button"
             onClick={onOpenTutorial}

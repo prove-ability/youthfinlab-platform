@@ -14,12 +14,22 @@ import {
 import {
   formatWon,
   NEWSPAPER_ITEM_ID,
+  PLAYER_SPAWN,
+  TOWN_EMOTES,
   TOWN_ZONES,
+  type ClassmatePresenceDto,
   type DayAdvanceResult,
   type GradeTrack,
+  type Point2D,
   type PublicQuizDto,
+  type TownEmote,
   type TownZoneId,
 } from "@repo/utils/metaverse";
+import {
+  playSoundEffect,
+  readSfxEnabledPreference,
+  writeSfxEnabledPreference,
+} from "@/lib/sound-fx";
 import { HudBar } from "@/components/metaverse/HudBar";
 import { TownCanvas } from "@/components/metaverse/TownCanvas";
 import { VirtualJoystick } from "@/components/metaverse/VirtualJoystick";
@@ -37,6 +47,130 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [activeZone, setActiveZone] = useState<TownZoneId | null>(null);
   const [oxPad, setOxPad] = useState<"O" | "X" | null>(null);
   const [joystickDir, setJoystickDir] = useState({ dx: 0, dy: 0 });
+  const [showTouchPad, setShowTouchPad] = useState(false);
+
+  // 효과음(Web Audio SFX) 토글 상태
+  const [sfxEnabled, setSfxEnabled] = useState(true);
+  useEffect(() => {
+    setSfxEnabled(readSfxEnabledPreference());
+  }, []);
+
+  const handleToggleSfx = () => {
+    setSfxEnabled((prev) => {
+      const next = !prev;
+      writeSfxEnabledPreference(next);
+      if (next) {
+        playSoundEffect("emote_pop", true);
+      }
+      return next;
+    });
+  };
+
+  // 같은 반 친구 아바타 실시간 동기화 + 이모티콘 리액션
+  const [classmates, setClassmates] = useState<ClassmatePresenceDto[]>([]);
+  const [playerEmote, setPlayerEmote] = useState<TownEmote | null>(null);
+  const latestPosRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const posDirtyRef = useRef(true);
+  const lastPostMsRef = useRef(0);
+  const lastEmoteMsRef = useRef(0);
+  const emoteClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pushPresence = async (emote?: TownEmote) => {
+    const now = Date.now();
+    lastPostMsRef.current = now;
+    posDirtyRef.current = false;
+    try {
+      await fetch("/api/presence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          x: Math.round(latestPosRef.current.x),
+          y: Math.round(latestPosRef.current.y),
+          ...(emote ? { emote } : {}),
+        }),
+      });
+    } catch {
+      // 오프라인/일시적 네트워크 지연은 조용히 무시
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchClassmates = async () => {
+      if (document.hidden) return;
+      try {
+        const res = await fetch("/api/presence", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          classmates?: ClassmatePresenceDto[];
+        };
+        if (active && Array.isArray(data.classmates)) {
+          setClassmates(data.classmates);
+        }
+      } catch {
+        // 네트워크 일시 오류 무시
+      }
+    };
+
+    // 최초 입장 시 위치 등록 + 같은 반 친구 목록 조회
+    void pushPresence();
+    void fetchClassmates();
+
+    // GET 폴링(6초): WAF POST 제한과 무관하게 친구 아바타/이모티콘 갱신
+    const pollTimer = setInterval(() => {
+      void fetchClassmates();
+    }, 6_000);
+
+    // POST 쓰로틀(10초): 이동한 경우에만 위치 전송, 미이동 시 30초마다 keepalive
+    const heartbeatTimer = setInterval(() => {
+      if (document.hidden) return;
+      const elapsed = Date.now() - lastPostMsRef.current;
+      if ((posDirtyRef.current && elapsed >= 10_000) || elapsed >= 30_000) {
+        void pushPresence();
+      }
+    }, 5_000);
+
+    const onVisibility = () => {
+      if (!document.hidden) {
+        void fetchClassmates();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      active = false;
+      clearInterval(pollTimer);
+      clearInterval(heartbeatTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (emoteClearTimerRef.current) {
+        clearTimeout(emoteClearTimerRef.current);
+      }
+    };
+  }, [state.profileId]);
+
+  const handlePositionSample = (pos: Point2D) => {
+    latestPosRef.current = pos;
+    posDirtyRef.current = true;
+  };
+
+  const handleSendEmote = (emote: TownEmote) => {
+    const now = Date.now();
+    setPlayerEmote(emote);
+    playSoundEffect("emote_pop", sfxEnabled);
+    if (emoteClearTimerRef.current) {
+      clearTimeout(emoteClearTimerRef.current);
+    }
+    emoteClearTimerRef.current = setTimeout(() => {
+      setPlayerEmote(null);
+    }, 5_000);
+
+    // 이모티콘 서버 전송 쿨다운(2.5초)으로 연타 트래픽 방지
+    if (now - lastEmoteMsRef.current >= 2_500) {
+      lastEmoteMsRef.current = now;
+      void pushPresence(emote);
+    }
+  };
 
   // 열려 있는 모달
   const [openModal, setOpenModal] = useState<
@@ -104,6 +238,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     if (dayAdvance) {
       setLatestDayAdvance(dayAdvance);
       setOpenModal("day_advance");
+      playSoundEffect("day_advance", sfxEnabled);
     }
   };
 
@@ -156,6 +291,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       }
       setOxResult(res);
       setOxCountdown(0);
+      playSoundEffect(res.isCorrect ? "quiz_correct" : "quiz_wrong", sfxEnabled);
       handleStateUpdated(res.state, res.dayAdvance);
     } catch {
       oxSubmitLockRef.current = null;
@@ -250,6 +386,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4">
       <HudBar
         state={state}
+        sfxEnabled={sfxEnabled}
+        onToggleSfx={handleToggleSfx}
         onOpenReport={() => setOpenModal("report")}
         onOpenTutorial={() => setOpenModal("onboarding")}
         onOpenFlashSale={() => {
@@ -399,6 +537,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           avatarColor={state.avatarColor}
           equipped={state.equipped}
           ownedItemIds={ownedItemIds}
+          classmates={classmates}
+          playerEmote={playerEmote}
           joystickDir={joystickDir}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
           oxNpcBias={oxNpcBias}
@@ -406,7 +546,14 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onActiveZoneChange={setActiveZone}
           onOxPadChange={setOxPad}
           onZoneActivate={handleZoneActivate}
+          onPositionSample={handlePositionSample}
         />
+
+        {/* 같은 반 접속 친구 수 배지 */}
+        <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-bold text-white shadow backdrop-blur">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <span>우리 반 {classmates.length + 1}명 함께 참여 중</span>
+        </div>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
         {activeZoneDef && !(activeZoneDef.id === "ox_plaza" && oxQuiz) && (
@@ -429,8 +576,50 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         )}
       </div>
 
+      {/* 이모티콘 리액션 바 & 태블릿 터치패드 토글 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-sm">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="친구들에게 이모티콘 보내기"
+        >
+          <span className="mr-1 text-xs font-bold text-slate-600">
+            이모티콘
+          </span>
+          {TOWN_EMOTES.map((emote) => (
+            <button
+              key={emote}
+              type="button"
+              onClick={() => handleSendEmote(emote)}
+              aria-label={`이모티콘 ${emote} 보내기`}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border text-base transition-transform active:scale-90 ${
+                playerEmote === emote
+                  ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200"
+                  : "border-slate-200 bg-white hover:bg-slate-50"
+              }`}
+            >
+              {emote}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowTouchPad((prev) => !prev)}
+          aria-pressed={showTouchPad}
+          className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold sm:inline-flex [@media(pointer:coarse)]:hidden ${
+            showTouchPad
+              ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          🕹️ 터치패드 {showTouchPad ? "숨기기" : "열기"}
+        </button>
+      </div>
+
       {/* 모바일/태블릿 가상 조이스틱 */}
       <VirtualJoystick
+        forceVisible={showTouchPad}
         onDirectionChange={(dx, dy) => setJoystickDir({ dx, dy })}
         onAction={() => {
           if (activeZone) handleZoneActivate(activeZone);
@@ -468,6 +657,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {openModal === "quiz_center" && (
         <QuizCenterModal
           open
+          sfxEnabled={sfxEnabled}
           onClose={() => setOpenModal(null)}
           state={state}
           onStateUpdated={handleStateUpdated}
@@ -477,6 +667,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {openModal === "bank" && (
         <BankModal
           open
+          sfxEnabled={sfxEnabled}
           onClose={() => setOpenModal(null)}
           state={state}
           onStateUpdated={(next) => setState(next)}
@@ -485,6 +676,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {openModal === "shop" && (
         <ShopModal
           open
+          sfxEnabled={sfxEnabled}
           onClose={() => setOpenModal(null)}
           state={state}
           onStateUpdated={(next) => setState(next)}

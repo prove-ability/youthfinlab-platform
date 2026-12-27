@@ -1,0 +1,131 @@
+/**
+ * @file Web Audio API 기반 경량 게임 효과음(SFX) 엔진 + localStorage 음소거 토글.
+ * 외부 오디오 파일이나 의존성 없이 크롬북/아이패드/모바일에서 즉시 재생됩니다.
+ */
+
+const SFX_STORAGE_KEY = "yfl_metaverse_sfx_v1";
+
+export type SoundEffectKind =
+  | "quiz_correct"
+  | "quiz_wrong"
+  | "coin_deposit"
+  | "shop_purchase"
+  | "emote_pop"
+  | "day_advance";
+
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!Ctor) return null;
+
+  if (!sharedAudioCtx) {
+    try {
+      sharedAudioCtx = new Ctor();
+    } catch {
+      return null;
+    }
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    void sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+export function readSfxEnabledPreference(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = window.localStorage.getItem(SFX_STORAGE_KEY);
+    if (raw === "0") return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+export function writeSfxEnabledPreference(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SFX_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {
+    // ignore storage errors in restricted webviews
+  }
+}
+
+interface ToneStep {
+  freq: number;
+  start: number;
+  duration: number;
+  type?: OscillatorType;
+  gain?: number;
+}
+
+const SOUND_PATTERNS: Record<SoundEffectKind, readonly ToneStep[]> = {
+  quiz_correct: [
+    { freq: 523.25, start: 0, duration: 0.09, type: "triangle", gain: 0.14 },
+    { freq: 659.25, start: 0.08, duration: 0.09, type: "triangle", gain: 0.14 },
+    { freq: 783.99, start: 0.16, duration: 0.11, type: "triangle", gain: 0.15 },
+    { freq: 1046.5, start: 0.25, duration: 0.22, type: "sine", gain: 0.16 },
+  ],
+  quiz_wrong: [
+    { freq: 311.13, start: 0, duration: 0.13, type: "sine", gain: 0.1 },
+    { freq: 261.63, start: 0.12, duration: 0.18, type: "sine", gain: 0.09 },
+  ],
+  coin_deposit: [
+    { freq: 880, start: 0, duration: 0.07, type: "sine", gain: 0.12 },
+    { freq: 1318.5, start: 0.07, duration: 0.18, type: "sine", gain: 0.13 },
+  ],
+  shop_purchase: [
+    { freq: 587.33, start: 0, duration: 0.07, type: "triangle", gain: 0.12 },
+    { freq: 880, start: 0.07, duration: 0.08, type: "triangle", gain: 0.12 },
+    { freq: 1174.66, start: 0.15, duration: 0.18, type: "sine", gain: 0.14 },
+  ],
+  emote_pop: [
+    { freq: 440, start: 0, duration: 0.05, type: "sine", gain: 0.08 },
+    { freq: 720, start: 0.04, duration: 0.07, type: "sine", gain: 0.09 },
+  ],
+  day_advance: [
+    { freq: 523.25, start: 0, duration: 0.1, type: "triangle", gain: 0.12 },
+    { freq: 659.25, start: 0.1, duration: 0.1, type: "triangle", gain: 0.12 },
+    { freq: 783.99, start: 0.2, duration: 0.12, type: "triangle", gain: 0.12 },
+    { freq: 1046.5, start: 0.32, duration: 0.3, type: "triangle", gain: 0.14 },
+  ],
+};
+
+export function playSoundEffect(kind: SoundEffectKind, enabled = true): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const steps = SOUND_PATTERNS[kind];
+
+  for (const step of steps) {
+    const osc = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+    const volume = step.gain ?? 0.12;
+
+    osc.type = step.type ?? "sine";
+    osc.frequency.setValueAtTime(step.freq, now + step.start);
+
+    gainNode.gain.setValueAtTime(0.0001, now + step.start);
+    gainNode.gain.exponentialRampToValueAtTime(
+      volume,
+      now + step.start + 0.015,
+    );
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.0001,
+      now + step.start + step.duration,
+    );
+
+    osc.connect(gainNode);
+    gainNode.connect(ctx.destination);
+
+    osc.start(now + step.start);
+    osc.stop(now + step.start + step.duration + 0.02);
+  }
+}
