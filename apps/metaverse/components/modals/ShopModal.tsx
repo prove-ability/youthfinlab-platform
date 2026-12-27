@@ -23,20 +23,20 @@ interface ShopModalProps {
 const TABS: Array<{ id: ItemKind; label: string; tag: string; desc: string }> = [
   {
     id: "asset_tool",
-    label: "자산 · 경제 도구",
+    label: "경제 도구",
     tag: "자산",
     desc: "이자율 증가, 돌발 지출 방어(보험), 힌트 등 미래를 돕는 현명한 투자",
   },
   {
     id: "want_cosmetic",
-    label: "아바타 치장",
-    tag: "욕구",
+    label: "아바타 스타일",
+    tag: "꾸미기",
     desc: "나만의 개성을 뽐내는 코스튬 (예산과 저축 목표를 먼저 확인해 보세요!)",
   },
   {
     id: "want_furniture",
     label: "마이룸 가구",
-    tag: "욕구",
+    tag: "꾸미기",
     desc: "마이룸을 멋지게 꾸미는 인테리어 가구 (목표 저축으로 도전해 보세요!)",
   },
 ];
@@ -97,7 +97,7 @@ export function ShopModal({
       open={open}
       onClose={onClose}
       title="유스핀 타운 상점"
-      subtitle={`보유 현금: ${formatWon(state.cash)} · 구매 전 '욕구'와 '자산'을 구분해 보세요!`}
+      subtitle={`보유 현금: ${formatWon(state.cash)} · 구매 전 '꾸미기 소비'와 '경제 자산'을 비교해 보세요!`}
       icon="🛍️"
       maxWidthClass="max-w-3xl"
     >
@@ -126,13 +126,13 @@ export function ShopModal({
           </div>
 
           {activeTab === "want_cosmetic" && (
-            <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-1.5 ring-1 ring-slate-200">
+            <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50/70 px-3 py-1.5 ring-1 ring-emerald-200/80">
               <AvatarPreview
                 color={state.avatarColor}
                 equipped={previewEquipped}
-                size={44}
+                size={56}
               />
-              <span className="text-xs font-medium text-slate-600">
+              <span className="text-xs font-semibold text-slate-700">
                 {previewItem ? `${previewItem.name} 착용 미리보기` : "아이템을 눌러 미리보기"}
               </span>
             </div>
@@ -188,9 +188,11 @@ export function ShopModal({
                         >
                           {item.kind === "asset_tool"
                             ? item.consumable
-                              ? "자산 · 소모성"
-                              : "자산 · 영구"
-                            : "욕구 소비"}
+                              ? "경제 자산 · 소모성"
+                              : "경제 자산 · 영구"
+                            : item.kind === "want_cosmetic"
+                              ? "스타일 꾸미기"
+                              : "마이룸 꾸미기"}
                         </span>
                       </div>
                     </div>

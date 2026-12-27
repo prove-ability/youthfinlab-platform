@@ -123,17 +123,17 @@ export function OnboardingTutorialModal({
           </div>
         )}
 
-        {/* 3단계: 욕구 vs 자산 상점 & 리포트 */}
+        {/* 3단계: 꾸미기 vs 경제 자산 상점 & 리포트 */}
         {step === 2 && (
           <div className="space-y-4">
             <div className="rounded-2xl bg-amber-50/80 p-5 ring-1 ring-amber-200">
               <p className="text-xs font-extrabold text-amber-800">STEP 3 / 3</p>
               <h2 className="mt-1 text-xl font-extrabold text-slate-900">
-                🛍️ 상점(욕구 vs 자산) · 🏠 마이룸 · 📊 리포트
+                🛍️ 상점(꾸미기 vs 경제 자산) · 🏠 마이룸 · 📊 리포트
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
                 상점에서는 <strong>[자산 · 경제 도구]</strong>와{" "}
-                <strong>[욕구 소비]</strong>를 꼭 구분해서 비교해 보세요!
+                <strong>[꾸미기 소비]</strong>를 꼭 구분해서 비교해 보세요!
               </p>
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 <div className="rounded-xl bg-white p-3.5 ring-1 ring-violet-200">
@@ -143,9 +143,9 @@ export function OnboardingTutorialModal({
                   </p>
                 </div>
                 <div className="rounded-xl bg-white p-3.5 ring-1 ring-amber-200">
-                  <p className="text-sm font-bold text-amber-900">👑 욕구 소비 & 마이룸</p>
+                  <p className="text-sm font-bold text-amber-900">👑 스타일 꾸미기 & 마이룸</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    아바타 치장과 마이룸 가구를 꾸며요. 수업이 끝나면 용돈 리포트를 이미지로 저장할 수 있어요!
+                    아바타 스타일과 마이룸 가구를 꾸며요. 수업이 끝나면 용돈 리포트를 이미지로 저장할 수 있어요!
                   </p>
                 </div>
               </div>

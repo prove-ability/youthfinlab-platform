@@ -48,6 +48,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [oxPad, setOxPad] = useState<"O" | "X" | null>(null);
   const [joystickDir, setJoystickDir] = useState({ dx: 0, dy: 0 });
   const [showTouchPad, setShowTouchPad] = useState(false);
+  // 실제 친구 3명 이상(나 포함 4명 이상) 접속 시 타운 NPC 자동 숨김 + 수동 토글 지원
+  const [npcMode, setNpcMode] = useState<"auto" | "show" | "hide">("auto");
 
   // 효과음(Web Audio SFX) 토글 상태
   const [sfxEnabled, setSfxEnabled] = useState(true);
@@ -381,6 +383,15 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const activeZoneDef = TOWN_ZONES.find((z) => z.id === activeZone) ?? null;
+  const autoHideNpcs = classmates.length >= 3;
+  const showNpcs = npcMode === "auto" ? !autoHideNpcs : npcMode === "show";
+
+  const handleToggleNpcs = () => {
+    setNpcMode((prev) => {
+      if (prev === "auto") return autoHideNpcs ? "show" : "hide";
+      return prev === "show" ? "hide" : "show";
+    });
+  };
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4">
@@ -538,6 +549,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           equipped={state.equipped}
           ownedItemIds={ownedItemIds}
           classmates={classmates}
+          showNpcs={showNpcs}
           playerEmote={playerEmote}
           joystickDir={joystickDir}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
@@ -603,18 +615,45 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowTouchPad((prev) => !prev)}
-          aria-pressed={showTouchPad}
-          className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold sm:inline-flex [@media(pointer:coarse)]:hidden ${
-            showTouchPad
-              ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
-        >
-          🕹️ 터치패드 {showTouchPad ? "숨기기" : "열기"}
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleNpcs}
+            aria-pressed={showNpcs}
+            title={
+              npcMode === "auto" && autoHideNpcs
+                ? "친구 3명 이상 접속으로 타운 NPC 자동 숨김 중 (클릭해 켜기)"
+                : "타운 NPC(봇) 표시 켜기/끄기"
+            }
+            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              showNpcs
+                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+            }`}
+          >
+            <span>🤖</span>
+            <span>
+              {showNpcs
+                ? "NPC 표시 중"
+                : npcMode === "auto" && autoHideNpcs
+                  ? "NPC 자동숨김"
+                  : "NPC 숨김"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTouchPad((prev) => !prev)}
+            aria-pressed={showTouchPad}
+            className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold sm:inline-flex [@media(pointer:coarse)]:hidden ${
+              showTouchPad
+                ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            🕹️ 터치패드 {showTouchPad ? "숨기기" : "열기"}
+          </button>
+        </div>
       </div>
 
       {/* 모바일/태블릿 가상 조이스틱 */}

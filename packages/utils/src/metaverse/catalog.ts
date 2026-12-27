@@ -126,7 +126,7 @@ export const METAVERSE_ITEMS: readonly ItemDef[] = [
     consumable: false,
     emoji: "🧢",
     accentColor: "#3b82f6",
-    educationNote: "갖고 싶은 물건(욕구)은 예산을 확인하고 계획적으로 구매해요.",
+    educationNote: "갖고 싶은 꾸미기 아이템은 예산을 확인하고 계획적으로 구매해요.",
   },
   {
     id: "hat-cat-ears",
@@ -198,7 +198,7 @@ export const METAVERSE_ITEMS: readonly ItemDef[] = [
     consumable: false,
     emoji: "🦸",
     accentColor: "#8b5cf6",
-    educationNote: "고가의 욕구 소비는 저축 계획과 균형을 맞춰야 해요.",
+    educationNote: "고가의 꾸미기 소비는 저축 계획과 균형을 맞춰야 해요.",
   },
   {
     id: "pet-sprout",

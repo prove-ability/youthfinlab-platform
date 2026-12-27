@@ -30,6 +30,7 @@ interface TownCanvasProps {
   equipped: EquippedCosmetics;
   ownedItemIds: readonly string[];
   classmates?: readonly ClassmatePresenceDto[];
+  showNpcs?: boolean;
   playerEmote?: TownEmote | null;
   joystickDir: { dx: number; dy: number };
   oxRoundActive: boolean;
@@ -90,157 +91,422 @@ function drawCharacter(
     equipped?: EquippedCosmetics;
     hasBike?: boolean;
     bobOffset?: number;
+    walkPhase?: number;
     emote?: TownEmote | null;
     nowMs?: number;
   },
 ) {
   const bob = options?.bobOffset ?? 0;
+  const stride = Math.sin(options?.walkPhase ?? 0) * 3;
   const equipped = options?.equipped ?? {};
+  const isNpc = !options?.isPlayer && !options?.isClassmate;
+  const shirtColor = equipped.outfit === "outfit-hoodie" ? "#10b981" : color;
 
   ctx.save();
   ctx.translate(x, y);
 
-  // 그림자
+  // 바닥 그림자
   ctx.fillStyle = "rgba(15,23,42,0.18)";
   ctx.beginPath();
-  ctx.ellipse(0, 15, 13, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 17.5, 14.5, 5.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 자전거 바퀴 (영구 버프 보유 시)
+  // 자전거 (영구 버프 보유 시: 프레임 + 핸들 + 두 바퀴)
   if (options?.hasBike) {
+    ctx.save();
     ctx.strokeStyle = "#047857";
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(-11, 12, 5.5, 0, Math.PI * 2);
-    ctx.arc(11, 12, 5.5, 0, Math.PI * 2);
+    ctx.arc(-13, 13, 6, 0, Math.PI * 2);
+    ctx.arc(13, 13, 6, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-13, 13);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(13, 13);
+    ctx.moveTo(8, 2);
+    ctx.lineTo(13, 13);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // 별빛 망토
+  // 별빛 히어로 망토 (뒤쪽 레이어)
   if (equipped.outfit === "outfit-cape") {
-    ctx.fillStyle = "#7c3aed";
+    const grad = ctx.createLinearGradient(-15, -3 + bob, 15, 15 + bob);
+    grad.addColorStop(0, "#8b5cf6");
+    grad.addColorStop(1, "#4c1d95");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#3b0764";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-10, -2 + bob);
-    ctx.lineTo(-15, 13 + bob);
-    ctx.lineTo(15, 13 + bob);
+    ctx.lineTo(-17, 15 + bob);
+    ctx.quadraticCurveTo(0, 18.5 + bob, 17, 15 + bob);
     ctx.lineTo(10, -2 + bob);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    // 망토 반짝임 별
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(-11, 10 + bob, 1.3, 0, Math.PI * 2);
+    ctx.arc(11, 10 + bob, 1.3, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // 몸통
-  ctx.fillStyle = equipped.outfit === "outfit-hoodie" ? "#10b981" : color;
-  ctx.strokeStyle = "#0f172a";
-  ctx.lineWidth = 2;
-  drawRoundedRect(ctx, -10, -2 + bob, 20, 15, 6);
+  // 뒷머리 볼륨
+  ctx.fillStyle = isNpc ? "#475569" : "#3b261d";
+  ctx.strokeStyle = "#1e120d";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.ellipse(0, -11.5 + bob, 13, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // 머리
+  // 다리 & 스니커즈 (걸을 때 교대 움직임)
+  ctx.fillStyle = "#1e293b";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.6;
+  drawRoundedRect(ctx, -7, 9 + stride * 0.4, 5.5, 6.5, 2.4);
+  ctx.fill();
+  ctx.stroke();
+  drawRoundedRect(ctx, 1.5, 9 - stride * 0.4, 5.5, 6.5, 2.4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ffffff";
+  drawRoundedRect(ctx, -8, 13.5 + stride * 0.4, 7.2, 3.6, 1.8);
+  ctx.fill();
+  ctx.stroke();
+  drawRoundedRect(ctx, 0.8, 13.5 - stride * 0.4, 7.2, 3.6, 1.8);
+  ctx.fill();
+  ctx.stroke();
+
+  // 양팔 & 손
+  ctx.fillStyle = shirtColor;
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.6;
+  drawRoundedRect(ctx, -14, -0.5 + bob - stride * 0.35, 5, 9.5, 2.5);
+  ctx.fill();
+  ctx.stroke();
+  drawRoundedRect(ctx, 9, -0.5 + bob + stride * 0.35, 5, 9.5, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.fillStyle = "#fde6c4";
   ctx.beginPath();
-  ctx.arc(0, -10 + bob, 11, 0, Math.PI * 2);
+  ctx.arc(-11.5, 8.8 + bob - stride * 0.35, 2.4, 0, Math.PI * 2);
+  ctx.arc(11.5, 8.8 + bob + stride * 0.35, 2.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // 눈
-  ctx.fillStyle = "#0f172a";
+  // 몸통 (상의)
+  ctx.fillStyle = shirtColor;
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.9;
+  drawRoundedRect(ctx, -10.5, -2 + bob, 21, 14.5, 6.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // 흰색 카라/넥라인
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.arc(-4, -10 + bob, 1.6, 0, Math.PI * 2);
-  ctx.arc(4, -10 + bob, 1.6, 0, Math.PI * 2);
+  ctx.moveTo(-4, -2 + bob);
+  ctx.quadraticCurveTo(0, 2 + bob, 4, -2 + bob);
+  ctx.closePath();
   ctx.fill();
 
-  // 안경/선글라스
-  if (equipped.eyewear === "eye-sunglasses") {
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(-8, -13 + bob, 7, 4.5);
-    ctx.fillRect(1, -13 + bob, 7, 4.5);
-  } else if (equipped.eyewear === "eye-glasses") {
-    ctx.strokeStyle = "#4f46e5";
-    ctx.lineWidth = 1.5;
+  // 후드 디테일 (끈 + 포켓) 또는 망토 황금 브로치
+  if (equipped.outfit === "outfit-hoodie") {
+    ctx.strokeStyle = "#ecfdf5";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(-4, -10 + bob, 3.3, 0, Math.PI * 2);
-    ctx.arc(4, -10 + bob, 3.3, 0, Math.PI * 2);
+    ctx.moveTo(-2.8, 0.5 + bob);
+    ctx.lineTo(-2.8, 5 + bob);
+    ctx.moveTo(2.8, 0.5 + bob);
+    ctx.lineTo(2.8, 5 + bob);
+    ctx.stroke();
+
+    ctx.fillStyle = "#059669";
+    drawRoundedRect(ctx, -5.5, 6.2 + bob, 11, 4.5, 2);
+    ctx.fill();
+  }
+  if (equipped.outfit === "outfit-cape") {
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#854d0e";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0.5 + bob, 2.4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
 
-  // 모자
+  // 양쪽 귀
+  ctx.fillStyle = "#fde6c4";
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(-11.5, -10.5 + bob, 2.6, 0, Math.PI * 2);
+  ctx.arc(11.5, -10.5 + bob, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 얼굴
+  const faceGrad = ctx.createLinearGradient(0, -22 + bob, 0, 0 + bob);
+  faceGrad.addColorStop(0, "#fff0d9");
+  faceGrad.addColorStop(1, "#fbd9b0");
+  ctx.fillStyle = faceGrad;
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.ellipse(0, -11 + bob, 11.5, 10.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 앞머리
+  ctx.fillStyle = isNpc ? "#475569" : "#3b261d";
+  ctx.beginPath();
+  ctx.moveTo(-11.5, -12 + bob);
+  ctx.bezierCurveTo(-11, -21 + bob, -4, -22.5 + bob, 0, -22.5 + bob);
+  ctx.bezierCurveTo(4, -22.5 + bob, 11, -21 + bob, 11.5, -12 + bob);
+  ctx.quadraticCurveTo(7.5, -16 + bob, 4, -14.5 + bob);
+  ctx.quadraticCurveTo(0, -17.5 + bob, -4, -14.5 + bob);
+  ctx.quadraticCurveTo(-7.5, -16 + bob, -11.5, -12 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  // 머리 광택
+  ctx.strokeStyle = "rgba(255,255,255,0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, -15 + bob, 6, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+
+  // 반짝이는 치비 눈 (동공 + 하이라이트)
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.ellipse(-4.2, -10 + bob, 1.9, 2.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(4.2, -10 + bob, 1.9, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(-4.8, -10.8 + bob, 0.8, 0, Math.PI * 2);
+  ctx.arc(3.6, -10.8 + bob, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 볼터치
+  ctx.fillStyle = "rgba(251,113,133,0.52)";
+  ctx.beginPath();
+  ctx.ellipse(-7.4, -7.2 + bob, 2.2, 1.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(7.4, -7.2 + bob, 2.2, 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 미소
+  ctx.strokeStyle = "#7c2d12";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, -7.4 + bob, 2.3, 0.18 * Math.PI, 0.82 * Math.PI);
+  ctx.stroke();
+
+  // 안경 / 선글라스
+  if (equipped.eyewear === "eye-sunglasses") {
+    ctx.fillStyle = "#0f172a";
+    drawRoundedRect(ctx, -9.2, -13 + bob, 8, 5.2, 2);
+    ctx.fill();
+    drawRoundedRect(ctx, 1.2, -13 + bob, 8, 5.2, 2);
+    ctx.fill();
+    ctx.fillRect(-1.2, -11.2 + bob, 2.4, 1.5);
+    ctx.strokeStyle = "rgba(255,255,255,0.48)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-7.5, -9 + bob);
+    ctx.lineTo(-5.2, -12 + bob);
+    ctx.moveTo(2.9, -9 + bob);
+    ctx.lineTo(5.2, -12 + bob);
+    ctx.stroke();
+  } else if (equipped.eyewear === "eye-glasses") {
+    ctx.strokeStyle = "#4f46e5";
+    ctx.fillStyle = "rgba(224,231,255,0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(-4.2, -10 + bob, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4.2, -10 + bob, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-0.6, -10 + bob);
+    ctx.lineTo(0.6, -10 + bob);
+    ctx.stroke();
+  }
+
+  // 모자 / 고양이 귀 / 왕관
   if (equipped.hat === "hat-cap") {
     ctx.fillStyle = "#2563eb";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(0, -16 + bob, 10, Math.PI, 0);
+    ctx.arc(0, -16.5 + bob, 11.2, Math.PI, 0);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillRect(-11, -17 + bob, 23, 3.2);
-  } else if (equipped.hat === "hat-cat-ears") {
-    ctx.fillStyle = "#f472b6";
+    ctx.stroke();
+    ctx.fillStyle = "#1d4ed8";
+    drawRoundedRect(ctx, -12.5, -18.5 + bob, 26, 3.6, 1.8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.moveTo(-10, -17 + bob);
-    ctx.lineTo(-7, -26 + bob);
-    ctx.lineTo(-2, -19 + bob);
-    ctx.moveTo(10, -17 + bob);
-    ctx.lineTo(7, -26 + bob);
-    ctx.lineTo(2, -19 + bob);
+    ctx.arc(0, -21 + bob, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (equipped.hat === "hat-cat-ears") {
+    ctx.strokeStyle = "#db2777";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -14 + bob, 11, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f472b6";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-11, -18 + bob);
+    ctx.lineTo(-8, -28 + bob);
+    ctx.lineTo(-2.5, -20.5 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(11, -18 + bob);
+    ctx.lineTo(8, -28 + bob);
+    ctx.lineTo(2.5, -20.5 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fbcfe8";
+    ctx.beginPath();
+    ctx.moveTo(-9, -19.5 + bob);
+    ctx.lineTo(-7.5, -25.2 + bob);
+    ctx.lineTo(-4.2, -20.5 + bob);
+    ctx.moveTo(9, -19.5 + bob);
+    ctx.lineTo(7.5, -25.2 + bob);
+    ctx.lineTo(4.2, -20.5 + bob);
     ctx.fill();
   } else if (equipped.hat === "hat-crown") {
     ctx.fillStyle = "#facc15";
     ctx.strokeStyle = "#854d0e";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(-8, -19 + bob);
-    ctx.lineTo(-6, -27 + bob);
-    ctx.lineTo(-2, -22 + bob);
-    ctx.lineTo(0, -28 + bob);
-    ctx.lineTo(2, -22 + bob);
-    ctx.lineTo(6, -27 + bob);
-    ctx.lineTo(8, -19 + bob);
+    ctx.moveTo(-9, -20 + bob);
+    ctx.lineTo(-7, -29 + bob);
+    ctx.lineTo(-2.5, -23.5 + bob);
+    ctx.lineTo(0, -30.5 + bob);
+    ctx.lineTo(2.5, -23.5 + bob);
+    ctx.lineTo(7, -29 + bob);
+    ctx.lineTo(9, -20 + bob);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(0, -23.5 + bob, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#10b981";
+    ctx.beginPath();
+    ctx.arc(-5, -22.5 + bob, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#3b82f6";
+    ctx.beginPath();
+    ctx.arc(5, -22.5 + bob, 1.1, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // 새싹 펫
   if (equipped.pet === "pet-sprout") {
+    const petY = 7 + Math.sin((options?.nowMs ?? 0) / 240) * 2.2;
     ctx.fillStyle = "#86efac";
     ctx.strokeStyle = "#14532d";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(17, 6 + Math.sin(bob * 1.4) * 2, 5.5, 0, Math.PI * 2);
+    ctx.ellipse(19.5, petY, 6.2, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "#16a34a";
+
+    ctx.fillStyle = "#22c55e";
     ctx.beginPath();
-    ctx.moveTo(17, 1);
-    ctx.lineTo(14, -4);
-    ctx.moveTo(17, 1);
-    ctx.lineTo(20, -4);
+    ctx.ellipse(17, petY - 6.8, 3.2, 1.7, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(22, petY - 6.8, 3.2, 1.7, 0.45, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = "#14532d";
+    ctx.beginPath();
+    ctx.arc(17.7, petY, 0.9, 0, Math.PI * 2);
+    ctx.arc(21.3, petY, 0.9, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // 이름표
-  ctx.font =
-    options?.isPlayer || options?.isClassmate
-      ? "700 11px Pretendard, sans-serif"
-      : "600 10px Pretendard, sans-serif";
-  const textW = ctx.measureText(label).width;
-  const pillW = textW + 14;
-  ctx.fillStyle = options?.isPlayer
-    ? "rgba(15,23,42,0.9)"
-    : options?.isClassmate
-      ? "rgba(5,150,105,0.92)"
-      : "rgba(255,255,255,0.88)";
-  drawRoundedRect(ctx, -pillW / 2, 18, pillW, 17, 8);
-  ctx.fill();
+  // 이름표 (본인: 짙은 네이비, 같은 반 친구: 에메랄드, 타운 NPC: 🤖 NPC 뱃지 포함)
+  if (isNpc) {
+    const npcTag = "NPC";
+    ctx.font = "800 8.5px Pretendard, sans-serif";
+    const tagW = ctx.measureText(npcTag).width + 8;
+    ctx.font = "600 10px Pretendard, sans-serif";
+    const nameW = ctx.measureText(label).width;
+    const pillW = tagW + nameW + 14;
+    const startX = -pillW / 2;
 
-  ctx.fillStyle =
-    options?.isPlayer || options?.isClassmate ? "#ffffff" : "#334155";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(label, 0, 26.5);
+    ctx.fillStyle = "rgba(241,245,249,0.94)";
+    ctx.strokeStyle = "rgba(148,163,184,0.75)";
+    ctx.lineWidth = 1.1;
+    drawRoundedRect(ctx, startX, 20, pillW, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // NPC 미니 뱃지
+    ctx.fillStyle = "#64748b";
+    drawRoundedRect(ctx, startX + 3, 22.5, tagW, 13, 6.5);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 8.5px Pretendard, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(npcTag, startX + 3 + tagW / 2, 29.2);
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "600 10px Pretendard, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(label, startX + tagW + 7, 29.2);
+  } else {
+    ctx.font = "700 11px Pretendard, sans-serif";
+    const textW = ctx.measureText(label).width;
+    const pillW = textW + 14;
+    ctx.fillStyle = options?.isPlayer
+      ? "rgba(15,23,42,0.92)"
+      : "rgba(5,150,105,0.92)";
+    drawRoundedRect(ctx, -pillW / 2, 20, pillW, 18, 9);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, 0, 29.2);
+  }
 
   // 이모티콘 말풍선 (플레이어 & 같은 반 친구)
   if (options?.emote) {
     const floatY = Math.sin((options.nowMs ?? 0) / 220) * 2.5;
-    const bubbleY = -44 + bob + floatY;
+    const bubbleY = -48 + bob + floatY;
     ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = options.isPlayer ? "#0f172a" : "#059669";
     ctx.lineWidth = 1.8;
@@ -348,7 +614,7 @@ function buildStaticTownLayer(dpr: number): HTMLCanvasElement {
         : zone.id === "bank"
           ? "저축 · 이자 · 목표"
           : zone.id === "shop"
-            ? "욕구 치장 · 자산 도구"
+            ? "스타일 꾸미기 · 경제 도구"
             : "방 꾸미기 · 리포트",
       rect.x + rect.width / 2,
       rect.y + 72,
@@ -373,6 +639,7 @@ export function TownCanvas({
   equipped,
   ownedItemIds,
   classmates = [],
+  showNpcs = true,
   playerEmote = null,
   joystickDir,
   oxRoundActive,
@@ -404,6 +671,7 @@ export function TownCanvas({
     equipped,
     hasBike,
     classmates,
+    showNpcs,
     playerEmote,
     joystickDir,
     oxRoundActive,
@@ -422,6 +690,7 @@ export function TownCanvas({
       equipped,
       hasBike,
       classmates,
+      showNpcs,
       playerEmote,
       joystickDir,
       oxRoundActive,
@@ -438,6 +707,7 @@ export function TownCanvas({
     equipped,
     hasBike,
     classmates,
+    showNpcs,
     playerEmote,
     joystickDir,
     oxRoundActive,
@@ -735,19 +1005,23 @@ export function TownCanvas({
             ctx.stroke();
           }
 
-          // 깊이(Y좌표) 정렬 후 NPC + 같은 반 친구 + 플레이어 렌더링
+          // 깊이(Y좌표) 정렬 후 NPC(표시 시) + 같은 반 친구 + 플레이어 렌더링
           const actors: Array<{ y: number; draw: () => void }> = [];
-          for (const npc of npcs) {
-            actors.push({
-              y: npc.y,
-              draw: () =>
-                drawCharacter(ctx, npc.x, npc.y, npc.color, npc.name, {
-                  bobOffset:
-                    Math.hypot(npc.vx, npc.vy) > 5
+          if (p.showNpcs) {
+            for (const npc of npcs) {
+              const npcMoving = Math.hypot(npc.vx, npc.vy) > 5;
+              actors.push({
+                y: npc.y,
+                draw: () =>
+                  drawCharacter(ctx, npc.x, npc.y, npc.color, npc.name, {
+                    bobOffset: npcMoving
                       ? Math.sin(now / 110 + npc.homeX) * 2
                       : 0,
-                }),
-            });
+                    walkPhase: npcMoving ? now / 95 + npc.homeX : 0,
+                    nowMs: now,
+                  }),
+              });
+            }
           }
 
           // 같은 반 친구 아바타 부드러운 보간(Lerp) 렌더링
@@ -774,6 +1048,7 @@ export function TownCanvas({
                   emote: mate.emote,
                   nowMs: now,
                   bobOffset: movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
+                  walkPhase: movingMate ? now / 90 + nextX : 0,
                 }),
             });
           }
@@ -799,6 +1074,7 @@ export function TownCanvas({
                   emote: p.playerEmote,
                   nowMs: now,
                   bobOffset: isMoving ? Math.sin(walkPhase) * 2.5 : 0,
+                  walkPhase: isMoving ? walkPhase : 0,
                 },
               ),
           });
