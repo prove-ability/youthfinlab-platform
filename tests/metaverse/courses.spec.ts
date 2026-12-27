@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("핀플레이 참여 코스", () => {
+  test("수업 링크로 선택한 코스를 유지하고 방향키로 주제와 조건을 함께 바꾼다", async ({
+    page,
+  }) => {
+    await page.goto("/?grade=middle");
+    const group = page.getByRole("group", { name: "어떤 주제로 시작할까요?" });
+    const radios = group.getByRole("radio");
+    const summary = group.locator("output");
+    await expect(radios).toHaveCount(3);
+    await expect(
+      group.getByRole("radio", { name: /돈 모으기.*저축과 투자/ }),
+    ).toBeChecked();
+    await expect(summary).toHaveText(
+      /시작 자금\s*30만 원\s*저축 이자\s*복리 6%/,
+    );
+    await radios.nth(1).press("ArrowRight");
+    await expect(
+      group.getByRole("radio", { name: /돈 지키기.*신용과 위험 관리/ }),
+    ).toBeChecked();
+    await expect(summary).toHaveText(/50만 원.*복리 8%/);
+    await page.getByRole("button", { name: "참여자 계정 로그인" }).click();
+    await expect(group.getByText(/처음 입장할 때만/)).toBeVisible();
+    await expect(radios.nth(2)).toBeChecked();
+    await page.getByRole("button", { name: "바로 입장하기" }).click();
+    await group.getByText(/한정된 예산 안에서/).click();
+    await expect(
+      group.getByRole("radio", { name: /돈 쓰기.*소비와 예산 관리/ }),
+    ).toBeChecked();
+    await expect(summary).toHaveText(/10만 원.*단리 5%/);
+    await expect(group).not.toContainText(/스타터|스탠다드|마스터|시드/);
+  });
+
+  test.describe("고해상도 모바일", () => {
+    test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+    test("좁은 화면에서도 카드 전체를 눌러 선택할 수 있다", async ({
+      page,
+    }) => {
+      await page.goto("/?grade=high");
+      const group = page.getByRole("group", {
+        name: "어떤 주제로 시작할까요?",
+      });
+      await expect(
+        group.getByRole("radio", { name: /돈 지키기/ }),
+      ).toBeChecked();
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const topic of ["돈 모으기", "돈 지키기", "돈 쓰기"]) {
+          await group.getByText(topic, { exact: true }).tap();
+          await expect(
+            group.getByRole("radio", { name: new RegExp(topic) }),
+          ).toBeChecked();
+        }
+        const fits = await group.evaluate((el) =>
+          [el, ...el.querySelectorAll("label, output")].every(
+            (node) =>
+              node.scrollWidth <= node.clientWidth &&
+              node.getBoundingClientRect().right <= innerWidth,
+          ),
+        );
+        expect(fits).toBe(true);
+      }
+    });
+  });
+});

@@ -119,7 +119,7 @@ export function BankModal({
       open={open}
       onClose={onClose}
       title="핀플레이 중앙은행"
-      subtitle={`현재 적용 금리: ${Math.round(state.interestRate * 100)}% (${trackMeta.interestType === "simple" ? "스타터 단리" : "스탠다드·마스터 복리"}${hasPiggy ? " + 황금저금통 보너스" : ""})`}
+      subtitle={`현재 적용 금리: ${Math.round(state.interestRate * 100)}% (${trackMeta.interestType === "simple" ? "단리" : "복리"}${hasPiggy ? " + 황금저금통 보너스" : ""})`}
       icon="🏦"
     >
       <div className="space-y-5">

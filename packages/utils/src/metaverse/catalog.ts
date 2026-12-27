@@ -13,7 +13,7 @@ export interface GradeTrackMeta {
   id: GradeTrack;
   label: string;
   shortLabel: string;
-  ageRange: string;
+  subtitle: string;
   description: string;
   interestType: "simple" | "compound";
   baseInterestRate: number;
@@ -25,10 +25,10 @@ export interface GradeTrackMeta {
 export const GRADE_TRACK_META: Record<GradeTrack, GradeTrackMeta> = {
   elementary: {
     id: "elementary",
-    label: "스타터 코스",
-    shortLabel: "스타터",
-    ageRange: "입문 · 기초 과정",
-    description: "합리적 소비 판단, 예산 관리, 단리 저축의 기본 원리",
+    label: "돈 쓰기 코스",
+    shortLabel: "돈 쓰기",
+    subtitle: "소비와 예산 관리",
+    description: "한정된 예산 안에서 합리적인 소비를 경험해 보세요.",
     interestType: "simple",
     baseInterestRate: 0.05,
     startingCash: 100_000,
@@ -37,10 +37,10 @@ export const GRADE_TRACK_META: Record<GradeTrack, GradeTrackMeta> = {
   },
   middle: {
     id: "middle",
-    label: "스탠다드 코스",
-    shortLabel: "스탠다드",
-    ageRange: "실전 · 일반 과정",
-    description: "금융기관·상품 비교, 복리 효과, 기회비용과 분산 전략",
+    label: "돈 모으기 코스",
+    shortLabel: "돈 모으기",
+    subtitle: "저축과 투자",
+    description: "다양한 금융상품을 비교하고 자산을 늘려 보세요.",
     interestType: "compound",
     baseInterestRate: 0.06,
     startingCash: 300_000,
@@ -49,10 +49,10 @@ export const GRADE_TRACK_META: Record<GradeTrack, GradeTrackMeta> = {
   },
   high: {
     id: "high",
-    label: "마스터 · 연수 코스",
-    shortLabel: "마스터·연수",
-    ageRange: "심화 · 기업 연수",
-    description: "신용·인플레이션 대응, 리스크 관리, 실전 재무 의사결정",
+    label: "돈 지키기 코스",
+    shortLabel: "돈 지키기",
+    subtitle: "신용과 위험 관리",
+    description: "예상치 못한 상황에 대비하고 자산을 관리해 보세요.",
     interestType: "compound",
     baseInterestRate: 0.08,
     startingCash: 500_000,

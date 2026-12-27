@@ -263,7 +263,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     if (!submit3.success) throw new Error("3rd quiz submit failed");
     expect(submit3.dayAdvance).not.toBeNull();
     expect(submit3.dayAdvance!.newVirtualDay).toBe(2);
-    // 스타터 단리 5% * 50,000원 = 2,500원 이자 지급 검증!
+    // 돈 쓰기 코스 단리 5% * 50,000원 = 2,500원 이자 지급 검증!
     expect(submit3.dayAdvance!.interestEarned).toBe(2500);
     expect(submit3.state.virtualDay).toBe(2);
     expect(submit3.state.quizzesSinceDay).toBe(0);

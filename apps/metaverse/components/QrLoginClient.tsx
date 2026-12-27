@@ -73,8 +73,9 @@ export function QrLoginClient({
             <button
               key={t}
               type="button"
+              aria-pressed={gradeTrack === t}
               onClick={() => setGradeTrack(t)}
-              className={`rounded-xl border-2 py-2 text-xs font-bold ${
+              className={`min-h-11 rounded-xl border-2 py-2 text-xs font-bold ${
                 gradeTrack === t
                   ? "border-emerald-600 bg-emerald-50 text-emerald-900"
                   : "border-slate-200 text-slate-600"

@@ -9,15 +9,12 @@ import { loginWithAccount, quickJoinMetaverse } from "@/actions/auth";
 import {
   createRandomFreeAvatarStyle,
   DEFAULT_AVATAR_CHARACTER_ID,
-  formatWon,
-  GRADE_TRACK_META,
   type EquippedCosmetics,
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import {
   ArrowRight,
   ArrowUpRight,
-  Check,
   RotateCw,
   Shuffle,
   SlidersHorizontal,
@@ -25,6 +22,7 @@ import {
 import { Avatar3DViewer } from "@/components/metaverse/Avatar3DViewer";
 import { CampusBlobCanvas } from "@/components/metaverse/CampusBlobCanvas";
 import { AvatarWardrobeModal } from "@/components/modals/AvatarWardrobeModal";
+import { CoursePicker } from "@/components/CoursePicker";
 
 type TurnstileWidgetId = string;
 type TurnstileApi = {
@@ -52,12 +50,6 @@ declare global {
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 const TURNSTILE_ACTION = "metaverse_join";
-
-const COURSE_AUDIENCE: Record<GradeTrack, string> = {
-  elementary: "기초 금융 수업 · 입문 워크숍",
-  middle: "청소년 · 대학 · 일반 금융 교육",
-  high: "심화 과정 · 기업 임직원 연수",
-};
 
 export function EntryClient({
   initialClassCode,
@@ -376,72 +368,11 @@ export function EntryClient({
             </div>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-5 sm:mt-7 sm:space-y-6">
-              {/* 1. 게이미피케이션 코스 선택 */}
-              <div>
-                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                  <span className="text-[15px] font-bold tracking-[-0.01em] text-[#1A1D23]">
-                    참여 코스 선택
-                  </span>
-                  <span className="text-[12px] text-[#6B7280]">
-                    입장 후에도 언제든 변경할 수 있어요
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {(["elementary", "middle", "high"] as const).map((track) => {
-                    const meta = GRADE_TRACK_META[track];
-                    const active = gradeTrack === track;
-                    return (
-                      <button
-                        key={track}
-                        type="button"
-                        onClick={() => setGradeTrack(track)}
-                        aria-pressed={active}
-                        className={`relative flex w-full flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-colors sm:flex-row sm:gap-4 sm:p-4 ${
-                          active
-                            ? "border-[#1C8254] bg-[#F3FBF7]"
-                            : "border-[#E5E7EB] bg-white hover:border-[#1C8254]/40 hover:bg-[#F9FAFB]"
-                        }`}
-                      >
-                        <div className="min-w-0 sm:flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pr-7 sm:pr-0">
-                            <span className="text-[15px] font-bold text-[#1A1D23]">
-                              {meta.label}
-                            </span>
-                            <span className="text-[12px] font-medium text-[#6B7280]">
-                              {COURSE_AUDIENCE[track]}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-[13px] leading-snug text-[#4B5563]">
-                            {meta.description}
-                          </p>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-3">
-                          <div className="flex gap-3 text-right tabular-nums sm:block">
-                            <p className="text-[13px] font-bold text-[#1A1D23]">
-                              시드 {formatWon(meta.startingCash)}
-                            </p>
-                            <p className="text-[12px] font-semibold text-[#156A45]">
-                              {meta.interestType === "simple" ? "단리" : "복리"}{" "}
-                              {Math.round(meta.baseInterestRate * 100)}%
-                            </p>
-                          </div>
-                          <span
-                            className={`absolute top-3 right-3 flex h-6 w-6 items-center justify-center rounded-full border transition-colors sm:static ${
-                              active
-                                ? "border-[#1C8254] bg-[#1C8254] text-white"
-                                : "border-[#D1D5DB] bg-white text-transparent"
-                            }`}
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <CoursePicker
+                value={gradeTrack}
+                onChange={setGradeTrack}
+                accountLogin={mode === "account"}
+              />
 
               {/* 2. 참여자 정보 입력 */}
               {mode === "quick" ? (
