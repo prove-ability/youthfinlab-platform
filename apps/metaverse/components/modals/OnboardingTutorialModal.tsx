@@ -43,7 +43,7 @@ export function OnboardingTutorialModal({
       open={open}
       onClose={onClose}
       title="핀플레이 3단계 이용 안내"
-      subtitle={`${nickname ? nickname + "님 " : ""}환영해요! (${trackMeta.label} · 시작 시드 ${formatWon(trackMeta.startingCash)})`}
+      subtitle={`${nickname ? nickname + "님 " : ""}환영해요! (${trackMeta.label} · 시작 자금 ${formatWon(trackMeta.startingCash)})`}
       icon="🗺️"
       maxWidthClass="max-w-xl"
     >
@@ -73,7 +73,7 @@ export function OnboardingTutorialModal({
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
                 핀플레이에는 <strong>두 가지 금융 퀴즈</strong>가 준비되어 있어요!
-                정답을 맞히면 시드 자금을 획득하고, 연속 정답 보너스도 받을 수 있어요.
+                정답을 맞히면 보상금을 받고, 연속 정답 보너스도 받을 수 있어요.
               </p>
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 <div className="rounded-xl bg-white p-3.5 ring-1 ring-blue-100">
@@ -111,7 +111,7 @@ export function OnboardingTutorialModal({
               <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-emerald-100">
                 <p className="text-sm font-bold text-emerald-900">
                   현재 적용 금리: {Math.round(trackMeta.baseInterestRate * 100)}% (
-                  {trackMeta.interestType === "simple" ? "스타터 단리" : "스탠다드·마스터 복리"})
+                  {trackMeta.interestType === "simple" ? "단리" : "복리"})
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   목표 아이템이 있다면 먼저 은행에 <strong>목표 저축</strong>을

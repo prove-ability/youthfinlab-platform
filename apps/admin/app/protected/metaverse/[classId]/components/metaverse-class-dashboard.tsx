@@ -222,9 +222,9 @@ export function MetaverseClassDashboard({
               className="rounded-lg border px-3 py-1.5 text-sm"
             >
               <option value="all">전체 코스</option>
-              <option value="elementary">스타터 코스</option>
-              <option value="middle">스탠다드 코스</option>
-              <option value="high">마스터 · 연수 코스</option>
+              {Object.values(GRADE_TRACK_META).map(({ id, label }) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
             </select>
             <button
               type="button"

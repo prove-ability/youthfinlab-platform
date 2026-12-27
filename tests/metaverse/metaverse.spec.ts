@@ -67,8 +67,8 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
       page.getByRole("heading", { name: /함께 플레이하며 익히는/ }),
     ).toBeVisible();
 
-    // 스탠다드 코스 선택 + 닉네임 즉시 입장
-    await page.getByRole("button", { name: /스탠다드 코스/ }).click();
+    // 돈 모으기 코스 선택 + 닉네임 즉시 입장
+    await page.getByRole("radio", { name: /돈 모으기/ }).check();
     const nickname = `E2E참여자${Date.now().toString().slice(-4)}`;
     await page.getByLabel(/닉네임/).fill(nickname);
     await page.getByRole("button", { name: /핀플레이 시작하기/ }).click();

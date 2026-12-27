@@ -346,9 +346,9 @@ export function MetaverseQuizManager({
             className="rounded-lg border px-3 py-1.5 text-sm"
           >
             <option value="all">전체 참여 코스</option>
-            <option value="elementary">스타터 코스</option>
-            <option value="middle">스탠다드 코스</option>
-            <option value="high">마스터 · 연수 코스</option>
+            {Object.values(GRADE_TRACK_META).map(({ id, label }) => (
+              <option key={id} value={id}>{label}</option>
+            ))}
           </select>
           <select
             value={typeFilter}
@@ -485,7 +485,7 @@ export function MetaverseQuizManager({
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">학년 트랙</label>
+              <label className="mb-1 block text-xs font-medium">참여 코스</label>
               <select
                 value={form.gradeTrack}
                 onChange={(e) =>
@@ -496,9 +496,9 @@ export function MetaverseQuizManager({
                 }
                 className="w-full rounded-lg border px-2.5 py-2 text-sm"
               >
-                <option value="elementary">스타터 코스</option>
-                <option value="middle">스탠다드 코스</option>
-                <option value="high">마스터 · 연수 코스</option>
+                {Object.values(GRADE_TRACK_META).map(({ id, label }) => (
+                  <option key={id} value={id}>{label}</option>
+                ))}
               </select>
             </div>
             <div>

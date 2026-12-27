@@ -1284,7 +1284,7 @@ export const switchGradeTrack = withAuth(
   > => {
     const parsed = gradeTrackSchema.safeParse(gradeTrack);
     if (!parsed.success) {
-      return { success: false, error: "올바른 학년 트랙을 선택해 주세요." };
+      return { success: false, error: "참여 코스를 다시 선택해 주세요." };
     }
 
     const result = await dbWithTransaction.transaction(async (tx) => {

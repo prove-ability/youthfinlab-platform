@@ -86,15 +86,11 @@ export function HudBar({
                 className="cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-semibold text-white outline-none disabled:cursor-default disabled:opacity-75"
                 style={{ backgroundColor: trackMeta.accentColor }}
               >
-                <option value="elementary" className="text-slate-900">
-                  스타터
-                </option>
-                <option value="middle" className="text-slate-900">
-                  스탠다드
-                </option>
-                <option value="high" className="text-slate-900">
-                  마스터·연수
-                </option>
+                {Object.values(GRADE_TRACK_META).map(({ id, shortLabel }) => (
+                  <option key={id} value={id} className="text-slate-900">
+                    {shortLabel}
+                  </option>
+                ))}
               </select>
               <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline">
                 {state.classCode}

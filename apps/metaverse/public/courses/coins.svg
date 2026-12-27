@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <defs>
+    <linearGradient id="edge">
+      <stop stop-color="#CD7617"/><stop offset=".2" stop-color="#FFB32C"/><stop offset=".4" stop-color="#FFDA73"/><stop offset=".76" stop-color="#FFAC19"/><stop offset="1" stop-color="#D77D08"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".7" y2=".8">
+      <stop stop-color="#FFF2A6"/><stop offset=".45" stop-color="#FFDB60"/><stop offset="1" stop-color="#FDA629"/>
+    </linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#9D6313" stop-opacity=".25"/><stop offset="1" stop-color="#9D6313" stop-opacity="0"/></radialGradient>
+    <g id="coin">
+      <path d="M6 0V7a23 7 0 0 0 46 0V0Z" fill="url(#edge)"/>
+      <ellipse cx="29" rx="23" ry="7" fill="url(#gold)" stroke="#FFEA92" stroke-width="1"/>
+      <ellipse cx="29" rx="18" ry="4.6" stroke="#EEA229" stroke-width="1.2"/>
+    </g>
+  </defs>
+  <ellipse cx="40" cy="68" rx="36" ry="7" fill="url(#shadow)"/>
+  <use href="#coin" y="52"/>
+  <use href="#coin" y="43"/>
+  <use href="#coin" y="34"/>
+  <use href="#coin" y="25"/>
+  <g transform="rotate(12 53 47)">
+    <circle cx="51" cy="47" r="21" fill="url(#edge)"/>
+    <circle cx="54" cy="45" r="21" fill="url(#gold)" stroke="#FFE680" stroke-width="1.4"/>
+    <circle cx="54" cy="45" r="17" stroke="#EAA02A" stroke-width="1.5"/>
+    <path d="M38 45A16 16 0 0 1 69 39" stroke="#FFF2AD" stroke-width="1.2"/>
+    <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+      <path d="m44 39 5 15 5-14 5 14 5-15M43 45h22" stroke="#D58218"/>
+      <path d="m44 38 5 15 5-14 5 14 5-15M43 44h22" stroke="#FFFADE"/>
+    </g>
+  </g>
+</svg>
