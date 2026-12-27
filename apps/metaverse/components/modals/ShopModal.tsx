@@ -9,7 +9,7 @@ import {
   type ItemKind,
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
-import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
+import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
 import { playSoundEffect } from "@/lib/sound-fx";
 
 interface ShopModalProps {
@@ -120,7 +120,7 @@ export function ShopModal({
               onClick={onOpenWardrobe}
               className="inline-flex items-center gap-2 rounded-xl border border-[#1C8254]/25 bg-[#F3FBF7] px-3 py-1.5 text-xs font-bold text-[#156A45] hover:bg-[#DFF6EB]"
             >
-              <AvatarPreview
+              <Avatar3DSnapshot
                 color={state.avatarColor}
                 equipped={state.equipped}
                 size={28}

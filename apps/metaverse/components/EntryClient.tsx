@@ -7,8 +7,11 @@ import { COMPANY } from "@repo/brand";
 import { loginWithAccount, quickJoinMetaverse } from "@/actions/auth";
 import {
   createRandomFreeAvatarStyle,
+  DEFAULT_AVATAR_CHARACTER_ID,
   formatWon,
+  FREE_AVATAR_CHARACTERS,
   GRADE_TRACK_META,
+  resolveAvatarCharacterId,
   type EquippedCosmetics,
   type GradeTrack,
 } from "@repo/utils/metaverse";
@@ -72,6 +75,7 @@ export function EntryClient({
   const [gradeTrack, setGradeTrack] = useState<GradeTrack>(initialGrade);
   const [avatarColor, setAvatarColor] = useState("#1C8254");
   const [equipped, setEquipped] = useState<EquippedCosmetics>({
+    character: DEFAULT_AVATAR_CHARACTER_ID,
     hair: "hair-bob",
     hairColor: "#3B2822",
     outfit: "outfit-uniform",
@@ -247,10 +251,10 @@ export function EntryClient({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#1A1D23]">
-                    내 캐릭터
+                    내 3D 캐릭터
                   </h2>
                   <p className="mt-1 text-[13px] text-[#6B7280]">
-                    헤어·의상·액세서리·펫을 무료로 조합할 수 있습니다
+                    선택한 3D 캐릭터 그대로 캠퍼스 맵을 뛰어다닙니다
                   </p>
                 </div>
                 <span className="rounded-full bg-[#F3FBF7] px-2.5 py-1 text-[12px] font-semibold text-[#156A45]">
@@ -258,12 +262,12 @@ export function EntryClient({
                 </span>
               </div>
 
-              {/* 인터랙티브 3D 캐릭터 피규어 뷰어 */}
-              <div className="relative mt-5 flex flex-col items-center justify-center rounded-2xl bg-[#F3F5F4] px-4 pt-5 pb-4">
+              {/* 인터랙티브 3D 리깅 캐릭터 뷰어 */}
+              <div className="relative mt-5 flex flex-col items-center justify-center rounded-2xl bg-[#F3F5F4] px-4 pt-4 pb-4">
                 <Avatar3DViewer
                   color={avatarColor}
                   equipped={equipped}
-                  size={224}
+                  size={232}
                 />
                 <div className="mt-1 flex items-center gap-2">
                   <span className="text-[15px] font-bold text-[#1A1D23]">
@@ -271,8 +275,31 @@ export function EntryClient({
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280]">
                     <RotateCw className="h-3 w-3" aria-hidden="true" />
-                    드래그해 3D 회전
+                    드래그 회전 · 클릭 인사
                   </span>
+                </div>
+
+                {/* 원클릭 인기 3D 캐릭터 퀵 전환 바 */}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                  {FREE_AVATAR_CHARACTERS.slice(0, 6).map((c) => {
+                    const active = resolveAvatarCharacterId(equipped) === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() =>
+                          setEquipped((prev) => ({ ...prev, character: c.id }))
+                        }
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          active
+                            ? "bg-[#1C8254] text-white"
+                            : "border border-[#E5E7EB] bg-white text-[#4B5563] hover:border-[#1C8254]/40 hover:text-[#1A1D23]"
+                        }`}
+                      >
+                        {c.name}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

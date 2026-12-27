@@ -26,13 +26,16 @@ import {
   stepNpcActor,
   CAMPUS_STAIRCASES,
   CAMPUS_UPPER_FLOOR_Y,
+  FREE_AVATAR_CHARACTERS,
   FREE_AVATAR_HAIR_STYLES,
   FREE_AVATAR_OUTFITS,
   FREE_AVATAR_HATS,
   FREE_AVATAR_EYEWEAR,
   FREE_AVATAR_PETS,
   FREE_HAIR_COLORS,
+  getAvatarCharacterModelUrl,
   isFreeAvatarOptionForSlot,
+  resolveAvatarCharacterId,
   sanitizeFreeAvatarEquipped,
   createRandomFreeAvatarStyle,
   METAVERSE_ITEMS,
@@ -576,12 +579,28 @@ describe("2D Town Collision, Zones & NPC AI", () => {
   });
 
   it("validates 100% free avatar studio catalog, sanitization, and random coordination", () => {
+    expect(FREE_AVATAR_CHARACTERS.length).toBeGreaterThanOrEqual(12);
     expect(FREE_AVATAR_HAIR_STYLES.length).toBeGreaterThanOrEqual(6);
     expect(FREE_AVATAR_OUTFITS.length).toBeGreaterThanOrEqual(6);
     expect(FREE_AVATAR_HATS.length).toBeGreaterThanOrEqual(6);
     expect(FREE_AVATAR_EYEWEAR.length).toBeGreaterThanOrEqual(3);
     expect(FREE_AVATAR_PETS.length).toBeGreaterThanOrEqual(4);
     expect(FREE_HAIR_COLORS.length).toBeGreaterThanOrEqual(8);
+
+    expect(isFreeAvatarOptionForSlot("character", "char-female-a")).toBe(true);
+    expect(isFreeAvatarOptionForSlot("character", "char-robot")).toBe(true);
+    expect(isFreeAvatarOptionForSlot("character", "char-unknown")).toBe(false);
+    expect(resolveAvatarCharacterId({ character: "char-male-c" })).toBe("char-male-c");
+    expect(getAvatarCharacterModelUrl({ character: "char-male-c" })).toBe(
+      "/models/characters/character-male-c.gltf",
+    );
+    // 레거시 hair/outfit 프로필도 유효한 3D 캐릭터 ID로 안전하게 매핑
+    expect(
+      isFreeAvatarOptionForSlot(
+        "character",
+        resolveAvatarCharacterId({ hair: "hair-long", outfit: "outfit-varsity" }),
+      ),
+    ).toBe(true);
 
     expect(isFreeAvatarOptionForSlot("hair", "hair-twintail")).toBe(true);
     expect(isFreeAvatarOptionForSlot("outfit", "outfit-uniform")).toBe(true);
@@ -590,6 +609,7 @@ describe("2D Town Collision, Zones & NPC AI", () => {
     expect(isFreeAvatarOptionForSlot("hat", "hat-unknown")).toBe(false);
 
     const sanitized = sanitizeFreeAvatarEquipped({
+      character: "char-female-b",
       hair: "hair-long",
       hairColor: "#3B2822",
       outfit: "outfit-varsity",
@@ -598,6 +618,7 @@ describe("2D Town Collision, Zones & NPC AI", () => {
       pet: "pet-drone",
     });
     expect(sanitized).toEqual({
+      character: "char-female-b",
       hair: "hair-long",
       hairColor: "#3B2822",
       outfit: "outfit-varsity",
@@ -607,6 +628,7 @@ describe("2D Town Collision, Zones & NPC AI", () => {
 
     const randomStyle = createRandomFreeAvatarStyle(() => 0.25);
     expect(randomStyle.avatarColor).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    expect(randomStyle.equipped.character).toBeDefined();
     expect(randomStyle.equipped.hair).toBeDefined();
     expect(randomStyle.equipped.outfit).toBeDefined();
   });

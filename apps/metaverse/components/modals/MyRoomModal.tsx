@@ -8,7 +8,7 @@ import {
   type RoomPlacement,
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
-import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
+import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
 
 interface MyRoomModalProps {
   open: boolean;
@@ -110,7 +110,7 @@ export function MyRoomModal({
         {/* 아바타 섹션 */}
         <div className="grid gap-4 rounded-2xl border border-slate-200 p-4 sm:grid-cols-[140px_1fr]">
           <div className="flex flex-col items-center justify-center rounded-xl bg-emerald-50/70 p-3">
-            <AvatarPreview color={avatarColor} equipped={state.equipped} size={96} />
+            <Avatar3DSnapshot color={avatarColor} equipped={state.equipped} size={96} />
             <div className="mt-2 flex gap-1.5">
               {AVATAR_COLORS.map((c) => (
                 <button

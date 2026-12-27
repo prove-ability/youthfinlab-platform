@@ -44,6 +44,7 @@ const quickJoinSchema = z.object({
     .default("#2563EB"),
   equipped: z
     .object({
+      character: z.string().optional(),
       hair: z.string().optional(),
       hairColor: z
         .string()

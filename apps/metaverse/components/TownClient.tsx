@@ -34,7 +34,7 @@ import {
   readSfxEnabledPreference,
   writeSfxEnabledPreference,
 } from "@/lib/sound-fx";
-import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
+import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
 import { HudBar } from "@/components/metaverse/HudBar";
 import { TownCanvas } from "@/components/metaverse/TownCanvas";
 import { VirtualJoystick } from "@/components/metaverse/VirtualJoystick";
@@ -751,7 +751,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           className="group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 py-1.5 pr-3.5 pl-1.5 text-left text-[#1A1D23] shadow-lg backdrop-blur-md transition-all hover:border-[#1C8254] hover:bg-[#F3FBF7]"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F5F4] ring-1 ring-[#E5E7EB]">
-            <AvatarPreview
+            <Avatar3DSnapshot
               color={state.avatarColor}
               equipped={state.equipped}
               size={38}
@@ -759,13 +759,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </span>
           <span className="leading-tight">
             <span className="flex items-center gap-1 text-xs font-extrabold text-[#1A1D23]">
-              아바타 꾸미기
+              3D 캐릭터 꾸미기
               <span className="rounded bg-[#F3FBF7] px-1.5 py-0.5 text-[9px] font-bold text-[#156A45]">
                 무료
               </span>
             </span>
             <span className="block text-[10px] text-[#6B7280]">
-              헤어 · 의상 · 펫 즉시 변경
+              캐릭터 · 액세서리 · 펫 변경
             </span>
           </span>
         </button>
