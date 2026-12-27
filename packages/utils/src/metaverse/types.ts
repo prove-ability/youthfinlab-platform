@@ -59,7 +59,20 @@ export interface ItemDef {
   educationNote: string;
 }
 
+export interface AvatarAppearance {
+  gender: "female" | "male";
+  hair: "buns" | "bob" | "waves" | "pony" | "twins" | "sleek" | "side" | "crop" | "curls" | "part";
+  hairColor: string;
+  skin: string;
+  eyes: "round" | "smile" | "sparkle" | "cool";
+  eyeColor: string;
+  /** The human preset whose clothes to wear, independent of face and hair. */
+  costume: string;
+}
+
 export interface EquippedCosmetics {
+  /** Explicit choices only. Old profiles had unrelated, auto-filled hair and outfit slots. */
+  appearance?: Partial<AvatarAppearance>;
   character?: string;
   hair?: string;
   hairColor?: string;

@@ -58,7 +58,7 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
       open={open}
       onClose={onClose}
       title="나의 금융 리포트 & 거래 내역서"
-      subtitle={`${state.nickname} 참여자의 소비·자산 운용 분석 (Day ${state.virtualDay})`}
+      subtitle={`${state.nickname ? state.nickname + "님의 " : ""}소비·자산 운용 분석 (Day ${state.virtualDay})`}
       icon="📊"
       maxWidthClass="max-w-3xl"
     >

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { requestCampusFullscreen } from "@/lib/campus-screen";
 import { createQRGuestSession } from "@/actions/qr-auth";
 import { GRADE_TRACK_META, type GradeTrack } from "@repo/utils/metaverse";
 import { AvatarPreview } from "@/components/metaverse/AvatarPreview";
@@ -35,8 +36,11 @@ export function QrLoginClient({
         setError(res.error ?? "입장에 실패했습니다.");
         return;
       }
+      requestCampusFullscreen();
       router.push("/town");
       router.refresh();
+    } catch {
+      setError("연결을 확인한 뒤 다시 입장해 주세요.");
     } finally {
       setLoading(false);
     }

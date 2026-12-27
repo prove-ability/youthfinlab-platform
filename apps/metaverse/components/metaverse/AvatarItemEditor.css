@@ -1,0 +1,268 @@
+.fp-editor-tabs {
+  display: flex;
+  flex-shrink: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid #dce8e2;
+}
+.fp-editor-tabs button,
+.fp-item-summary button,
+.fp-item-card {
+  box-sizing: border-box;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.fp-editor-tabs button,
+.fp-item-summary button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #4b6359;
+  white-space: nowrap;
+}
+.fp-editor-tabs button {
+  flex: 1;
+  position: relative;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.fp-editor-tabs button[aria-selected="true"] {
+  color: #106841;
+}
+.fp-editor-tabs button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  border-bottom: 3px solid currentColor;
+}
+.fp-items {
+  container-type: inline-size;
+  color: #172d25;
+}
+.fp-items .fp-editor-tabs {
+  padding: 4px;
+  border: none;
+  background: #f1f5f3;
+  border-radius: 14px;
+}
+.fp-items .fp-editor-tabs button {
+  min-height: 38px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.fp-items .fp-editor-tabs button[aria-selected="true"] {
+  color: #fff;
+  background: #17784e;
+}
+.fp-items .fp-editor-tabs button[aria-selected="true"]::after {
+  inset: 0;
+  border: 2px solid #126742;
+  border-radius: inherit;
+}
+.fp-item-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 4px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.fp-item-summary button {
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fp-item-summary button:disabled {
+  color: #76887f;
+  cursor: default;
+}
+.fp-item-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.fp-item-grid:is([data-slot="costume"], [data-slot="pet"]) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fp-item-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 6px 3px 8px;
+  gap: 5px;
+  border-radius: 14px;
+  background: linear-gradient(#f6f9f8, #fff);
+  border: 1px solid #dae5df;
+  color: #324a40;
+}
+.fp-item-name {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.03em;
+  word-break: keep-all;
+}
+.fp-item-card[aria-pressed="true"] {
+  border-color: #188056;
+  box-shadow: inset 0 0 0 1px #188056;
+  background: linear-gradient(#e0f6eb, #effbf5);
+  color: #0c6842;
+}
+.fp-item-check {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  background: #16764d;
+  color: white;
+  border-radius: 50%;
+  border: 1px solid #fff;
+}
+.fp-item-hint {
+  margin: 18px 0;
+  color: #52655d;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.fp-item-panel > .fp-choices {
+  margin-top: 16px;
+}
+
+/* Share one cached portrait renderer, then frame just the relevant detail.
+   The SVG fallback has a separate composition and uses the same window. */
+.fp-item-figure {
+  position: relative;
+  display: block;
+  width: min(100%, 124px);
+  aspect-ratio: 1.18;
+  overflow: hidden;
+  pointer-events: none;
+  --image-width: 115%;
+  --x: 50%;
+  --y: 39%;
+}
+.fp-item-figure > :is(img, svg) {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  width: var(--image-width) !important;
+  height: auto !important;
+  transform: translate(calc(-1 * var(--x)), calc(-1 * var(--y)));
+}
+.fp-item-figure > div {
+  width: 52% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  margin: auto;
+  background: #dde8e3;
+  border-radius: 50%;
+}
+[data-slot="costume"] .fp-item-figure {
+  width: min(100%, 96px);
+  aspect-ratio: 1.16;
+  --image-width: 100%;
+  --y: 50%;
+}
+[data-slot="costume"] .fp-item-figure > svg {
+  --image-width: 178%;
+  --y: 73.5%;
+  clip-path: inset(54% 0 0);
+}
+[data-slot="costume"] .fp-item-figure > svg > g > circle {
+  display: none;
+}
+[data-slot="eyewear"] .fp-item-figure {
+  --image-width: 145%;
+  --x: 46%;
+  --y: 39%;
+  border-radius: 50%;
+}
+[data-slot="pet"] .fp-item-figure {
+  width: min(100%, 100px);
+  aspect-ratio: 1;
+  --image-width: 100%;
+  --y: 50%;
+}
+[data-slot="pet"] .fp-item-figure > svg {
+  --image-width: 295%;
+  --x: 81.7%;
+  --y: 74%;
+}
+/* AvatarPreview draws the pet in its final group, overlapping the wearer's arm. */
+[data-slot="pet"] .fp-item-figure > svg > :not(:last-child) {
+  display: none;
+}
+.fp-item-figure[data-item="pet-drone"] > svg {
+  --y: 67%;
+}
+@media (hover: hover) {
+  .fp-item-summary button:enabled:hover,
+  .fp-editor-tabs button[aria-selected="false"]:hover {
+    color: #0d673f;
+    background: #e6f1ea;
+  }
+  .fp-item-card:hover {
+    border-color: #188056;
+  }
+}
+.fp-editor-tabs button:focus-visible,
+.fp-item-summary button:focus-visible,
+.fp-item-card:focus-visible {
+  outline: 3px solid #275cce;
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .fp-items .fp-editor-tabs button,
+  .fp-item-summary button {
+    min-height: 44px;
+  }
+}
+@container (max-width: 440px) {
+  .fp-item-grid {
+    gap: 7px;
+  }
+  .fp-item-grid[data-slot="costume"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fp-item-grid:not([data-slot="costume"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fp-item-name {
+    font-size: 12px;
+  }
+}
+@container (max-width: 310px) {
+  .fp-items .fp-editor-tabs button {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .fp-item-grid[data-slot="costume"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .fp-item-card[aria-pressed="true"],
+  .fp-items .fp-editor-tabs button[aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+}

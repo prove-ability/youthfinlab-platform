@@ -14,6 +14,7 @@ import * as financeQR from "../apps/finance-sim/actions/qr-auth";
 import * as metaverseQR from "../apps/metaverse/actions/qr-auth";
 import * as metaverseAuth from "../apps/metaverse/actions/auth";
 import * as metaverseGame from "../apps/metaverse/actions/game";
+import * as presence from "../apps/metaverse/app/api/presence/route";
 import { verifyCredentials as verifyMetaverseAccount } from "../apps/metaverse/lib/auth";
 import {
   GOLDEN_PIGGYBANK_ITEM_ID,
@@ -367,6 +368,81 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(delCustom.success).toBe(true);
   });
 
+  it("persists custom avatars through entry, wardrobe, room-only updates and reload", async () => {
+    const appearance = {
+      gender: "female",
+      hair: "twins",
+      hairColor: "#765FA8",
+      skin: "#AE6547",
+      eyes: "sparkle",
+      eyeColor: "#238275",
+      costume: "char-male-b",
+    } as const;
+    const outfit = { character: "char-female-b", appearance, hat: "hat-beret" };
+    // 파생된 머리 끝 색상은 클라이언트가 전송해도 프로필에 저장하지 않습니다.
+    const submitted = {
+      ...outfit,
+      appearance: { ...appearance, hairColor: "#765fa8", tips: "#FFFFFF" },
+    };
+    const joined = await metaverseAuth.quickJoinMetaverse({
+      nickname: "코디테스트",
+      gradeTrack: "middle",
+      equipped: submitted,
+    });
+    expect(joined.success).toBe(true);
+    const initial = await metaverseGame.getTownState();
+    expect(initial.equipped).toEqual(outfit);
+
+    const updated = {
+      character: "char-male-d",
+      appearance: { gender: "male", hair: "part", eyes: "cool" },
+      eyewear: "eye-glasses",
+    } as const;
+    const saved = await metaverseGame.saveAvatarAndRoom({ equipped: updated });
+    expect(saved).toMatchObject({ success: true, state: { equipped: updated, nickname: "코디테스트" } });
+    const room = await metaverseGame.saveAvatarAndRoom({ roomLayout: [] });
+    expect(room.success).toBe(true);
+    expect((await metaverseGame.getTownState()).equipped).toEqual(updated);
+
+    for (const invalid of [
+      { costume: "hat-cat-ears" },
+      { eyeColor: "not-a-color" },
+      { skin: "#000001" },
+    ]) {
+      const result = await metaverseGame.saveAvatarAndRoom({
+        equipped: { ...updated, appearance: invalid },
+      });
+      expect(result.success).toBe(false);
+    }
+    const stored = await db.query.metaverseProfiles.findFirst({
+      where: eq(schema.metaverseProfiles.id, initial.profileId),
+    });
+    expect(stored?.equippedJson).toEqual(updated);
+
+    const position = await presence.POST(
+      new Request("http://localhost/api/presence", {
+        method: "POST",
+        body: JSON.stringify({ x: 960, y: 690 }),
+      }),
+    );
+    expect(position.ok).toBe(true);
+    const friend = await metaverseAuth.quickJoinMetaverse({
+      nickname: "같은반친구",
+      gradeTrack: "middle",
+    });
+    expect(friend.success).toBe(true);
+    const { classmates } = await (await presence.GET()).json();
+    expect(classmates).toContainEqual(
+      expect.objectContaining({ profileId: initial.profileId, equipped: updated, nickname: "코디테스트" }),
+    );
+    // An account name is not a substitute for a missing player nickname.
+    await db.update(schema.guests).set({ nickname: null }).where(eq(schema.guests.id, stored!.guestId));
+    const noNickname = await (await presence.GET()).json();
+    expect(noNickname.classmates).toContainEqual(
+      expect.objectContaining({ profileId: initial.profileId, nickname: "" }),
+    );
+  });
+
   it("supports quickJoinMetaverse into OPEN demo class and grade track switching", async () => {
     const res = await metaverseAuth.quickJoinMetaverse({
       nickname: "고등지민",
@@ -660,13 +736,33 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     );
     expect(badAuth.success).toBe(false);
 
-    const loginOk = await metaverseAuth.loginWithAccount({
+    const credentials = {
       loginId: guestRow!.loginId,
       password: guestRow!.password,
       classCode: acctClass.data!.code,
       gradeTrack: "middle",
+    } as const;
+    const equipped = {
+      character: "char-male-c",
+      appearance: { hair: "curls" },
+    } as const;
+    const loginOk = await metaverseAuth.loginWithAccount({
+      ...credentials,
+      equipped,
     });
     expect(loginOk.success).toBe(true);
+    await db.update(schema.guests).set({ nickname: null }).where(eq(schema.guests.id, guestRow!.id));
+    expect(await metaverseGame.getTownState()).toMatchObject({ equipped, nickname: "" });
+    expect(await metaverseGame.saveAvatarAndRoom({ equipped })).toMatchObject({
+      success: true, state: { nickname: "" },
+    });
+    await metaverseAuth.logoutMetaverse();
+    const returning = await metaverseAuth.loginWithAccount({
+      ...credentials,
+      equipped: { character: "char-robot" },
+    });
+    expect(returning.success).toBe(true);
+    expect((await metaverseGame.getTownState()).equipped).toEqual(equipped);
 
     // 8. 강사 행정 편의성: 학년별 프리셋 팩 멱등 불러오기 + CSV 일괄 등록 + 상세 리포트 CSV 검증
     const preset1 = await adminMetaverse.importMetaverseQuizPresetPack({

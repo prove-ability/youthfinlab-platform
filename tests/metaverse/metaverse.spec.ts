@@ -40,6 +40,19 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     ).toBeVisible();
   });
 
+  test("핀플레이 캠퍼스 배경과 가림용 이미지를 실제 크기로 읽는다", async ({ page }) => {
+    await page.goto("/");
+    const sizes = await page.evaluate(async () => {
+      return Promise.all(["finplay-park.webp", "finplay-depth.png"].map(async (file) => {
+        const image = new Image();
+        image.src = "/campus/" + file;
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      }));
+    });
+    expect(sizes).toEqual([[3840, 2560], [960, 640]]);
+  });
+
   test("completes full student allowance loop without console errors", async ({
     page,
   }) => {
@@ -61,8 +74,6 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await page.getByRole("button", { name: /핀플레이 시작하기/ }).click();
 
     await page.waitForURL("**/town");
-    await expect(page.getByText(nickname)).toBeVisible();
-    await expect(page.getByText("300,000원")).toBeVisible();
 
     // 최초 입장 3단계 튜토리얼 자동 표시 확인 및 완료
     const tutorialDialog = page.locator("dialog[open]");
@@ -77,15 +88,20 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
       .click();
     await expect(tutorialDialog).toHaveCount(0);
 
-    // 2D 메타버스 캔버스 렌더링 확인
-    const canvas = page.locator("canvas");
+    // 브라우저 전체 화면 허용 여부와 관계없이 맵이 가용 공간을 채운다.
+    const canvas = page.getByLabel(/핀플레이 2F\/1F 인터랙티브 캠퍼스 맵/);
     await expect(canvas).toBeVisible();
-    const box = await canvas.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThan(200);
-    expect(box?.height ?? 0).toBeGreaterThan(150);
+    await expect.poll(() => canvas.evaluate((el) =>
+      el.clientWidth === innerWidth && el.clientHeight === innerHeight,
+    )).toBe(true);
+    await page.getByRole("button", { name: "메뉴", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "캠퍼스 메뉴" });
+    await expect(menu.getByText(nickname)).toBeVisible();
+    await expect(menu.getByText("300,000원")).toBeVisible();
 
     // 1. 1F 학교 매점 · 상점: 청소년 경제신문(600원) 구매
-    await page.getByRole("button", { name: /학교 매점/ }).click();
+    await menu.getByRole("button", { name: /학교 매점/ }).click();
+    await expect(menu).not.toBeVisible();
     const shopDialog = page.locator("dialog[open]");
     await expect(shopDialog).toBeVisible();
     const newspaperCard = shopDialog
@@ -99,11 +115,13 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
 
     // 1-2. 좌측 하단 무료 아바타 꾸미기 스튜디오 열기 및 스타일 저장
     await page.getByRole("button", { name: /무료 아바타 스타일 꾸미기 열기/ }).click();
-    const wardrobeDialog = page.locator("dialog[open]");
+    const wardrobeDialog = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
     await expect(wardrobeDialog).toBeVisible();
     await wardrobeDialog.getByRole("button", { name: /랜덤 코디/ }).click();
     await wardrobeDialog.getByRole("button", { name: /스타일 적용하기/ }).click();
     await expect(wardrobeDialog).toHaveCount(0);
+    await page.getByRole("button", { name: "전체 화면 종료" }).click();
+    await expect(page.getByRole("button", { name: "전체 화면 열기" })).toBeVisible();
 
     // 2. 2F 금융 교실: 경제신문 초성 힌트 사용 → 버튼 수량 1 → 0 즉시 반영 확인
     await page.getByRole("button", { name: /2F 금융 교실/ }).click();

@@ -39,8 +39,8 @@ export function buildReportCardFilename(
       .trim()
       .replace(/[\\/:*?"<>|\s]+/g, "_")
       .replace(/^_+|_+$/g, "")
-      .slice(0, 24) || "참여자";
-  return `핀플레이_금융리포트_${safeName}_Day${virtualDay}.png`;
+      .slice(0, 24);
+  return ["핀플레이_금융리포트", safeName, `Day${virtualDay}.png`].filter(Boolean).join("_");
 }
 
 /**
@@ -83,7 +83,7 @@ export function buildReportCardPayload(
   return {
     filename: buildReportCardFilename(state.nickname, state.virtualDay),
     headerBadge: `youthfinlab · ${state.className}`,
-    studentLine: `${state.nickname} · ${trackMeta.label} · Day ${state.virtualDay}`,
+    studentLine: [state.nickname, trackMeta.label, `Day ${state.virtualDay}`].filter(Boolean).join(" · "),
     issuedDate,
     personaBadge: report.personaBadge,
     personaTitle: report.personaTitle,

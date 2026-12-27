@@ -3,12 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type * as THREE_NS from "three";
 import {
-  resolveAvatarCharacterId,
   BASE_PLAYER_SPEED,
   BICYCLE_ITEM_ID,
   BICYCLE_SPEED_MULTIPLIER,
   CAMPUS_STAIRCASES,
-  CAMPUS_UPPER_FLOOR_Y,
   computeCameraPosition,
   createInitialNpcs,
   detectActiveZone,
@@ -17,11 +15,8 @@ import {
   detectSpeedPad,
   detectStaircase,
   getCampusFloor,
-  OX_PAD_O,
-  OX_PAD_X,
   PLAYER_SPAWN,
   resolvePlayerMovement,
-  SPEED_BOOST_PADS,
   SPEED_PAD_MULTIPLIER,
   stepNpcActor,
   TOWN_DISCOVERY_SPOTS,
@@ -41,12 +36,23 @@ import {
 import {
   applyStudioLighting3D,
   createCharacterRig3D,
+  getCharacterThumbnailCacheKey,
   loadThreeCharacterDeps,
   updateCharacterRig3D,
   type Character3DRig,
 } from "@/lib/character-3d";
+import {
+  campusZoneAt,
+  drawCampusDetails,
+  drawCampusForeground,
+  loadCampusDepth,
+} from "@/lib/campus";
+import { getAvatarIllustration } from "./AvatarPreview";
+import { campusCoordinates, campusViewport } from "@/lib/campus-viewport";
 
 interface TownCanvasProps {
+  immersive?: boolean;
+  initialPosition?: Point2D;
   nickname: string;
   avatarColor: string;
   equipped: EquippedCosmetics;
@@ -95,10 +101,9 @@ type HoverTarget =
 
 const MINIMAP_W = 172;
 const MINIMAP_H = 114;
-const MINIMAP_MARGIN = 14;
-const MINIMAP_X = VIEWPORT_WIDTH - MINIMAP_W - MINIMAP_MARGIN;
-const MINIMAP_Y = MINIMAP_MARGIN;
 const CHAR_INK = "#2A2135";
+const MAP_CHAR_SCALE = 84;
+const MAP_FEET_OFFSET = 18;
 
 const NPC_STYLES: ReadonlyArray<EquippedCosmetics> = [
   { character: "char-male-a", hair: "hair-short", outfit: "outfit-uniform" },
@@ -310,46 +315,92 @@ function drawStaircase(
   ctx.restore();
 }
 
+interface MapActorStyle {
+  isPlayer?: boolean;
+  isClassmate?: boolean;
+  equipped?: EquippedCosmetics;
+  hasBike?: boolean;
+  bobOffset?: number;
+  jumpOffset?: number;
+  walkPhase?: number;
+  emote?: TownEmote | null;
+  speechText?: string | null;
+  boosted?: boolean;
+  nowMs?: number;
+}
+
+interface MapActorRig {
+  sig: string;
+  rig: Character3DRig | null;
+  facingY: number;
+  idleOffset: number;
+}
+
+type AvatarShape = ReturnType<typeof getAvatarIllustration>["front"][number];
+
+function compileAvatar(equipped: EquippedCosmetics) {
+  const avatar = getAvatarIllustration(equipped);
+  const compile = ({ d, ...paint }: AvatarShape) => ({
+    ...paint,
+    shape: new Path2D(d),
+  });
+  return {
+    ...avatar,
+    back: avatar.back.map(compile),
+    front: avatar.front.map(compile),
+  };
+}
+
+// Reuse vector paths across frames. A new wardrobe choice replaces the equipped object.
+const defaultEquipment: EquippedCosmetics = {};
+const fallbackAvatars = new WeakMap<
+  EquippedCosmetics,
+  ReturnType<typeof compileAvatar>
+>();
+
+function drawAvatarLayer(
+  ctx: CanvasRenderingContext2D,
+  layer: ReturnType<typeof compileAvatar>["front"],
+  bob: number,
+) {
+  ctx.save();
+  ctx.translate(-30, bob - 35);
+  ctx.scale(0.5, 0.5);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const { shape, fill, stroke, strokeWidth } of layer) {
+    if (fill !== "none") {
+      ctx.fillStyle = fill;
+      ctx.fill(shape);
+    }
+    if (stroke !== "none") {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.stroke(shape);
+    }
+  }
+  ctx.restore();
+}
+
 function drawCharacter(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   color: string,
   label: string,
-  options?: {
-    isPlayer?: boolean;
-    isClassmate?: boolean;
-    equipped?: EquippedCosmetics;
-    hasBike?: boolean;
-    bobOffset?: number;
-    jumpOffset?: number;
-    walkPhase?: number;
-    emote?: TownEmote | null;
-    speechText?: string | null;
-    boosted?: boolean;
-    nowMs?: number;
-  },
+  options: MapActorStyle,
 ) {
   const jump = options?.jumpOffset ?? 0;
   const bob = (options?.bobOffset ?? 0) - jump;
   const stride = Math.sin(options?.walkPhase ?? 0) * 2.8;
-  const equipped = options?.equipped ?? {};
+  const equipped = options?.equipped ?? defaultEquipment;
   const isNpc = !options?.isPlayer && !options?.isClassmate;
 
-  const hairStyle = equipped.hair ?? "hair-bob";
-  const hairColor = equipped.hairColor ?? (isNpc ? "#475569" : "#3B2822");
-  const outfit = equipped.outfit ?? "outfit-uniform";
-
-  const primaryTone =
-    outfit === "outfit-uniform"
-      ? "#1E3A5F"
-      : outfit === "outfit-hoodie"
-        ? "#10B981"
-        : outfit === "outfit-knit"
-          ? "#FDE68A"
-          : outfit === "outfit-gym"
-            ? "#0EA5E9"
-            : color;
+  let avatar = fallbackAvatars.get(equipped);
+  if (!avatar) {
+    avatar = compileAvatar(equipped);
+    fallbackAvatars.set(equipped, avatar);
+  }
 
   ctx.save();
   ctx.translate(x, y);
@@ -400,111 +451,10 @@ function drawCharacter(
     ctx.restore();
   }
 
-  // 뒷머리 실루엣 (6종 헤어)
-  ctx.fillStyle = hairColor;
-  ctx.strokeStyle = CHAR_INK;
-  ctx.lineWidth = 1.3;
-  if (hairStyle === "hair-long") {
-    ctx.beginPath();
-    ctx.moveTo(-13, -12 + bob);
-    ctx.bezierCurveTo(-16, -2 + bob, -15, 8 + bob, -12, 11 + bob);
-    ctx.lineTo(12, 11 + bob);
-    ctx.bezierCurveTo(15, 8 + bob, 16, -2 + bob, 13, -12 + bob);
-    ctx.bezierCurveTo(11, -24 + bob, -11, -24 + bob, -13, -12 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (hairStyle === "hair-twintail") {
-    // 양옆 트윈테일 + 머리끈
-    ctx.beginPath();
-    ctx.ellipse(-15, -3 + bob, 4.5, 9, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(15, -3 + bob, 4.5, 9, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, -12 + bob, 13, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(-12.5, -10.5 + bob, 2.2, 0, Math.PI * 2);
-    ctx.arc(12.5, -10.5 + bob, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  } else if (hairStyle === "hair-ponytail") {
-    ctx.beginPath();
-    ctx.ellipse(14.5, -7 + bob, 4.5, 9.5, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(0, -12 + bob, 13, 11.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = color;
-    drawRoundedRect(ctx, 10, -16 + bob, 3.5, 5, 1.5);
-    ctx.fill();
-    ctx.stroke();
-  } else if (hairStyle === "hair-fluffy") {
-    for (const [cx, cy, r] of [
-      [-11, -10, 7],
-      [11, -10, 7],
-      [-7, -18, 7],
-      [7, -18, 7],
-    ] as const) {
-      ctx.beginPath();
-      ctx.arc(cx, cy + bob, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.ellipse(0, -12 + bob, 13, 11.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // hair-bob / hair-short
-    ctx.beginPath();
-    ctx.ellipse(
-      0,
-      -11.5 + bob,
-      13.2,
-      hairStyle === "hair-bob" ? 13 : 11.5,
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // 스타라이트 망토 (뒤쪽 레이어)
-  if (outfit === "outfit-cape") {
-    const grad = ctx.createLinearGradient(-15, -3 + bob, 15, 15 + bob);
-    grad.addColorStop(0, "#7c3aed");
-    grad.addColorStop(1, "#311068");
-    ctx.fillStyle = grad;
-    ctx.strokeStyle = CHAR_INK;
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(-10, -2 + bob);
-    ctx.lineTo(-17, 15 + bob);
-    ctx.quadraticCurveTo(0, 18.5 + bob, 17, 15 + bob);
-    ctx.lineTo(10, -2 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.arc(-11, 10 + bob, 1.3, 0, Math.PI * 2);
-    ctx.arc(11, 10 + bob, 1.3, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawAvatarLayer(ctx, avatar.back, bob);
 
   // 다리 & 스니커즈
-  ctx.fillStyle = "#1e293b";
+  ctx.fillStyle = avatar.pants;
   ctx.strokeStyle = CHAR_INK;
   ctx.lineWidth = 1.3;
   drawRoundedRect(ctx, -6.8, 9 - jump + stride * 0.4, 5.2, 6.2, 2.3);
@@ -514,7 +464,7 @@ function drawCharacter(
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = avatar.shoes;
   drawRoundedRect(ctx, -7.8, 13.5 - jump + stride * 0.4, 6.8, 3.6, 1.8);
   ctx.fill();
   ctx.stroke();
@@ -522,9 +472,12 @@ function drawCharacter(
   ctx.fill();
   ctx.stroke();
 
+  ctx.fillStyle = color;
+  ctx.fillRect(-6.8, 14.6 - jump + stride * 0.4, 4.8, 1.2);
+  ctx.fillRect(2, 14.6 - jump - stride * 0.4, 4.8, 1.2);
+
   // 양팔 & 손
-  const sleeveColor = outfit === "outfit-varsity" ? "#f8fafc" : primaryTone;
-  ctx.fillStyle = sleeveColor;
+  ctx.fillStyle = avatar.sleeve;
   ctx.strokeStyle = CHAR_INK;
   ctx.lineWidth = 1.3;
   drawRoundedRect(ctx, -13.8, -0.5 + bob - stride * 0.35, 4.8, 9.2, 2.4);
@@ -534,186 +487,15 @@ function drawCharacter(
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#fde6c4";
-  ctx.beginPath();
-  ctx.arc(-11.4, 8.6 + bob - stride * 0.35, 2.3, 0, Math.PI * 2);
-  ctx.arc(11.4, 8.6 + bob + stride * 0.35, 2.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 상체 의상
-  ctx.fillStyle = primaryTone;
-  ctx.strokeStyle = CHAR_INK;
-  ctx.lineWidth = 1.4;
-  drawRoundedRect(ctx, -10.2, -2 + bob, 20.4, 14.2, 6.2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 의상별 디테일
-  if (outfit === "outfit-uniform") {
-    // 흰 셔츠 V넥 + 넥타이 + 금색 교표
-    ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = avatar.skin;
+  for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(-4.2, -2 + bob);
-    ctx.lineTo(0, 5.2 + bob);
-    ctx.lineTo(4.2, -2 + bob);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(-1.4, 0.2 + bob);
-    ctx.lineTo(1.4, 0.2 + bob);
-    ctx.lineTo(1.8, 6.2 + bob);
-    ctx.lineTo(0, 8 + bob);
-    ctx.lineTo(-1.8, 6.2 + bob);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#facc15";
-    ctx.beginPath();
-    ctx.arc(5.5, 3 + bob, 1.4, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (outfit === "outfit-varsity") {
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -1 + bob);
-    ctx.lineTo(0, 11 + bob);
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 6.5px Pretendard, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Y", 5, 4.5 + bob);
-  } else if (outfit === "outfit-hoodie") {
-    ctx.strokeStyle = "#ecfdf5";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(-2.6, 0.5 + bob);
-    ctx.lineTo(-2.6, 5 + bob);
-    ctx.moveTo(2.6, 0.5 + bob);
-    ctx.lineTo(2.6, 5 + bob);
-    ctx.stroke();
-    ctx.fillStyle = "#059669";
-    drawRoundedRect(ctx, -5.5, 6.2 + bob, 11, 4.5, 2);
-    ctx.fill();
-  } else if (outfit === "outfit-knit") {
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(-4, -2 + bob);
-    ctx.lineTo(0, 2.8 + bob);
-    ctx.lineTo(4, -2 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(217, 119, 6, 0.55)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(-6, 5 + bob);
-    ctx.lineTo(-3, 7.5 + bob);
-    ctx.lineTo(0, 5 + bob);
-    ctx.lineTo(3, 7.5 + bob);
-    ctx.lineTo(6, 5 + bob);
-    ctx.stroke();
-  } else if (outfit === "outfit-gym") {
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -1.5 + bob);
-    ctx.lineTo(0, 11.5 + bob);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.fillRect(-9, 3.5 + bob, 18, 2.6);
-  } else if (outfit === "outfit-cape") {
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(-4, -2 + bob);
-    ctx.quadraticCurveTo(0, 2 + bob, 4, -2 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#facc15";
-    ctx.strokeStyle = "#854d0e";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, 0.8 + bob, 2.2, 0, Math.PI * 2);
+    ctx.arc(side * 11.4, 8.6 + bob + side * stride * 0.35, 2.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
 
-  // 귀 & 얼굴
-  ctx.fillStyle = "#fde6c4";
-  ctx.strokeStyle = CHAR_INK;
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.arc(-11.4, -10.5 + bob, 2.5, 0, Math.PI * 2);
-  ctx.arc(11.4, -10.5 + bob, 2.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  const faceGrad = ctx.createLinearGradient(0, -22 + bob, 0, 0 + bob);
-  faceGrad.addColorStop(0, "#fff5e8");
-  faceGrad.addColorStop(1, "#fcd8ba");
-  ctx.fillStyle = faceGrad;
-  ctx.strokeStyle = CHAR_INK;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(0, -11.2 + bob, 11.4, 10.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 대형 글로시 치비 눈
-  ctx.fillStyle = "#221836";
-  ctx.beginPath();
-  ctx.ellipse(-4.3, -10.1 + bob, 2.1, 2.5, 0, 0, Math.PI * 2);
-  ctx.ellipse(4.3, -10.1 + bob, 2.1, 2.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(-5, -11 + bob, 0.85, 0, Math.PI * 2);
-  ctx.arc(3.6, -11 + bob, 0.85, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 볼터치 & 밝은 미소
-  ctx.fillStyle = "rgba(251,113,133,0.48)";
-  ctx.beginPath();
-  ctx.ellipse(-7.5, -7.2 + bob, 2.2, 1.2, 0, 0, Math.PI * 2);
-  ctx.ellipse(7.5, -7.2 + bob, 2.2, 1.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#88392b";
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.arc(0, -7.4 + bob, 2.1, 0.18 * Math.PI, 0.82 * Math.PI);
-  ctx.stroke();
-
-  // 앞머리 (헤어스타일별)
-  ctx.fillStyle = hairColor;
-  ctx.beginPath();
-  if (hairStyle === "hair-short") {
-    ctx.moveTo(-11.6, -11.8 + bob);
-    ctx.bezierCurveTo(-11, -21.5 + bob, -4, -22.8 + bob, 0, -22.8 + bob);
-    ctx.bezierCurveTo(4.5, -22.8 + bob, 11, -21 + bob, 11.6, -12 + bob);
-    ctx.quadraticCurveTo(6.5, -17 + bob, 2, -15 + bob);
-    ctx.quadraticCurveTo(-2, -18 + bob, -6.5, -14.5 + bob);
-    ctx.quadraticCurveTo(-9, -16 + bob, -11.6, -11.8 + bob);
-  } else {
-    ctx.moveTo(-11.8, -11 + bob);
-    ctx.bezierCurveTo(-11.2, -21.5 + bob, -4, -22.8 + bob, 0, -22.8 + bob);
-    ctx.bezierCurveTo(4, -22.8 + bob, 11.2, -21.5 + bob, 11.8, -11 + bob);
-    ctx.quadraticCurveTo(7.5, -16 + bob, 4.2, -14.2 + bob);
-    ctx.quadraticCurveTo(0, -17.5 + bob, -4.2, -14.2 + bob);
-    ctx.quadraticCurveTo(-7.5, -16 + bob, -11.8, -11 + bob);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  // 실키 헤어 하이라이트
-  ctx.strokeStyle = "rgba(255,255,255,0.34)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(0, -15 + bob, 6.2, Math.PI * 1.15, Math.PI * 1.85);
-  ctx.stroke();
+  drawAvatarLayer(ctx, avatar.front, bob);
 
   // 안경 / 얼굴 포인트 (3종)
   if (equipped.eyewear === "eye-sunglasses") {
@@ -732,7 +514,7 @@ function drawCharacter(
     ctx.lineTo(5.2, -12 + bob);
     ctx.stroke();
   } else if (equipped.eyewear === "eye-glasses") {
-    ctx.strokeStyle = "#6366f1";
+    ctx.strokeStyle = "#352849";
     ctx.fillStyle = "rgba(224,231,255,0.26)";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -1035,7 +817,7 @@ function drawCharacter(
     ctx.font = "600 10px Pretendard, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(label, startX + tagW + 7, 29.2);
-  } else {
+  } else if (label) {
     ctx.font = "700 11px Pretendard, sans-serif";
     const textW = ctx.measureText(label).width;
     const pillW = textW + 14;
@@ -1093,20 +875,16 @@ function drawActorNameAndBubble(
   x: number,
   y: number,
   label: string,
-  options?: {
-    isPlayer?: boolean;
-    isClassmate?: boolean;
-    emote?: TownEmote | null;
-    speechText?: string | null;
-    jumpOffset?: number;
-    nowMs?: number;
-  },
+  options: MapActorStyle,
 ) {
-  const isNpc = !options?.isPlayer && !options?.isClassmate;
-  const jump = options?.jumpOffset ?? 0;
+  const isNpc = !options.isPlayer && !options.isClassmate;
+  const hat = options.equipped?.hat;
+  const height = hat === "hat-bunny" ? 1 : hat ? 0.93 : 0.84;
+  const bubbleY = -MAP_CHAR_SCALE * height - 30 - (options.jumpOffset ?? 0);
 
   ctx.save();
-  ctx.translate(x, y);
+  // 이름표는 발밑 그림자 아래, 말풍선은 모자와 점프 높이 위에 둡니다.
+  ctx.translate(x, y + MAP_FEET_OFFSET + 10);
 
   if (isNpc) {
     const npcTag = "NPC";
@@ -1120,47 +898,47 @@ function drawActorNameAndBubble(
     ctx.fillStyle = "rgba(255,255,255,0.95)";
     ctx.strokeStyle = "rgba(148,163,184,0.75)";
     ctx.lineWidth = 1.1;
-    drawRoundedRect(ctx, startX, 24, pillW, 18, 9);
+    drawRoundedRect(ctx, startX, 0, pillW, 18, 9);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#64748b";
-    drawRoundedRect(ctx, startX + 3, 26.5, tagW, 13, 6.5);
+    drawRoundedRect(ctx, startX + 3, 2.5, tagW, 13, 6.5);
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 8.5px Pretendard, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(npcTag, startX + 3 + tagW / 2, 33.2);
+    ctx.fillText(npcTag, startX + 3 + tagW / 2, 9.2);
 
     ctx.fillStyle = "#1f2937";
     ctx.font = "600 10px Pretendard, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(label, startX + tagW + 7, 33.2);
-  } else {
+    ctx.fillText(label, startX + tagW + 7, 9.2);
+  } else if (label) {
     ctx.font = "700 11px Pretendard, sans-serif";
     const textW = ctx.measureText(label).width;
     const pillW = textW + 14;
     ctx.fillStyle = options?.isPlayer
       ? "rgba(26,29,35,0.92)"
       : "rgba(28,130,84,0.94)";
-    drawRoundedRect(ctx, -pillW / 2, 24, pillW, 18, 9);
+    drawRoundedRect(ctx, -pillW / 2, 0, pillW, 18, 9);
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, 0, 33.2);
+    ctx.fillText(label, 0, 9.2);
   }
 
   if (options?.emote) {
     const floatY = Math.sin((options.nowMs ?? 0) / 220) * 2.5;
-    const bubbleY = -48 - jump + floatY;
+    const center = bubbleY + floatY;
     ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = options.isPlayer ? "#1a1d23" : "#1c8254";
     ctx.lineWidth = 1.8;
-    drawRoundedRect(ctx, -16, bubbleY - 14, 32, 26, 12);
+    drawRoundedRect(ctx, -16, center - 14, 32, 26, 12);
     ctx.fill();
     ctx.stroke();
 
@@ -1168,12 +946,12 @@ function drawActorNameAndBubble(
       "16px Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(options.emote, 0, bubbleY - 1);
+    ctx.fillText(options.emote, 0, center - 1);
   } else if (options?.speechText) {
     ctx.font = "600 10.5px Pretendard, sans-serif";
     const textW = ctx.measureText(options.speechText).width;
     const bw = textW + 18;
-    const by = -48 - jump;
+    const by = bubbleY;
     ctx.fillStyle = "rgba(255,255,255,0.96)";
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 1.4;
@@ -1682,6 +1460,8 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
 }
 
 export function TownCanvas({
+  immersive = false,
+  initialPosition = PLAYER_SPAWN,
   nickname,
   avatarColor,
   equipped,
@@ -1705,19 +1485,20 @@ export function TownCanvas({
   onPositionSample,
 }: TownCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const viewRef = useRef(campusViewport(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, false));
   const threeHostRef = useRef<HTMLDivElement>(null);
   const hudCanvasRef = useRef<HTMLCanvasElement>(null);
   const [cursorMode, setCursorMode] = useState<"default" | "pointer">("default");
-  const playerRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const playerRef = useRef<Point2D>({ ...initialPosition });
   const playerFacingRef = useRef<number>(0);
   const cameraRef = useRef<Point2D>(
     computeCameraPosition({
-      player: PLAYER_SPAWN,
+      player: initialPosition,
       currentCamera: { x: 0, y: 0 },
       snap: true,
     }),
   );
-  const lastReportedPosRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const lastReportedPosRef = useRef<Point2D>({ ...initialPosition });
   const classmateSmoothPosRef = useRef<Map<string, Point2D>>(new Map());
   const targetPointRef = useRef<{
     point: Point2D;
@@ -1728,7 +1509,7 @@ export function TownCanvas({
   const keysRef = useRef<Set<string>>(new Set());
   const lastZoneRef = useRef<TownZoneId | null>(null);
   const lastOxPadRef = useRef<"O" | "X" | null>(null);
-  const lastFloorRef = useRef<"2F" | "1F">(getCampusFloor(PLAYER_SPAWN.y));
+  const lastFloorRef = useRef<"2F" | "1F">(getCampusFloor(initialPosition.y));
   const speedBoostUntilRef = useRef<number>(0);
   const lastBoostPadIdRef = useRef<string | null>(null);
   const lastTriggeredSpotIdRef = useRef<string | null>(null);
@@ -1842,11 +1623,48 @@ export function TownCanvas({
   };
 
   useEffect(() => {
+    const surface = canvasRef.current?.parentElement;
+    if (!surface) return;
+    const resize = () => {
+      if (!surface.clientWidth || !surface.clientHeight) return;
+      const view = campusViewport(surface.clientWidth, surface.clientHeight, immersive);
+      viewRef.current = view;
+      cameraRef.current = computeCameraPosition({
+        player: playerRef.current,
+        currentCamera: cameraRef.current,
+        viewportWidth: view.width,
+        viewportHeight: view.height,
+        snap: true,
+      });
+      hoverTargetRef.current = null;
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(surface);
+    return () => observer.disconnect();
+  }, [immersive]);
+
+  useEffect(() => {
+    if (disabledInput) {
+      keysRef.current.clear();
+      targetPointRef.current = null;
+      hoverTargetRef.current = null;
+    }
+  }, [disabledInput]);
+
+  useEffect(() => {
+    const resetInput = () => {
+      keysRef.current.clear();
+      targetPointRef.current = null;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (propsRef.current.disabledInput) return;
-      const tag =
-        e.target instanceof HTMLElement ? e.target.tagName : undefined;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (propsRef.current.disabledInput || e.defaultPrevented || e.isComposing ||
+          e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement) {
+        if (e.target.isContentEditable || e.target.closest("input,textarea,select,dialog")) return;
+        if ((e.key === " " || e.key === "Enter") &&
+            e.target.closest('button,a,[role="button"],summary')) return;
+      }
 
       const key = e.key.toLowerCase();
       if (
@@ -1866,12 +1684,12 @@ export function TownCanvas({
         targetPointRef.current = null;
       }
 
-      if (key === "shift" && jumpHeightRef.current === 0) {
+      if (key === "shift" && !e.repeat && jumpHeightRef.current === 0) {
         jumpVelRef.current = 215;
         propsRef.current.onJump?.();
       }
 
-      if ((key === " " || key === "enter" || key === "e") && lastZoneRef.current) {
+      if (!e.repeat && (key === " " || key === "enter" || key === "e") && lastZoneRef.current) {
         e.preventDefault();
         propsRef.current.onZoneActivate(lastZoneRef.current);
       }
@@ -1883,24 +1701,37 @@ export function TownCanvas({
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", resetInput);
+    document.addEventListener("visibilitychange", resetInput);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", resetInput);
+      document.removeEventListener("visibilitychange", resetInput);
     };
   }, []);
 
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
+    let lastPaint = -Infinity;
     let walkPhase = 0;
     let trailAccum = 0;
-    let staticLayer: HTMLCanvasElement | null = null;
+    const scenery = new Image();
+    scenery.decoding = "async";
+    scenery.src = "/campus/finplay-park.webp";
+    let depth: Uint8ClampedArray | null = null;
+    const releaseDepth = loadCampusDepth((pixels) => {
+      depth = pixels;
+    });
+    const overview = document.createElement("canvas");
+    overview.width = MINIMAP_W * 2;
+    overview.height = MINIMAP_H * 2;
+    let staticLayer: HTMLCanvasElement | HTMLImageElement | null = null;
     let staticLayerScale = 0;
     let disposed = false;
 
-    // 2D 캠퍼스 맵 위에서 CC0 Kenney 리깅 3D 캐릭터(플레이어·동료·NPC)를 렌더링하는 Three.js 오버레이 엔진
-    const MAP_CHAR_SCALE = 68;
-    const MAP_CHAR_TILT_X = 0.28;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const threeState: {
       ready: boolean;
@@ -1908,14 +1739,7 @@ export function TownCanvas({
       scene: THREE_NS.Scene | null;
       camera: THREE_NS.OrthographicCamera | null;
       disposeLighting: (() => void) | null;
-      rigs: Map<
-        string,
-        {
-          sig: string;
-          rig: Character3DRig | null;
-          facingY: number;
-        }
-      >;
+      rigs: Map<string, MapActorRig>;
     } = {
       ready: false,
       renderer: null,
@@ -1925,6 +1749,31 @@ export function TownCanvas({
       rigs: new Map(),
     };
 
+    const releaseRigs = () => {
+      for (const { rig } of threeState.rigs.values()) {
+        if (rig) {
+          threeState.scene?.remove(rig.root);
+          rig.dispose();
+        }
+      }
+      threeState.rigs.clear();
+    };
+
+    const stopOverlay = () => {
+      threeState.ready = false;
+      // Release handles while the lost context is still current. Recreate the
+      // player first, then the other actors progressively when WebGL returns.
+      releaseRigs();
+      threeState.disposeLighting?.();
+      threeState.disposeLighting = null;
+      if (threeState.renderer) {
+        threeState.renderer.domElement.hidden = true;
+        threeState.renderer.domElement.style.display = "none";
+      }
+      if (hudCanvasRef.current) hudCanvasRef.current.hidden = true;
+    };
+
+    let removeContextListeners: (() => void) | undefined;
     const initThreeOverlay = async () => {
       const host = threeHostRef.current;
       if (!host) return;
@@ -1933,46 +1782,66 @@ export function TownCanvas({
         if (disposed || !threeHostRef.current) return;
         const { THREE } = deps;
 
-        const renderer = new THREE.WebGLRenderer({
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("webgl2", {
           alpha: true,
           antialias: true,
           powerPreference: "high-performance",
         });
+        if (!context) return;
+        const renderer = new THREE.WebGLRenderer({ canvas, context });
+        threeState.renderer = renderer;
         renderer.setClearColor(0x000000, 0);
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         renderer.setPixelRatio(dpr);
-        renderer.setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT, false);
+        renderer.setSize(viewRef.current.width, viewRef.current.height, false);
         renderer.domElement.style.width = "100%";
         renderer.domElement.style.height = "100%";
-        renderer.domElement.style.display = "block";
-        threeHostRef.current.appendChild(renderer.domElement);
+        host.appendChild(renderer.domElement);
 
-        const scene = new THREE.Scene();
         const camera = new THREE.OrthographicCamera(
           0,
-          VIEWPORT_WIDTH,
+          viewRef.current.width,
           0,
-          -VIEWPORT_HEIGHT,
+          -viewRef.current.height,
           -2000,
           2000,
         );
         camera.position.set(0, 0, 1000);
-        const disposeLighting = applyStudioLighting3D(deps, renderer, scene);
-
-        threeState.renderer = renderer;
-        threeState.scene = scene;
         threeState.camera = camera;
-        threeState.disposeLighting = disposeLighting;
-        threeState.ready = true;
+        const startOverlay = () => {
+          if (disposed) return;
+          try {
+            // 컨텍스트 복구 시 GPU에 생성한 조명 텍스처를 다시 만듭니다.
+            const scene = new THREE.Scene();
+            threeState.disposeLighting = applyStudioLighting3D(
+              deps,
+              renderer,
+              scene,
+            );
+            threeState.scene = scene;
+            renderer.domElement.hidden = false;
+            renderer.domElement.style.display = "block";
+            if (hudCanvasRef.current) hudCanvasRef.current.hidden = false;
+            threeState.ready = true;
+          } catch {
+            stopOverlay();
+          }
+        };
+        renderer.domElement.addEventListener("webglcontextlost", stopOverlay);
+        renderer.domElement.addEventListener("webglcontextrestored", startOverlay);
+        removeContextListeners = () => {
+          renderer.domElement.removeEventListener("webglcontextlost", stopOverlay);
+          renderer.domElement.removeEventListener("webglcontextrestored", startOverlay);
+        };
+        startOverlay();
       } catch {
-        // WebGL 미지원 환경은 자동으로 2D 캐릭터 폴백 유지
+        stopOverlay();
       }
     };
     void initThreeOverlay();
 
+    let startedOtherRig = false;
     const ensureRig3D = (
       id: string,
       color: string,
@@ -1982,17 +1851,28 @@ export function TownCanvas({
       if (!threeState.ready || !threeState.scene) {
         return null;
       }
-      const charId = resolveAvatarCharacterId(equipped);
-      const sig = `${charId}|${color}|${hasBike ? 1 : 0}|${equipped?.hat ?? ""}|${equipped?.eyewear ?? ""}|${equipped?.pet ?? ""}`;
+      const sig = `${getCharacterThumbnailCacheKey(color, equipped)}|${hasBike ? 1 : 0}`;
       const existing = threeState.rigs.get(id);
       if (existing && existing.sig === sig) {
         return existing;
       }
 
-      const entry = {
+      if (existing?.rig) {
+        threeState.scene.remove(existing.rig.root);
+        existing.rig.dispose();
+      }
+      if (existing) threeState.rigs.delete(id);
+      // 여러 학생이 동시에 입장해도 프레임마다 동료 한 명씩 모델을 구성합니다.
+      if (id !== "player") {
+        if (startedOtherRig) return null;
+        startedOtherRig = true;
+      }
+
+      const entry: MapActorRig = {
         sig,
-        rig: existing?.rig ?? null,
+        rig: null,
         facingY: existing?.facingY ?? 0,
+        idleOffset: existing?.idleOffset ?? (id === "player" ? 0 : Math.random() * 4.15),
       };
       threeState.rigs.set(id, entry);
 
@@ -2000,24 +1880,22 @@ export function TownCanvas({
         color,
         equipped,
         hasBike,
+        detail: false,
       })
         .then((nextRig) => {
           const current = threeState.rigs.get(id);
-          if (disposed || !threeState.scene || current !== entry || current.sig !== sig) {
+          if (disposed || !threeState.scene || current !== entry) {
             nextRig.dispose();
             return;
           }
-          if (entry.rig) {
-            threeState.scene.remove(entry.rig.root);
-            entry.rig.dispose();
-          }
           nextRig.root.scale.setScalar(MAP_CHAR_SCALE);
-          nextRig.actorGroup.rotation.x = MAP_CHAR_TILT_X;
+          nextRig.root.rotation.x = 0.28;
+          nextRig.root.visible = false;
           threeState.scene.add(nextRig.root);
           entry.rig = nextRig;
         })
         .catch(() => {
-          // 개별 모델 로드 실패 시 다음 프레임 재시도 없이 조용히 무시
+          // 같은 코디를 매 프레임 재요청하지 않고 해당 인물만 2D로 유지합니다.
         });
 
       return entry;
@@ -2170,9 +2048,12 @@ export function TownCanvas({
       }
 
       // 카메라 추적
+      const { width: viewWidth, height: viewHeight, density, mini } = viewRef.current;
       cameraRef.current = computeCameraPosition({
         player: playerRef.current,
         currentCamera: cameraRef.current,
+        viewportWidth: viewWidth,
+        viewportHeight: viewHeight,
         dtSeconds: dt,
       });
 
@@ -2264,23 +2145,39 @@ export function TownCanvas({
         }
       }
 
+      // 모달 뒤에서도 게임 로직을 유지하고 배경 그리기만 줄입니다.
+      if (p.disabledInput && !p.oxRoundActive && now - lastPaint < 80) {
+        rafId = requestAnimationFrame(renderFrame);
+        return;
+      }
+      lastPaint = now;
       // 캔버스 렌더링
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          if (
-            canvas.width !== VIEWPORT_WIDTH * dpr ||
-            canvas.height !== VIEWPORT_HEIGHT * dpr
-          ) {
-            canvas.width = VIEWPORT_WIDTH * dpr;
-            canvas.height = VIEWPORT_HEIGHT * dpr;
+          const dpr = Math.min((window.devicePixelRatio || 1) * density, 2);
+          // 브라우저 확대 시 소수점 픽셀 때문에 매 프레임 캔버스가 초기화되지 않게 합니다.
+          const width = Math.floor(viewWidth * dpr);
+          const height = Math.floor(viewHeight * dpr);
+          if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
           }
-          const targetLayerScale = Math.min(dpr, 1.5);
+          // Use the same world coordinates for both the baked scene and the vector fallback.
+          const baked =
+            scenery.complete &&
+            scenery.naturalWidth === WORLD_WIDTH * 2 &&
+            scenery.naturalHeight === WORLD_HEIGHT * 2;
+          const targetLayerScale = baked ? 2 : Math.min(dpr, 1.5);
           if (!staticLayer || staticLayerScale !== targetLayerScale) {
-            staticLayer = buildStaticTownLayer(targetLayerScale);
+            staticLayer = baked ? scenery : buildStaticTownLayer(targetLayerScale);
             staticLayerScale = targetLayerScale;
+            const mini = overview.getContext("2d");
+            if (mini) {
+              mini.imageSmoothingQuality = "high";
+              mini.drawImage(staticLayer, 0, 0, overview.width, overview.height);
+            }
           }
 
           const camX = cameraRef.current.x;
@@ -2294,185 +2191,28 @@ export function TownCanvas({
             staticLayer,
             camX * staticLayerScale,
             camY * staticLayerScale,
-            VIEWPORT_WIDTH * staticLayerScale,
-            VIEWPORT_HEIGHT * staticLayerScale,
+            viewWidth * staticLayerScale,
+            viewHeight * staticLayerScale,
             0,
             0,
-            VIEWPORT_WIDTH,
-            VIEWPORT_HEIGHT,
+            viewWidth,
+            viewHeight,
           );
 
           // 2. 월드 좌표계 변환
           ctx.save();
           ctx.translate(-camX, -camY);
 
-          // 서쪽 생태 연못 물결 반짝임
-          ctx.strokeStyle = "rgba(255,255,255,0.55)";
-          ctx.lineWidth = 2;
-          const shimmerOffset = Math.sin(now / 420) * 6;
-          ctx.beginPath();
-          ctx.moveTo(282 + shimmerOffset, 540);
-          ctx.lineTo(318 + shimmerOffset, 540);
-          ctx.moveTo(300 - shimmerOffset, 718);
-          ctx.lineTo(342 - shimmerOffset, 718);
-          ctx.stroke();
-
-          // 스피드 부스트 패드 렌더링
-          const pulsePhase = (now / 450) % 1;
-          for (const pad of SPEED_BOOST_PADS) {
-            const { rect } = pad;
-            ctx.save();
-            ctx.fillStyle = "rgba(37, 99, 235, 0.18)";
-            ctx.strokeStyle = "#2563eb";
-            ctx.lineWidth = 2;
-            drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, 12);
-            ctx.fill();
-            ctx.stroke();
-
-            const cx = rect.x + rect.width / 2;
-            const cy = rect.y + rect.height / 2;
-            ctx.translate(cx, cy);
-            const rot =
-              pad.direction === "up"
-                ? 0
-                : pad.direction === "right"
-                  ? Math.PI / 2
-                  : pad.direction === "down"
-                    ? Math.PI
-                    : -Math.PI / 2;
-            ctx.rotate(rot);
-
-            for (let k = -1; k <= 1; k += 1) {
-              const alpha =
-                0.35 + 0.65 * Math.abs(Math.sin((pulsePhase + k * 0.25) * Math.PI));
-              ctx.strokeStyle = `rgba(29, 78, 216, ${alpha})`;
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.moveTo(-10, k * 9 + 4);
-              ctx.lineTo(0, k * 9 - 5);
-              ctx.lineTo(10, k * 9 + 4);
-              ctx.stroke();
-            }
-            ctx.restore();
-          }
-
-          // 동적 구역 하이라이트 & 2F 체육관 농구코트 O / X 존
           const hovered = hoverTargetRef.current;
-          for (const zone of TOWN_ZONES) {
-            const { rect } = zone;
-            const isActive = currentZone === zone.id;
-            const isHovered = hovered?.kind === "zone" && hovered.id === zone.id;
-
-            if (zone.id === "ox_plaza") {
-              if (isActive || isHovered) {
-                ctx.strokeStyle = "#38bdf8";
-                ctx.lineWidth = 4;
-                drawRoundedRect(
-                  ctx,
-                  rect.x - 3,
-                  rect.y - 3,
-                  rect.width + 6,
-                  rect.height + 6,
-                  26,
-                );
-                ctx.stroke();
-              }
-
-              // O 존 (농구코트 왼쪽 반코트)
-              const onO = currentPad === "O";
-              ctx.fillStyle = onO
-                ? "rgba(37, 99, 235, 0.34)"
-                : "rgba(37, 99, 235, 0.16)";
-              ctx.strokeStyle = onO ? "#1d4ed8" : "#2563eb";
-              ctx.lineWidth = onO ? 4 : 2.2;
-              drawRoundedRect(
-                ctx,
-                OX_PAD_O.x,
-                OX_PAD_O.y,
-                OX_PAD_O.width,
-                OX_PAD_O.height,
-                16,
-              );
-              ctx.fill();
-              ctx.stroke();
-              ctx.fillStyle = onO ? "#1e3a8a" : "#1d4ed8";
-              ctx.font = "900 54px Pretendard, sans-serif";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.fillText(
-                "O",
-                OX_PAD_O.x + OX_PAD_O.width / 2,
-                OX_PAD_O.y + OX_PAD_O.height / 2,
-              );
-
-              // X 존 (농구코트 오른쪽 반코트)
-              const onX = currentPad === "X";
-              ctx.fillStyle = onX
-                ? "rgba(225, 29, 72, 0.34)"
-                : "rgba(225, 29, 72, 0.16)";
-              ctx.strokeStyle = onX ? "#9f1239" : "#e11d48";
-              ctx.lineWidth = onX ? 4 : 2.2;
-              drawRoundedRect(
-                ctx,
-                OX_PAD_X.x,
-                OX_PAD_X.y,
-                OX_PAD_X.width,
-                OX_PAD_X.height,
-                16,
-              );
-              ctx.fill();
-              ctx.stroke();
-              ctx.fillStyle = onX ? "#881337" : "#be123c";
-              ctx.font = "900 54px Pretendard, sans-serif";
-              ctx.fillText(
-                "X",
-                OX_PAD_X.x + OX_PAD_X.width / 2,
-                OX_PAD_X.y + OX_PAD_X.height / 2,
-              );
-              continue;
-            }
-
-            // 호버/활성 시 건물 외곽 글로우 (지붕/간판을 가로지르지 않음)
-            if (isHovered || isActive) {
-              ctx.save();
-              ctx.strokeStyle = zone.color;
-              ctx.lineWidth = isHovered ? 7 : 4;
-              ctx.globalAlpha = isHovered ? 0.28 : 0.45;
-              drawRoundedRect(
-                ctx,
-                rect.x - 10,
-                rect.y - 4,
-                rect.width + 20,
-                rect.height + 8,
-                20,
-              );
-              ctx.stroke();
-              ctx.restore();
-
-              ctx.strokeStyle = zone.color;
-              ctx.lineWidth = 3;
-              drawRoundedRect(
-                ctx,
-                rect.x - 7,
-                rect.y - 1,
-                rect.width + 14,
-                rect.height + 2,
-                18,
-              );
-              ctx.stroke();
-            }
-
-            // 건물 진입로 앞 웰컴 매트
-            const matY = rect.y < 500 ? rect.y + rect.height + 4 : rect.y - 22;
-            ctx.fillStyle = isActive || isHovered ? zone.color : "#cbd5e1";
-            drawRoundedRect(ctx, rect.x + rect.width / 2 - 36, matY, 72, 16, 8);
-            ctx.fill();
-            ctx.fillStyle = isActive || isHovered ? "#ffffff" : "#475569";
-            ctx.font = "700 9.5px Pretendard, sans-serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText("입구", rect.x + rect.width / 2, matY + 8.5);
-          }
+          const sceneTime = reducedMotion.matches ? 0 : now;
+          drawCampusDetails(
+            ctx,
+            sceneTime,
+            currentZone,
+            currentPad,
+            hovered?.kind === "zone" ? hovered.id : null,
+            baked,
+          );
 
           // 숨겨진 6개 금융 보물 포인트 렌더링
           const discoveredSet = new Set(p.discoveredSpotIds);
@@ -2480,57 +2220,30 @@ export function TownCanvas({
             const found = discoveredSet.has(spot.id);
             const isHoveredSpot =
               hovered?.kind === "spot" && hovered.spot.id === spot.id;
-            const floatY = Math.sin(now / 320 + spot.x) * 3.5;
-
+            const floatY = Math.sin(sceneTime / 420 + spot.x) * 2;
             ctx.save();
-            ctx.translate(spot.x, spot.y);
-
-            ctx.strokeStyle = found
-              ? "rgba(16, 185, 129, 0.55)"
-              : `rgba(245, 158, 11, ${0.45 + Math.sin(now / 220) * 0.35})`;
-            ctx.lineWidth = isHoveredSpot ? 3.5 : 2.2;
-            ctx.beginPath();
-            ctx.arc(
-              0,
-              0,
-              isHoveredSpot ? 22 : 18 + Math.sin(now / 260) * 2.5,
-              0,
-              Math.PI * 2,
-            );
-            ctx.stroke();
-
-            ctx.fillStyle = found ? "#ecfdf5" : "#fef3c7";
-            ctx.strokeStyle = found ? "#10b981" : "#f59e0b";
+            ctx.translate(spot.x, spot.y + floatY);
+            const radius = isHoveredSpot ? 19 : 15;
+            const coin = ctx.createLinearGradient(0, -radius, 0, radius);
+            coin.addColorStop(0, found ? "#b9ffe1" : "#fff7b1");
+            coin.addColorStop(1, found ? "#39c18b" : "#ffb626");
+            ctx.fillStyle = coin;
+            ctx.strokeStyle = "#fff9dc";
             ctx.lineWidth = 2;
+            ctx.shadowColor = found ? "#087659" : "#ad5222";
+            ctx.shadowOffsetY = 3;
             ctx.beginPath();
-            ctx.arc(0, floatY, 15, 0, Math.PI * 2);
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-
-            ctx.font =
-              "16px Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif";
+            ctx.shadowColor = "transparent";
+            ctx.font = found
+              ? "900 18px Arial"
+              : "16px Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif";
+            ctx.fillStyle = "#075548";
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(spot.emoji, 0, floatY + 1);
-
-            if (!found) {
-              ctx.fillStyle = "#dc2626";
-              ctx.beginPath();
-              ctx.arc(11, floatY - 11, 6, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = "#ffffff";
-              ctx.font = "900 9px Pretendard, sans-serif";
-              ctx.fillText("!", 11, floatY - 10.5);
-            } else {
-              ctx.fillStyle = "#10b981";
-              ctx.beginPath();
-              ctx.arc(11, floatY - 11, 6, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = "#ffffff";
-              ctx.font = "900 8.5px Pretendard, sans-serif";
-              ctx.fillText("✓", 11, floatY - 10.5);
-            }
-
+            ctx.fillText(found ? "✓" : spot.emoji, 0, 1);
             ctx.restore();
           }
 
@@ -2575,12 +2288,18 @@ export function TownCanvas({
           const hudCanvas = hudCanvasRef.current;
           let hudCtx: CanvasRenderingContext2D | null = null;
           if (use3D && hudCanvas) {
-            if (
-              hudCanvas.width !== VIEWPORT_WIDTH * dpr ||
-              hudCanvas.height !== VIEWPORT_HEIGHT * dpr
-            ) {
-              hudCanvas.width = VIEWPORT_WIDTH * dpr;
-              hudCanvas.height = VIEWPORT_HEIGHT * dpr;
+            const camera = threeState.camera!;
+            const renderer = threeState.renderer!;
+            if (camera.right !== viewWidth || camera.bottom !== -viewHeight ||
+                renderer.getPixelRatio() !== dpr) {
+              camera.right = viewWidth;
+              camera.bottom = -viewHeight;
+              camera.updateProjectionMatrix();
+              renderer.setDrawingBufferSize(viewWidth, viewHeight, dpr);
+            }
+            if (hudCanvas.width !== width || hudCanvas.height !== height) {
+              hudCanvas.width = width;
+              hudCanvas.height = height;
             }
             hudCtx = hudCanvas.getContext("2d");
             if (hudCtx) {
@@ -2593,9 +2312,104 @@ export function TownCanvas({
             }
           }
 
+          startedOtherRig = false;
           const used3DIds = new Set<string>();
-          const timeSec = now / 1000;
+          const animate = !reducedMotion.matches;
+          const animationTime = animate ? now : 0;
           const actors: Array<{ y: number; draw: () => void }> = [];
+
+          const drawActor = (
+            id: string,
+            x: number,
+            y: number,
+            color: string,
+            label: string,
+            moving: boolean,
+            facingY: number,
+            style: MapActorStyle,
+            stairLift = 0,
+          ) => {
+            const screenX = x - camX;
+            const screenY = y - camY;
+            if (use3D) used3DIds.add(id);
+            if (
+              screenX < -70 ||
+              screenX > viewWidth + 70 ||
+              screenY < -50 ||
+              screenY > viewHeight + 110
+            ) {
+              const rig = threeState.rigs.get(id)?.rig;
+              if (rig) rig.root.visible = false;
+              return;
+            }
+
+            const entry = use3D
+              ? ensureRig3D(id, color, style.equipped, style.hasBike)
+              : null;
+            if (!entry?.rig) {
+              // 모델을 기다리거나 개별 로드가 실패하면 2D 캐릭터와 이름표를 함께 그립니다.
+              actors.push({
+                y,
+                draw: () => drawCharacter(ctx, x, y, color, label, style),
+              });
+              return;
+            }
+
+            if (style.isPlayer) {
+              entry.facingY = facingY;
+            } else if (moving) {
+              entry.facingY = shortestAngleLerp(
+                entry.facingY,
+                facingY,
+                Math.min(1, dt * 10),
+              );
+            }
+            const { rig } = entry;
+            rig.root.visible = true;
+            rig.root.position.set(
+              screenX,
+              -(screenY + MAP_FEET_OFFSET) + stairLift,
+              (y / WORLD_HEIGHT) * 800 + (style.isPlayer ? 2 : 0),
+            );
+            updateCharacterRig3D(rig, {
+              dt: animate ? dt : 0,
+              timeSec: animate ? animationTime / 1000 + entry.idleOffset : 0,
+              isMoving: animate && moving,
+              isSprinting: style.boosted || style.hasBike,
+              facingY: entry.facingY,
+              jumpUnits: (style.jumpOffset ?? 0) / MAP_CHAR_SCALE,
+              emoting: animate && Boolean(style.emote),
+            });
+
+            const labels = hudCtx ?? ctx;
+            if (baked && depth && hudCtx) {
+              drawCampusForeground(
+                hudCtx,
+                scenery,
+                depth,
+                x,
+                y + MAP_FEET_OFFSET,
+                style.jumpOffset ?? 0,
+                !!style.isPlayer,
+              );
+            }
+            if (style.boosted) {
+              labels.strokeStyle = "rgba(250, 204, 21, 0.85)";
+              labels.lineWidth = 2.4;
+              labels.beginPath();
+              labels.ellipse(
+                x,
+                y + MAP_FEET_OFFSET,
+                24 + Math.sin(animationTime / 90) * 3,
+                8,
+                0,
+                0,
+                Math.PI * 2,
+              );
+              labels.stroke();
+            }
+            drawActorNameAndBubble(labels, x, y, label, style);
+          };
 
           if (p.showNpcs) {
             for (let idx = 0; idx < npcs.length; idx += 1) {
@@ -2605,66 +2419,22 @@ export function TownCanvas({
                 npc.x - playerRef.current.x,
                 npc.y - playerRef.current.y,
               );
-              const showGreeting =
-                !p.oxRoundActive && distToPlayer < 110 ? npc.greeting : null;
-              const npcStyle = NPC_STYLES[idx % NPC_STYLES.length];
-
-              if (use3D) {
-                const screenX = npc.x - camX;
-                const screenY = npc.y - camY;
-                const inView =
-                  screenX > -70 &&
-                  screenX < VIEWPORT_WIDTH + 70 &&
-                  screenY > -90 &&
-                  screenY < VIEWPORT_HEIGHT + 90;
-                const entry = ensureRig3D(npc.id, npc.color, npcStyle, false);
-                if (entry) {
-                  used3DIds.add(npc.id);
-                  if (entry.rig) {
-                    entry.rig.root.visible = inView;
-                    if (inView) {
-                      if (npcMoving) {
-                        entry.facingY = shortestAngleLerp(
-                          entry.facingY,
-                          Math.atan2(npc.vx, npc.vy),
-                          Math.min(1, dt * 10),
-                        );
-                      }
-                      entry.rig.root.position.set(
-                        screenX,
-                        -(screenY + 18),
-                        (npc.y / WORLD_HEIGHT) * 800,
-                      );
-                      updateCharacterRig3D(entry.rig, {
-                        dt,
-                        timeSec,
-                        isMoving: npcMoving,
-                        facingY: entry.facingY,
-                      });
-                    }
-                  }
-                  if (inView && hudCtx) {
-                    drawActorNameAndBubble(hudCtx, npc.x, npc.y, npc.name, {
-                      speechText: showGreeting,
-                      nowMs: now,
-                    });
-                  }
-                }
-              } else {
-                actors.push({
-                  y: npc.y,
-                  draw: () =>
-                    drawCharacter(ctx, npc.x, npc.y, npc.color, npc.name, {
-                      equipped: npcStyle,
-                      bobOffset: npcMoving
-                        ? Math.sin(now / 110 + npc.homeX) * 2
-                        : 0,
-                      walkPhase: npcMoving ? now / 95 + npc.homeX : 0,
-                      speechText: showGreeting,
-                      nowMs: now,
-                    }),
-                });
-              }
+              drawActor(
+                npc.id,
+                npc.x,
+                npc.y,
+                npc.color,
+                npc.name,
+                npcMoving,
+                Math.atan2(npc.vx, npc.vy),
+                {
+                  equipped: NPC_STYLES[idx % NPC_STYLES.length],
+                  bobOffset: animate && npcMoving ? Math.sin(now / 110 + npc.homeX) * 2 : 0,
+                  walkPhase: animate && npcMoving ? now / 95 + npc.homeX : 0,
+                  speechText: !p.oxRoundActive && distToPlayer < 110 ? npc.greeting : null,
+                  nowMs: animationTime,
+                },
+              );
             }
           }
 
@@ -2684,75 +2454,23 @@ export function TownCanvas({
             const movingMate = Math.hypot(mDx, mDy) > 2;
             smoothMap.set(mate.profileId, { x: nextX, y: nextY });
 
-            if (use3D) {
-              const id = `mate:${mate.profileId}`;
-              const screenX = nextX - camX;
-              const screenY = nextY - camY;
-              const inView =
-                screenX > -70 &&
-                screenX < VIEWPORT_WIDTH + 70 &&
-                screenY > -90 &&
-                screenY < VIEWPORT_HEIGHT + 90;
-              const entry = ensureRig3D(
-                id,
-                mate.avatarColor,
-                mate.equipped,
-                false,
-              );
-              if (entry) {
-                used3DIds.add(id);
-                if (entry.rig) {
-                  entry.rig.root.visible = inView;
-                  if (inView) {
-                    if (movingMate) {
-                      entry.facingY = shortestAngleLerp(
-                        entry.facingY,
-                        Math.atan2(mDx, mDy),
-                        Math.min(1, dt * 10),
-                      );
-                    }
-                    entry.rig.root.position.set(
-                      screenX,
-                      -(screenY + 18),
-                      (nextY / WORLD_HEIGHT) * 800,
-                    );
-                    updateCharacterRig3D(entry.rig, {
-                      dt,
-                      timeSec,
-                      isMoving: movingMate,
-                      facingY: entry.facingY,
-                      emoting: Boolean(mate.emote),
-                    });
-                  }
-                }
-                if (inView && hudCtx) {
-                  drawActorNameAndBubble(
-                    hudCtx,
-                    nextX,
-                    nextY,
-                    mate.nickname,
-                    {
-                      isClassmate: true,
-                      emote: mate.emote,
-                      nowMs: now,
-                    },
-                  );
-                }
-              }
-            } else {
-              actors.push({
-                y: nextY,
-                draw: () =>
-                  drawCharacter(ctx, nextX, nextY, mate.avatarColor, mate.nickname, {
-                    isClassmate: true,
-                    equipped: mate.equipped,
-                    emote: mate.emote,
-                    nowMs: now,
-                    bobOffset: movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
-                    walkPhase: movingMate ? now / 90 + nextX : 0,
-                  }),
-              });
-            }
+            drawActor(
+              `mate:${mate.profileId}`,
+              nextX,
+              nextY,
+              mate.avatarColor,
+              mate.nickname.trim(),
+              movingMate,
+              Math.atan2(mDx, mDy),
+              {
+                isClassmate: true,
+                equipped: mate.equipped,
+                emote: mate.emote,
+                nowMs: animationTime,
+                bobOffset: animate && movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
+                walkPhase: animate && movingMate ? now / 90 + nextX : 0,
+              },
+            );
           }
           for (const id of smoothMap.keys()) {
             if (!activeClassmateIds.has(id)) {
@@ -2761,66 +2479,34 @@ export function TownCanvas({
           }
 
           const stairStepBob =
-            onStairs && isMoving ? Math.abs(Math.sin(walkPhase * 1.4)) * 3.8 : 0;
+            animate && onStairs && isMoving ? Math.abs(Math.sin(walkPhase * 1.4)) * 3.8 : 0;
+
+          drawActor(
+            "player",
+            playerRef.current.x,
+            playerRef.current.y,
+            p.avatarColor,
+            p.nickname.trim(),
+            isMoving,
+            playerFacingRef.current,
+            {
+              isPlayer: true,
+              equipped: p.equipped,
+              hasBike: p.hasBike,
+              emote: p.playerEmote,
+              boosted: isBoosted,
+              nowMs: animationTime,
+              bobOffset: animate && isMoving ? Math.sin(walkPhase) * 2.4 - stairStepBob : 0,
+              jumpOffset: jumpHeightRef.current,
+              walkPhase: animate && isMoving ? walkPhase : 0,
+            },
+            stairStepBob,
+          );
+
+          actors.sort((a, b) => a.y - b.y);
+          for (const a of actors) a.draw();
 
           if (use3D) {
-            const playerId = "player";
-            const entry = ensureRig3D(
-              playerId,
-              p.avatarColor,
-              p.equipped,
-              p.hasBike,
-            );
-            if (entry) {
-              used3DIds.add(playerId);
-              if (entry.rig) {
-                entry.rig.root.visible = true;
-                entry.rig.root.position.set(
-                  playerRef.current.x - camX,
-                  -(playerRef.current.y - camY + 18) + stairStepBob,
-                  (playerRef.current.y / WORLD_HEIGHT) * 800 + 2,
-                );
-                updateCharacterRig3D(entry.rig, {
-                  dt,
-                  timeSec,
-                  isMoving,
-                  isSprinting: isBoosted || p.hasBike,
-                  facingY: playerFacingRef.current,
-                  jumpUnits: jumpHeightRef.current / MAP_CHAR_SCALE,
-                  emoting: Boolean(p.playerEmote),
-                });
-              }
-            }
-            if (hudCtx) {
-              if (isBoosted) {
-                hudCtx.strokeStyle = "rgba(250, 204, 21, 0.85)";
-                hudCtx.lineWidth = 2.4;
-                hudCtx.beginPath();
-                hudCtx.ellipse(
-                  playerRef.current.x,
-                  playerRef.current.y + 18,
-                  18 + Math.sin(now / 90) * 3,
-                  7,
-                  0,
-                  0,
-                  Math.PI * 2,
-                );
-                hudCtx.stroke();
-              }
-              drawActorNameAndBubble(
-                hudCtx,
-                playerRef.current.x,
-                playerRef.current.y,
-                p.nickname,
-                {
-                  isPlayer: true,
-                  emote: p.playerEmote,
-                  jumpOffset: jumpHeightRef.current,
-                  nowMs: now,
-                },
-              );
-            }
-
             // 사용하지 않는 3D 리그 정리 (NPC 숨김 / 퇴장한 동료)
             for (const [id, item] of threeState.rigs.entries()) {
               if (!used3DIds.has(id)) {
@@ -2831,35 +2517,12 @@ export function TownCanvas({
                 threeState.rigs.delete(id);
               }
             }
-            threeState.renderer!.render(threeState.scene!, threeState.camera!);
-          } else {
-            actors.push({
-              y: playerRef.current.y,
-              draw: () =>
-                drawCharacter(
-                  ctx,
-                  playerRef.current.x,
-                  playerRef.current.y,
-                  p.avatarColor,
-                  p.nickname,
-                  {
-                    isPlayer: true,
-                    equipped: p.equipped,
-                    hasBike: p.hasBike,
-                    emote: p.playerEmote,
-                    boosted: isBoosted,
-                    nowMs: now,
-                    bobOffset: isMoving
-                      ? Math.sin(walkPhase) * 2.4 - stairStepBob
-                      : 0,
-                    jumpOffset: jumpHeightRef.current,
-                    walkPhase: isMoving ? walkPhase : 0,
-                  },
-                ),
-            });
-
-            actors.sort((a, b) => a.y - b.y);
-            for (const a of actors) a.draw();
+            try {
+              threeState.renderer!.render(threeState.scene!, threeState.camera!);
+            } catch {
+              // 그래픽 드라이버 오류가 나도 다음 프레임부터 2D로 게임을 계속합니다.
+              stopOverlay();
+            }
           }
 
           const overlayCtx = hudCtx ?? ctx;
@@ -2890,7 +2553,8 @@ export function TownCanvas({
 
           // 3. 우측 상단 인터랙티브 캠퍼스 미니맵 (3D 캐릭터 위 최상단 HUD에 렌더)
           overlayCtx.save();
-          overlayCtx.translate(MINIMAP_X, MINIMAP_Y);
+          overlayCtx.translate(mini.x, mini.y);
+          overlayCtx.scale(mini.scale, mini.scale);
 
           overlayCtx.fillStyle = "rgba(26, 29, 35, 0.86)";
           overlayCtx.strokeStyle =
@@ -2905,54 +2569,13 @@ export function TownCanvas({
           const sx = MINIMAP_W / WORLD_WIDTH;
           const sy = MINIMAP_H / WORLD_HEIGHT;
 
-          // 미니맵 2층 / 1층 배경 구분
-          overlayCtx.fillStyle = "rgba(148, 163, 184, 0.22)";
-          overlayCtx.fillRect(2, 2, MINIMAP_W - 4, CAMPUS_UPPER_FLOOR_Y * sy - 2);
-          overlayCtx.fillStyle = "rgba(34, 197, 94, 0.16)";
-          overlayCtx.fillRect(
-            2,
-            CAMPUS_UPPER_FLOOR_Y * sy,
-            MINIMAP_W - 4,
-            MINIMAP_H - CAMPUS_UPPER_FLOOR_Y * sy - 2,
-          );
-
-          // 1F 운동장 트랙
-          overlayCtx.strokeStyle = "rgba(224, 122, 95, 0.7)";
-          overlayCtx.lineWidth = 2;
-          drawRoundedRect(overlayCtx, 510 * sx, 560 * sy, 900 * sx, 324 * sy, 12);
-          overlayCtx.stroke();
-
-          // 2F/1F 경계선 & 3개 계단 마커
-          overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-          overlayCtx.lineWidth = 1;
-          overlayCtx.beginPath();
-          overlayCtx.moveTo(2, CAMPUS_UPPER_FLOOR_Y * sy);
-          overlayCtx.lineTo(MINIMAP_W - 2, CAMPUS_UPPER_FLOOR_Y * sy);
-          overlayCtx.stroke();
-
-          overlayCtx.fillStyle = "#fde047";
-          for (const stair of CAMPUS_STAIRCASES) {
-            overlayCtx.fillRect(
-              stair.rect.x * sx,
-              stair.rect.y * sy,
-              Math.max(5, stair.rect.width * sx),
-              Math.max(4, stair.rect.height * sy),
-            );
-          }
-
-          // 5대 캠퍼스 구역 블록
-          for (const zone of TOWN_ZONES) {
-            overlayCtx.fillStyle = zone.color;
-            drawRoundedRect(
-              overlayCtx,
-              zone.rect.x * sx,
-              zone.rect.y * sy,
-              zone.rect.width * sx,
-              zone.rect.height * sy,
-              3,
-            );
-            overlayCtx.fill();
-          }
+          overlayCtx.save();
+          drawRoundedRect(overlayCtx, 2, 2, MINIMAP_W - 4, MINIMAP_H - 4, 10);
+          overlayCtx.clip();
+          overlayCtx.drawImage(overview, 0, 0, MINIMAP_W, MINIMAP_H);
+          overlayCtx.fillStyle = "rgba(18, 41, 58, 0.36)";
+          overlayCtx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
+          overlayCtx.restore();
 
           // 미발견 보물 포인트
           for (const spot of TOWN_DISCOVERY_SPOTS) {
@@ -2977,8 +2600,8 @@ export function TownCanvas({
           overlayCtx.strokeRect(
             camX * sx,
             camY * sy,
-            VIEWPORT_WIDTH * sx,
-            VIEWPORT_HEIGHT * sy,
+            viewWidth * sx,
+            viewHeight * sy,
           );
 
           // 플레이어 점
@@ -3001,7 +2624,9 @@ export function TownCanvas({
           overlayCtx.font = "700 8.5px Pretendard, sans-serif";
           overlayCtx.textAlign = "left";
           overlayCtx.textBaseline = "bottom";
-          overlayCtx.fillText("2F/1F 캠퍼스 미니맵", 6, MINIMAP_H - 4);
+          overlayCtx.shadowColor = "#102939";
+          overlayCtx.shadowBlur = 3;
+          overlayCtx.fillText("캠퍼스 미니맵", 8, MINIMAP_H - 6);
 
           overlayCtx.restore();
 
@@ -3049,12 +2674,11 @@ export function TownCanvas({
     rafId = requestAnimationFrame(renderFrame);
     return () => {
       disposed = true;
+      releaseDepth();
+      removeContextListeners?.();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (rafId) cancelAnimationFrame(rafId);
-      for (const item of threeState.rigs.values()) {
-        item.rig?.dispose();
-      }
-      threeState.rigs.clear();
+      releaseRigs();
       threeState.disposeLighting?.();
       if (threeState.renderer) {
         threeState.renderer.dispose();
@@ -3067,11 +2691,9 @@ export function TownCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const vx = ((clientX - rect.left) / rect.width) * VIEWPORT_WIDTH;
-    const vy = ((clientY - rect.top) / rect.height) * VIEWPORT_HEIGHT;
+    const { vx, vy, mapPoint } = campusCoordinates(viewRef.current, rect, clientX, clientY);
     return {
-      vx,
-      vy,
+      mapPoint,
       wx: vx + cameraRef.current.x,
       wy: vy + cameraRef.current.y,
     };
@@ -3085,12 +2707,7 @@ export function TownCanvas({
     const coords = toCanvasCoords(e.clientX, e.clientY);
     if (!coords) return;
 
-    if (
-      coords.vx >= MINIMAP_X &&
-      coords.vx <= MINIMAP_X + MINIMAP_W &&
-      coords.vy >= MINIMAP_Y &&
-      coords.vy <= MINIMAP_Y + MINIMAP_H
-    ) {
+    if (coords.mapPoint) {
       hoverTargetRef.current = { kind: "minimap" };
       if (cursorMode !== "pointer") setCursorMode("pointer");
       return;
@@ -3103,13 +2720,7 @@ export function TownCanvas({
       return;
     }
 
-    const zone = TOWN_ZONES.find(
-      (z) =>
-        coords.wx >= z.rect.x &&
-        coords.wx <= z.rect.x + z.rect.width &&
-        coords.wy >= z.rect.y &&
-        coords.wy <= z.rect.y + z.rect.height,
-    );
+    const zone = campusZoneAt(coords.wx, coords.wy);
     if (zone) {
       hoverTargetRef.current = {
         kind: "zone",
@@ -3137,16 +2748,9 @@ export function TownCanvas({
     if (!coords) return;
 
     // 1. 미니맵 클릭 이동
-    if (
-      coords.vx >= MINIMAP_X &&
-      coords.vx <= MINIMAP_X + MINIMAP_W &&
-      coords.vy >= MINIMAP_Y &&
-      coords.vy <= MINIMAP_Y + MINIMAP_H
-    ) {
-      const targetX = ((coords.vx - MINIMAP_X) / MINIMAP_W) * WORLD_WIDTH;
-      const targetY = ((coords.vy - MINIMAP_Y) / MINIMAP_H) * WORLD_HEIGHT;
-      ripplesRef.current.push({ x: targetX, y: targetY, age: 0 });
-      targetPointRef.current = { point: { x: targetX, y: targetY } };
+    if (coords.mapPoint) {
+      ripplesRef.current.push({ ...coords.mapPoint, age: 0 });
+      targetPointRef.current = { point: coords.mapPoint };
       return;
     }
 
@@ -3177,16 +2781,8 @@ export function TownCanvas({
     }
 
     // 3. 건물 클릭 이동 & 자동 진입
-    const clickedZone = TOWN_ZONES.find(
-      (z) =>
-        z.id !== "ox_plaza" &&
-        coords.wx >= z.rect.x &&
-        coords.wx <= z.rect.x + z.rect.width &&
-        coords.wy >= z.rect.y &&
-        coords.wy <= z.rect.y + z.rect.height,
-    );
-
-    if (clickedZone) {
+    const clickedZone = campusZoneAt(coords.wx, coords.wy);
+    if (clickedZone && clickedZone.id !== "ox_plaza") {
       if (detectActiveZone(playerRef.current) === clickedZone.id) {
         onZoneActivate(clickedZone.id);
         return;
@@ -3208,10 +2804,9 @@ export function TownCanvas({
   return (
     <div
       className="relative mx-auto w-full max-w-full overflow-hidden rounded-2xl border-2 border-slate-900/15 bg-slate-100 shadow-lg transition-shadow hover:shadow-xl"
-      style={{
-        aspectRatio: `${VIEWPORT_WIDTH} / ${VIEWPORT_HEIGHT}`,
-        maxHeight: "66dvh",
-      }}
+      style={immersive
+        ? { width: "100%", height: "100%", border: 0, borderRadius: 0, boxShadow: "none" }
+        : { aspectRatio: `${VIEWPORT_WIDTH} / ${VIEWPORT_HEIGHT}` }}
     >
       <canvas
         ref={canvasRef}

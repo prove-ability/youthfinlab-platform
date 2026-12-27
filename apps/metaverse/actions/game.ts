@@ -4,6 +4,7 @@ import {
   db,
   dbWithTransaction,
   classes,
+  guests,
   metaverseProfiles,
   metaverseQuizzes,
   metaverseQuizAttempts,
@@ -42,6 +43,7 @@ import {
 import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withAuth } from "@/lib/with-auth";
+import { avatarInputSchema } from "../lib/avatar-input";
 
 export interface TownStateDto {
   profileId: string;
@@ -74,6 +76,7 @@ type DbTransaction = Parameters<
 >[0];
 
 type ProfileRow = typeof metaverseProfiles.$inferSelect;
+type PlayerProfile = ProfileRow & { nickname: string | null };
 type QuizRow = typeof metaverseQuizzes.$inferSelect;
 
 interface KnownClassMeta {
@@ -94,7 +97,7 @@ async function lockActiveProfileForWrite(
 ): Promise<
   | {
       ok: true;
-      profile: ProfileRow;
+      profile: PlayerProfile;
       classOwnerId: string;
       classMeta: KnownClassMeta;
     }
@@ -112,6 +115,7 @@ async function lockActiveProfileForWrite(
 
   const [course] = await tx
     .select({
+      nickname: guests.nickname,
       name: classes.name,
       code: classes.code,
       status: classes.status,
@@ -119,6 +123,7 @@ async function lockActiveProfileForWrite(
       programType: classes.programType,
     })
     .from(classes)
+    .innerJoin(guests, eq(guests.id, profile.guestId))
     .where(eq(classes.id, profile.classId));
 
   if (!course || course.programType !== "metaverse") {
@@ -134,7 +139,7 @@ async function lockActiveProfileForWrite(
 
   return {
     ok: true,
-    profile,
+    profile: { ...profile, nickname: course.nickname },
     classOwnerId: course.createdBy,
     classMeta: {
       name: course.name,
@@ -196,8 +201,7 @@ async function ensureSeedQuizzes() {
  * 쓰기 트랜잭션 직후 중복되는 profiles+guests+classes JOIN 왕복을 제거합니다.
  */
 async function loadTownStateFromKnownProfile(
-  profile: ProfileRow,
-  nickname: string,
+  profile: PlayerProfile,
   classMeta: KnownClassMeta,
 ): Promise<TownStateDto> {
   // 전체 원장/풀이 이력을 풀스캔하지 않고 DB SQL 집계 + 최근 50건만 병렬 조회
@@ -274,7 +278,7 @@ async function loadTownStateFromKnownProfile(
 
   return {
     profileId: profile.id,
-    nickname,
+    nickname: profile.nickname?.trim() ?? "",
     className: classMeta.name,
     classCode: classMeta.code,
     classStatus: classMeta.status,
@@ -310,12 +314,11 @@ async function loadTownStateFromKnownProfile(
 async function loadTownStateForGuest(
   guestId: string,
   classId: string,
-  fallbackName: string,
 ): Promise<TownStateDto> {
   let profile = await db.query.metaverseProfiles.findFirst({
     where: eq(metaverseProfiles.guestId, guestId),
     with: {
-      guest: { columns: { nickname: true, name: true } },
+      guest: { columns: { nickname: true } },
       class: { columns: { name: true, code: true, status: true } },
     },
   });
@@ -339,7 +342,7 @@ async function loadTownStateForGuest(
     profile = await db.query.metaverseProfiles.findFirst({
       where: eq(metaverseProfiles.guestId, guestId),
       with: {
-        guest: { columns: { nickname: true, name: true } },
+        guest: { columns: { nickname: true } },
         class: { columns: { name: true, code: true, status: true } },
       },
     });
@@ -350,8 +353,7 @@ async function loadTownStateForGuest(
   }
 
   return loadTownStateFromKnownProfile(
-    profile,
-    profile.guest?.nickname || profile.guest?.name || fallbackName,
+    { ...profile, nickname: profile.guest?.nickname ?? null },
     {
       name: profile.class?.name ?? "핀플레이",
       code: profile.class?.code ?? "OPEN",
@@ -361,7 +363,7 @@ async function loadTownStateForGuest(
 }
 
 export const getTownState = withAuth(async (user) => {
-  return loadTownStateForGuest(user.id, user.classId, user.name);
+  return loadTownStateForGuest(user.id, user.classId);
 });
 
 /**
@@ -782,7 +784,6 @@ export const submitQuizAnswer = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       outcome.updatedProfile,
-      user.name,
       outcome.classMeta,
     );
     return {
@@ -872,7 +873,6 @@ export const bankTransfer = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       result.updatedProfile,
-      user.name,
       result.classMeta,
     );
     return { success: true, state };
@@ -930,7 +930,6 @@ export const updateSavingsGoal = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       result.updatedProfile,
-      user.name,
       result.classMeta,
     );
     return { success: true, state };
@@ -1012,7 +1011,6 @@ export const buyShopItem = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       result.updatedProfile,
-      user.name,
       result.classMeta,
     );
     return { success: true, state };
@@ -1130,32 +1128,13 @@ export const respondToFlashSale = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       result.updatedProfile,
-      user.name,
       result.classMeta,
     );
     return { success: true, state };
   },
 );
 
-const saveRoomSchema = z.object({
-  avatarColor: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/)
-    .optional(),
-  equipped: z
-    .object({
-      character: z.string().optional(),
-      hair: z.string().optional(),
-      hairColor: z
-        .string()
-        .regex(/^#[0-9a-fA-F]{6}$/)
-        .optional(),
-      hat: z.string().optional(),
-      eyewear: z.string().optional(),
-      outfit: z.string().optional(),
-      pet: z.string().optional(),
-    })
-    .optional(),
+const saveRoomSchema = avatarInputSchema.extend({
   roomLayout: z
     .array(
       z.object({
@@ -1288,7 +1267,6 @@ export const saveAvatarAndRoom = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       result.updatedProfile,
-      user.name,
       result.classMeta,
     );
     return { success: true, state };
@@ -1331,7 +1309,6 @@ export const switchGradeTrack = withAuth(
 
     const state = await loadTownStateFromKnownProfile(
       result.updatedProfile,
-      user.name,
       result.classMeta,
     );
     return { success: true, state };

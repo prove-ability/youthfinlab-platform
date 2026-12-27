@@ -27,6 +27,7 @@ export function VirtualJoystick({
     },
     onPointerUp: () => onDirectionChange(0, 0),
     onPointerCancel: () => onDirectionChange(0, 0),
+    onLostPointerCapture: () => onDirectionChange(0, 0),
   });
 
   const btnCls =

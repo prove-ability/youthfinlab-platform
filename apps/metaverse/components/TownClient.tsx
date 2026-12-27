@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowUp, Maximize, Menu, Minimize } from "lucide-react";
+import { DialogModal } from "@/components/ui/DialogModal";
+import { useCampusScreen } from "@/lib/campus-screen";
 import { logoutMetaverse } from "@/actions/auth";
 import {
   getNextQuiz,
@@ -19,6 +22,8 @@ import {
   TOWN_DISCOVERY_SPOTS,
   TOWN_EMOTES,
   TOWN_ZONES,
+  VIEWPORT_HEIGHT,
+  VIEWPORT_WIDTH,
   type ClassmatePresenceDto,
   type DayAdvanceResult,
   type EquippedCosmetics,
@@ -49,6 +54,7 @@ import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialM
 
 export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const router = useRouter();
+  const { immersive, enter, exit } = useCampusScreen(true);
   const [state, setState] = useState<TownStateDto>(initialState);
   const [activeZone, setActiveZone] = useState<TownZoneId | null>(null);
   const [oxPad, setOxPad] = useState<"O" | "X" | null>(null);
@@ -102,6 +108,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleTriggerJump = () => {
+    if (openModal === "menu") setOpenModal(null);
     setJumpTrigger((n) => n + 1);
     playSoundEffect("jump", sfxEnabled);
   };
@@ -124,6 +131,11 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       setState(res.state);
       playSoundEffect("emote_pop", sfxEnabled);
       setOpenModal(null);
+      if (!immersive) enter();
+    } catch {
+      setWardrobeError(
+        "스타일을 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+      );
     } finally {
       setWardrobeSaving(false);
     }
@@ -131,6 +143,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   // 열려 있는 모달
   const [openModal, setOpenModal] = useState<
+    | "menu"
     | "quiz_center"
     | "bank"
     | "shop"
@@ -143,6 +156,21 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   >(null);
   const [latestDayAdvance, setLatestDayAdvance] =
     useState<DayAdvanceResult | null>(null);
+
+  useEffect(() => {
+    const stop = () => setJoystickDir({ dx: 0, dy: 0 });
+    stop();
+    window.addEventListener("blur", stop);
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      window.removeEventListener("blur", stop);
+      document.removeEventListener("visibilitychange", stop);
+    };
+  }, [openModal, immersive, showTouchPad]);
+
+  useEffect(() => {
+    if (!immersive && openModal === "menu") setOpenModal(null);
+  }, [immersive, openModal]);
 
   // 효과음(Web Audio SFX) 토글 상태
   const [sfxEnabled, setSfxEnabled] = useState(true);
@@ -250,6 +278,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleSendEmote = (emote: TownEmote) => {
+    if (openModal === "menu") setOpenModal(null);
     const now = Date.now();
     setPlayerEmote(emote);
     playSoundEffect("emote_pop", sfxEnabled);
@@ -275,7 +304,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   useEffect(() => {
     const onEmoteHotkey = (e: KeyboardEvent) => {
-      if (openModal !== null) return;
+      if (
+        openModal ||
+        e.repeat ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey
+      )
+        return;
       const tag =
         e.target instanceof HTMLElement ? e.target.tagName : undefined;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -328,6 +366,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [oxResult, setOxResult] = useState<SubmitQuizResult | null>(null);
   const [oxBusy, setOxBusy] = useState(false);
   const [oxError, setOxError] = useState<string | null>(null);
+  const [quizCollapsed, setQuizCollapsed] = useState(false);
+  const showQuiz = !immersive || !quizCollapsed;
 
   const ownedItemIds = state.ownedItems.map((i) => i.itemId);
   const newspaperCount =
@@ -346,9 +386,14 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const oxSubmitLockRef = useRef<string | null>(null);
+  const autoSubmittedRef = useRef(false);
 
   const startOxRound = async (excludeId?: string) => {
+    if (oxBusy) return;
+    autoSubmittedRef.current = false;
     oxSubmitLockRef.current = null;
+    setQuizCollapsed(false);
+    setOxQuiz(null);
     setOxBusy(true);
     setOxError(null);
     setOxResult(null);
@@ -379,6 +424,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       return;
     }
     oxSubmitLockRef.current = oxQuiz.id;
+    if (oxCountdown === 0) autoSubmittedRef.current = true;
+    setQuizCollapsed(false);
     setOxBusy(true);
     setOxError(null);
     try {
@@ -394,7 +441,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       }
       setOxResult(res);
       setOxCountdown(0);
-      playSoundEffect(res.isCorrect ? "quiz_correct" : "quiz_wrong", sfxEnabled);
+      playSoundEffect(
+        res.isCorrect ? "quiz_correct" : "quiz_wrong",
+        sfxEnabled,
+      );
       handleStateUpdated(res.state, res.dayAdvance);
     } catch {
       oxSubmitLockRef.current = null;
@@ -424,7 +474,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   }, [oxQuiz, oxResult, oxCountdown]);
 
   useEffect(() => {
-    if (oxQuiz && !oxResult && oxCountdown === 0 && !oxBusy && oxPad) {
+    if (
+      oxQuiz &&
+      !oxResult &&
+      oxCountdown === 0 &&
+      !oxBusy &&
+      oxPad &&
+      !autoSubmittedRef.current
+    ) {
+      // A failed request must not submit again every time the busy flag resets.
+      autoSubmittedRef.current = true;
       void submitOxChoiceRef.current(oxPad);
     }
   }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad]);
@@ -444,18 +503,27 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleUseOxHint = async () => {
-    if (!oxQuiz) return;
-    const res = await useNewspaperHint(oxQuiz.id);
-    if (!res.success) {
-      setOxError(res.error);
-      return;
+    if (!oxQuiz || oxBusy) return;
+    setOxBusy(true);
+    setOxError(null);
+    try {
+      const res = await useNewspaperHint(oxQuiz.id);
+      if (!res.success) {
+        setOxError(res.error);
+        return;
+      }
+      setOxHint(res.hintText);
+      syncNewspaperCount(res.remainingNewspapers);
+    } catch {
+      setOxError("힌트를 불러오지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setOxBusy(false);
     }
-    setOxHint(res.hintText);
-    syncNewspaperCount(res.remainingNewspapers);
   };
 
   const handleZoneActivate = (zone: TownZoneId) => {
     if (zone === "ox_plaza") {
+      if (openModal === "menu") setOpenModal(null);
       if (!oxQuiz) {
         void startOxRound();
       } else if (oxPad && !oxResult) {
@@ -472,6 +540,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       oxSubmitLockRef.current = null;
       setState(res.state);
       setOxQuiz(null);
+      setOxError(null);
       setOxResult(null);
       setOxHint(null);
     }
@@ -479,6 +548,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   const handleLogout = async () => {
     await logoutMetaverse();
+    exit();
     router.push("/");
     router.refresh();
   };
@@ -494,199 +564,373 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     });
   };
 
-  return (
-    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4">
-      <HudBar
-        state={state}
-        sfxEnabled={sfxEnabled}
-        onToggleSfx={handleToggleSfx}
-        onOpenMyRoom={() => {
-          setWardrobeError(null);
-          setOpenModal("wardrobe");
-        }}
-        onOpenReport={() => setOpenModal("report")}
-        onOpenTutorial={() => setOpenModal("onboarding")}
-        onOpenFlashSale={() => {
-          setLatestDayAdvance(null);
-          setOpenModal("day_advance");
-        }}
-        onSwitchTrack={handleSwitchTrack}
-        onLogout={handleLogout}
-      />
+  const hud = (
+    <HudBar
+      state={state}
+      sfxEnabled={sfxEnabled}
+      onToggleSfx={handleToggleSfx}
+      onOpenMyRoom={() => {
+        setWardrobeError(null);
+        setOpenModal("wardrobe");
+      }}
+      onOpenReport={() => setOpenModal("report")}
+      onOpenTutorial={() => setOpenModal("onboarding")}
+      onOpenFlashSale={() => {
+        setLatestDayAdvance(null);
+        setOpenModal("day_advance");
+      }}
+      onSwitchTrack={handleSwitchTrack}
+      onLogout={handleLogout}
+    />
+  );
 
-      {state.classStatus !== "active" && (
-        <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-          ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래 내역서는 자유롭게 확인할 수 있어요.
+  const reactions = (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-sm">
+      <div
+        className="flex flex-wrap items-center gap-1.5"
+        role="group"
+        aria-label="친구들에게 이모티콘 보내기"
+      >
+        <span className="mr-1 text-xs font-bold text-slate-600">이모티콘</span>
+        {TOWN_EMOTES.map((emote) => (
+          <button
+            key={emote}
+            type="button"
+            onClick={() => handleSendEmote(emote)}
+            aria-label={`이모티콘 ${emote} 보내기`}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border text-base transition-transform active:scale-90 ${
+              playerEmote === emote
+                ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200"
+                : "border-slate-200 bg-white hover:bg-slate-50"
+            }`}
+          >
+            {emote}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleTriggerJump}
+          title="아바타 점프 (Shift 키)"
+          className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+        >
+          <span>🦘</span>
+          <span>점프</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleToggleNpcs}
+          aria-pressed={showNpcs}
+          title={
+            npcMode === "auto" && autoHideNpcs
+              ? "친구 3명 이상 접속으로 타운 NPC 자동 숨김 중 (클릭해 켜기)"
+              : "타운 NPC(봇) 표시 켜기/끄기"
+          }
+          className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+            showNpcs
+              ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+          }`}
+        >
+          <span>🤖</span>
+          <span>
+            {showNpcs
+              ? "NPC 표시 중"
+              : npcMode === "auto" && autoHideNpcs
+                ? "NPC 자동숨김"
+                : "NPC 숨김"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setOpenModal(null);
+            setShowTouchPad((prev) => !prev);
+          }}
+          aria-pressed={showTouchPad}
+          className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold sm:inline-flex [@media(pointer:coarse)]:hidden ${
+            showTouchPad
+              ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          🕹️ 터치패드 {showTouchPad ? "숨기기" : "열기"}
+        </button>
+      </div>
+    </div>
+  );
+
+  const shortcuts = (
+    <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {TOWN_ZONES.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              onClick={() => handleZoneActivate(z.id)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                activeZone === z.id
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-900"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <span>{z.emoji}</span>
+              <span>{z.label}</span>
+            </button>
+          ))}
         </div>
-      )}
+        <p className="text-[11px] text-slate-500">
+          ⌨️ WASD/방향키 이동 · Shift 점프 · 1~5 이모티콘 · 🗺️ 미니맵/지도 클릭
+          이동 · Space 입장
+        </p>
+      </div>
+    </section>
+  );
 
-      {/* 실시간 온맵 OX 퀴즈 배너 */}
-      {oxQuiz && (
-        <section className="rounded-2xl border-2 border-blue-400 bg-white p-4 shadow-md">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-blue-600 px-2.5 py-0.5 font-bold text-white">
-                ⭕ OX 광장 진행중 ❌
-              </span>
-              <span className="font-bold text-emerald-700">
-                보상 {formatWon(oxQuiz.rewardAmount)}
-              </span>
-              {!oxResult && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800">
-                  ⏱ {oxCountdown}초
+  return (
+    <div
+      data-touch-pad={showTouchPad}
+      className={
+        immersive
+          ? "fp-immersive"
+          : "mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4"
+      }
+    >
+      {!immersive && hud}
+
+      <div className={immersive ? "fp-events" : "contents"}>
+        {!oxQuiz && oxBusy && (
+          <p
+            role="status"
+            className="rounded-xl bg-white p-3 text-sm font-semibold"
+          >
+            OX 문제를 불러오는 중이에요.
+          </p>
+        )}
+        {!oxQuiz && oxError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800"
+          >
+            {oxError}
+            <button
+              type="button"
+              className="p-2"
+              onClick={() => setOxError(null)}
+            >
+              닫기
+            </button>
+          </div>
+        )}
+        {state.classStatus !== "active" && (
+          <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+            ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래
+            내역서는 자유롭게 확인할 수 있어요.
+          </div>
+        )}
+
+        {/* 실시간 온맵 OX 퀴즈 배너 */}
+        {immersive && oxQuiz && (
+          <button
+            type="button"
+            aria-expanded={showQuiz}
+            aria-controls="campus-ox"
+            onClick={() => setQuizCollapsed((prev) => !prev)}
+            className="mx-auto min-h-10 rounded-full bg-slate-900/95 px-4 text-sm font-bold text-white"
+          >
+            {showQuiz ? "OX 문제 접기" : "OX 문제 펼치기"}
+            {!showQuiz && !oxResult && ` · ${oxCountdown}초`}
+          </button>
+        )}
+        {oxQuiz && (
+          <section
+            id="campus-ox"
+            hidden={!showQuiz}
+            className="rounded-2xl border-2 border-blue-400 bg-white p-3 shadow-md sm:p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-blue-600 px-2.5 py-0.5 font-bold text-white max-sm:sr-only">
+                  ⭕ OX 광장 진행중 ❌
                 </span>
-              )}
+                <span className="font-bold text-emerald-700">
+                  보상 {formatWon(oxQuiz.rewardAmount)}
+                </span>
+                {!oxResult && (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800">
+                    ⏱ {oxCountdown}초
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={oxBusy}
+                onClick={() => {
+                  setOxQuiz(null);
+                  setOxError(null);
+                  setOxResult(null);
+                  setOxHint(null);
+                }}
+                className="rounded-lg border px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                OX 광장 종료
+              </button>
+            </div>
+
+            <p className="mt-2 text-sm font-extrabold text-slate-900 sm:text-base">
+              Q. {oxQuiz.prompt}
+            </p>
+
+            {oxHint && (
+              <p className="mt-2 rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900">
+                📰 경제신문 힌트: {oxHint}
+              </p>
+            )}
+            {oxError && (
+              <p className="mt-2 text-xs font-semibold text-rose-600">
+                {oxError}
+              </p>
+            )}
+
+            {!oxResult ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-600">
+                  {oxCountdown === 0 && !oxPad ? (
+                    <strong className="text-rose-600">
+                      ⏰ 시간 종료! O 발판 또는 X 발판으로 이동하거나 버튼으로
+                      답을 확정해 주세요.
+                    </strong>
+                  ) : (
+                    <>
+                      <strong>O·X 발판</strong>을 밟거나 버튼으로 답을 골라요.
+                    </>
+                  )}{" "}
+                  {oxPad && (
+                    <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 font-bold text-blue-800">
+                      현재 위치: {oxPad} 발판
+                    </span>
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={oxBusy || Boolean(oxHint) || newspaperCount < 1}
+                    onClick={handleUseOxHint}
+                    className="rounded-xl border border-teal-300 bg-teal-50 px-2 py-1.5 text-xs font-bold text-teal-800 disabled:opacity-45"
+                  >
+                    📰 힌트 ({newspaperCount})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={oxBusy}
+                    onClick={() => submitOxChoice("O")}
+                    className={`rounded-xl px-3 py-1.5 text-sm font-extrabold text-white sm:px-4 ${
+                      oxPad === "O"
+                        ? "bg-blue-700 ring-2 ring-blue-300"
+                        : "bg-blue-600 hover:bg-blue-700"
+                    }`}
+                  >
+                    O 확정
+                  </button>
+                  <button
+                    type="button"
+                    disabled={oxBusy}
+                    onClick={() => submitOxChoice("X")}
+                    className={`rounded-xl px-3 py-1.5 text-sm font-extrabold text-white sm:px-4 ${
+                      oxPad === "X"
+                        ? "bg-rose-700 ring-2 ring-rose-300"
+                        : "bg-rose-600 hover:bg-rose-700"
+                    }`}
+                  >
+                    X 확정
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`mt-3 rounded-xl p-3 text-sm ${
+                  oxResult.isCorrect
+                    ? "bg-emerald-50 text-emerald-950"
+                    : "bg-rose-50 text-rose-950"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>
+                    {oxResult.isCorrect
+                      ? `🎉 정답! (+${formatWon(oxResult.rewardEarned)})`
+                      : `💡 오답! 정답은 ${oxResult.correctAnswerDisplay}입니다.`}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => startOxRound(oxQuiz.id)}
+                    className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+                  >
+                    다음 OX 문제 →
+                  </button>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed opacity-90">
+                  {oxResult.explanation}
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
+        {activeDiscovery && (
+          <section
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 px-4 py-3 shadow-md"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-amber-200">
+                {activeDiscovery.emoji}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    ✨ 보물 꿀팁 발견 ({discoveredSpotIds.length}/
+                    {TOWN_DISCOVERY_SPOTS.length})
+                  </span>
+                  <span className="text-xs font-semibold text-amber-900">
+                    {activeDiscovery.district}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                  {activeDiscovery.title}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-700">
+                  {activeDiscovery.tip}
+                </p>
+              </div>
             </div>
             <button
               type="button"
-              onClick={() => {
-                setOxQuiz(null);
-                setOxResult(null);
-                setOxHint(null);
-              }}
-              className="rounded-lg border px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              onClick={() => setActiveDiscovery(null)}
+              className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
             >
-              OX 광장 종료
+              확인했어요
             </button>
-          </div>
+          </section>
+        )}
+      </div>
 
-          <p className="mt-2 text-base font-extrabold text-slate-900">
-            Q. {oxQuiz.prompt}
-          </p>
-
-          {oxHint && (
-            <p className="mt-2 rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900">
-              📰 경제신문 힌트: {oxHint}
-            </p>
-          )}
-          {oxError && (
-            <p className="mt-2 text-xs font-semibold text-rose-600">{oxError}</p>
-          )}
-
-          {!oxResult ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-600">
-                {oxCountdown === 0 && !oxPad ? (
-                  <strong className="text-rose-600">
-                    ⏰ 시간 종료! O 발판 또는 X 발판으로 이동하거나 오른쪽 버튼으로 답을 확정해 주세요.
-                  </strong>
-                ) : (
-                  <>
-                    지도 위 <strong>O 발판 / X 발판</strong>으로 걸어가거나 오른쪽 버튼으로 확정하세요!
-                  </>
-                )}{" "}
-                {oxPad && (
-                  <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 font-bold text-blue-800">
-                    현재 위치: {oxPad} 발판
-                  </span>
-                )}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={Boolean(oxHint) || newspaperCount < 1}
-                  onClick={handleUseOxHint}
-                  className="rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800 disabled:opacity-45"
-                >
-                  📰 힌트 ({newspaperCount})
-                </button>
-                <button
-                  type="button"
-                  disabled={oxBusy}
-                  onClick={() => submitOxChoice("O")}
-                  className={`rounded-xl px-4 py-1.5 text-sm font-extrabold text-white ${
-                    oxPad === "O"
-                      ? "bg-blue-700 ring-2 ring-blue-300"
-                      : "bg-blue-600 hover:bg-blue-700"
-                  }`}
-                >
-                  O 확정
-                </button>
-                <button
-                  type="button"
-                  disabled={oxBusy}
-                  onClick={() => submitOxChoice("X")}
-                  className={`rounded-xl px-4 py-1.5 text-sm font-extrabold text-white ${
-                    oxPad === "X"
-                      ? "bg-rose-700 ring-2 ring-rose-300"
-                      : "bg-rose-600 hover:bg-rose-700"
-                  }`}
-                >
-                  X 확정
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div
-              className={`mt-3 rounded-xl p-3 text-sm ${
-                oxResult.isCorrect
-                  ? "bg-emerald-50 text-emerald-950"
-                  : "bg-rose-50 text-rose-950"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong>
-                  {oxResult.isCorrect
-                    ? `🎉 정답! (+${formatWon(oxResult.rewardEarned)})`
-                    : `💡 오답! 정답은 ${oxResult.correctAnswerDisplay}입니다.`}
-                </strong>
-                <button
-                  type="button"
-                  onClick={() => startOxRound(oxQuiz.id)}
-                  className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-                >
-                  다음 OX 문제 →
-                </button>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed opacity-90">
-                {oxResult.explanation}
-              </p>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
-      {activeDiscovery && (
-        <section
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 px-4 py-3 shadow-md"
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-amber-200">
-              {activeDiscovery.emoji}
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                  ✨ 보물 꿀팁 발견 ({discoveredSpotIds.length}/
-                  {TOWN_DISCOVERY_SPOTS.length})
-                </span>
-                <span className="text-xs font-semibold text-amber-900">
-                  {activeDiscovery.district}
-                </span>
-              </div>
-              <p className="mt-0.5 text-sm font-extrabold text-slate-900">
-                {activeDiscovery.title}
-              </p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-700">
-                {activeDiscovery.tip}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveDiscovery(null)}
-            className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-          >
-            확인했어요
-          </button>
-        </section>
-      )}
-
-      {/* 2D 메타버스 타운 캔버스 */}
-      <div className="relative">
+      {/* Keep the game mounted across screen changes to retain the player and camera. */}
+      <div
+        className="fp-stage relative mx-auto w-full"
+        style={
+          immersive
+            ? undefined
+            : { maxWidth: `${(66 * VIEWPORT_WIDTH) / VIEWPORT_HEIGHT}dvh` }
+        }
+      >
         <TownCanvas
+          immersive={immersive}
           nickname={state.nickname}
           avatarColor={state.avatarColor}
           equipped={state.equipped}
@@ -710,8 +954,44 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onPositionSample={handlePositionSample}
         />
 
+        <div className="fp-screen">
+          {immersive && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setOpenModal("menu")}
+            >
+              <Menu size={19} aria-hidden="true" /> 메뉴
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={immersive ? exit : enter}
+            title={immersive ? "전체 화면 종료 (Esc)" : "전체 화면 열기"}
+            aria-label={immersive ? "전체 화면 종료" : "전체 화면 열기"}
+          >
+            {immersive ? <Minimize size={19} /> : <Maximize size={19} />}
+          </button>
+          {immersive && (
+            <div className="fp-wallet">
+              <span>Day {state.virtualDay}</span>
+              현금 {formatWon(state.cash)}
+            </div>
+          )}
+        </div>
+        {immersive && (
+          <button
+            type="button"
+            className="fp-jump"
+            onClick={handleTriggerJump}
+            title="점프 (Shift)"
+          >
+            <ArrowUp size={19} aria-hidden="true" /> 점프
+          </button>
+        )}
+
         {/* 층수 + 같은 반 접속 친구 수 + 타운 탐험 도감 배지 */}
-        <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+        <div className="fp-badges pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
           <div className="flex items-center gap-1 rounded-full bg-[#1C8254]/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
             <span>{campusFloor}</span>
             <span className="font-semibold text-emerald-100">
@@ -748,7 +1028,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             setOpenModal("wardrobe");
           }}
           aria-label="무료 아바타 스타일 꾸미기 열기"
-          className="group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 py-1.5 pr-3.5 pl-1.5 text-left text-[#1A1D23] shadow-lg backdrop-blur-md transition-all hover:border-[#1C8254] hover:bg-[#F3FBF7]"
+          className="fp-closet group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 py-1.5 pr-3.5 pl-1.5 text-left text-[#1A1D23] shadow-lg backdrop-blur-md transition-all hover:border-[#1C8254] hover:bg-[#F3FBF7]"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F5F4] ring-1 ring-[#E5E7EB]">
             <Avatar3DSnapshot
@@ -772,7 +1052,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
         {activeZoneDef && !(activeZoneDef.id === "ox_plaza" && oxQuiz) && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
+          <div className="fp-zone pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
             <button
               type="button"
               onClick={() => handleZoneActivate(activeZoneDef.id)}
@@ -792,118 +1072,37 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       </div>
 
       {/* 이모티콘 리액션 바 & 태블릿 터치패드 토글 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-sm">
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="친구들에게 이모티콘 보내기"
-        >
-          <span className="mr-1 text-xs font-bold text-slate-600">
-            이모티콘
-          </span>
-          {TOWN_EMOTES.map((emote) => (
-            <button
-              key={emote}
-              type="button"
-              onClick={() => handleSendEmote(emote)}
-              aria-label={`이모티콘 ${emote} 보내기`}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border text-base transition-transform active:scale-90 ${
-                playerEmote === emote
-                  ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200"
-                  : "border-slate-200 bg-white hover:bg-slate-50"
-              }`}
-            >
-              {emote}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleTriggerJump}
-            title="아바타 점프 (Shift 키)"
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-          >
-            <span>🦘</span>
-            <span>점프</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleNpcs}
-            aria-pressed={showNpcs}
-            title={
-              npcMode === "auto" && autoHideNpcs
-                ? "친구 3명 이상 접속으로 타운 NPC 자동 숨김 중 (클릭해 켜기)"
-                : "타운 NPC(봇) 표시 켜기/끄기"
-            }
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-              showNpcs
-                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-            }`}
-          >
-            <span>🤖</span>
-            <span>
-              {showNpcs
-                ? "NPC 표시 중"
-                : npcMode === "auto" && autoHideNpcs
-                  ? "NPC 자동숨김"
-                  : "NPC 숨김"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowTouchPad((prev) => !prev)}
-            aria-pressed={showTouchPad}
-            className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold sm:inline-flex [@media(pointer:coarse)]:hidden ${
-              showTouchPad
-                ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          >
-            🕹️ 터치패드 {showTouchPad ? "숨기기" : "열기"}
-          </button>
-        </div>
-      </div>
+      {!immersive && reactions}
 
       {/* 모바일/태블릿 가상 조이스틱 */}
-      <VirtualJoystick
-        forceVisible={showTouchPad}
-        onDirectionChange={(dx, dy) => setJoystickDir({ dx, dy })}
-        onAction={() => {
-          if (activeZone) handleZoneActivate(activeZone);
-        }}
-        actionLabel={activeZoneDef ? `${activeZoneDef.emoji} 들어가기` : null}
-      />
+      <div className={immersive ? "fp-pad" : "contents"}>
+        <VirtualJoystick
+          forceVisible={showTouchPad}
+          onDirectionChange={(dx, dy) => setJoystickDir({ dx, dy })}
+          onAction={() => {
+            if (activeZone) handleZoneActivate(activeZone);
+          }}
+          actionLabel={activeZoneDef ? `${activeZoneDef.emoji} 들어가기` : null}
+        />
+      </div>
 
       {/* 5대 구역 바로가기 바 + 조작 안내 */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {TOWN_ZONES.map((z) => (
-              <button
-                key={z.id}
-                type="button"
-                onClick={() => handleZoneActivate(z.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
-                  activeZone === z.id
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <span>{z.emoji}</span>
-                <span>{z.label}</span>
-              </button>
-            ))}
+      {!immersive && shortcuts}
+
+      {immersive && openModal === "menu" && (
+        <DialogModal
+          open
+          title="캠퍼스 메뉴"
+          maxWidthClass="max-w-4xl"
+          onClose={() => setOpenModal(null)}
+        >
+          <div className="grid gap-3">
+            {hud}
+            {shortcuts}
+            {reactions}
           </div>
-          <p className="text-[11px] text-slate-500">
-            ⌨️ WASD/방향키 이동 · Shift 점프 · 1~5 이모티콘 · 🗺️ 미니맵/지도 클릭 이동 · Space 입장
-          </p>
-        </div>
-      </section>
+        </DialogModal>
+      )}
 
       {/* 기능별 모달 (활성 모달만 조건부 마운트해 비활성 모달 렌더/DOM 비용 제거) */}
       {openModal === "quiz_center" && (
@@ -964,11 +1163,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         />
       )}
       {openModal === "report" && (
-        <ReportModal
-          open
-          onClose={() => setOpenModal(null)}
-          state={state}
-        />
+        <ReportModal open onClose={() => setOpenModal(null)} state={state} />
       )}
       {openModal === "day_advance" && (
         <DayAdvanceModal

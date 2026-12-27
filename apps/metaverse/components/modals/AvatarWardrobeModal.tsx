@@ -1,36 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   createRandomFreeAvatarStyle,
-  FREE_AVATAR_ACCENT_COLORS,
-  FREE_AVATAR_CHARACTERS,
-  FREE_AVATAR_EYEWEAR,
-  FREE_AVATAR_HATS,
-  FREE_AVATAR_PETS,
-  resolveAvatarCharacterId,
   type EquippedCosmetics,
-  type FreeAvatarOption,
 } from "@repo/utils/metaverse";
-import { Check, RotateCw, Shuffle, X } from "lucide-react";
-import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
+import { Check, RotateCw, Shuffle, UserRound, Shirt, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Avatar3DViewer } from "@/components/metaverse/Avatar3DViewer";
+import { AvatarAppearanceEditor } from "@/components/metaverse/AvatarAppearanceEditor";
+import { AvatarEditorTabs, AvatarItemEditor } from "@/components/metaverse/AvatarItemEditor";
 
-type WardrobeTab = "character" | "hat" | "eyewear" | "pet";
+const tabs = [
+  { id: "appearance", label: "외모", icon: UserRound },
+  { id: "items", label: "의상 · 아이템", icon: Shirt },
+] as const;
 
-const TABS: ReadonlyArray<{ id: WardrobeTab; label: string }> = [
-  { id: "character", label: "3D 캐릭터" },
-  { id: "hat", label: "모자 · 헤드웨어" },
-  { id: "eyewear", label: "얼굴 · 안경" },
-  { id: "pet", label: "반려 펫" },
-];
-
-const OPTIONS_BY_TAB: Record<WardrobeTab, readonly FreeAvatarOption[]> = {
-  character: FREE_AVATAR_CHARACTERS,
-  hat: FREE_AVATAR_HATS,
-  eyewear: FREE_AVATAR_EYEWEAR,
-  pet: FREE_AVATAR_PETS,
-};
+type Tab = (typeof tabs)[number]["id"];
 
 interface AvatarWardrobeModalProps {
   open: boolean;
@@ -40,145 +25,119 @@ interface AvatarWardrobeModalProps {
   saving?: boolean;
   errorMessage?: string | null;
   onClose: () => void;
-  onApply: (next: {
-    avatarColor: string;
-    equipped: EquippedCosmetics;
-  }) => Promise<void> | void;
+  onApply: (next: { avatarColor: string; equipped: EquippedCosmetics }) => Promise<void> | void;
 }
 
-/**
- * 100% 무료 3D 캐릭터 스타일 스튜디오 (www.youthfinlab.com 그린 브랜드 톤).
- * 스크롤 위치와 무관하게 좌측(모바일 상단) 리깅 3D 캐릭터 미리보기가 항상 고정 노출됩니다.
- */
-export function AvatarWardrobeModal({
-  open,
+export function AvatarWardrobeModal(props: AvatarWardrobeModalProps) {
+  // Remount the draft only on opening. Background town updates must not undo an edit.
+  return props.open ? <Wardrobe {...props} /> : null;
+}
+
+function Wardrobe({
   nickname,
   initialColor,
   initialEquipped,
-  saving = false,
-  errorMessage = null,
+  saving,
+  errorMessage,
   onClose,
   onApply,
 }: AvatarWardrobeModalProps) {
-  const [tab, setTab] = useState<WardrobeTab>("character");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState<Tab>("appearance");
+  const [closeUp, setCloseUp] = useState(false);
   const [avatarColor, setAvatarColor] = useState(initialColor);
-  const [equipped, setEquipped] = useState<EquippedCosmetics>(initialEquipped);
+  const [equipped, setEquipped] = useState(initialEquipped);
 
   useEffect(() => {
-    if (open) {
-      setAvatarColor(initialColor);
-      setEquipped(initialEquipped);
-    }
-  }, [open, initialColor, initialEquipped]);
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  const activeCharacter = resolveAvatarCharacterId(equipped);
-
-  const handleSelectOption = (opt: FreeAvatarOption) => {
-    setEquipped((prev) => {
-      if (opt.slot === "character") {
-        return { ...prev, character: opt.id };
-      }
-      return {
-        ...prev,
-        [opt.slot]: prev[opt.slot] === opt.id ? undefined : opt.id,
-      };
-    });
-  };
-
-  const handleRandomize = () => {
+  function randomize() {
     const next = createRandomFreeAvatarStyle();
     setAvatarColor(next.avatarColor);
     setEquipped(next.equipped);
-  };
-
-  const options = OPTIONS_BY_TAB[tab];
-  const isOptionalSlot = tab === "hat" || tab === "eyewear" || tab === "pet";
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1D23]/60 p-3 backdrop-blur-xs sm:p-5"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
       aria-label="무료 3D 캐릭터 스타일 꾸미기"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!saving) onClose();
       }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
+      className="m-auto h-[min(94dvh,724px)] max-h-none w-[min(96vw,948px)] max-w-none overflow-hidden rounded-2xl bg-white p-0 text-[#1A1D23] shadow-2xl backdrop:bg-[#101f1b]/55 backdrop:backdrop-blur-xs"
     >
-      <div className="flex h-[min(88dvh,680px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white text-[#1A1D23] shadow-2xl">
-        {/* 상단 헤더 (고정) */}
-        <div className="flex shrink-0 items-center justify-between border-b border-[#E5E7EB] px-6 py-4">
+      <div className="flex h-full flex-col">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#e2e9e6] px-4 py-1.5 sm:px-6 sm:py-3">
           <div>
-            <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#1A1D23]">
-              3D 캐릭터 스타일 꾸미기
-            </h2>
-            <p className="mt-0.5 text-[12px] text-[#6B7280]">
-              13종 3D 캐릭터 · 액세서리 · 반려 펫을 무료로 조합하고 맵에서 그대로 플레이하세요
+            <h2 className="text-[18px] font-bold tracking-tight">3D 캐릭터 스타일 꾸미기</h2>
+            <p className="mt-0.5 hidden text-[12px] text-[#52655d] sm:block">
+              원하는 외모와 의상을 자유롭게 조합해 보세요. 모든 아이템은 무료예요.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="스타일 꾸미기 닫기"
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB] hover:text-[#1A1D23]"
+            disabled={saving}
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-[#4B5563] hover:bg-[#f2f5f4]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* 2단 레이아웃: 좌측(모바일 상단) 3D 미리보기 상시 고정 + 우측 독립 스크롤 */}
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          {/* 상시 노출 고정 3D 미리보기 스테이지 */}
-          <aside className="flex shrink-0 flex-row items-center justify-between gap-4 border-b border-[#E5E7EB] bg-[#F3F5F4] p-4 md:w-[280px] md:flex-col md:justify-between md:border-r md:border-b-0 md:p-6">
-            <div className="flex items-center gap-4 md:flex-col md:gap-3">
-              <div className="flex items-center justify-center rounded-2xl border border-[#E5E7EB] bg-white p-1.5 shadow-xs">
+          <aside className="flex shrink-0 items-center justify-evenly gap-2 border-b border-[#E5E7EB] bg-[#f2f8f5] p-2 md:w-[36%] md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-5">
+            <div className="flex min-w-0 flex-col items-center gap-3">
+              <div className="flex w-[min(44vw,23dvh)] max-w-full items-center justify-center rounded-2xl bg-[radial-gradient(ellipse_at_center,#fffef0,#d5f2e7)] md:w-[min(292px,40dvh)]">
                 <Avatar3DViewer
                   color={avatarColor}
                   equipped={equipped}
-                  size={196}
-                  className="h-28 w-28 md:h-[196px] md:w-[196px]"
+                  size={292}
+                  closeUp={closeUp}
                 />
               </div>
-              <div className="md:text-center">
-                <p className="text-[15px] font-bold text-[#1A1D23]">
-                  {nickname || "참여자"}
-                </p>
-                <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280]">
+              <div className="hidden text-center md:block">
+                {nickname && <p className="break-all text-[18px] font-bold">{nickname}</p>}
+                <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-[#52655d]">
                   <RotateCw className="h-3 w-3" aria-hidden="true" />
                   드래그 회전 · 클릭 인사
                 </p>
               </div>
             </div>
-
-            <div className="flex flex-col gap-2 md:w-full">
+            <div className="flex min-w-0 flex-col gap-2 md:w-full">
+              <button
+                type="button"
+                onClick={() => setCloseUp(!closeUp)}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold text-[#155d41] hover:bg-[#e1f2e9]"
+              >
+                {closeUp ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
+                {closeUp ? "전신 보기" : "얼굴 확대"}
+              </button>
               {errorMessage && (
-                <p className="rounded-xl bg-[#FEF2F2] px-3 py-2 text-[12px] font-medium text-[#DC2626]">
+                <p role="alert" className="rounded-xl bg-[#FEF2F2] p-2 text-[12px] text-[#b91c1c]">
                   {errorMessage}
                 </p>
               )}
               <button
                 type="button"
-                onClick={handleRandomize}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#D1D5DB] bg-white px-4 text-[13px] font-semibold text-[#1A1D23] hover:bg-[#F3FBF7]"
+                disabled={saving}
+                onClick={randomize}
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#d1dcd7] bg-white px-3 text-[13px] font-semibold hover:bg-[#F3FBF7]"
               >
-                <Shuffle className="h-3.5 w-3.5" />
-                랜덤 코디
+                <Shuffle className="h-3.5 w-3.5" /> 랜덤 코디
               </button>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => onApply({ avatarColor, equipped })}
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1C8254] px-4 text-[13px] font-semibold text-white hover:bg-[#156A45] disabled:opacity-45"
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#17784e] px-3 text-[13px] font-semibold text-white hover:bg-[#156A45] disabled:opacity-45"
               >
                 <Check className="h-4 w-4" />
                 {saving ? "적용 중..." : "스타일 적용하기"}
@@ -186,156 +145,42 @@ export function AvatarWardrobeModal({
             </div>
           </aside>
 
-          {/* 우측 카테고리 & 아이템 독립 스크롤 영역 */}
-          <div className="flex min-h-0 flex-1 flex-col bg-white">
-            {/* 카테고리 탭 (고정) */}
-            <div className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-[#E5E7EB] px-5 py-3">
-              {TABS.map((t) => {
-                const active = tab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTab(t.id)}
-                    className={`shrink-0 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors ${
-                      active
-                        ? "bg-[#1C8254] text-white"
-                        : "bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB] hover:text-[#1A1D23]"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                );
-              })}
+          <div inert={saving} className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <AvatarEditorTabs
+              label="스타일 편집"
+              options={tabs}
+              value={tab}
+              onSelect={(next) => {
+                setTab(next);
+                if (next === "items") setCloseUp(false);
+              }}
+            />
+            <div
+              role="tabpanel"
+              aria-label="외모"
+              hidden={tab !== "appearance"}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5"
+            >
+              <AvatarAppearanceEditor equipped={equipped} onChange={setEquipped} />
             </div>
-
-            {/* 스크롤 영역 */}
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-              {/* 발밑 포인트 링 컬러 */}
-              {tab === "character" && (
-                <div className="rounded-xl bg-[#F9FAFB] p-4">
-                  <p className="mb-2.5 text-[12px] font-semibold text-[#4B5563]">
-                    포인트 아우라 컬러
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {FREE_AVATAR_ACCENT_COLORS.map((ac) => {
-                      const selected =
-                        avatarColor.toUpperCase() === ac.hex.toUpperCase();
-                      return (
-                        <button
-                          key={ac.id}
-                          type="button"
-                          onClick={() => setAvatarColor(ac.hex)}
-                          title={ac.name}
-                          aria-label={`포인트 컬러 ${ac.name}`}
-                          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                            selected
-                              ? "border-[#1C8254] bg-[#F3FBF7] text-[#156A45]"
-                              : "border-[#E5E7EB] bg-white text-[#4B5563] hover:bg-[#F3F4F6]"
-                          }`}
-                        >
-                          <span
-                            className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
-                            style={{ backgroundColor: ac.hex }}
-                          />
-                          <span>{ac.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 아이템 카드 그리드 (실제 3D GLTF 스냅샷 썸네일) */}
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {isOptionalSlot && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEquipped((prev) => ({ ...prev, [tab]: undefined }))
-                    }
-                    className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors ${
-                      !equipped[tab]
-                        ? "border-[#1C8254] bg-[#F3FBF7]"
-                        : "border-[#E5E7EB] bg-white hover:border-[#1C8254]/40 hover:bg-[#F9FAFB]"
-                    }`}
-                  >
-                    <div>
-                      <p className="text-[14px] font-bold text-[#1A1D23]">
-                        착용 안 함
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-[#6B7280]">
-                        깔끔하게 기본 상태로 유지
-                      </p>
-                    </div>
-                    {!equipped[tab] && (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1C8254] text-white">
-                        <Check className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                  </button>
-                )}
-
-                {options.map((opt) => {
-                  const selected =
-                    opt.slot === "character"
-                      ? activeCharacter === opt.id
-                      : equipped[opt.slot] === opt.id;
-
-                  const cardEquipped: EquippedCosmetics =
-                    opt.slot === "character"
-                      ? { character: opt.id }
-                      : {
-                          ...equipped,
-                          character: activeCharacter,
-                          [opt.slot]: opt.id,
-                        };
-
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleSelectOption(opt)}
-                      className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
-                        selected
-                          ? "border-[#1C8254] bg-[#F3FBF7]"
-                          : "border-[#E5E7EB] bg-white hover:border-[#1C8254]/40 hover:bg-[#F9FAFB]"
-                      }`}
-                    >
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#F3F5F4]">
-                        <Avatar3DSnapshot
-                          color={avatarColor}
-                          equipped={cardEquipped}
-                          size={52}
-                          alt={opt.name}
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate text-[14px] font-bold text-[#1A1D23]">
-                            {opt.name}
-                          </span>
-                          <span className="shrink-0 rounded-md bg-[#F3F4F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#4B5563]">
-                            {opt.tag}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#6B7280]">
-                          {opt.description}
-                        </p>
-                      </div>
-                      {selected && (
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1C8254] text-white">
-                          <Check className="h-3.5 w-3.5" />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+            {tab === "items" && (
+              <div
+                role="tabpanel"
+                aria-label="의상 · 아이템"
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5"
+              >
+                <AvatarItemEditor
+                  equipped={equipped}
+                  onChange={setEquipped}
+                  color={avatarColor}
+                  onColorChange={setAvatarColor}
+                  initialColor={initialColor}
+                />
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

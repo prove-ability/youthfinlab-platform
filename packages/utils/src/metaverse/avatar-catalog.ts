@@ -2,26 +2,36 @@
  * @file 100% 무료 아바타 꾸미기 스튜디오 카탈로그 (헤어·의상·모자·안경·펫·컬러).
  * 모든 학생이 비용 부담 없이 매력적인 나만의 캠퍼스 캐릭터를 즉시 꾸밀 수 있습니다.
  */
-import type { EquippedCosmetics } from "./types";
+import type { AvatarAppearance, EquippedCosmetics } from "./types";
 
-export interface FreeAvatarOption {
+interface AvatarOptionBase {
   id: string;
-  name: string;
-  slot: "character" | "hair" | "outfit" | "hat" | "eyewear" | "pet";
   tag: string;
   swatch: string;
   description: string;
-  modelFile?: string;
 }
 
+// 모델은 외형만 결정합니다. 플레이어 이름은 참여자가 입력한 닉네임을 사용합니다.
+interface AvatarModel extends AvatarOptionBase {
+  slot: "character";
+  modelFile: string;
+}
+
+interface AvatarItem extends AvatarOptionBase {
+  slot: "hair" | "outfit" | "hat" | "eyewear" | "pet";
+  name: string;
+}
+
+export type FreeAvatarOption = AvatarModel | AvatarItem;
+
 /**
- * CC0 Kenney Mini Characters 2.0 기반 13종 리깅 3D 캐릭터 프리셋.
+ * Kenney Mini Characters 2.0(CC0)의 공통 동작을 사용하는 핀플레이 3D 캐릭터 13종.
+ * modelFile은 기존 프로필과 원본 GLTF 주소의 호환성을 위해 유지합니다.
  * 스튜디오 미리보기·아바타 꾸미기·실시간 2D 캠퍼스 맵 3D 오버레이에서 동일 모델을 공유합니다.
  */
-export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
+export const FREE_AVATAR_CHARACTERS: readonly AvatarModel[] = [
   {
     id: "char-female-b",
-    name: "하린",
     slot: "character",
     tag: "인기",
     swatch: "#1C8254",
@@ -30,7 +40,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-male-d",
-    name: "민재",
     slot: "character",
     tag: "오피스",
     swatch: "#334155",
@@ -39,7 +48,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-female-c",
-    name: "서연",
     slot: "character",
     tag: "트렌디",
     swatch: "#4F46E5",
@@ -48,16 +56,14 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-male-a",
-    name: "서준",
     slot: "character",
     tag: "스마트",
     swatch: "#2563EB",
-    description: "안경 포인트가 매력적인 지적인 클래식 스타일",
+    description: "파란 블레이저와 코랄 넥타이를 맞춘 클래식 교복",
     modelFile: "character-male-a.gltf",
   },
   {
     id: "char-female-d",
-    name: "지민",
     slot: "character",
     tag: "액티브",
     swatch: "#F59E0B",
@@ -66,16 +72,14 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-male-c",
-    name: "지훈",
     slot: "character",
     tag: "아카데미",
     swatch: "#0EA5E9",
-    description: "모자 포인트가 돋보이는 활동적인 아카데미 룩",
+    description: "파란 야구 점퍼와 운동화를 맞춘 활동적인 캠퍼스 룩",
     modelFile: "character-male-c.gltf",
   },
   {
     id: "char-female-e",
-    name: "채원",
     slot: "character",
     tag: "감성",
     swatch: "#D97706",
@@ -84,7 +88,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-male-b",
-    name: "도윤",
     slot: "character",
     tag: "스포티",
     swatch: "#10B981",
@@ -93,7 +96,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-female-f",
-    name: "수아",
     slot: "character",
     tag: "시크",
     swatch: "#7C3AED",
@@ -102,7 +104,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-male-e",
-    name: "현우",
     slot: "character",
     tag: "내추럴",
     swatch: "#0D9488",
@@ -111,7 +112,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-male-f",
-    name: "태현",
     slot: "character",
     tag: "어반",
     swatch: "#E11D48",
@@ -120,7 +120,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-female-a",
-    name: "유나",
     slot: "character",
     tag: "캠퍼스",
     swatch: "#EC4899",
@@ -129,7 +128,6 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
   },
   {
     id: "char-robot",
-    name: "핀봇",
     slot: "character",
     tag: "스페셜",
     swatch: "#5CC192",
@@ -141,7 +139,7 @@ export const FREE_AVATAR_CHARACTERS: readonly FreeAvatarOption[] = [
 export const DEFAULT_AVATAR_CHARACTER_ID = "char-female-b";
 
 const CHARACTER_MODEL_FILE_MAP = new Map<string, string>(
-  FREE_AVATAR_CHARACTERS.map((c) => [c.id, c.modelFile ?? "character-female-b.gltf"]),
+  FREE_AVATAR_CHARACTERS.map((c) => [c.id, c.modelFile]),
 );
 
 /**
@@ -184,6 +182,143 @@ export const FREE_HAIR_COLORS: ReadonlyArray<{ id: string; name: string; hex: st
   { id: "silver", name: "실버 그레이", hex: "#94A3B8" },
 ];
 
+export const AVATAR_COSTUMES = [
+  { id: "char-female-b", name: "그린 바시티" },
+  { id: "char-male-c", name: "블루 바시티" },
+  { id: "char-female-d", name: "망고 바시티" },
+  { id: "char-female-c", name: "퍼플 후디" },
+  { id: "char-male-b", name: "민트 후디" },
+  { id: "char-male-f", name: "레드 후디" },
+  { id: "char-female-e", name: "살구 멜빵" },
+  { id: "char-male-e", name: "포레스트 멜빵" },
+  { id: "char-male-d", name: "네이비 재킷" },
+  { id: "char-female-a", name: "로즈 재킷" },
+  { id: "char-male-a", name: "블루 재킷" },
+  { id: "char-female-f", name: "차콜 재킷" },
+] as const;
+
+export const AVATAR_HAIRCUTS = [
+  { id: "buns", name: "더블 번" },
+  { id: "bob", name: "단발" },
+  { id: "waves", name: "웨이브" },
+  { id: "pony", name: "포니테일" },
+  { id: "twins", name: "트윈테일" },
+  { id: "sleek", name: "긴 생머리" },
+  { id: "side", name: "사이드 뱅" },
+  { id: "crop", name: "숏컷" },
+  { id: "curls", name: "볼륨 펌" },
+  { id: "part", name: "가르마" },
+] as const;
+
+export const AVATAR_EYES = [
+  { id: "round", name: "동그란 눈" },
+  { id: "sparkle", name: "별빛 눈" },
+  { id: "cool", name: "시크한 눈" },
+  { id: "smile", name: "눈웃음" },
+] as const;
+
+export const AVATAR_EYE_COLORS = [
+  { hex: "#623128", name: "밤색" },
+  { hex: "#222136", name: "블랙" },
+  { hex: "#B96522", name: "호박색" },
+  { hex: "#238275", name: "에메랄드" },
+  { hex: "#347FD7", name: "사파이어" },
+  { hex: "#8255BB", name: "바이올렛" },
+] as const;
+
+export const AVATAR_SKIN_COLORS = [
+  { hex: "#FFE1C8", name: "아이보리" },
+  { hex: "#FFCFAA", name: "피치" },
+  { hex: "#F7B288", name: "살구" },
+  { hex: "#D99061", name: "허니" },
+  { hex: "#AE6547", name: "캐러멜" },
+  { hex: "#834631", name: "코코아" },
+  { hex: "#57312C", name: "에스프레소" },
+] as const;
+
+type Portrait = [hair: AvatarAppearance["hair"], skin: string, hairColor: string, tips: string];
+const portraits: Record<string, Portrait> = {
+  "char-female-a": ["twins", "#EDAB81", "#5D2A33", "#AD5433"],
+  "char-female-b": ["buns", "#FFCFAA", "#422337", "#8D4234"],
+  "char-female-c": ["bob", "#FFE1C8", "#292345", "#775697"],
+  "char-female-d": ["pony", "#AE6547", "#281624", "#643339"],
+  "char-female-e": ["waves", "#FFC49D", "#923E27", "#D27837"],
+  "char-female-f": ["sleek", "#F8B893", "#1B1930", "#394476"],
+  "char-male-a": ["part", "#F7B288", "#291E28", "#754331"],
+  "char-male-b": ["curls", "#995039", "#291420", "#583034"],
+  "char-male-c": ["crop", "#FFCA9A", "#7A341D", "#D27B33"],
+  "char-male-d": ["side", "#FDC5A1", "#13162B", "#353357"],
+  "char-male-e": ["part", "#D99061", "#A65429", "#F2B25D"],
+  "char-male-f": ["curls", "#FFDBC2", "#36304A", "#867895"],
+};
+
+const hairHighlights = new Map([
+  ["#3B2822", "#90533C"],
+  ["#1F2433", "#4D556D"],
+  ["#8B5A3C", "#E1995C"],
+  ["#364C72", "#719CC9"],
+  ["#C86D7C", "#FFB092"],
+  ["#765FA8", "#C499ED"],
+  ["#D6A856", "#FFE691"],
+  ["#94A3B8", "#E2EEFF"],
+]);
+
+export function sanitizeAvatarAppearance(
+  input?: Partial<Record<keyof AvatarAppearance, string>>,
+): Partial<AvatarAppearance> | undefined {
+  if (!input) return;
+  const clean: Partial<AvatarAppearance> = {};
+  if (input.gender === "female" || input.gender === "male") clean.gender = input.gender;
+  const hair = AVATAR_HAIRCUTS.find((item) => item.id === input.hair);
+  const eyes = AVATAR_EYES.find((item) => item.id === input.eyes);
+  if (hair) clean.hair = hair.id;
+  if (eyes) clean.eyes = eyes.id;
+  if (input.costume && Object.hasOwn(portraits, input.costume)) clean.costume = input.costume;
+  for (const [key, options] of [
+    ["hairColor", FREE_HAIR_COLORS],
+    ["skin", AVATAR_SKIN_COLORS],
+    ["eyeColor", AVATAR_EYE_COLORS],
+  ] as const) {
+    const color = input[key];
+    if (typeof color !== "string") continue;
+    const hex = color.toUpperCase();
+    if (options.some((item) => item.hex === hex)) clean[key] = hex;
+  }
+  return Object.keys(clean).length ? clean : undefined;
+}
+
+/** Older saves contain incidental hair/outfit slots. Only explicit edits override the portrait. */
+export function resolveAvatarAppearance(equipped?: EquippedCosmetics): AvatarAppearance & { tips: string } {
+  const id = resolveAvatarCharacterId(equipped);
+  const [hair, skin, hairColor, tips] = portraits[id] ?? portraits[DEFAULT_AVATAR_CHARACTER_ID]!;
+  const edit = id === "char-robot" ? undefined : equipped?.appearance;
+  return {
+    gender: edit?.gender ?? (id.startsWith("char-male") ? "male" : "female"),
+    hair: edit?.hair ?? hair,
+    skin: edit?.skin ?? skin,
+    hairColor: edit?.hairColor ?? hairColor,
+    tips: (edit?.hairColor && hairHighlights.get(edit.hairColor)) || tips,
+    eyes: edit?.eyes ?? "round",
+    eyeColor: edit?.eyeColor ?? AVATAR_EYE_COLORS[0].hex,
+    costume: edit?.costume ?? id,
+  };
+}
+
+export function applyAvatarPreset(equipped: EquippedCosmetics, character: string): EquippedCosmetics {
+  const { hat, eyewear, pet } = equipped;
+  return { character, hat, eyewear, pet };
+}
+
+export function customizeAvatar(
+  equipped: EquippedCosmetics,
+  patch: Partial<AvatarAppearance>,
+): EquippedCosmetics {
+  const character = resolveAvatarCharacterId(equipped);
+  if (character === "char-robot") return equipped;
+  const appearance = sanitizeAvatarAppearance({ ...equipped.appearance, ...patch });
+  return { ...equipped, character, appearance };
+}
+
 export const FREE_AVATAR_ACCENT_COLORS: ReadonlyArray<{
   id: string;
   name: string;
@@ -199,7 +334,7 @@ export const FREE_AVATAR_ACCENT_COLORS: ReadonlyArray<{
   { id: "slate", name: "모던 차콜", hex: "#334155" },
 ];
 
-export const FREE_AVATAR_HAIR_STYLES: readonly FreeAvatarOption[] = [
+export const FREE_AVATAR_HAIR_STYLES: readonly AvatarItem[] = [
   {
     id: "hair-bob",
     name: "내추럴 시스루 단발",
@@ -250,7 +385,7 @@ export const FREE_AVATAR_HAIR_STYLES: readonly FreeAvatarOption[] = [
   },
 ];
 
-export const FREE_AVATAR_OUTFITS: readonly FreeAvatarOption[] = [
+export const FREE_AVATAR_OUTFITS: readonly AvatarItem[] = [
   {
     id: "outfit-uniform",
     name: "유스핀 교복 블레이저",
@@ -301,7 +436,7 @@ export const FREE_AVATAR_OUTFITS: readonly FreeAvatarOption[] = [
   },
 ];
 
-export const FREE_AVATAR_HATS: readonly FreeAvatarOption[] = [
+export const FREE_AVATAR_HATS: readonly AvatarItem[] = [
   {
     id: "hat-beret",
     name: "프렌치 울 베레모",
@@ -352,7 +487,7 @@ export const FREE_AVATAR_HATS: readonly FreeAvatarOption[] = [
   },
 ];
 
-export const FREE_AVATAR_EYEWEAR: readonly FreeAvatarOption[] = [
+export const FREE_AVATAR_EYEWEAR: readonly AvatarItem[] = [
   {
     id: "eye-glasses",
     name: "라운드 메탈 안경",
@@ -379,7 +514,7 @@ export const FREE_AVATAR_EYEWEAR: readonly FreeAvatarOption[] = [
   },
 ];
 
-export const FREE_AVATAR_PETS: readonly FreeAvatarOption[] = [
+export const FREE_AVATAR_PETS: readonly AvatarItem[] = [
   {
     id: "pet-sprout",
     name: "유스핀 새싹 펫",
@@ -445,6 +580,10 @@ export function sanitizeFreeAvatarEquipped(
   if (input.character && isFreeAvatarOptionForSlot("character", input.character)) {
     clean.character = input.character;
   }
+  if (clean.character !== "char-robot") {
+    const appearance = sanitizeAvatarAppearance(input.appearance);
+    if (appearance) clean.appearance = appearance;
+  }
   if (input.hair && isFreeAvatarOptionForSlot("hair", input.hair)) {
     clean.hair = input.hair;
   }
@@ -489,6 +628,14 @@ export function createRandomFreeAvatarStyle(
     avatarColor: accent.hex,
     equipped: {
       character: character.id,
+      ...(character.id === "char-robot" ? {} : {
+        appearance: {
+          hair: pick(AVATAR_HAIRCUTS).id,
+          hairColor: hairColor.hex,
+          eyes: pick(AVATAR_EYES).id,
+          eyeColor: pick(AVATAR_EYE_COLORS).hex,
+        },
+      }),
       hair: hair.id,
       hairColor: hairColor.hex,
       outfit: outfit.id,
