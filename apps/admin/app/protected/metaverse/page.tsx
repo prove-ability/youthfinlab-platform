@@ -16,9 +16,9 @@ export default async function MetaversePage() {
     <div className="flex flex-1 flex-col gap-5 p-4 pt-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">용돈 교육 메타버스 (유스핀 타운)</h1>
+          <h1 className="text-2xl font-bold">게이미피케이션 금융 메타버스 (유스핀 타운)</h1>
           <p className="text-sm text-muted-foreground">
-            초·중·고 용돈 메타버스 수업을 운영하고 학생 소비 성향 리포트와 커스텀 퀴즈를 관리합니다.
+            학교 수업부터 기업 연수·워크숍까지 메타버스 세션을 운영하고 참여자 금융 성향 리포트와 커스텀 퀴즈를 관리합니다.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -41,11 +41,11 @@ export default async function MetaversePage() {
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-center">
           <div className="mb-4 rounded-full bg-violet-50 p-6 text-3xl">🗺️</div>
           <h3 className="mb-1 text-lg font-semibold">
-            아직 용돈 메타버스 수업이 없습니다
+            아직 메타버스 세션이 없습니다
           </h3>
           <p className="mb-4 max-w-md text-sm text-muted-foreground">
-            클래스 관리에서 프로그램 유형을 &quot;용돈 메타버스&quot;로 선택해 수업을
-            만들고, QR 코드 또는 수업 코드로 학생들을 유스핀 타운에 초대해 보세요.
+            클래스 관리에서 프로그램 유형을 &quot;메타버스&quot;로 선택해 세션을
+            만들고, QR 코드 또는 세션 코드로 참여자들을 유스핀 타운에 초대해 보세요.
           </p>
           <Link
             href="/protected/classes"

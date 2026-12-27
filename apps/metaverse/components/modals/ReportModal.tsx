@@ -41,7 +41,7 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
       link.download = filename;
       link.click();
       URL.revokeObjectURL(url);
-      setSaveMessage("용돈 리포트 카드가 PNG 이미지로 저장되었어요!");
+      setSaveMessage("금융 리포트 카드가 PNG 이미지로 저장되었어요!");
     } catch {
       setSaveMessage("이미지 저장 중 오류가 발생했습니다. 다시 시도해 주세요.");
     } finally {
@@ -57,8 +57,8 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
     <DialogModal
       open={open}
       onClose={onClose}
-      title="나의 용돈 교육 리포트 & 용돈기입장"
-      subtitle={`${state.nickname} 학생의 소비·저축 습관 분석 (Day ${state.virtualDay})`}
+      title="나의 금융 리포트 & 거래 내역서"
+      subtitle={`${state.nickname} 참여자의 소비·자산 운용 분석 (Day ${state.virtualDay})`}
       icon="📊"
       maxWidthClass="max-w-3xl"
     >
@@ -66,7 +66,7 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
         {/* 이미지 저장 & 인쇄 바 */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-200/80 print:hidden">
           <p className="text-xs font-medium text-slate-600">
-            수업 결과를 이미지로 저장해 부모님·선생님께 공유하거나 인쇄할 수 있어요.
+            활동 결과를 이미지로 저장해 공유하거나 인쇄할 수 있어요.
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -180,10 +180,10 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
           </div>
         </div>
 
-        {/* 용돈기입장 원장 */}
+        {/* 거래 내역서 원장 */}
         <div>
           <h3 className="mb-2 text-sm font-bold text-slate-900">
-            📒 나의 용돈기입장 (최근 {state.ledgerEntries.length}건)
+            📒 나의 거래 내역서 (최근 {state.ledgerEntries.length}건)
           </h3>
           {state.ledgerEntries.length === 0 ? (
             <p className="rounded-xl border border-dashed py-8 text-center text-xs text-slate-400">

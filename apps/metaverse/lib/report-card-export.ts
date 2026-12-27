@@ -39,8 +39,8 @@ export function buildReportCardFilename(
       .trim()
       .replace(/[\\/:*?"<>|\s]+/g, "_")
       .replace(/^_+|_+$/g, "")
-      .slice(0, 24) || "학생";
-  return `유스핀타운_용돈리포트_${safeName}_Day${virtualDay}.png`;
+      .slice(0, 24) || "참여자";
+  return `유스핀타운_금융리포트_${safeName}_Day${virtualDay}.png`;
 }
 
 /**
@@ -82,8 +82,8 @@ export function buildReportCardPayload(
 
   return {
     filename: buildReportCardFilename(state.nickname, state.virtualDay),
-    headerBadge: `YouthFinLab · ${state.className}`,
-    studentLine: `${state.nickname} 학생 · ${trackMeta.label} · Day ${state.virtualDay}`,
+    headerBadge: `youthfinlab · ${state.className}`,
+    studentLine: `${state.nickname} · ${trackMeta.label} · Day ${state.virtualDay}`,
     issuedDate,
     personaBadge: report.personaBadge,
     personaTitle: report.personaTitle,
@@ -194,7 +194,7 @@ export async function renderReportCardToBlob(
   // 타이틀 & 학생 정보
   ctx.fillStyle = "#ffffff";
   ctx.font = `800 48px ${fontBase}`;
-  ctx.fillText("유스핀 타운 용돈 교육 리포트", 64, 146);
+  ctx.fillText("유스핀 타운 금융 리포트", 64, 146);
 
   ctx.fillStyle = "#a7f3d0";
   ctx.font = `600 24px ${fontBase}`;
@@ -332,7 +332,7 @@ export async function renderReportCardToBlob(
 
   ctx.fillStyle = "#0f172a";
   ctx.font = `800 24px ${fontBase}`;
-  ctx.fillText("📒 최근 용돈기입장 기록", 88, ledgerY + 44);
+  ctx.fillText("📒 최근 거래 내역 기록", 88, ledgerY + 44);
 
   if (payload.recentEntries.length === 0) {
     ctx.fillStyle = "#94a3b8";
@@ -374,7 +374,7 @@ export async function renderReportCardToBlob(
   ctx.font = `600 20px ${fontBase}`;
   ctx.textAlign = "center";
   ctx.fillText(
-    "유스핀랩 (YouthFinLab) · 초·중·고 용돈 교육 메타버스 · metaverse.youthfinlab.com",
+    "youthfinlab · 금융 게이미피케이션 메타버스 · metaverse.youthfinlab.com",
     width / 2,
     height - 54,
   );

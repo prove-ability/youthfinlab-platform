@@ -90,7 +90,7 @@ export const TOWN_ZONES: readonly TownZoneDef[] = [
   {
     id: "my_room",
     label: "1F 동아리실 · 마이룸",
-    subtitle: "방 꾸미기 · 용돈기입장 · 금융 성향 리포트",
+    subtitle: "방 꾸미기 · 거래 내역서 · 금융 성향 리포트",
     rect: { x: 1485, y: 810, width: 275, height: 170 },
     triggerRect: { x: 1520, y: 755, width: 205, height: 68 },
     color: "#db2777",

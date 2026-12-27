@@ -176,7 +176,7 @@ export function MetaverseClassDashboard({
       {/* 소비 성향 분포 */}
       {summary.personaDistribution.length > 0 && (
         <div className="rounded-xl border bg-card p-5">
-          <h2 className="mb-3 text-base font-semibold">학급 용돈 소비 성향 분포</h2>
+          <h2 className="mb-3 text-base font-semibold">참여자 금융 소비 성향 분포</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {summary.personaDistribution.map((item) => {
               const pct =
@@ -205,7 +205,7 @@ export function MetaverseClassDashboard({
       {/* 학생 리포트 테이블 */}
       <div className="rounded-xl border bg-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">학생별 용돈 교육 리포트</h2>
+          <h2 className="text-base font-semibold">참여자별 금융 리포트</h2>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"
@@ -221,10 +221,10 @@ export function MetaverseClassDashboard({
               }
               className="rounded-lg border px-3 py-1.5 text-sm"
             >
-              <option value="all">전체 트랙</option>
-              <option value="elementary">초등 트랙</option>
-              <option value="middle">중등 트랙</option>
-              <option value="high">고등 트랙</option>
+              <option value="all">전체 코스</option>
+              <option value="elementary">스타터 코스</option>
+              <option value="middle">스탠다드 코스</option>
+              <option value="high">마스터 · 연수 코스</option>
             </select>
             <button
               type="button"
@@ -287,7 +287,7 @@ export function MetaverseClassDashboard({
                         onClick={() => handleOpenDetail(s.profileId)}
                         className="rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-muted"
                       >
-                        용돈기입장 보기
+                        거래 내역 보기
                       </button>
                     </td>
                   </tr>
@@ -304,8 +304,8 @@ export function MetaverseClassDashboard({
         onClose={() => setDetail(null)}
         title={
           detail && !("success" in detail)
-            ? `${detail.nickname} 학생 용돈 리포트`
-            : "학생 리포트"
+            ? `${detail.nickname} 참여자 금융 리포트`
+            : "참여자 리포트"
         }
         size="xl"
       >
@@ -371,7 +371,7 @@ export function MetaverseClassDashboard({
 
             <div>
               <h3 className="mb-2 text-sm font-semibold">
-                최근 용돈기입장 ({detail.ledgerEntries.length}건)
+                최근 거래 내역 ({detail.ledgerEntries.length}건)
               </h3>
               <div className="max-h-64 overflow-y-auto rounded-lg border">
                 <table className="w-full text-left text-xs">

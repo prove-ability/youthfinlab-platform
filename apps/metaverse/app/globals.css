@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --yfl-bg: #f6f9f4;
-  --yfl-ink: #0f172a;
+  --yfl-bg: #f9fafb;
+  --yfl-ink: #191f28;
   --yfl-forest: #19391f;
-  --yfl-mint: #10b981;
+  --yfl-blue: #3182f6;
 }
 
 body {
@@ -42,18 +42,12 @@ body {
   cursor: not-allowed;
 }
 
-@media (hover: hover) {
-  :where(button:not(:disabled)):hover {
-    box-shadow: 0 3px 10px rgb(15 23 42 / 0.1);
-  }
-}
-
 :where(button:not(:disabled)):active {
-  scale: 0.97;
+  scale: 0.98;
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #047857;
+  outline: 2px solid #3182f6;
   outline-offset: 2px;
 }
 
