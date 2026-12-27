@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import type { TownStateDto } from "@/actions/game";
+import { renderReportCardToBlob } from "@/lib/report-card-export";
 import { formatWon } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
+import { Download, Printer } from "lucide-react";
 
 interface ReportModalProps {
   open: boolean;
@@ -24,6 +27,31 @@ const ENTRY_STYLE: Record<string, { label: string; cls: string }> = {
 
 export function ReportModal({ open, onClose, state }: ReportModalProps) {
   const { report } = state;
+  const [savingImage, setSavingImage] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  const handleSaveImage = async () => {
+    setSavingImage(true);
+    setSaveMessage(null);
+    try {
+      const { blob, filename } = await renderReportCardToBlob(state);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+      setSaveMessage("용돈 리포트 카드가 PNG 이미지로 저장되었어요!");
+    } catch {
+      setSaveMessage("이미지 저장 중 오류가 발생했습니다. 다시 시도해 주세요.");
+    } finally {
+      setSavingImage(false);
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
 
   return (
     <DialogModal
@@ -35,6 +63,36 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-5">
+        {/* 이미지 저장 & 인쇄 바 */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-200/80 print:hidden">
+          <p className="text-xs font-medium text-slate-600">
+            수업 결과를 이미지로 저장해 부모님·선생님께 공유하거나 인쇄할 수 있어요.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={savingImage}
+              onClick={handleSaveImage}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {savingImage ? "이미지 만드는 중..." : "이미지 저장 (PNG)"}
+            </button>
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              인쇄
+            </button>
+          </div>
+        </div>
+        {saveMessage && (
+          <p className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 print:hidden">
+            {saveMessage}
+          </p>
+        )}
         {/* 금융 페르소나 배너 */}
         <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 p-5 ring-1 ring-emerald-200">
           <div className="flex flex-wrap items-center justify-between gap-2">

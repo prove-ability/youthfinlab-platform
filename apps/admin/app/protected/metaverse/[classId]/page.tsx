@@ -36,7 +36,13 @@ export default async function MetaverseClassDetailPage({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/protected/metaverse/${classId}/live`}
+            className="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            📺 교실 현황판 (TV 모드)
+          </Link>
           <Link
             href={`/protected/classes/${classId}`}
             className="rounded-lg border bg-card px-3.5 py-2 text-sm font-medium hover:bg-muted"

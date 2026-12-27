@@ -10,12 +10,13 @@ import {
   NEWSPAPER_ITEM_ID,
   type GradeTrack,
 } from "@repo/utils/metaverse";
-import { BarChart3, LogOut, Sparkles } from "lucide-react";
+import { BarChart3, HelpCircle, LogOut, Sparkles } from "lucide-react";
 import { AvatarPreview } from "./AvatarPreview";
 
 interface HudBarProps {
   state: TownStateDto;
   onOpenReport: () => void;
+  onOpenTutorial: () => void;
   onOpenFlashSale: () => void;
   onSwitchTrack: (track: GradeTrack) => void;
   onLogout: () => void;
@@ -24,6 +25,7 @@ interface HudBarProps {
 export function HudBar({
   state,
   onOpenReport,
+  onOpenTutorial,
   onOpenFlashSale,
   onSwitchTrack,
   onLogout,
@@ -176,6 +178,16 @@ export function HudBar({
               반짝 세일!
             </button>
           )}
+          <button
+            type="button"
+            onClick={onOpenTutorial}
+            aria-label="이용 안내 보기"
+            title="3단계 이용 안내"
+            className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">안내</span>
+          </button>
           <button
             type="button"
             onClick={onOpenReport}

@@ -29,6 +29,7 @@ import { ShopModal } from "@/components/modals/ShopModal";
 import { MyRoomModal } from "@/components/modals/MyRoomModal";
 import { ReportModal } from "@/components/modals/ReportModal";
 import { DayAdvanceModal } from "@/components/modals/DayAdvanceModal";
+import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialModal";
 
 export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const router = useRouter();
@@ -39,10 +40,48 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   // 열려 있는 모달
   const [openModal, setOpenModal] = useState<
-    "quiz_center" | "bank" | "shop" | "my_room" | "report" | "day_advance" | null
+    | "quiz_center"
+    | "bank"
+    | "shop"
+    | "my_room"
+    | "report"
+    | "day_advance"
+    | "onboarding"
+    | null
   >(null);
   const [latestDayAdvance, setLatestDayAdvance] =
     useState<DayAdvanceResult | null>(null);
+
+  // 최초 입장 학생에게 3단계 미니 튜토리얼 1회 자동 노출
+  useEffect(() => {
+    const key = `yfl_metaverse_onboarding_v1_${state.profileId}`;
+    try {
+      const seen = window.localStorage.getItem(key);
+      if (
+        !seen &&
+        state.report.totalQuizAttempts === 0 &&
+        state.ledgerEntries.length === 0
+      ) {
+        setOpenModal("onboarding");
+      }
+    } catch {
+      // storage 접근 불가 환경 무시
+    }
+    // profileId 최초 마운트 시에만 판정
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.profileId]);
+
+  const dismissOnboarding = () => {
+    try {
+      window.localStorage.setItem(
+        `yfl_metaverse_onboarding_v1_${state.profileId}`,
+        "1",
+      );
+    } catch {
+      // ignore
+    }
+    setOpenModal(null);
+  };
 
   // OX 광장 실시간 온맵 라운드 상태
   const [oxQuiz, setOxQuiz] = useState<PublicQuizDto | null>(null);
@@ -212,6 +251,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       <HudBar
         state={state}
         onOpenReport={() => setOpenModal("report")}
+        onOpenTutorial={() => setOpenModal("onboarding")}
         onOpenFlashSale={() => {
           setLatestDayAdvance(null);
           setOpenModal("day_advance");
@@ -477,6 +517,18 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           flashSale={state.pendingFlashSale}
           cash={state.cash}
           onStateUpdated={(next) => setState(next)}
+        />
+      )}
+      {openModal === "onboarding" && (
+        <OnboardingTutorialModal
+          open
+          nickname={state.nickname}
+          gradeTrack={state.gradeTrack}
+          onClose={dismissOnboarding}
+          onQuickStart={(zone) => {
+            dismissOnboarding();
+            handleZoneActivate(zone);
+          }}
         />
       )}
     </div>
