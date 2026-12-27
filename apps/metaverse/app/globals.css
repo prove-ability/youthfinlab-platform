@@ -23,6 +23,40 @@ body {
   overflow-wrap: break-word;
 }
 
+/* Modern Web Guidance (natural-interactions): tactile hover, press, cursor & keyboard focus */
+:where(button, [role="button"], select, a) {
+  transition:
+    transform 140ms ease-out,
+    scale 140ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+:where(button:not(:disabled), [role="button"], select:not(:disabled), a) {
+  cursor: pointer;
+}
+
+:where(button:disabled, select:disabled) {
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  :where(button:not(:disabled)):hover {
+    box-shadow: 0 3px 10px rgb(15 23 42 / 0.1);
+  }
+}
+
+:where(button:not(:disabled)):active {
+  scale: 0.97;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+
 /* Modern Web Guidance (form-factor-adaptation): touch-friendly targets on tablets & phones */
 @media (pointer: coarse) {
   :where(button, select, input:not([type="checkbox"], [type="radio"])) {
@@ -30,9 +64,27 @@ body {
   }
 }
 
-/* Modern Web Guidance: prevent page scroll chaining behind native modal dialogs */
+/* Modern Web Guidance: prevent page scroll chaining & add spring open motion on native dialogs */
 dialog:modal {
   overscroll-behavior: contain;
+}
+
+@keyframes yfl-dialog-open {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog:modal[open] {
+    animation: yfl-dialog-open 180ms ease-out both;
+    animation-timing-function: linear(0, 0.55 20%, 1.04 55%, 0.99 80%, 1);
+  }
 }
 
 dialog::backdrop {

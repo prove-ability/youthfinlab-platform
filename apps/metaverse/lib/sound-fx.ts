@@ -11,7 +11,10 @@ export type SoundEffectKind =
   | "coin_deposit"
   | "shop_purchase"
   | "emote_pop"
-  | "day_advance";
+  | "day_advance"
+  | "speed_boost"
+  | "discovery"
+  | "jump";
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -93,6 +96,20 @@ const SOUND_PATTERNS: Record<SoundEffectKind, readonly ToneStep[]> = {
     { freq: 659.25, start: 0.1, duration: 0.1, type: "triangle", gain: 0.12 },
     { freq: 783.99, start: 0.2, duration: 0.12, type: "triangle", gain: 0.12 },
     { freq: 1046.5, start: 0.32, duration: 0.3, type: "triangle", gain: 0.14 },
+  ],
+  speed_boost: [
+    { freq: 440, start: 0, duration: 0.06, type: "sine", gain: 0.1 },
+    { freq: 660, start: 0.05, duration: 0.07, type: "sine", gain: 0.11 },
+    { freq: 990, start: 0.1, duration: 0.12, type: "triangle", gain: 0.11 },
+  ],
+  discovery: [
+    { freq: 587.33, start: 0, duration: 0.08, type: "triangle", gain: 0.12 },
+    { freq: 783.99, start: 0.08, duration: 0.08, type: "triangle", gain: 0.13 },
+    { freq: 1174.66, start: 0.16, duration: 0.22, type: "sine", gain: 0.15 },
+  ],
+  jump: [
+    { freq: 340, start: 0, duration: 0.06, type: "sine", gain: 0.08 },
+    { freq: 520, start: 0.05, duration: 0.08, type: "sine", gain: 0.07 },
   ],
 };
 

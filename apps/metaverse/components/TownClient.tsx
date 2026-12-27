@@ -15,6 +15,7 @@ import {
   formatWon,
   NEWSPAPER_ITEM_ID,
   PLAYER_SPAWN,
+  TOWN_DISCOVERY_SPOTS,
   TOWN_EMOTES,
   TOWN_ZONES,
   type ClassmatePresenceDto,
@@ -22,6 +23,7 @@ import {
   type GradeTrack,
   type Point2D,
   type PublicQuizDto,
+  type TownDiscoverySpot,
   type TownEmote,
   type TownZoneId,
 } from "@repo/utils/metaverse";
@@ -50,6 +52,66 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [showTouchPad, setShowTouchPad] = useState(false);
   // 실제 친구 3명 이상(나 포함 4명 이상) 접속 시 타운 NPC 자동 숨김 + 수동 토글 지원
   const [npcMode, setNpcMode] = useState<"auto" | "show" | "hide">("auto");
+  const [jumpTrigger, setJumpTrigger] = useState(0);
+
+  // 타운 숨겨진 보물 포인트 탐험 도감 (localStorage 저장)
+  const [discoveredSpotIds, setDiscoveredSpotIds] = useState<string[]>([]);
+  const [activeDiscovery, setActiveDiscovery] =
+    useState<TownDiscoverySpot | null>(null);
+
+  useEffect(() => {
+    const key = `yfl_metaverse_discoveries_v1_${state.profileId}`;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setDiscoveredSpotIds(
+            parsed.filter((v): v is string => typeof v === "string"),
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [state.profileId]);
+
+  const handleDiscoverySpot = (spot: TownDiscoverySpot) => {
+    setActiveDiscovery(spot);
+    setDiscoveredSpotIds((prev) => {
+      if (prev.includes(spot.id)) return prev;
+      const next = [...prev, spot.id];
+      playSoundEffect("discovery", sfxEnabled);
+      try {
+        window.localStorage.setItem(
+          `yfl_metaverse_discoveries_v1_${state.profileId}`,
+          JSON.stringify(next),
+        );
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const handleTriggerJump = () => {
+    setJumpTrigger((n) => n + 1);
+    playSoundEffect("jump", sfxEnabled);
+  };
+
+  // 열려 있는 모달
+  const [openModal, setOpenModal] = useState<
+    | "quiz_center"
+    | "bank"
+    | "shop"
+    | "my_room"
+    | "report"
+    | "day_advance"
+    | "onboarding"
+    | null
+  >(null);
+  const [latestDayAdvance, setLatestDayAdvance] =
+    useState<DayAdvanceResult | null>(null);
 
   // 효과음(Web Audio SFX) 토글 상태
   const [sfxEnabled, setSfxEnabled] = useState(true);
@@ -174,19 +236,27 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     }
   };
 
-  // 열려 있는 모달
-  const [openModal, setOpenModal] = useState<
-    | "quiz_center"
-    | "bank"
-    | "shop"
-    | "my_room"
-    | "report"
-    | "day_advance"
-    | "onboarding"
-    | null
-  >(null);
-  const [latestDayAdvance, setLatestDayAdvance] =
-    useState<DayAdvanceResult | null>(null);
+  // ZEP/Gather 스타일 숫자 단축키 1~5 이모티콘 즉시 발사
+  const sendEmoteRef = useRef(handleSendEmote);
+  useEffect(() => {
+    sendEmoteRef.current = handleSendEmote;
+  });
+
+  useEffect(() => {
+    const onEmoteHotkey = (e: KeyboardEvent) => {
+      if (openModal !== null) return;
+      const tag =
+        e.target instanceof HTMLElement ? e.target.tagName : undefined;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < TOWN_EMOTES.length) {
+        const emote = TOWN_EMOTES[idx];
+        if (emote) sendEmoteRef.current(emote);
+      }
+    };
+    window.addEventListener("keydown", onEmoteHotkey);
+    return () => window.removeEventListener("keydown", onEmoteHotkey);
+  }, [openModal]);
 
   // 최초 입장 학생에게 3단계 미니 튜토리얼 1회 자동 노출
   useEffect(() => {
@@ -399,6 +469,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         state={state}
         sfxEnabled={sfxEnabled}
         onToggleSfx={handleToggleSfx}
+        onOpenMyRoom={() => setOpenModal("my_room")}
         onOpenReport={() => setOpenModal("report")}
         onOpenTutorial={() => setOpenModal("onboarding")}
         onOpenFlashSale={() => {
@@ -541,6 +612,44 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </section>
       )}
 
+      {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
+      {activeDiscovery && (
+        <section
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 px-4 py-3 shadow-md"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-amber-200">
+              {activeDiscovery.emoji}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                  ✨ 보물 꿀팁 발견 ({discoveredSpotIds.length}/
+                  {TOWN_DISCOVERY_SPOTS.length})
+                </span>
+                <span className="text-xs font-semibold text-amber-900">
+                  {activeDiscovery.district}
+                </span>
+              </div>
+              <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                {activeDiscovery.title}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-700">
+                {activeDiscovery.tip}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveDiscovery(null)}
+            className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+          >
+            확인했어요
+          </button>
+        </section>
+      )}
+
       {/* 2D 메타버스 타운 캔버스 */}
       <div className="relative">
         <TownCanvas
@@ -550,7 +659,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           ownedItemIds={ownedItemIds}
           classmates={classmates}
           showNpcs={showNpcs}
+          discoveredSpotIds={discoveredSpotIds}
           playerEmote={playerEmote}
+          jumpTrigger={jumpTrigger}
           joystickDir={joystickDir}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
           oxNpcBias={oxNpcBias}
@@ -558,13 +669,34 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onActiveZoneChange={setActiveZone}
           onOxPadChange={setOxPad}
           onZoneActivate={handleZoneActivate}
+          onDiscoverySpot={handleDiscoverySpot}
+          onSpeedBoost={() => playSoundEffect("speed_boost", sfxEnabled)}
+          onJump={() => playSoundEffect("jump", sfxEnabled)}
           onPositionSample={handlePositionSample}
         />
 
-        {/* 같은 반 접속 친구 수 배지 */}
-        <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-bold text-white shadow backdrop-blur">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span>우리 반 {classmates.length + 1}명 함께 참여 중</span>
+        {/* 같은 반 접속 친구 수 + 타운 탐험 도감 배지 */}
+        <div className="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white shadow backdrop-blur">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <span>우리 반 {classmates.length + 1}명 함께 참여 중</span>
+          </div>
+          <div
+            className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow backdrop-blur ${
+              discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length
+                ? "bg-amber-500/95 text-white"
+                : "bg-slate-900/80 text-amber-200"
+            }`}
+          >
+            <span>
+              {discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length
+                ? "🏆 타운 탐험가!"
+                : "✨ 보물"}
+            </span>
+            <span>
+              {discoveredSpotIds.length}/{TOWN_DISCOVERY_SPOTS.length}
+            </span>
+          </div>
         </div>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
@@ -616,6 +748,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleTriggerJump}
+            title="아바타 점프 (Shift 키)"
+            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+          >
+            <span>🦘</span>
+            <span>점프</span>
+          </button>
+
           <button
             type="button"
             onClick={handleToggleNpcs}
@@ -687,7 +829,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             ))}
           </div>
           <p className="text-[11px] text-slate-500">
-            ⌨️ WASD / 방향키 이동 · 🖱️ 지도 클릭 이동 · Space 입장
+            ⌨️ WASD/방향키 이동 · Shift 점프 · 1~5 이모티콘 · 🗺️ 미니맵/지도 클릭 이동 · Space 입장
           </p>
         </div>
       </section>

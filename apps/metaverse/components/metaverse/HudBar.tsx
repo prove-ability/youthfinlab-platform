@@ -24,6 +24,7 @@ interface HudBarProps {
   state: TownStateDto;
   sfxEnabled: boolean;
   onToggleSfx: () => void;
+  onOpenMyRoom?: () => void;
   onOpenReport: () => void;
   onOpenTutorial: () => void;
   onOpenFlashSale: () => void;
@@ -35,6 +36,7 @@ export function HudBar({
   state,
   sfxEnabled,
   onToggleSfx,
+  onOpenMyRoom,
   onOpenReport,
   onOpenTutorial,
   onOpenFlashSale,
@@ -55,13 +57,19 @@ export function HudBar({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* 좌측: 아바타 + 학생 정보 */}
         <div className="flex items-center gap-2.5">
-          <div className="rounded-xl bg-emerald-50/80 p-0.5 ring-1 ring-emerald-200/70">
+          <button
+            type="button"
+            onClick={onOpenMyRoom}
+            title="아바타 옷장 & 마이룸 열기"
+            aria-label="아바타 옷장 및 마이룸 열기"
+            className="rounded-xl bg-emerald-50/80 p-0.5 ring-1 ring-emerald-200/70 hover:bg-emerald-100/80 hover:ring-emerald-400"
+          >
             <AvatarPreview
               color={state.avatarColor}
               equipped={state.equipped}
               size={44}
             />
-          </div>
+          </button>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900">{state.nickname}</span>

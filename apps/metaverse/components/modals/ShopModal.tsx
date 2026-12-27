@@ -161,13 +161,24 @@ export function ShopModal({
             const alreadyOwnedPermanent = !item.consumable && qty > 0;
             const canAfford = state.cash >= item.price;
 
+            const isPreviewed = previewItem?.id === item.id;
+
             return (
               <div
                 key={item.id}
                 onMouseEnter={() =>
                   item.slot ? setPreviewItem(item) : undefined
                 }
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300"
+                onClick={() =>
+                  item.slot ? setPreviewItem(item) : undefined
+                }
+                className={`flex flex-col justify-between rounded-2xl border bg-white p-4 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${
+                  item.slot ? "cursor-pointer" : ""
+                } ${
+                  isPreviewed
+                    ? "border-emerald-400 ring-2 ring-emerald-200/80"
+                    : "border-slate-200 hover:border-slate-300"
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -217,7 +228,10 @@ export function ShopModal({
                     disabled={
                       alreadyOwnedPermanent || !canAfford || buyingId === item.id
                     }
-                    onClick={() => handleBuy(item)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleBuy(item);
+                    }}
                     className={`rounded-xl px-4 py-1.5 text-xs font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                       item.kind === "asset_tool"
                         ? "bg-violet-600 hover:bg-violet-700"
