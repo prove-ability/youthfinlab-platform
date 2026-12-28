@@ -197,10 +197,12 @@ export function updateCharacterRig3D(
           : "idle";
   if (state !== rig.currentAnim) {
     const next = rig.actions[state];
+    // Shorter legs take quicker steps. Never change the player's map speed.
+    const cadence = rig.fit?.cadence ?? 1;
     next
       .reset()
       .setEffectiveTimeScale(
-        state === "sprint" ? 1.25 : state === "walk" ? 1.15 : 1,
+        state === "sprint" ? 1.25 * cadence : state === "walk" ? 1.15 * cadence : 1,
       );
     next.setEffectiveWeight(1).play();
     rig.actions[rig.currentAnim].crossFadeTo(next, 0.14, false);

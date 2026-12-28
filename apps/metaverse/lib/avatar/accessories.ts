@@ -27,12 +27,12 @@ function sparkle(m: Model, parent: Group) {
 }
 
 function eyewear(m: Model, head: Group, id: string | undefined, robot: boolean) {
-  if (id === "eye-blush-star") {
+  // Human cheek stars are fitted to the skin in sculptPortrait.
+  if (id === "eye-blush-star" && robot) {
     for (const s of sides) {
-      const tilt = robot ? 0.16 : 0.42;
       sparkle(
         m,
-        m.group(head, [s * 0.12, 0.111, robot ? 0.195 : 0.162], [tilt, s * tilt, s * -0.15]),
+        m.group(head, [s * 0.12, 0.111, 0.195], [0.16, s * 0.16, s * -0.15]),
       );
     }
     return;

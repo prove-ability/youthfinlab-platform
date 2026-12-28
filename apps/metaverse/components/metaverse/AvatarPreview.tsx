@@ -93,10 +93,10 @@ const contours = {
 // The SVG and the animated canvas share these dimensions. Pivot the head and
 // all headwear at the collar, and lengthen the legs without moving the soles.
 const proportions = {
-  child: { head: 0.91, shoulders: 0.69, leg: 0, collar: 64, torso: 0.86 },
-  teen: { head: 0.79, shoulders: 0.73, leg: 6, collar: 65, torso: 0.97 },
+  child: { head: 0.93, shoulders: 0.68, leg: 0, collar: 64, torso: 0.82 },
+  teen: { head: 0.81, shoulders: 0.71, leg: 5, collar: 65, torso: 0.95 },
   young: { head: 0.68, shoulders: 0.78, leg: 12, collar: 66, torso: 1.04 },
-  mature: { head: 0.62, shoulders: 0.89, leg: 14, collar: 68, torso: 1.12 },
+  mature: { head: 0.62, shoulders: 0.92, leg: 14, collar: 68, torso: 1.12 },
   robot: { head: 1, shoulders: 1, leg: 0, collar: 65, torso: 1 },
 };
 
