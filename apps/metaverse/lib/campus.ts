@@ -281,6 +281,56 @@ export function loadCampusDepth(onReady: (pixels: Uint8ClampedArray) => void) {
   };
 }
 
+export interface CampusForegroundMask {
+  depth: Uint8ClampedArray;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  threshold: number;
+  path: Path2D | null;
+}
+
+// One world-space mask per actor, including empty masks in open areas.
+// Camera movement changes only the canvas transform, not these coordinates.
+function campusForegroundMask(
+  depth: Uint8ClampedArray,
+  x: number,
+  foot: number,
+  jump: number,
+  previous?: CampusForegroundMask,
+): CampusForegroundMask {
+  const stride = WORLD_WIDTH / 2;
+  const left = Math.max(0, Math.floor((x - 42) / 2)),
+    right = Math.min(stride, Math.ceil((x + 42) / 2));
+  const top = Math.max(0, Math.floor((foot - jump - 88) / 2)),
+    bottom = Math.min(WORLD_HEIGHT / 2, Math.ceil((foot + 6) / 2));
+  // Depth samples are integers representing six world units each.
+  const threshold = Math.floor((foot + 2) / 6);
+  if (
+    previous?.depth === depth &&
+    previous.left === left && previous.right === right &&
+    previous.top === top && previous.bottom === bottom &&
+    previous.threshold === threshold
+  ) return previous;
+
+  let path: Path2D | null = null;
+  for (let row = top; row < bottom; row++) {
+    const offset = row * stride;
+    let i = left;
+    while (i < right) {
+      // Skip clear pixels, then add the entire foreground run in one rectangle.
+      while (i < right && depth[4 * (offset + i)]! <= threshold) i++;
+      if (i === right) break;
+      const start = i++;
+      while (i < right && depth[4 * (offset + i)]! > threshold) i++;
+      path ??= new Path2D();
+      path.rect(start * 2, row * 2, (i - start) * 2, 2);
+    }
+  }
+  return { depth, left, right, top, bottom, threshold, path };
+}
+
 // Only cover the part of each actor behind scenery. Keep faces and names readable.
 export function drawCampusForeground(
   c: Pen,
@@ -290,29 +340,13 @@ export function drawCampusForeground(
   foot: number,
   jump: number,
   isPlayer: boolean,
+  previous?: CampusForegroundMask,
 ) {
-  const stride = WORLD_WIDTH / 2;
-  const left = Math.max(0, Math.floor((x - 42) / 2)),
-    right = Math.min(stride, Math.ceil((x + 42) / 2));
-  const top = Math.max(0, Math.floor((foot - jump - 88) / 2)),
-    bottom = Math.min(WORLD_HEIGHT / 2, Math.ceil((foot + 6) / 2));
-  let visible = false;
-  c.beginPath();
-  for (let row = top; row < bottom; row++) {
-    let start = -1;
-    for (let i = left; i <= right; i++) {
-      if (i < right && depth[4 * (row * stride + i)]! * 6 > foot + 2) {
-        if (start < 0) start = i;
-      } else if (start >= 0) {
-        c.rect(start * 2, row * 2, (i - start) * 2, 2);
-        visible = true;
-        start = -1;
-      }
-    }
-  }
-  if (!visible) return;
+  const mask = campusForegroundMask(depth, x, foot, jump, previous);
+  const { left, right, top, bottom, path } = mask;
+  if (!path) return mask;
   c.save();
-  c.clip();
+  c.clip(path);
   c.globalAlpha = isPlayer ? 0.49 : 0.68;
   c.drawImage(
     art,
@@ -326,4 +360,5 @@ export function drawCampusForeground(
     (bottom - top) * 2,
   );
   c.restore();
+  return mask;
 }

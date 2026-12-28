@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -204,7 +204,11 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(dupJoin.success).toBe(false);
 
     // 세션 확인 및 초기 타운 상태 검증
+    const reads = vi.spyOn(db, "batch");
     const state0 = await metaverseGame.getTownState();
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads.mock.calls[0]![0]).toHaveLength(4);
+    reads.mockRestore();
     expect(state0.nickname).toBe("초등민수");
     expect(state0.gradeTrack).toBe("elementary");
     expect(state0.cash).toBe(100_000);
@@ -212,8 +216,12 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(state0.virtualDay).toBe(1);
 
     // 4. 서버 권위형 퀴즈 출제 — 정답/해설/힌트 절대 미노출 검증!
+    const query = vi.spyOn(engine, "query");
     const nextShort = await metaverseGame.getNextQuiz("short");
+    expect(query).toHaveBeenCalledTimes(2); // 프로필과 출제 후보. 전체 정답 이력 조회 없음
+    query.mockRestore();
     expect(nextShort).not.toBeNull();
+    expect(nextShort!.alreadySolved).toBe(false);
     expect(nextShort!.id).toBe(createdQuiz.data.id); // 커스텀 문제 우선 출제
     expect("acceptedAnswers" in nextShort!).toBe(false);
     expect("acceptedAnswersJson" in nextShort!).toBe(false);
@@ -250,6 +258,10 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(submit1.state.cash).toBe(91_800);
     expect(submit1.state.streak).toBe(1);
     expect(submit1.state.quizzesSinceDay).toBe(1);
+    const following = await metaverseGame.getNextQuiz("short");
+    expect(following!.id).not.toBe(nextShort!.id);
+    expect(following!.alreadySolved).toBe(false);
+    expect((await metaverseGame.getNextQuiz("short", following!.id))!.id).not.toBe(following!.id);
 
     // 6. 같은 문제 재풀이(무한 파밍 방어 → 20% 복습 보상, 스트릭 미증가)
     const submitRepeat = await metaverseGame.submitQuizAnswer({

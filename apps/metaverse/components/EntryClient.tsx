@@ -264,7 +264,6 @@ export function EntryClient({
       requestCampusFullscreen();
       startEntering(() => {
         router.push("/town");
-        router.refresh();
       });
     } catch {
       setError("입장 처리 중 오류가 발생했습니다. 다시 시도해 주세요.");
@@ -334,7 +333,7 @@ export function EntryClient({
 
       {/* www.youthfinlab.com 히어로 DNA: surface-sunken(#EAECF0) + 3D 민트 블롭 + 대담한 여백 */}
       <section className="relative isolate overflow-hidden bg-[#EAECF0] py-6 sm:py-10 lg:py-14">
-        <CampusBlobCanvas className="pointer-events-none absolute inset-0 -z-10 opacity-90" />
+        <CampusBlobCanvas paused={wardrobeOpen} className="pointer-events-none absolute inset-0 -z-10 opacity-90" />
 
         <div className="mx-auto max-w-[1140px] px-6 text-center">
           <p className="text-[14px] font-semibold tracking-[0.06em] text-[#1C8254]">

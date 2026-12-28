@@ -2,11 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  getMetaverseClassSummary,
-  type MetaverseStudentSummaryRow,
-} from "@/actions/metaverseActions";
-import { formatWon, AUDIENCE_META, programTitle, type FinplayProgram } from "@repo/utils/metaverse";
+import { getMetaverseLiveSummary } from "@/actions/metaverseActions";
+import { formatWon, AUDIENCE_META, programTitle } from "@repo/utils/metaverse";
 import {
   ArrowLeft,
   Eye,
@@ -18,21 +15,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-interface LiveSummary {
-  classData: { id: string; name: string; code: string; status: string; metaverseProgram: FinplayProgram | null };
-  studentCount: number;
-  participantCount: number;
-  avgTotalAssets: number;
-  avgSavingsRate: number;
-  avgQuizAccuracy: number;
-  personaDistribution: Array<{
-    code: string;
-    title: string;
-    badge: string;
-    count: number;
-  }>;
-  students: MetaverseStudentSummaryRow[];
-}
+type LiveSummary = Exclude<
+  Awaited<ReturnType<typeof getMetaverseLiveSummary>>,
+  { success: boolean }
+>;
 
 const CLASS_SAVINGS_GOAL_PCT = 40;
 const METAVERSE_PUBLIC_URL =
@@ -54,6 +40,7 @@ export function MetaverseLiveBoard({
     new Date().toLocaleTimeString("ko-KR", { hour12: false }),
   );
   const inFlightRef = useRef(false);
+  const [lastCheckedAt, setLastCheckedAt] = useState(() => Date.now());
   const containerRef = useRef<HTMLDivElement>(null);
 
   const refreshSummary = useCallback(async () => {
@@ -61,7 +48,7 @@ export function MetaverseLiveBoard({
     inFlightRef.current = true;
     setRefreshing(true);
     try {
-      const next = await getMetaverseClassSummary(initialSummary.classData.id);
+      const next = await getMetaverseLiveSummary(initialSummary.classData.id);
       if (!("success" in next)) {
         setSummary(next);
         setLastUpdated(
@@ -71,20 +58,31 @@ export function MetaverseLiveBoard({
     } catch {
       // 일시적 네트워크 오류 시 다음 폴링에서 재시도
     } finally {
+      setLastCheckedAt(Date.now());
       inFlightRef.current = false;
       setRefreshing(false);
     }
   }, [initialSummary.classData.id]);
 
   useEffect(() => {
-    if (paused) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        void refreshSummary();
-      }
-    }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [paused, intervalMs, refreshSummary]);
+    if (paused || refreshing) return;
+    // 수동 갱신도 다음 주기의 기준으로 삼고, 숨겨진 탭은 타이머를 중단합니다.
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const elapsed = Math.max(0, Date.now() - lastCheckedAt);
+      timer = window.setTimeout(() => {
+        if (!document.hidden) void refreshSummary();
+      }, Math.max(0, intervalMs - elapsed));
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [paused, refreshing, intervalMs, lastCheckedAt, refreshSummary]);
 
   useEffect(() => {
     const onFsChange = () => {

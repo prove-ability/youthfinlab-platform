@@ -20,6 +20,7 @@ import {
 import {
   frameCharacter,
   getCharacterThumbnailCacheKey,
+  getMapRigAppearance,
   loadThreeCharacterDeps,
   updateCharacterRig3D,
   type Character3DRig,
@@ -28,6 +29,19 @@ import {
 const color = "#1C8254";
 
 describe("Finplay character rendering", () => {
+  it("reuses a map rig across idle frames and equivalent presence updates", () => {
+    const equipped: EquippedCosmetics = { hat: "hat-cap" };
+    const current = getMapRigAppearance(color, equipped, false);
+    expect(getMapRigAppearance(color, equipped, false, current)).toBe(current);
+    const refreshed = { ...equipped };
+    const updated = getMapRigAppearance(color, refreshed, false, current);
+    expect(updated.key).toBe(current.key);
+    expect(getMapRigAppearance(color, refreshed, false, updated)).toBe(updated);
+    expect(getMapRigAppearance("#123456", refreshed, false, updated).key).not.toBe(updated.key);
+    expect(getMapRigAppearance(color, refreshed, true, updated).key).not.toBe(updated.key);
+    expect(getMapRigAppearance(color, {}, false, updated).key).not.toBe(updated.key);
+  });
+
   it("assigns names only to NPCs, never to player models", () => {
     for (const model of FREE_AVATAR_CHARACTERS) {
       expect(model).not.toHaveProperty("name");

@@ -244,6 +244,35 @@ export function getCharacterThumbnailCacheKey(
   ].join("|");
 }
 
+export interface MapRigAppearance {
+  color: string;
+  equipped: EquippedCosmetics | undefined;
+  hasBike: boolean;
+  key: string;
+}
+
+// Wardrobe changes and presence updates replace the equipment object. Between
+// those updates, reuse the last key instead of joining all fields every frame.
+export function getMapRigAppearance(
+  color: string,
+  equipped: EquippedCosmetics | undefined,
+  hasBike: boolean,
+  previous?: MapRigAppearance,
+): MapRigAppearance {
+  if (
+    previous &&
+    previous.color === color &&
+    previous.equipped === equipped &&
+    previous.hasBike === hasBike
+  ) return previous;
+  return {
+    color,
+    equipped,
+    hasBike,
+    key: `${getCharacterThumbnailCacheKey(color, equipped)}|${hasBike ? 1 : 0}`,
+  };
+}
+
 const thumbnailCache = new Map<string, string>();
 let snapshotQueue = Promise.resolve();
 

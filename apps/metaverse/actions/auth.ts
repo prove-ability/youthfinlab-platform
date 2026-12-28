@@ -73,6 +73,7 @@ const quickJoinSchema = avatarInputSchema.extend({
 
 async function ensureOpenMetaverseClass() {
   const existing = await db.query.classes.findFirst({
+    columns: { id: true },
     where: and(
       eq(classes.code, OPEN_CLASS_CODE),
       eq(classes.programType, "metaverse"),
@@ -82,6 +83,7 @@ async function ensureOpenMetaverseClass() {
 
   return dbWithTransaction.transaction(async (tx) => {
     const again = await tx.query.classes.findFirst({
+      columns: { id: true },
       where: and(
         eq(classes.code, OPEN_CLASS_CODE),
         eq(classes.programType, "metaverse"),
@@ -95,7 +97,7 @@ async function ensureOpenMetaverseClass() {
         name: "유스핀랩 공용 체험",
         createdBy: SYSTEM_OWNER_ID,
       })
-      .returning();
+      .returning({ id: clients.id });
     if (!client) throw new Error("공용 고객사 초기화에 실패했습니다.");
 
     const [manager] = await tx
@@ -105,7 +107,7 @@ async function ensureOpenMetaverseClass() {
         clientId: client.id,
         createdBy: SYSTEM_OWNER_ID,
       })
-      .returning();
+      .returning({ id: managers.id });
     if (!manager) throw new Error("공용 담당자 초기화에 실패했습니다.");
 
     const [created] = await tx
@@ -123,7 +125,7 @@ async function ensureOpenMetaverseClass() {
         clientId: client.id,
         managerId: manager.id,
       })
-      .returning();
+      .returning({ id: classes.id });
     if (!created) throw new Error("공용 체험반 생성에 실패했습니다.");
 
     return created;
@@ -194,6 +196,7 @@ export async function quickJoinMetaverse(input: {
     targetClass = await ensureOpenMetaverseClass();
   } else {
     targetClass = await db.query.classes.findFirst({
+      columns: { id: true, status: true, loginMethod: true, metaverseProgram: true },
       where: and(
         eq(classes.code, normalizedCode),
         eq(classes.programType, "metaverse"),
@@ -234,7 +237,13 @@ export async function quickJoinMetaverse(input: {
         affiliation: "메타버스 체험",
         grade: program ? AUDIENCE_META[program.audience].label : GRADE_TRACK_META[initial.gradeTrack].shortLabel,
       })
-      .returning();
+      .returning({
+        id: guests.id,
+        nickname: guests.nickname,
+        name: guests.name,
+        loginId: guests.loginId,
+        classId: guests.classId,
+      });
 
     if (!createdGuest) {
       throw new Error("참여자 계정을 생성하지 못했습니다.");
@@ -287,11 +296,7 @@ export async function loginWithAccount(input: {
     return { success: false, error: msgMap[result.reason] };
   }
 
-  const existingProfile = await db.query.metaverseProfiles.findFirst({
-    where: eq(metaverseProfiles.guestId, result.user.id),
-  });
-
-  if (!existingProfile) {
+  if (!result.hasProfile) {
     const avatar = avatarInputSchema.safeParse(input);
     if (!avatar.success) {
       return { success: false, error: "아바타 스타일을 확인해 주세요." };

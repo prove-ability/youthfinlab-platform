@@ -26,7 +26,6 @@ import {
   type FinancialReport,
   type GradeTrack,
   type LedgerAggregateRow,
-  type OwnedItemDto,
   type QuizCategory,
   type QuizType,
 } from "@repo/utils/metaverse";
@@ -125,182 +124,208 @@ export interface MetaverseStudentSummaryRow {
   updatedAt: string;
 }
 
+// 소유권을 확인한 수업만 전달합니다. 현황판과 상세 보고서의 통계 계산을 공유합니다.
+async function loadClassActivity(
+  classData: Pick<typeof classes.$inferSelect, "id" | "metaverseProgram">,
+) {
+  const profiles = await db.query.metaverseProfiles.findMany({
+    where: eq(metaverseProfiles.classId, classData.id),
+    columns: {
+      id: true,
+      guestId: true,
+      gradeTrack: true,
+      metaverseProgram: true,
+      cash: true,
+      savings: true,
+      virtualDay: true,
+      streak: true,
+      impulseBuyCount: true,
+      resistedImpulseCount: true,
+      updatedAt: true,
+    },
+    with: {
+      guest: { columns: { nickname: true, name: true } },
+      items: { columns: { itemId: true, quantity: true } },
+    },
+    orderBy: [desc(metaverseProfiles.updatedAt)],
+  });
+
+  const profileIds = profiles.map((p) => p.id);
+  const ledgerAggByProfile = new Map<string, LedgerAggregateRow[]>();
+  const attemptStatsByProfile = new Map<
+    string,
+    { total: number; correct: number }
+  >();
+
+  if (profileIds.length > 0) {
+    // 원장/퀴즈 시도 전체 행을 가져오지 않고 DB SQL GROUP BY로 집계 (수만 행 → 수백 행)
+    const [ledgerAggRows, attemptRows] = await db.batch([
+      db
+        .select({
+          profileId: metaverseLedgerEntries.profileId,
+          entryType: metaverseLedgerEntries.entryType,
+          totalAbsAmount: sql<number>`COALESCE(SUM(ABS(${metaverseLedgerEntries.amount})), 0)`,
+          entryCount: count(),
+        })
+        .from(metaverseLedgerEntries)
+        .where(inArray(metaverseLedgerEntries.profileId, profileIds))
+        .groupBy(
+          metaverseLedgerEntries.profileId,
+          metaverseLedgerEntries.entryType,
+        ),
+      db
+        .select({
+          profileId: metaverseQuizAttempts.profileId,
+          totalCount: count(),
+          correctCount: sql<number>`COUNT(*) FILTER (WHERE ${metaverseQuizAttempts.isCorrect} = true)`,
+        })
+        .from(metaverseQuizAttempts)
+        .where(inArray(metaverseQuizAttempts.profileId, profileIds))
+        .groupBy(metaverseQuizAttempts.profileId),
+    ]);
+
+    for (const row of ledgerAggRows) {
+      const list = ledgerAggByProfile.get(row.profileId) ?? [];
+      list.push({
+        entryType: row.entryType,
+        totalAbsAmount: Number(row.totalAbsAmount ?? 0),
+        entryCount: Number(row.entryCount ?? 0),
+      });
+      ledgerAggByProfile.set(row.profileId, list);
+    }
+
+    for (const row of attemptRows) {
+      attemptStatsByProfile.set(row.profileId, {
+        total: Number(row.totalCount ?? 0),
+        correct: Number(row.correctCount ?? 0),
+      });
+    }
+  }
+
+  const students: MetaverseStudentSummaryRow[] = profiles.map((p) => {
+    const program = classData.metaverseProgram ?? p.metaverseProgram;
+    const ownedItems = p.items;
+    const attemptStats = attemptStatsByProfile.get(p.id) ?? {
+      total: 0,
+      correct: 0,
+    };
+    const report = buildFinancialReportFromAggregates({
+      cash: p.cash,
+      savings: p.savings,
+      impulseBuyCount: p.impulseBuyCount,
+      resistedImpulseCount: p.resistedImpulseCount,
+      ledgerAggregates: ledgerAggByProfile.get(p.id) ?? [],
+      ownedItems,
+      totalQuizAttempts: attemptStats.total,
+      correctQuizCount: attemptStats.correct,
+    });
+
+    return {
+      profileId: p.id,
+      guestId: p.guestId,
+      nickname: p.guest?.nickname || p.guest?.name || "참여자",
+      gradeTrack: p.gradeTrack,
+      programLabel: program
+        ? `${AUDIENCE_META[program.audience].label} · ${programTitle(program)}`
+        : GRADE_TRACK_META[p.gradeTrack].shortLabel,
+      virtualDay: p.virtualDay,
+      streak: p.streak,
+      report,
+      ownedItemCount: ownedItems.reduce((sum, i) => sum + i.quantity, 0),
+      updatedAt: p.updatedAt.toISOString(),
+    };
+  });
+
+  const participantCount = students.length;
+  let totalAssets = 0;
+  let totalSavingsRate = 0;
+  let totalQuizAccuracy = 0;
+  const personaMap = new Map<
+    string,
+    { title: string; badge: string; count: number }
+  >();
+  for (const s of students) {
+    totalAssets += s.report.totalAssets;
+    totalSavingsRate += s.report.savingsRate;
+    totalQuizAccuracy += s.report.quizAccuracy;
+    const prev = personaMap.get(s.report.personaCode);
+    if (prev) {
+      prev.count += 1;
+    } else {
+      personaMap.set(s.report.personaCode, {
+        title: s.report.personaTitle,
+        badge: s.report.personaBadge,
+        count: 1,
+      });
+    }
+  }
+
+  const average = (sum: number) =>
+    participantCount > 0 ? Math.round(sum / participantCount) : 0;
+  return {
+    participantCount,
+    avgTotalAssets: average(totalAssets),
+    avgSavingsRate: average(totalSavingsRate),
+    avgQuizAccuracy: average(totalQuizAccuracy),
+    personaDistribution: Array.from(personaMap.entries()).map(
+      ([code, info]) => ({ code, ...info }),
+    ),
+    students,
+  };
+}
+
+export const getMetaverseLiveSummary = withAuth(
+  async (user, classId: string) => {
+    const classData = await db.query.classes.findFirst({
+      where: and(eq(classes.id, classId), ownedMetaverseClass(user.id)),
+      columns: { id: true, name: true, code: true, metaverseProgram: true },
+    });
+    if (!classData) {
+      throw new Error("메타버스 수업을 찾을 수 없거나 접근 권한이 없습니다.");
+    }
+
+    const { students, ...stats } = await loadClassActivity(classData);
+    return {
+      classData,
+      ...stats,
+      students: students.map(
+        ({ profileId, nickname, programLabel, virtualDay, report }) => ({
+          profileId,
+          nickname,
+          programLabel: classData.metaverseProgram ? undefined : programLabel,
+          virtualDay,
+          report: {
+            personaBadge: report.personaBadge,
+            personaTitle: report.personaTitle,
+            savingsRate: report.savingsRate,
+            correctQuizCount: report.correctQuizCount,
+            totalQuizAttempts: report.totalQuizAttempts,
+            totalAssets: report.totalAssets,
+          },
+        }),
+      ),
+    };
+  },
+);
+
 export const getMetaverseClassSummary = withAuth(
   async (user, classId: string) => {
     const classData = await db.query.classes.findFirst({
       where: and(eq(classes.id, classId), ownedMetaverseClass(user.id)),
       with: { client: true, manager: true },
     });
-
     if (!classData) {
       throw new Error("메타버스 수업을 찾을 수 없거나 접근 권한이 없습니다.");
     }
 
-    const [studentCountRow, profiles] = await Promise.all([
+    const [studentCountRow, activity] = await Promise.all([
       db
         .select({ count: count() })
         .from(guests)
         .where(eq(guests.classId, classId)),
-      db.query.metaverseProfiles.findMany({
-        where: eq(metaverseProfiles.classId, classId),
-        columns: {
-          id: true,
-          guestId: true,
-          gradeTrack: true,
-          metaverseProgram: true,
-          cash: true,
-          savings: true,
-          virtualDay: true,
-          streak: true,
-          impulseBuyCount: true,
-          resistedImpulseCount: true,
-          updatedAt: true,
-        },
-        with: {
-          guest: { columns: { nickname: true, name: true } },
-        },
-        orderBy: [desc(metaverseProfiles.updatedAt)],
-      }),
+      loadClassActivity(classData),
     ]);
-
-    const profileIds = profiles.map((p) => p.id);
-    const itemsByProfile = new Map<string, OwnedItemDto[]>();
-    const ledgerAggByProfile = new Map<string, LedgerAggregateRow[]>();
-    const attemptStatsByProfile = new Map<
-      string,
-      { total: number; correct: number }
-    >();
-
-    if (profileIds.length > 0) {
-      // 원장/퀴즈 시도 전체 행을 가져오지 않고 DB SQL GROUP BY로 집계 (수만 행 → 수백 행)
-      const [itemRows, ledgerAggRows, attemptRows] = await Promise.all([
-        db
-          .select({
-            profileId: metaverseItems.profileId,
-            itemId: metaverseItems.itemId,
-            quantity: metaverseItems.quantity,
-          })
-          .from(metaverseItems)
-          .where(inArray(metaverseItems.profileId, profileIds)),
-        db
-          .select({
-            profileId: metaverseLedgerEntries.profileId,
-            entryType: metaverseLedgerEntries.entryType,
-            totalAbsAmount: sql<number>`COALESCE(SUM(ABS(${metaverseLedgerEntries.amount})), 0)`,
-            entryCount: count(),
-          })
-          .from(metaverseLedgerEntries)
-          .where(inArray(metaverseLedgerEntries.profileId, profileIds))
-          .groupBy(
-            metaverseLedgerEntries.profileId,
-            metaverseLedgerEntries.entryType,
-          ),
-        db
-          .select({
-            profileId: metaverseQuizAttempts.profileId,
-            totalCount: count(),
-            correctCount: sql<number>`COUNT(*) FILTER (WHERE ${metaverseQuizAttempts.isCorrect} = true)`,
-          })
-          .from(metaverseQuizAttempts)
-          .where(inArray(metaverseQuizAttempts.profileId, profileIds))
-          .groupBy(metaverseQuizAttempts.profileId),
-      ]);
-
-      for (const row of itemRows) {
-        const list = itemsByProfile.get(row.profileId) ?? [];
-        list.push({ itemId: row.itemId, quantity: row.quantity });
-        itemsByProfile.set(row.profileId, list);
-      }
-
-      for (const row of ledgerAggRows) {
-        const list = ledgerAggByProfile.get(row.profileId) ?? [];
-        list.push({
-          entryType: row.entryType,
-          totalAbsAmount: Number(row.totalAbsAmount ?? 0),
-          entryCount: Number(row.entryCount ?? 0),
-        });
-        ledgerAggByProfile.set(row.profileId, list);
-      }
-
-      for (const row of attemptRows) {
-        attemptStatsByProfile.set(row.profileId, {
-          total: Number(row.totalCount ?? 0),
-          correct: Number(row.correctCount ?? 0),
-        });
-      }
-    }
-
-    const students: MetaverseStudentSummaryRow[] = profiles.map((p) => {
-      const program = classData.metaverseProgram ?? p.metaverseProgram;
-      const ownedItems = itemsByProfile.get(p.id) ?? [];
-      const attemptStats = attemptStatsByProfile.get(p.id) ?? {
-        total: 0,
-        correct: 0,
-      };
-      const report = buildFinancialReportFromAggregates({
-        cash: p.cash,
-        savings: p.savings,
-        impulseBuyCount: p.impulseBuyCount,
-        resistedImpulseCount: p.resistedImpulseCount,
-        ledgerAggregates: ledgerAggByProfile.get(p.id) ?? [],
-        ownedItems,
-        totalQuizAttempts: attemptStats.total,
-        correctQuizCount: attemptStats.correct,
-      });
-
-      return {
-        profileId: p.id,
-        guestId: p.guestId,
-        nickname: p.guest?.nickname || p.guest?.name || "참여자",
-        gradeTrack: p.gradeTrack,
-        programLabel: program
-          ? `${AUDIENCE_META[program.audience].label} · ${programTitle(program)}`
-          : GRADE_TRACK_META[p.gradeTrack].shortLabel,
-        virtualDay: p.virtualDay,
-        streak: p.streak,
-        report,
-        ownedItemCount: ownedItems.reduce((sum, i) => sum + i.quantity, 0),
-        updatedAt: p.updatedAt.toISOString(),
-      };
-    });
-
-    const participantCount = students.length;
-    const avgTotalAssets =
-      participantCount > 0
-        ? Math.round(
-            students.reduce((sum, s) => sum + s.report.totalAssets, 0) /
-              participantCount,
-          )
-        : 0;
-    const avgSavingsRate =
-      participantCount > 0
-        ? Math.round(
-            students.reduce((sum, s) => sum + s.report.savingsRate, 0) /
-              participantCount,
-          )
-        : 0;
-    const avgQuizAccuracy =
-      participantCount > 0
-        ? Math.round(
-            students.reduce((sum, s) => sum + s.report.quizAccuracy, 0) /
-              participantCount,
-          )
-        : 0;
-
-    const personaMap = new Map<string, { title: string; badge: string; count: number }>();
-    for (const s of students) {
-      const prev = personaMap.get(s.report.personaCode);
-      if (prev) {
-        prev.count += 1;
-      } else {
-        personaMap.set(s.report.personaCode, {
-          title: s.report.personaTitle,
-          badge: s.report.personaBadge,
-          count: 1,
-        });
-      }
-    }
-
+    const { students } = activity;
     const csvContent = buildStudentsReportCsv(
       students.map((s) => ({
         nickname: s.nickname,
@@ -345,14 +370,7 @@ export const getMetaverseClassSummary = withAuth(
     return {
       classData,
       studentCount: studentCountRow[0]?.count ?? 0,
-      participantCount,
-      avgTotalAssets,
-      avgSavingsRate,
-      avgQuizAccuracy,
-      personaDistribution: Array.from(personaMap.entries()).map(
-        ([code, info]) => ({ code, ...info }),
-      ),
-      students,
+      ...activity,
       csvContent,
       detailedCsvContent,
     };

@@ -216,21 +216,34 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   useEffect(() => {
-    let active = true;
+    let pending: AbortController | undefined;
+    let lastRoster: string | undefined;
 
     const fetchClassmates = async () => {
-      if (document.hidden) return;
+      if (document.hidden || pending) return;
+      const controller = new AbortController();
+      pending = controller;
+      const timeout = window.setTimeout(() => controller.abort(), 15_000);
       try {
-        const res = await fetch("/api/presence", { cache: "no-store" });
+        const res = await fetch("/api/presence", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           classmates?: ClassmatePresenceDto[];
         };
-        if (active && Array.isArray(data.classmates)) {
-          setClassmates(data.classmates);
-        }
+        if (controller.signal.aborted || !Array.isArray(data.classmates)) return;
+        // serverTime만 바뀌었다면 HUD·모달과 아바타를 다시 렌더링할 필요가 없다.
+        const roster = JSON.stringify(data.classmates);
+        if (lastRoster === roster) return;
+        lastRoster = roster;
+        setClassmates(data.classmates);
       } catch {
         // 네트워크 일시 오류 무시
+      } finally {
+        window.clearTimeout(timeout);
+        pending = undefined;
       }
     };
 
@@ -260,7 +273,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      active = false;
+      pending?.abort();
       clearInterval(pollTimer);
       clearInterval(heartbeatTimer);
       document.removeEventListener("visibilitychange", onVisibility);
@@ -562,7 +575,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     await logoutMetaverse();
     exit();
     router.push("/");
-    router.refresh();
   };
 
   const activeZoneDef = zones.find((z) => z.id === activeZone) ?? null;

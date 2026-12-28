@@ -35,10 +35,11 @@ import {
 import {
   applyStudioLighting3D,
   createCharacterRig3D,
-  getCharacterThumbnailCacheKey,
+  getMapRigAppearance,
   loadThreeCharacterDeps,
   updateCharacterRig3D,
   type Character3DRig,
+  type MapRigAppearance,
 } from "@/lib/character-3d";
 import {
   adultGreetings,
@@ -48,6 +49,7 @@ import {
   drawCampusDetails,
   drawCampusForeground,
   loadCampusDepth,
+  type CampusForegroundMask,
 } from "@/lib/campus";
 import { getAvatarIllustration } from "./AvatarPreview";
 import { campusCoordinates, campusViewport } from "@/lib/campus-viewport";
@@ -336,7 +338,8 @@ interface MapActorStyle {
 }
 
 interface MapActorRig {
-  sig: string;
+  appearance: MapRigAppearance;
+  foreground?: CampusForegroundMask;
   rig: Character3DRig | null;
   facingY: number;
   idleOffset: number;
@@ -1867,9 +1870,11 @@ export function TownCanvas({
       if (!threeState.ready || !threeState.scene) {
         return null;
       }
-      const sig = `${getCharacterThumbnailCacheKey(color, equipped)}|${hasBike ? 1 : 0}`;
       const existing = threeState.rigs.get(id);
-      if (existing && existing.sig === sig) {
+      const appearance = getMapRigAppearance(color, equipped, hasBike, existing?.appearance);
+      if (existing && existing.appearance.key === appearance.key) {
+        // A fresh presence response can describe the very same outfit.
+        existing.appearance = appearance;
         return existing;
       }
 
@@ -1885,7 +1890,7 @@ export function TownCanvas({
       }
 
       const entry: MapActorRig = {
-        sig,
+        appearance,
         rig: null,
         facingY: existing?.facingY ?? 0,
         idleOffset: existing?.idleOffset ?? (id === "player" ? 0 : Math.random() * 4.15),
@@ -2390,7 +2395,7 @@ export function TownCanvas({
 
             const labels = hudCtx ?? ctx;
             if (baked && depth && hudCtx) {
-              drawCampusForeground(
+              entry.foreground = drawCampusForeground(
                 hudCtx,
                 scenery,
                 depth,
@@ -2398,6 +2403,7 @@ export function TownCanvas({
                 y + MAP_FEET_OFFSET,
                 style.jumpOffset ?? 0,
                 !!style.isPlayer,
+                entry.foreground,
               );
             }
             if (style.boosted) {

@@ -128,9 +128,16 @@ const BLOBS = [
   { x: 0.48, y: -0.46, scale: 0.98, seed: 11.3, spin: -0.8 },
 ];
 
-export function CampusBlobCanvas({ className }: { className?: string }) {
+export function CampusBlobCanvas({ className, paused = false }: { className?: string; paused?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const pausedRef = useRef(paused);
+  const resumeRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeRef.current?.();
+  }, [paused]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -213,7 +220,9 @@ export function CampusBlobCanvas({ className }: { className?: string }) {
       const current = { x: 0, y: 0, strength: 0 };
 
       const onPointerMove = (e: PointerEvent) => {
+        if (!visible || reduceMotion || pausedRef.current) return;
         const r = host.getBoundingClientRect();
+        if (!r.width || !r.height) return;
         target.x = ((e.clientX - r.left) / r.width) * 2 - 1;
         target.y = -(((e.clientY - r.top) / r.height) * 2 - 1);
         target.strength = 0.14;
@@ -257,12 +266,13 @@ export function CampusBlobCanvas({ className }: { className?: string }) {
       const loop = () => {
         cancelAnimationFrame(raf);
         const tick = () => {
-          if (disposed || !visible || reduceMotion) return;
+          if (disposed || !visible || reduceMotion || pausedRef.current) return;
           draw((performance.now() - startTime) / 1000);
           raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
       };
+      resumeRef.current = loop;
 
       const redraw = () => {
         resize();
@@ -285,6 +295,7 @@ export function CampusBlobCanvas({ className }: { className?: string }) {
       else loop();
 
       cleanup = () => {
+        resumeRef.current = null;
         cancelAnimationFrame(raf);
         motionQuery.removeEventListener("change", onMotionChange);
         io.disconnect();
