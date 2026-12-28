@@ -20,6 +20,7 @@ interface OnboardingTutorialModalProps {
   gradeTrack: GradeTrack;
   program: FinplayProgram | null;
   programLocked: boolean;
+  classroom?: boolean;
   onClose: () => void;
   onStart?: () => void;
   onQuickStart?: (zone: TownZoneId) => void;
@@ -33,6 +34,7 @@ export function OnboardingTutorialModal({
   gradeTrack,
   program,
   programLocked,
+  classroom,
   onClose,
   onStart,
   onQuickStart,
@@ -108,7 +110,9 @@ export function OnboardingTutorialModal({
                 <div className="rounded-xl bg-white p-3 ring-1 ring-blue-100">
                   <p className="text-sm font-bold text-blue-900">⭕ OX 퀴즈 광장</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    지도 위 O 또는 X 발판으로 이동하거나 버튼으로 답을 선택하세요.
+                    {classroom
+                      ? "20초 안에 O 또는 X 칸으로 걸어가세요. 시간이 끝난 순간의 위치로 답을 정하고 4초 동안 해설을 읽어요."
+                      : "지도 위 O 또는 X 발판으로 이동하거나 버튼으로 답을 선택하세요."}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white p-3 ring-1 ring-violet-100">
@@ -124,7 +128,9 @@ export function OnboardingTutorialModal({
               <strong className="block text-sky-800">
                 운동장 아래 파란 화살표 발판을 지나면 {SPRINT_MS / 1000}초 동안 달립니다.
               </strong>
-              왼쪽 위 <strong>메뉴</strong>에서도 구역을 선택할 수 있어요.
+              {classroom
+                ? "대화에서 우리 반과 이야기하거나 친구를 눌러 콕 찔러 보세요."
+                : <>왼쪽 위 <strong>메뉴</strong>에서도 구역을 선택할 수 있어요.</>}
             </p>
           </div>
         )}

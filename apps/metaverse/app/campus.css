@@ -61,6 +61,45 @@
 .fp-wallet span {
   color: #16714c;
 }
+.fp-screen .fp-chat {
+  position: relative;
+  background: #13382f;
+  color: white;
+}
+.fp-chat span {
+  border-radius: 10px;
+  padding: 1px 6px;
+  color: #a6f4c9;
+  background: #275849;
+  font-variant-numeric: tabular-nums;
+}
+.fp-chat[data-unread]::after {
+  content: "";
+  position: absolute;
+  inset: -3px -3px auto auto;
+  width: 13px;
+  height: 13px;
+  border: 2px solid white;
+  background: #fa7141;
+  border-radius: 50%;
+}
+@media (max-width: 550px) {
+  .fp-screen .fp-chat {
+    font-size: 0;
+    padding: 0 9px;
+    gap: 0;
+  }
+  .fp-chat span {
+    font-size: 11px;
+    padding-inline: 4px;
+    margin-left: 3px;
+  }
+}
+@media (max-width: 385px) {
+  .fp-screen { gap: 4px; }
+  .fp-immersive .fp-screen button { padding-inline: 6px; }
+  .fp-chat span { display: none; }
+}
 .fp-immersive .fp-badges {
   top: calc(var(--top) + 54px);
   left: var(--left);
@@ -231,4 +270,83 @@
   .fp-immersive .fp-zone button {
     padding-inline: 7px;
   }
+}
+
+.fp-round {
+  position: relative;
+  border: 2px solid #123c34;
+  border-radius: 20px;
+  padding: 16px;
+  background: #fffefa;
+  overflow: hidden;
+  box-shadow: 0 4px 0 #113c34, 0 12px 28px #0b292838;
+}
+.fp-events[data-class-quiz] {
+  padding: 2px 2px 7px;
+  grid-auto-rows: max-content;
+}
+.fp-time-track {
+  position: absolute;
+  inset: 0 0 auto;
+  background: #dce8de;
+  height: 6px;
+}
+.fp-time-track div {
+  background: #17a572;
+  height: 100%;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fp-time-track div { transition: transform .25s ease-out; }
+}
+.fp-clock, .fp-standing {
+  padding: 4px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 24px;
+  background: #e5edea;
+  color: #23453e;
+}
+.fp-clock { color: white; background: #164f42; }
+.fp-clock[data-ending="true"], .fp-time-track[data-ending="true"] div { background: #b83626; }
+.fp-answer { display: flex; align-items: center; gap: 9px; color: #153e34; }
+.fp-answer-symbol {
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 22px;
+  font-weight: 900;
+}
+.fp-round [data-answer="O"] { color: white; background: #155ca9; }
+.fp-round [data-answer="X"] { color: white; background: #bb382b; }
+/* The north edge of the map pins the camera. Put the question below
+   the pads in portrait and clear the directional buttons in landscape. */
+@media (orientation: portrait) {
+  .fp-events[data-class-quiz] {
+    top: auto;
+    bottom: calc(var(--bottom) + 112px);
+    max-height: min(40dvh, 100dvh - 395px);
+    width: min(560px, 100% - 18px);
+    gap: 4px;
+  }
+  .fp-round { padding: 12px; }
+  .fp-round h2 { font-size: 14px; }
+}
+@media (max-height: 650px) and (orientation: portrait) {
+  .fp-events[data-class-quiz] { max-height: 34dvh; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .fp-events[data-class-quiz] {
+    top: auto;
+    left: auto;
+    bottom: calc(var(--bottom) + 53px);
+    right: var(--right);
+    transform: none;
+    width: min(305px, 42vw);
+    max-height: calc(100dvh - 162px);
+  }
+  .fp-round { padding: 12px 10px; font-size: 13px; }
+  .fp-immersive:has([data-class-quiz]) .fp-closet { display: none; }
 }

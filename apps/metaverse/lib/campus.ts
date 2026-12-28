@@ -1,9 +1,12 @@
 import {
   CAMPUS_STAIRCASES,
+  OX_ARENA,
   OX_PAD_O,
   OX_PAD_X,
   SPEED_BOOST_PADS,
   TOWN_ZONES,
+  WEST_BRIDGE,
+  type Rect2D,
   WORLD_WIDTH,
   WORLD_HEIGHT,
   type TownDiscoverySpot,
@@ -78,7 +81,7 @@ export function campusDiscovery(spot: TownDiscoverySpot, adult: boolean) {
 
 // The roof rises above the walk blocker. Only pointer hit testing uses its projected extent.
 function signY(zone: Zone) {
-  return zone.id === "ox_plaza" ? 89 : zone.rect.y < 500 ? 41 : 750;
+  return zone.id === "ox_plaza" ? OX_ARENA.y + 24 : zone.rect.y < 500 ? 41 : 766;
 }
 
 export function campusZoneAt(x: number, y: number, adult = false) {
@@ -141,37 +144,158 @@ function paintSign(c: Pen, zone: Zone, active: boolean) {
   c.restore();
 }
 
-function paintCourt(c: Pen, selected: "O" | "X" | null) {
-  for (const [letter, pad, deep, light] of [
-    ["O", OX_PAD_O, "#1a5cba", "#43baff"],
-    ["X", OX_PAD_X, "#bb3d49", "#ff8871"],
-  ] as const) {
-    const { x, y, width: w, height: h } = pad;
-    const on = selected === letter;
-    const g = c.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, light);
-    g.addColorStop(1, deep);
-    tile(c, x, y + 4, w, h, 23, deep);
-    tile(c, x, y, w, h, 23, g, on ? "#fff8a4" : "#fff7e0", on ? 6 : 2.5);
-    tile(c, x + 8, y + 8, w - 16, h - 16, 17, "#ffffff09", "#ffffff55", 1.5);
-    c.save();
-    c.translate(x + w / 2, y + h / 2);
-    c.scale(1, 0.85);
-    c.strokeStyle = on ? "#fff792" : "#ffffff";
-    c.lineWidth = 14;
-    c.shadowColor = deep;
-    c.shadowOffsetY = 5;
-    c.beginPath();
-    if (letter === "O") c.arc(0, 0, 38, 0, 2 * Math.PI);
-    else {
-      c.moveTo(-34, -34);
-      c.lineTo(34, 34);
-      c.moveTo(34, -34);
-      c.lineTo(-34, 34);
+// Cache the stationary floor artwork independently from labels and the selected pad.
+// The overview and the main camera both use the same world-space layer.
+function cacheLayer(bounds: Rect2D, paint: (c: Pen) => void) {
+  let canvas: HTMLCanvasElement | undefined;
+  const { x, y, width, height } = bounds;
+  return (c: Pen) => {
+    if (!canvas) {
+      const layer = document.createElement("canvas");
+      layer.width = (width + 24) * 2;
+      layer.height = (height + 24) * 2;
+      const pen = layer.getContext("2d");
+      if (!pen) return paint(c);
+      pen.scale(2, 2);
+      pen.translate(12 - x, 12 - y);
+      paint(pen);
+      canvas = layer;
     }
-    c.stroke();
-    c.restore();
+    c.drawImage(canvas, x - 12, y - 12, width + 24, height + 24);
+  };
+}
+
+function shade(c: Pen, y: number, height: number, light: string, dark: string) {
+  const g = c.createLinearGradient(0, y, 0, y + height);
+  g.addColorStop(0, light);
+  g.addColorStop(1, dark);
+  return g;
+}
+
+const courts = [
+  { letter: "O", pad: OX_PAD_O, light: "#53c5ff", deep: "#2874d2", edge: "#13539b" },
+  { letter: "X", pad: OX_PAD_X, light: "#ff9975", deep: "#e94e58", edge: "#b63748" },
+] as const;
+
+function courtMark(c: Pen, court: (typeof courts)[number], active: boolean, small = false) {
+  const { letter, pad, edge } = court;
+  c.save();
+  if (small) {
+    c.scale(0.21, 0.21);
+    c.globalAlpha = 0.86;
+  } else {
+    c.translate(pad.x + pad.width / 2, pad.y + pad.height / 2);
+    c.shadowColor = edge;
+    c.shadowOffsetY = 5;
   }
+  c.scale(1, 0.85);
+  c.lineCap = "round";
+  c.strokeStyle = active ? "#fff28e" : "#fffef8";
+  c.lineWidth = 24;
+  c.beginPath();
+  if (letter === "O") c.arc(0, 0, 62, 0, 2 * Math.PI);
+  else {
+    c.moveTo(-52, -52);
+    c.lineTo(52, 52);
+    c.moveTo(52, -52);
+    c.lineTo(-52, 52);
+  }
+  c.stroke();
+  c.restore();
+}
+
+const drawCourt = cacheLayer(OX_ARENA, (c) => {
+  const { x, y, width: w, height: h } = OX_ARENA;
+  c.save();
+  tile(c, x, y + 8, w, h, 32, "#382c2066");
+  tile(c, x, y + 4, w, h, 32, "#c99058");
+  tile(c, x, y, w, h, 32, shade(c, y, h, "#214f76", "#448ea7"), "#fff5d6", 5);
+  tile(c, x + 13, y + 44, w - 26, h - 55, 20, "#ffc681", "#fff7cf", 2);
+  const mid = x + w / 2;
+  // Wood planks run continuously across the two teams and the neutral lane.
+  for (let row = 0; row < 20; row++) {
+    const py = OX_PAD_O.y + row * 16;
+    c.fillStyle = row % 2 ? "#c5732e30" : "#fff9cb35";
+    c.fillRect(mid - 36, py, 72, 16);
+    c.fillStyle = "#a3582540";
+    c.fillRect(mid - 36, py, 72, 1);
+    c.fillRect(mid - 32 + ((row * 39) % 64), py, 1, 16);
+  }
+  c.fillStyle = "#fff7dddb";
+  c.fillRect(mid - 1.5, OX_PAD_O.y - 7, 3, OX_PAD_O.height + 12);
+  for (const court of courts) {
+    const { pad, light, deep, edge, letter } = court;
+    const { x: px, y: py, width, height } = pad;
+    const cx = px + width / 2;
+    const cy = py + height / 2;
+    tile(c, px, py + 3, width, height, 14, edge);
+    tile(c, px, py, width, height, 14, shade(c, py, height, light, deep), "#fffde6", 3);
+    c.save();
+    c.clip();
+    for (let row = 0; row < 20; row++) {
+      const top = py + row * 16;
+      c.fillStyle = row % 2 ? "#ffffff0d" : "#091b5906";
+      c.fillRect(px, top, width, 16);
+      c.fillStyle = "#08345d17";
+      c.fillRect(px, top, width, 1);
+      for (let i = (row * 53) % 107; i < width; i += 107) {
+        c.fillRect(px + i, top, 1, 16);
+      }
+    }
+    tile(c, px + 11, py + 11, width - 22, height - 22, 7, "#ffffff05", "#ffffff77", 2);
+    // Mirrored key and three-point arc on the outside of each half.
+    c.translate(letter === "O" ? px + 11 : px + width - 11, cy);
+    c.scale(letter === "O" ? 1 : -1, 1);
+    c.strokeStyle = "#ffffff66";
+    c.beginPath();
+    c.ellipse(0, 0, 105, 128, 0, -Math.PI / 2, Math.PI / 2);
+    c.stroke();
+    tile(c, 0, -48, 58, 96, 1, "#10245813", "#ffffff66", 2);
+    c.restore();
+    c.fillStyle = "#ffffff17";
+    c.strokeStyle = "#ffffff40";
+    c.beginPath();
+    c.ellipse(cx, cy, 96, 81, 0, 0, 2 * Math.PI);
+    c.fill();
+    c.stroke();
+    courtMark(c, court, false);
+    // A portrait viewport may see neither center emblem when entering via the stairs.
+    for (const y of [py + 42, py + height - 42]) {
+      c.save();
+      c.translate(letter === "O" ? px + width - 45 : px + 45, y);
+      courtMark(c, court, false, true);
+      c.restore();
+    }
+    // Checkered team bands sit above the walkable area.
+    tile(c, cx - 176, y + 13, 352, 19, 10, "#122e4d99");
+    for (let i = 0; i < 29; i++) {
+      c.fillStyle = i % 2 ? light : "#fff3c9";
+      c.fillRect(cx - 159 + i * 11, y + 16 + (i % 2) * 6, 11, 6);
+    }
+  }
+  c.restore();
+});
+
+const drawBridge = cacheLayer(WEST_BRIDGE, (c) => {
+  const { x, y, width: w, height: h } = WEST_BRIDGE;
+  tile(c, x - 1, y + 4, w + 2, h, 4, "#432e1e66");
+  tile(c, x, y, w, h, 4, "#97542b");
+  for (let i = 0; i < 7; i++) {
+    const py = y + 1 + i * 13;
+    tile(c, x, py, w, 12.5, 2, shade(c, py, 13, "#ffcb7e", "#e7984e"));
+  }
+  for (const px of [x, x + w]) {
+    tile(c, px - 3, y, 6, h - 4, 3, "#ac5727", "#743615", 1);
+    for (const py of [y, y + h / 2, y + h - 6]) {
+      tile(c, px - 5, py - 5, 10, 12, 4, "#a25025");
+      tile(c, px - 5, py - 7, 10, 7, 4, "#ffd17a", "#bf712e", 1);
+    }
+  }
+});
+
+export function drawCampusArena(c: Pen) {
+  drawCourt(c);
+  drawBridge(c);
 }
 
 function speedTiles(c: Pen, t: number) {
@@ -213,11 +337,17 @@ export function drawCampusDetails(
   c.textBaseline = "middle";
   c.lineCap = "round";
   c.lineJoin = "round";
+  drawCampusArena(c);
+  const selected = courts.find((court) => court.letter === pad);
+  if (selected) {
+    const { x, y, width, height } = selected.pad;
+    tile(c, x, y, width, height, 14, "#ffffcd1c", "#fff28e", 6);
+    courtMark(c, selected, true);
+  }
   speedTiles(c, t);
   for (const zone of campusZones(adult)) {
     const active = zoneId === zone.id || hover === zone.id;
-    if (zone.id === "ox_plaza") paintCourt(c, pad);
-    else {
+    if (zone.id !== "ox_plaza") {
       const r = zone.triggerRect;
       const x = r.x + r.width / 2,
         y = r.y + r.height / 2;
@@ -225,9 +355,9 @@ export function drawCampusDetails(
       tile(c, x - 35, y - 11, 70, 20, 10, active ? zone.color : "#26445c", "#fff9df", 1.6);
       c.font = "700 12px Pretendard, 'Malgun Gothic', sans-serif";
       c.fillStyle = "#fff";
-      c.fillText(r.y < 500 ? "▲  입구" : "▼  입구", x, y);
+      c.fillText("▲  입구", x, y);
     }
-    if (baked) paintSign(c, zone, active);
+    if (baked || zone.id === "ox_plaza") paintSign(c, zone, active);
   }
   if (baked) {
     for (const stair of CAMPUS_STAIRCASES) {
@@ -241,7 +371,7 @@ export function drawCampusDetails(
     // Faint glints around the bridge and water jets. A zero time freezes reduced motion.
     for (const [x, y] of [
       [284, 701],
-      [334, 556],
+      [360, 556],
       [1578, 636],
       [1661, 658],
       [606, 1161],
@@ -270,6 +400,10 @@ export function loadCampusDepth(onReady: (pixels: Uint8ClampedArray) => void) {
     if (!pen) return;
     try {
       pen.drawImage(depth, 0, 0);
+      // Old trees, benches and hoops were baked into the depth image.
+      // They must not reappear on top of players in the extended arena.
+      const { x, y, width, height } = OX_ARENA;
+      pen.clearRect(x / 2, y / 2, width / 2, height / 2);
       onReady(pen.getImageData(0, 0, canvas.width, canvas.height).data);
     } catch {
       // A cross-origin asset host may prohibit pixel access.

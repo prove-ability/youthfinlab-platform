@@ -2,16 +2,23 @@ import { describe, expect, it } from "vitest";
 import {
   BASE_PLAYER_SPEED,
   BICYCLE_SPEED_MULTIPLIER,
+  CAMPUS_STAIRCASES,
+  OX_PAD_O,
+  OX_PAD_X,
   PLAYER_RADIUS,
   PLAYER_SPAWN,
   SOLID_OBSTACLES,
   SPEED_PAD_MULTIPLIER,
   TOWN_DISCOVERY_SPOTS,
   TOWN_ZONES,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
   circleIntersectsRect,
   detectActiveZone,
+  detectOxPad,
   detectStaircase,
   getCampusFloor,
+  resolvePlayerMovement,
   type Point2D,
 } from "@repo/utils/metaverse";
 import {
@@ -91,6 +98,63 @@ describe("Campus click-to-walk", () => {
         const end = walkTo(from, to, 12);
         expect(Math.hypot(to.x - end.x, to.y - end.y)).toBeLessThanOrEqual(10);
       }
+    }
+  });
+
+  it("connects all three stairs to the lower floor, including the west pond deck", () => {
+    for (const { rect } of CAMPUS_STAIRCASES) {
+      const x = rect.x + rect.width / 2;
+      const upper = { x, y: 395 };
+      const lower = { x, y: x < 400 ? 620 : 575 };
+      expect(planCampusWalk(upper, lower).turns).toEqual([]);
+      expect(walkTo(upper, lower, 24)).toEqual(lower);
+      expect(walkTo(lower, upper, 24)).toEqual(upper);
+    }
+  });
+
+  it.each([["O", OX_PAD_O], ["X", OX_PAD_X]] as const)(
+    "fits 100 distinct player footprints on %s with a clear route from the center",
+    (letter, pad) => {
+      const spacingX = pad.width / 10;
+      const spacingY = pad.height / 10;
+      expect(Math.min(spacingX, spacingY)).toBeGreaterThanOrEqual(PLAYER_RADIUS * 2);
+      const middle = { x: WORLD_WIDTH / 2, y: pad.y + pad.height / 2 };
+      expect(detectOxPad(middle)).toBeNull();
+      for (let i = 0; i < 100; i++) {
+        const destination = {
+          x: pad.x + ((i % 10) + 0.5) * spacingX,
+          y: pad.y + (Math.floor(i / 10) + 0.5) * spacingY,
+        };
+        const end = walkTo(middle, destination, 23);
+        expect(detectOxPad(end)).toBe(letter);
+        expect(detectActiveZone(end)).toBe("ox_plaza");
+      }
+    },
+  );
+
+  it("walks the final pixels over the neutral line instead of counting the old pad", () => {
+    const y = OX_PAD_O.y + 85;
+    const x = OX_PAD_O.x + OX_PAD_O.width;
+    expect(detectOxPad(walkTo({ x: x + 4, y }, { x, y }, 4))).toBe("O");
+    expect(detectOxPad(walkTo({ x, y }, { x: x + 1, y }, 4))).toBeNull();
+  });
+
+  it("does not tunnel through walls and can walk away from a rounded corner", () => {
+    const below = { x: 530, y: 534 };
+    expect(resolvePlayerMovement(below, { x: 0, y: -180 })).toEqual(below);
+    const start = { x: 147, y: 110 };
+    expect(resolvePlayerMovement(start, { x: -15, y: -15 })).toEqual({ x: 132, y: 95 });
+    expect(detectActiveZone(walkTo(start, { x: 295, y: 309 }, 18))).toBe("quiz_center");
+  });
+
+  it("takes edge, water, bleacher and railing taps to walkable ground", () => {
+    for (const target of [
+      { x: 0, y: 0 }, { x: WORLD_WIDTH, y: WORLD_HEIGHT },
+      { x: 1625, y: 625 }, { x: 640, y: 1160 }, { x: 315, y: 700 },
+      { x: 735, y: 528 }, { x: 590, y: 460 },
+    ]) {
+      const end = walkTo(PLAYER_SPAWN, target, 18);
+      expect(Math.hypot(end.x - target.x, end.y - target.y)).toBeLessThan(95);
     }
   });
 });

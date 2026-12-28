@@ -227,7 +227,7 @@ export function updateCharacterRig3D(
   }
 }
 
-export type ThumbnailFocus = "portrait" | "costume" | "pet";
+export type ThumbnailFocus = "portrait" | "costume" | "pet" | "campus";
 
 export function getCharacterThumbnailCacheKey(
   color: string,
@@ -376,12 +376,12 @@ export function renderCharacterThumbnail3D(
       const rig = deps.buildAvatar({
         color,
         equipped,
-        thumbnail: focus === "portrait" ? undefined : focus,
+        thumbnail: focus === "portrait" || focus === "campus" ? undefined : focus,
       });
       try {
         const { scene, camera, renderer } = studio;
         updateCharacterRig3D(rig, { dt: 0.016, timeSec: 0.4, facingY: -0.22 });
-        if (focus === "portrait") frameCharacter(camera, rig, equipped, true);
+        if (focus === "portrait" || focus === "campus") frameCharacter(camera, rig, equipped, focus === "portrait");
         else frameItem(camera, rig, focus === "pet");
         rig.auraRing.visible = false;
         scene.add(rig.root);

@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 const ACTIVE_WINDOW_MS = 60_000;
 const EMOTE_TTL_MS = 6_000;
-const MAX_CLASSMATES = 35;
+const MAX_CLASSMATES = 150;
 
 const EMOTE_SET = new Set<string>(TOWN_EMOTES);
 

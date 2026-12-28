@@ -26,6 +26,13 @@ export const CAMPUS_UPPER_FLOOR_Y = 470;
 
 export const PLAYER_SPAWN: Point2D = { x: 960, y: 690 };
 
+// 한 팀으로 100명이 몰려도 지름 32인 캐릭터 10행 × 10열을 수용한다.
+// 중앙 72px는 어느 쪽으로도 집계되지 않는 통로다.
+export const OX_ARENA: Rect2D = { x: 462, y: 20, width: 996, height: 392 };
+export const OX_PAD_O: Rect2D = { x: 484, y: 72, width: 440, height: 320 };
+export const OX_PAD_X: Rect2D = { ...OX_PAD_O, x: WORLD_WIDTH - OX_PAD_O.x - OX_PAD_O.width };
+export const WEST_BRIDGE: Rect2D = { x: 260, y: 504, width: 72, height: 94 };
+
 /**
  * 1층 운동장 ↔ 2층 체육관·교실동을 연결하는 3개의 실제 보행 가능 계단.
  */
@@ -54,9 +61,9 @@ export const TOWN_ZONES: readonly TownZoneDef[] = [
   {
     id: "ox_plaza",
     label: "2F 체육관 · OX 아레나",
-    subtitle: "체육관 농구코트 O / X 존으로 이동해 퀴즈를 풀어요!",
-    rect: { x: 680, y: 65, width: 560, height: 265 },
-    triggerRect: { x: 680, y: 65, width: 560, height: 285 },
+    subtitle: "파란 O칸이나 빨간 X칸으로 이동해 퀴즈를 풀어요!",
+    rect: OX_ARENA,
+    triggerRect: OX_ARENA,
     color: "#2563eb",
     emoji: "🏀",
   },
@@ -83,7 +90,7 @@ export const TOWN_ZONES: readonly TownZoneDef[] = [
     label: "1F 학교 매점 · 상점",
     subtitle: "경제 도구(자산) & 마이룸 인테리어 가구",
     rect: { x: 160, y: 810, width: 275, height: 170 },
-    triggerRect: { x: 195, y: 755, width: 205, height: 68 },
+    triggerRect: { x: 195, y: 1008, width: 205, height: 68 },
     color: "#d97706",
     emoji: "🏪",
   },
@@ -92,17 +99,11 @@ export const TOWN_ZONES: readonly TownZoneDef[] = [
     label: "1F 동아리실 · 마이룸",
     subtitle: "방 꾸미기 · 거래 내역서 · 금융 성향 리포트",
     rect: { x: 1485, y: 810, width: 275, height: 170 },
-    triggerRect: { x: 1520, y: 755, width: 205, height: 68 },
+    triggerRect: { x: 1520, y: 1008, width: 205, height: 68 },
     color: "#db2777",
     emoji: "🏠",
   },
 ];
-
-/**
- * 2F 체육관 농구코트 내부 O / X 존.
- */
-export const OX_PAD_O: Rect2D = { x: 722, y: 132, width: 210, height: 166 };
-export const OX_PAD_X: Rect2D = { x: 988, y: 132, width: 210, height: 166 };
 
 /**
  * 1층 운동장 및 2층 복도 스피드 부스트 패드.
@@ -139,8 +140,9 @@ export const TOWN_DISCOVERY_SPOTS: readonly TownDiscoverySpot[] = [
     title: "운동장 조회대의 선저축 비밀",
     tip: "용돈을 받으면 쓰기 전에 30%부터 학생은행에 저축하는 '선저축 후소비'가 부자의 첫걸음이에요!",
     emoji: "🚩",
-    x: 960,
-    y: 550,
+    // 중앙 계단으로 올라가는 중에 발견 창이 자동으로 뜨지 않게 트랙 옆에 둔다.
+    x: 835,
+    y: 585,
     district: "1F 중앙 운동장",
   },
   {
@@ -157,8 +159,8 @@ export const TOWN_DISCOVERY_SPOTS: readonly TownDiscoverySpot[] = [
     title: "2층 교실 복도의 72 법칙",
     tip: "72를 연 이자율(%)로 나누면 복리로 원금이 2배가 되는 기간을 빠르게 계산할 수 있어요!",
     emoji: "📜",
-    x: 530,
-    y: 235,
+    x: 426,
+    y: 342,
     district: "2F 금융 교실 복도",
   },
   {
@@ -166,8 +168,8 @@ export const TOWN_DISCOVERY_SPOTS: readonly TownDiscoverySpot[] = [
     title: "학생은행 황금저금통 꿀팁",
     tip: "학교 매점의 '황금 저금통'을 보유하면 은행 일일 이자율이 영구적으로 +3%p 올라가요!",
     emoji: "🪙",
-    x: 1385,
-    y: 235,
+    x: 1494,
+    y: 342,
     district: "2F 학생 중앙은행 앞",
   },
   {
@@ -207,9 +209,15 @@ export const SOLID_OBSTACLES: readonly Rect2D[] = [
   { x: 358, y: 454, width: 524, height: 28 },
   { x: 1038, y: 454, width: 524, height: 28 },
   { x: 1686, y: 454, width: 234, height: 28 },
-  // 1F 서쪽 생태 연못 (중앙 나무 다리 y: 585..655는 통과 가능)
-  { x: 255, y: 505, width: 120, height: 74 },
-  { x: 255, y: 660, width: 120, height: 86 },
+  // 서쪽 계단 바로 아래 연못에 세로 데크를 놓아 가로 나무다리까지 연결한다.
+  { x: 244, y: 505, width: WEST_BRIDGE.x - 244, height: 76 },
+  { x: WEST_BRIDGE.x + WEST_BRIDGE.width, y: 505, width: 54, height: 76 },
+  { x: 244, y: 654, width: 142, height: 92 },
+  // 동쪽 광장과 남쪽 공원의 분수, 중앙 계단 양쪽 관람석
+  { x: 1550, y: 600, width: 150, height: 96 },
+  { x: 574, y: 1116, width: 140, height: 84 },
+  { x: 652, y: 504, width: 166, height: 46 },
+  { x: 1102, y: 504, width: 166, height: 46 },
 ];
 
 export function pointInRect(point: Point2D, rect: Rect2D): boolean {
@@ -221,16 +229,16 @@ export function pointInRect(point: Point2D, rect: Rect2D): boolean {
   );
 }
 
-export function circleIntersectsRect(
-  center: Point2D,
-  radius: number,
-  rect: Rect2D,
-): boolean {
-  const closestX = Math.max(rect.x, Math.min(center.x, rect.x + rect.width));
-  const closestY = Math.max(rect.y, Math.min(center.y, rect.y + rect.height));
-  const dx = center.x - closestX;
-  const dy = center.y - closestY;
-  return dx * dx + dy * dy < radius * radius;
+function distanceVector(center: Point2D, rect: Rect2D) {
+  return {
+    x: center.x - Math.max(rect.x, Math.min(center.x, rect.x + rect.width)),
+    y: center.y - Math.max(rect.y, Math.min(center.y, rect.y + rect.height)),
+  };
+}
+
+export function circleIntersectsRect(center: Point2D, radius: number, rect: Rect2D): boolean {
+  const { x, y } = distanceVector(center, rect);
+  return x * x + y * y < radius * radius;
 }
 
 export function getCampusFloor(y: number): "2F" | "1F" {
@@ -274,31 +282,64 @@ export function computeCameraPosition(params: {
   };
 }
 
-/**
- * 축 분리(Axis-separated) 슬라이딩 충돌 처리 + 맵 경계 클램핑.
- */
+// 북쪽 수풀과 경기장 간판 뒤로 머리가 잘리지 않도록 발 위치를 제한한다.
+export function clampToCampus(point: Point2D, radius = PLAYER_RADIUS): Point2D {
+  return {
+    x: Math.max(radius, Math.min(WORLD_WIDTH - radius, point.x)),
+    y: Math.max(56 + radius, Math.min(WORLD_HEIGHT - radius, point.y)),
+  };
+}
+
+// 이동 경로 전체(선분 + 캐릭터 반경)와 사각형의 교차 검사.
+// 축별 범위와 두 끝점을 검사한 뒤 선분의 법선에 투영해 모서리 접촉까지 구분한다.
+// 자동 길찾기와 수동 이동이 동일한 기준을 사용해야 모퉁이에서 멈추지 않는다.
+export function clearCampusPath(
+  from: Point2D,
+  to: Point2D,
+  radius = PLAYER_RADIUS,
+  obstacles: readonly Rect2D[] = SOLID_OBSTACLES,
+) {
+  const left = Math.min(from.x, to.x) - radius;
+  const right = Math.max(from.x, to.x) + radius;
+  const top = Math.min(from.y, to.y) - radius;
+  const bottom = Math.max(from.y, to.y) + radius;
+  for (const rect of obstacles) {
+    if (
+      right <= rect.x || left >= rect.x + rect.width ||
+      bottom <= rect.y || top >= rect.y + rect.height
+    ) continue;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const a = distanceVector(from, rect);
+    const b = distanceVector(to, rect);
+    if (a.x * a.x + a.y * a.y < radius * radius || b.x * b.x + b.y * b.y < radius * radius) {
+      return false;
+    }
+    // 가장 가까운 지점이 선분 끝이면 그 뒤의 연장선은 무시한다.
+    if (a.x * dx + a.y * dy >= 0 || b.x * dx + b.y * dy <= 0) continue;
+    const centerX = rect.x + rect.width / 2 - from.x;
+    const centerY = rect.y + rect.height / 2 - from.y;
+    const extent = (Math.abs(dy) * rect.width + Math.abs(dx) * rect.height) / 2;
+    if (Math.abs(centerX * dy - centerY * dx) < extent + radius * Math.hypot(dx, dy)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function resolvePlayerMovement(
   current: Point2D,
   delta: Point2D,
   radius: number = PLAYER_RADIUS,
   obstacles: readonly Rect2D[] = SOLID_OBSTACLES,
 ): Point2D {
-  const clampX = (x: number) => Math.max(radius, Math.min(WORLD_WIDTH - radius, x));
-  const clampY = (y: number) => Math.max(radius, Math.min(WORLD_HEIGHT - radius, y));
-
-  let nextX = clampX(current.x + delta.x);
-  let nextY = current.y;
-
-  if (obstacles.some((obs) => circleIntersectsRect({ x: nextX, y: nextY }, radius, obs))) {
-    nextX = current.x;
-  }
-
-  nextY = clampY(current.y + delta.y);
-  if (obstacles.some((obs) => circleIntersectsRect({ x: nextX, y: nextY }, radius, obs))) {
-    nextY = current.y;
-  }
-
-  return { x: nextX, y: nextY };
+  const next = clampToCampus({ x: current.x + delta.x, y: current.y + delta.y }, radius);
+  if (clearCampusPath(current, next, radius, obstacles)) return next;
+  // 벽에 닿았을 때만 축을 분리해 슬라이딩한다. 긴 프레임도 난간을 통과하지 않는다.
+  const horizontal = { x: next.x, y: current.y };
+  if (clearCampusPath(current, horizontal, radius, obstacles)) return horizontal;
+  const vertical = { x: current.x, y: next.y };
+  return clearCampusPath(current, vertical, radius, obstacles) ? vertical : current;
 }
 
 export function detectActiveZone(pos: Point2D): TownZoneId | null {
@@ -403,14 +444,14 @@ export function createInitialNpcs(): NpcActor[] {
     {
       id: "npc-yuna",
       name: "Zoe",
-      x: 1380,
+      x: 1550,
       y: 355,
       vx: 0,
       vy: 0,
       color: "#7c3aed",
-      homeX: 1390,
+      homeX: 1550,
       homeY: 355,
-      targetX: 1550,
+      targetX: 1620,
       targetY: 340,
       waitTimer: 0.7,
       greeting: "2층 학생은행에 저축하면 매일 이자가 붙어!",
@@ -433,12 +474,12 @@ export function createInitialNpcs(): NpcActor[] {
     {
       id: "npc-chaewon",
       name: "Noah",
-      x: 440,
+      x: 366,
       y: 355,
       vx: 0,
       vy: 0,
       color: "#0ea5e9",
-      homeX: 420,
+      homeX: 366,
       homeY: 355,
       targetX: 310,
       targetY: 340,
@@ -493,8 +534,11 @@ export function stepNpcActor(
   let targetY = npc.targetY;
   let waitTimer = npc.waitTimer;
 
-  if (options?.oxChoiceTarget) {
-    const pad = options.oxChoiceTarget === "O" ? OX_PAD_O : OX_PAD_X;
+  // 자유 체험에서는 체육관 층의 친구들만 참여한다. 아래층에서 난간으로
+  // 직진하거나 라운드가 끝난 뒤에도 같은 벽을 향해 계속 걷지 않도록 한다.
+  const choice = getCampusFloor(npc.homeY) === "2F" ? options?.oxChoiceTarget : null;
+  if (choice) {
+    const pad = choice === "O" ? OX_PAD_O : OX_PAD_X;
     const hash = getNpcIdHash(npc.id);
     targetX = pad.x + 28 + (hash % (pad.width - 56));
     targetY = pad.y + 28 + ((hash * 7) % (pad.height - 56));
@@ -509,25 +553,22 @@ export function stepNpcActor(
   const dist = Math.hypot(dx, dy);
 
   if (dist < 6) {
-    if (options?.oxChoiceTarget) {
+    if (choice) {
       return { ...npc, x: targetX, y: targetY, vx: 0, vy: 0, waitTimer: 0 };
     }
     const angle = rng() * Math.PI * 2;
     const radius = 40 + rng() * 90;
-    const candidateX = Math.max(
-      40,
-      Math.min(WORLD_WIDTH - 40, npc.homeX + Math.cos(angle) * radius),
-    );
-    const candidateY = Math.max(
-      40,
-      Math.min(WORLD_HEIGHT - 40, npc.homeY + Math.sin(angle) * radius),
-    );
+    const candidate = clampToCampus({
+      x: npc.homeX + Math.cos(angle) * radius,
+      y: npc.homeY + Math.sin(angle) * radius,
+    }, 14);
+    const target = clearCampusPath(npc, candidate, 14) ? candidate : npc;
     return {
       ...npc,
       vx: 0,
       vy: 0,
-      targetX: candidateX,
-      targetY: candidateY,
+      targetX: target.x,
+      targetY: target.y,
       waitTimer: 1.2 + rng() * 1.8,
     };
   }
@@ -545,8 +586,8 @@ export function stepNpcActor(
     ...npc,
     x: moved.x,
     y: moved.y,
-    vx: moveX / Math.max(0.001, dtSeconds),
-    vy: moveY / Math.max(0.001, dtSeconds),
+    vx: (moved.x - npc.x) / Math.max(0.001, dtSeconds),
+    vy: (moved.y - npc.y) / Math.max(0.001, dtSeconds),
     targetX,
     targetY,
     waitTimer,

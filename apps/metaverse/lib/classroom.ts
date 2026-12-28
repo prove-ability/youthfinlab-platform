@@ -1,0 +1,209 @@
+"use client";
+
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { ClassmatePresenceDto, Point2D, TownEmote } from "@repo/utils/metaverse";
+
+export interface ClassMessage {
+  id: string;
+  from: string;
+  nickname: string;
+  text: string;
+  at: number;
+  kind: "chat" | "poke";
+  target?: string;
+}
+
+type Packet =
+  | { type: "welcome"; players: ClassmatePresenceDto[] }
+  | { type: "join"; player: ClassmatePresenceDto }
+  | { type: "leave"; profileId: string }
+  | { type: "points"; points: [string, number, number][] }
+  | { type: "emote"; from: string; emote: TownEmote; emoteAt: string }
+  | { type: "message"; message: ClassMessage }
+  | { type: "error"; text: string }
+  | { type: "pong" };
+
+export function useClassroom(
+  enabled: boolean, myId: string, look: string, position: RefObject<Point2D>,
+) {
+  const socket = useRef<WebSocket | null>(null);
+  const live = useRef(false);
+  const [connected, setConnected] = useState(false);
+  const [players, setPlayers] = useState<ClassmatePresenceDto[]>([]);
+  const [messages, setMessages] = useState<ClassMessage[]>([]);
+  const [muted, setMuted] = useState(new Set<string>());
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  const socialAfter = useRef(0);
+  useEffect(() => {
+    setMessages([]);
+    setMuted(new Set());
+  }, [myId, enabled]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!enabled || !window.WebSocket) return;
+    const roster = new Map<string, ClassmatePresenceDto>();
+    let stopped = false;
+    let retry = 0;
+    let timer: number | undefined;
+    let nextPing = 0;
+    let lastReply = 0;
+    let last = "";
+    let replaced = false;
+    const offline = () => {
+      socket.current = null;
+      live.current = false;
+      setConnected(false);
+    };
+    const move = () => {
+      const ws = socket.current;
+      if (!ws) return;
+      const now = Date.now();
+      if (now - lastReply > 50_000) {
+        offline();
+        ws.close(4000);
+        connect();
+        return;
+      }
+      if (!live.current || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 4096) return;
+      if (now >= nextPing) {
+        nextPing = now + 22_000;
+        ws.send('{"type":"ping"}');
+      }
+      const x = Math.round(position.current.x);
+      const y = Math.round(position.current.y);
+      const point = x + "," + y;
+      if (point === last) return;
+      last = point;
+      ws.send(JSON.stringify({ type: "move", x, y }));
+    };
+    const connect = () => {
+      if (stopped || replaced || document.hidden || socket.current) return;
+      window.clearTimeout(timer);
+      const url = new URL("/api/classroom/socket", location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(url);
+      socket.current = ws;
+      lastReply = Date.now();
+      ws.onmessage = (event) => {
+        if (stopped || socket.current !== ws) return;
+        const packet: Packet = JSON.parse(event.data);
+        lastReply = Date.now();
+        switch (packet.type) {
+          case "welcome":
+            if (!packet.players.some(p => p.profileId === myId)) {
+              replaced = true;
+              return ws.close(4001);
+            }
+            roster.clear();
+            for (const p of packet.players) if (p.profileId !== myId) roster.set(p.profileId, p);
+            last = "";
+            retry = 0;
+            live.current = true;
+            setConnected(true);
+            nextPing = lastReply + 22_000;
+            move();
+            break;
+          case "join":
+            if (packet.player.profileId === myId) return;
+            roster.set(packet.player.profileId, packet.player);
+            break;
+          case "leave":
+            roster.delete(packet.profileId);
+            break;
+          case "points": {
+            let changed = false;
+            for (const [id, x, y] of packet.points) {
+              const peer = roster.get(id);
+              if (!peer || (peer.x === x && peer.y === y)) continue;
+              roster.set(id, { ...peer, x, y });
+              changed = true;
+            }
+            if (!changed) return;
+            break;
+          }
+          case "emote": {
+            const peer = roster.get(packet.from);
+            if (!peer) return;
+            roster.set(packet.from, { ...peer, emote: packet.emote, emoteAt: packet.emoteAt });
+            break;
+          }
+          case "message":
+            setMessages(old => [...old.slice(-39), { ...packet.message, at: Date.now() }]);
+            return;
+          case "error":
+            setNotice({ text: packet.text });
+            return;
+          case "pong": return;
+        }
+        setPlayers([...roster.values()]);
+      };
+      ws.onclose = e => {
+        if (stopped || socket.current !== ws) return;
+        offline();
+        if (e.code === 4001) {
+          replaced = true;
+          setNotice({ text: "다른 탭에서 수업을 열었어요. 이 탭을 사용하려면 새로고침하세요." });
+        } else {
+          const delay = e.code === 4002 ? 150 : Math.min(30_000, 1300 * 2 ** retry++);
+          timer = window.setTimeout(connect, delay + Math.random() * 600);
+        }
+      };
+    };
+    let interval: number | undefined;
+    const pause = () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      const ws = socket.current;
+      offline();
+      ws?.close(1000);
+    };
+    const resume = () => {
+      if (document.hidden) return pause();
+      window.clearInterval(interval);
+      connect();
+      interval = window.setInterval(move, 180);
+    };
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("pagehide", pause);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      stopped = true;
+      pause();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pagehide", pause);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, [enabled, myId, look, position]);
+
+  const send = (data: object, social = true) => {
+    const ws = socket.current;
+    if (!live.current || !ws || ws.readyState !== WebSocket.OPEN) return false;
+    if (social && socialAfter.current > Date.now()) {
+      setNotice({ text: "잠시 후 다시 보내 주세요." });
+      return false;
+    }
+    if (social) socialAfter.current = Date.now() + 1350;
+    ws.send(JSON.stringify(data));
+    return true;
+  };
+  return {
+    live, connected, players, muted, toast: notice?.text ?? null,
+    messages: messages.filter(m => !muted.has(m.from)),
+    onChat: (text: string) => send({ type: "chat", text }),
+    onPoke: (target: string) => !muted.has(target) && send({ type: "poke", target }),
+    onEmote: (emote: TownEmote) => send({ type: "emote", emote }, false),
+    onMute: (id: string) => setMuted(old => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    }),
+  };
+}

@@ -22,11 +22,11 @@ import "./AvatarAppearanceEditor.css";
 type Choice = { id: string; name: string };
 
 const facePaths: Record<AvatarAppearance["face"], string> = {
-  classic: "M6 16C6 -1 34 -1 34 16C34 26 27 35 20 35S6 26 6 16Z",
-  round: "M3 19C3 -2 37 -2 37 19C37 39 3 39 3 19Z",
-  heart: "M4 14C4 5 13 1 20 6C27 1 36 5 36 14C36 22 25 35 20 35S4 22 4 14Z",
-  square: "M5 14Q5 4 16 4H24Q35 4 35 14V26Q35 34 27 34H13Q5 34 5 26Z",
-  long: "M8 18C8 -4 32 -4 32 18C32 43 8 43 8 18Z",
+  classic: "M6 16C6 -2 34 -2 34 16C34 26 27 35 20 35S6 26 6 16Z",
+  round: "M2 19C2 -1 38 -1 38 19C38 39 2 39 2 19Z",
+  heart: "M3 15C3 6 12 0 20 5C28 0 37 6 37 15C37 24 23 35 20 35S3 24 3 15Z",
+  square: "M4 16Q4 3 18 3H22Q36 3 36 16V27Q36 34 29 34H11Q4 34 4 27Z",
+  long: "M9 15C9 -2 31 -2 31 15V23C31 40 9 40 9 23Z",
 };
 
 function FaceIcon({ shape, skin }: { shape: AvatarAppearance["face"]; skin: string }) {

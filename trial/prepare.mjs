@@ -40,7 +40,11 @@ for (const app of [".", ...Object.keys(workers)]) {
       app + "/wrangler.json",
       JSON.stringify({
         name,
-        main: ".open-next/worker.js",
+        main: app === "apps/metaverse" ? "class-worker.mjs" : ".open-next/worker.js",
+        ...(app === "apps/metaverse" ? {
+          durable_objects: { bindings: [{ name: "FINPLAY_ROOMS", class_name: "FinplayRoom" }] },
+          migrations: [{ tag: "finplay-v1", new_sqlite_classes: ["FinplayRoom"] }],
+        } : {}),
         workers_dev: !production,
         preview_urls: false,
         compatibility_date: "2026-09-01",

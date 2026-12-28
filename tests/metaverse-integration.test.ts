@@ -27,6 +27,9 @@ import {
   GOLDEN_PIGGYBANK_ITEM_ID,
   INSURANCE_ITEM_ID,
   NEWSPAPER_ITEM_ID,
+  OX_PAD_O,
+  OX_PAD_X,
+  PLAYER_SPAWN,
 } from "@repo/utils/metaverse";
 
 const { generateDrizzleJson, generateMigration } = createRequire(
@@ -34,6 +37,7 @@ const { generateDrizzleJson, generateMigration } = createRequire(
 )("drizzle-kit/api");
 
 beforeAll(async () => {
+  vi.stubEnv("SESSION_SECRET", randomUUID());
   const ddl = await generateMigration(
     generateDrizzleJson({}),
     generateDrizzleJson(schema),
@@ -42,8 +46,20 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.unstubAllEnvs();
   await engine.close();
 });
+
+async function atOxDeadline(quiz: metaverseGame.TownQuiz, position: { x: number; y: number }) {
+  const classRound = quiz.classRound;
+  if (!classRound) throw new Error("Expected a classroom OX round");
+  const now = vi.spyOn(Date, "now").mockReturnValue(classRound.readyAt);
+  try {
+    return await metaverseGame.submitQuizAnswer({ quizId: quiz.id, classRound, position });
+  } finally {
+    now.mockRestore();
+  }
+}
 
 function form(values: Record<string, string | number>) {
   const data = new FormData();
@@ -299,10 +315,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
     const nextOx = await metaverseGame.getNextQuiz("ox");
     expect(nextOx).not.toBeNull();
-    const submit3 = await metaverseGame.submitQuizAnswer({
-      quizId: nextOx!.id,
-      answer: "O",
-    });
+    const submit3 = await atOxDeadline(nextOx!, OX_PAD_O);
     expect(submit3.success).toBe(true);
     if (!submit3.success) throw new Error("3rd quiz submit failed");
     expect(submit3.dayAdvance).not.toBeNull();
@@ -498,6 +511,58 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(noNickname.classmates).toContainEqual(
       expect.objectContaining({ profileId: initial.profileId, nickname: "" }),
     );
+  });
+
+  it("grades classroom OX at the deadline, explains missed pads and records a round only once", async () => {
+    const course = await createActiveMetaverseClass("발판으로 푸는 OX", defaultProgram("teen"));
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "발판테스트", gradeTrack: "middle", classCode: course.code,
+    })).success).toBe(true);
+    const initial = await metaverseGame.getTownState();
+    const quiz = await metaverseGame.getNextQuiz("ox");
+    if (!quiz?.classRound) throw new Error("Expected a signed round");
+    expect(quiz).not.toHaveProperty("explanation");
+    expect(quiz).not.toHaveProperty("acceptedAnswersJson");
+    const input = { quizId: quiz.id, position: OX_PAD_O, classRound: quiz.classRound };
+    const early = await metaverseGame.submitQuizAnswer(input);
+    expect(early.success).toBe(false);
+    expect(early).not.toHaveProperty("correctAnswerDisplay");
+    expect((await metaverseGame.submitQuizAnswer({ quizId: quiz.id, answer: "O" })).success).toBe(false);
+    expect((await metaverseGame.submitQuizAnswer({
+      ...input, classRound: { ...quiz.classRound, readyAt: Date.now() - 1 },
+    })).success).toBe(false);
+    expect((await metaverseGame.getTownState()).report.totalQuizAttempts).toBe(0);
+
+    const missed = await atOxDeadline(quiz, PLAYER_SPAWN);
+    if (!missed.success) throw new Error("Expected missed pad feedback");
+    expect(missed).toMatchObject({
+      classPad: null, isCorrect: false, rewardEarned: 0,
+      correctAnswerDisplay: expect.stringMatching(/^[OX]$/), explanation: expect.stringMatching(/\S/),
+      state: { cash: initial.cash, report: { totalQuizAttempts: 1 } },
+    });
+    expect(await atOxDeadline(quiz, OX_PAD_X)).toMatchObject({
+      classPad: null, rewardEarned: 0, state: { report: { totalQuizAttempts: 1 } },
+    });
+    const next = await metaverseGame.getNextQuiz("ox", quiz.id);
+    if (!next) throw new Error("Expected a second question");
+    const stored = await db.query.metaverseQuizzes.findFirst({ where: eq(schema.metaverseQuizzes.id, next.id) });
+    const correct = stored!.acceptedAnswersJson[0];
+    const result = await atOxDeadline(next, correct === "O" ? OX_PAD_O : OX_PAD_X);
+    if (!result.success) throw new Error("Expected classroom result");
+    expect(result).toMatchObject({ classPad: correct, isCorrect: true, explanation: stored!.explanation });
+    expect(result.rewardEarned).toBeGreaterThan(0);
+    expect(await atOxDeadline(next, PLAYER_SPAWN)).toMatchObject({
+      classPad: correct, isCorrect: true, state: { cash: result.state.cash, report: { totalQuizAttempts: 2 } },
+    });
+    await deleteSession();
+  });
+
+  it("keeps immediate OX button answers available in OPEN", async () => {
+    expect((await metaverseAuth.quickJoinMetaverse({ nickname: "자유체험", gradeTrack: "high" })).success).toBe(true);
+    const quiz = await metaverseGame.getNextQuiz("ox");
+    expect(quiz?.classRound).toBeUndefined();
+    expect((await metaverseGame.submitQuizAnswer({ quizId: quiz!.id, answer: "O" })).success).toBe(true);
+    await deleteSession();
   });
 
   it("supports quickJoinMetaverse into OPEN demo class and grade track switching", async () => {

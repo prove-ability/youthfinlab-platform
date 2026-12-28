@@ -15,6 +15,7 @@ import {
   buildFinancialReportFromAggregates,
   calculateInterestRate,
   calculateQuizReward,
+  detectOxPad,
   generateInitialHint,
   getItemById,
   GOLDEN_PIGGYBANK_ITEM_ID,
@@ -40,6 +41,7 @@ import {
   type GradeTrack,
   type LedgerEntryDto,
   type OwnedItemDto,
+  type Point2D,
   type PublicQuizDto,
   type QuizType,
   type RoomPlacement,
@@ -50,6 +52,9 @@ import { initialFinplayProfile } from "../lib/program-entry";
 import { z } from "zod";
 import { withAuth } from "@/lib/with-auth";
 import { avatarInputSchema } from "../lib/avatar-input";
+import { issueClassOxRound, validClassOxRound, type ClassOxRound } from "../lib/class-ox";
+
+export type TownQuiz = PublicQuizDto & { classRound?: ClassOxRound };
 
 export interface TownStateDto {
   profileId: string;
@@ -389,12 +394,12 @@ export const getNextQuiz = withAuth(
     user,
     quizType: QuizType,
     excludeQuizId?: string,
-  ): Promise<PublicQuizDto | null> => {
+  ): Promise<TownQuiz | null> => {
     const profile = await db.query.metaverseProfiles.findFirst({
       where: eq(metaverseProfiles.guestId, user.id),
       columns: { id: true, classId: true, gradeTrack: true, metaverseProgram: true },
       with: {
-        class: { columns: { status: true, createdBy: true } },
+        class: { columns: { status: true, createdBy: true, code: true } },
       },
     });
     if (!profile) throw new Error("프로필을 찾을 수 없습니다.");
@@ -467,6 +472,9 @@ export const getNextQuiz = withAuth(
       category: picked.category,
       isCustom: picked.isCustom,
       alreadySolved: picked.alreadySolved,
+      ...(picked.quizType === "ox" && profile.class.code !== "OPEN"
+        ? { classRound: issueClassOxRound(profile.id, picked.id) }
+        : {}),
     };
   },
 );
@@ -540,6 +548,7 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
 
 export interface SubmitQuizResult {
   success: true;
+  classPad?: "O" | "X" | null;
   isCorrect: boolean;
   correctAnswerDisplay: string;
   explanation: string;
@@ -556,10 +565,13 @@ export interface SubmitQuizResult {
 export const submitQuizAnswer = withAuth(
   async (
     user,
-    input: { quizId: string; answer: string; usedHint?: boolean },
+    input: { quizId: string; usedHint?: boolean } & (
+      | { answer: string; classRound?: never; position?: never }
+      | { classRound: ClassOxRound; position: Point2D; answer?: never }
+    ),
   ): Promise<SubmitQuizResult | { success: false; error: string }> => {
-    const trimmedAnswer = input.answer.trim();
-    if (!trimmedAnswer) {
+    const answer = typeof input.answer === "string" ? input.answer.trim() : "";
+    if (!input.classRound && !answer) {
       return { success: false, error: "답안을 입력하거나 선택해 주세요." };
     }
 
@@ -592,6 +604,40 @@ export const submitQuizAnswer = withAuth(
         };
       }
 
+      const classroomOx = quiz.quizType === "ox" && locked.classMeta.code !== "OPEN";
+      let classPad: "O" | "X" | null | undefined;
+      if (classroomOx) {
+        if (
+          input.answer !== undefined || !input.classRound ||
+          !validClassOxRound(input.classRound, profile.id, quiz.id) ||
+          !input.position || !Number.isFinite(input.position.x) || !Number.isFinite(input.position.y)
+        ) {
+          return { ok: false as const, error: "수업 OX는 시간이 끝나면 발판 위치로 채점합니다." };
+        }
+        // The profile row is already locked. Replaying after a lost response
+        // must never increment the day, attempt count or cash a second time.
+        const previous = await tx.query.metaverseQuizAttempts.findFirst({
+          where: and(eq(metaverseQuizAttempts.id, input.classRound.id),
+            eq(metaverseQuizAttempts.profileId, profile.id), eq(metaverseQuizAttempts.quizId, quiz.id)),
+          columns: { submittedAnswer: true, isCorrect: true, rewardEarned: true },
+        });
+        if (previous) {
+          const submitted = previous.submittedAnswer;
+          classPad = submitted === "O" || submitted === "X" ? submitted : null;
+          return {
+            ok: true as const, classPad,
+            isCorrect: previous.isCorrect, rewardEarned: previous.rewardEarned,
+            correctAnswerDisplay: quiz.acceptedAnswersJson[0] ?? "", explanation: quiz.explanation,
+            streakBonus: 0, isReviewReward: false, dayAdvance: null,
+            updatedProfile: profile, classMeta: locked.classMeta,
+          };
+        }
+        classPad = detectOxPad(input.position);
+      } else if (input.classRound || !answer) {
+        return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
+      }
+
+      const trimmedAnswer = classroomOx ? classPad ?? "" : answer;
       const isCorrect = gradeQuizAnswer(
         quiz.quizType,
         trimmedAnswer,
@@ -722,9 +768,10 @@ export const submitQuizAnswer = withAuth(
       // 독립적인 쓰기 쿼리들을 배치 INSERT + 병렬 실행해 DB 왕복 최소화
       const writeOps: Promise<unknown>[] = [
         tx.insert(metaverseQuizAttempts).values({
+          ...(input.classRound ? { id: input.classRound.id } : {}),
           profileId: profile.id,
           quizId: quiz.id,
-          submittedAnswer: trimmedAnswer.slice(0, 120),
+          submittedAnswer: trimmedAnswer.slice(0, 120) || "미선택",
           isCorrect,
           rewardEarned: rewardInfo.rewardEarned,
           usedHint: Boolean(input.usedHint),
@@ -752,6 +799,7 @@ export const submitQuizAnswer = withAuth(
 
       return {
         ok: true as const,
+        classPad,
         isCorrect,
         correctAnswerDisplay: quiz.acceptedAnswersJson[0] ?? "",
         explanation: quiz.explanation,
@@ -782,6 +830,7 @@ export const submitQuizAnswer = withAuth(
     );
     return {
       success: true,
+      classPad: outcome.classPad,
       isCorrect: outcome.isCorrect,
       correctAnswerDisplay: outcome.correctAnswerDisplay,
       explanation: outcome.explanation,

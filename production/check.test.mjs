@@ -35,6 +35,14 @@ test("only production Finplay runs near its Neon primary", (t) => {
       const config = JSON.parse(readFileSync(join(cwd, "apps", app, "wrangler.json"), "utf8"));
       const expected = production && app === "metaverse" ? { region: "aws:ap-southeast-1" } : undefined;
       assert.deepEqual(config.placement, expected);
+      const classroom = app === "metaverse";
+      assert.equal(config.main, classroom ? "class-worker.mjs" : ".open-next/worker.js");
+      assert.deepEqual(config.durable_objects, classroom
+        ? { bindings: [{ name: "FINPLAY_ROOMS", class_name: "FinplayRoom" }] }
+        : undefined);
+      assert.deepEqual(config.migrations, classroom
+        ? [{ tag: "finplay-v1", new_sqlite_classes: ["FinplayRoom"] }]
+        : undefined);
     }
   }
 });

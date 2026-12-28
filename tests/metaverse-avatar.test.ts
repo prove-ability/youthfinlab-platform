@@ -177,6 +177,39 @@ describe("Finplay character rendering", () => {
     }
   });
 
+  it("keeps each face recognizable by cheek width, chin height and jaw taper", async () => {
+    const { buildAvatar, THREE } = await loadThreeCharacterDeps();
+    for (const gender of ["female", "male"] as const) {
+      const measure = (face: (typeof AVATAR_FACES)[number]["id"]) => {
+        // A bob covers the ears, so the bounds below only measure facial skin.
+        const rig = buildAvatar({ color, equipped: { appearance: { face, gender, hair: "bob" } } });
+        try {
+          const skin = rig.head.getObjectByName("skin");
+          if (!(skin instanceof THREE.Mesh)) throw new Error("Missing portrait mesh");
+          const position = skin.geometry.getAttribute("position");
+          let chin = Infinity, cheek = 0, jaw = 0;
+          for (let i = 0; i < position.count; i++) {
+            const y = position.getY(i);
+            const x = Math.abs(position.getX(i)) * rig.head.scale.x;
+            chin = Math.min(chin, y);
+            if (y <= 0.16) cheek = Math.max(cheek, x);
+            if (y <= 0.07) jaw = Math.max(jaw, x);
+          }
+          return { chin, cheek, taper: jaw / cheek };
+        } finally {
+          rig.dispose();
+        }
+      };
+      const oval = measure("classic"), round = measure("round"), long = measure("long");
+      expect(round.cheek).toBeGreaterThan(oval.cheek * 1.08);
+      expect(round.chin).toBeGreaterThan(oval.chin + 0.02);
+      expect(long.cheek).toBeLessThan(oval.cheek * 0.9);
+      expect(long.chin).toBeLessThan(oval.chin - 0.015);
+      expect(measure("heart").taper).toBeLessThan(oval.taper - 0.1);
+      expect(measure("square").taper).toBeGreaterThan(oval.taper + 0.1);
+    }
+  });
+
   it("keeps the same three-head silhouette for both body styles and legacy saves", async () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
     for (const gender of ["male", "female"] as const) {

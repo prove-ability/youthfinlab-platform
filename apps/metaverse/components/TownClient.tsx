@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Maximize, Menu, Minimize, Zap } from "lucide-react";
+import { ArrowUp, Maximize, Menu, MessagesSquare, Minimize, Zap } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { useCampusScreen } from "@/lib/campus-screen";
 import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
+import { OxTimer, OX_REVIEW_MS, OX_DURATION_MS } from "@/lib/ox-timer";
 import { campusDiscovery, campusZones } from "@/lib/campus";
 import { logoutMetaverse } from "@/actions/auth";
 import {
@@ -16,8 +17,9 @@ import {
   submitQuizAnswer,
   switchFinplayTopics,
   switchGradeTrack,
-  useNewspaperHint,
+  useNewspaperHint as requestNewspaperHint,
   type SubmitQuizResult,
+  type TownQuiz,
   type TownStateDto,
 } from "@/actions/game";
 import {
@@ -35,7 +37,6 @@ import {
   type FinplayTopic,
   type GradeTrack,
   type Point2D,
-  type PublicQuizDto,
   type TownDiscoverySpot,
   type TownEmote,
   type TownZoneId,
@@ -47,6 +48,8 @@ import {
 } from "@/lib/sound-fx";
 import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
 import { HudBar } from "@/components/metaverse/HudBar";
+import { ClassChat } from "@/components/metaverse/ClassChat";
+import { useClassroom } from "@/lib/classroom";
 import { TownCanvas } from "@/components/metaverse/TownCanvas";
 import { VirtualJoystick } from "@/components/metaverse/VirtualJoystick";
 import { AvatarWardrobeModal } from "@/components/modals/AvatarWardrobeModal";
@@ -122,6 +125,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleTriggerJump = () => {
+    if (oxLocked) return;
     if (openModal === "menu") setOpenModal(null);
     setJumpTrigger((n) => n + 1);
     playSoundEffect("jump", sfxEnabled);
@@ -193,9 +197,22 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   // 같은 반 친구 아바타 실시간 동기화 + 이모티콘 리액션
-  const [classmates, setClassmates] = useState<ClassmatePresenceDto[]>([]);
+  const [fallbackPlayers, setClassmates] = useState<ClassmatePresenceDto[]>([]);
   const [playerEmote, setPlayerEmote] = useState<TownEmote | null>(null);
   const latestPosRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const classroomOx = state.classCode !== "OPEN";
+  const inClass = classroomOx && state.classStatus === "active";
+  const room = useClassroom(inClass, state.profileId, JSON.stringify([state.equipped, state.avatarColor]), latestPosRef);
+  const classmates = room.connected ? room.players : fallbackPlayers;
+  const [chatOpen, setChatOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [read, setRead] = useState<string>();
+  const recent = room.messages.at(-1);
+  const unread = !chatOpen && recent && recent.from !== state.profileId && recent.id !== read;
+  const openChat = (id: string | null) => {
+    setSelectedId(id);
+    setChatOpen(true);
+  };
   const posDirtyRef = useRef(true);
   const lastPostMsRef = useRef(0);
   const lastEmoteMsRef = useRef(0);
@@ -225,7 +242,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     let lastRoster: string | undefined;
 
     const fetchClassmates = async () => {
-      if (document.hidden || pending) return;
+      if (document.hidden || pending || room.live.current) return;
       const controller = new AbortController();
       pending = controller;
       const timeout = window.setTimeout(() => controller.abort(), 15_000);
@@ -254,7 +271,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
     // 최초 입장 시 위치 등록 + 같은 반 친구 목록 조회
     void pushPresence();
-    void fetchClassmates();
+    if (!inClass) void fetchClassmates();
 
     // GET 폴링(6초): WAF POST 제한과 무관하게 친구 아바타/이모티콘 갱신
     const pollTimer = setInterval(() => {
@@ -286,10 +303,12 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         clearTimeout(emoteClearTimerRef.current);
       }
     };
-  }, [state.profileId]);
+  }, [state.profileId, inClass, room.live]);
 
   const handlePositionSample = (pos: Point2D) => {
     latestPosRef.current = pos;
+    lastPadPosition.current = pos;
+    oxTimerRef.current?.onPadChange(Date.now(), pos);
     posDirtyRef.current = true;
   };
 
@@ -308,7 +327,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     // 이모티콘 서버 전송 쿨다운(2.5초)으로 연타 트래픽 방지
     if (now - lastEmoteMsRef.current >= 2_500) {
       lastEmoteMsRef.current = now;
-      void pushPresence(emote);
+      if (!room.onEmote(emote)) void pushPresence(emote);
     }
   };
 
@@ -321,7 +340,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   useEffect(() => {
     const onEmoteHotkey = (e: KeyboardEvent) => {
       if (
-        openModal ||
+        openModal || chatOpen ||
         e.repeat ||
         e.isComposing ||
         e.defaultPrevented ||
@@ -341,7 +360,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     };
     window.addEventListener("keydown", onEmoteHotkey);
     return () => window.removeEventListener("keydown", onEmoteHotkey);
-  }, [openModal]);
+  }, [openModal, chatOpen]);
 
   // 최초 입장 학생에게 3단계 미니 튜토리얼 1회 자동 노출
   useEffect(() => {
@@ -375,7 +394,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   // OX 광장 실시간 온맵 라운드 상태
-  const [oxQuiz, setOxQuiz] = useState<PublicQuizDto | null>(null);
+  const [oxQuiz, setOxQuiz] = useState<TownQuiz | null>(null);
   const [oxCountdown, setOxCountdown] = useState<number>(0);
   const [oxNpcBias, setOxNpcBias] = useState<"O" | "X">("O");
   const [oxHint, setOxHint] = useState<string | null>(null);
@@ -383,7 +402,11 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [oxBusy, setOxBusy] = useState(false);
   const [oxError, setOxError] = useState<string | null>(null);
   const [quizCollapsed, setQuizCollapsed] = useState(false);
-  const showQuiz = !immersive || !quizCollapsed;
+  const [oxReading, setOxReading] = useState(false);
+  const classOxActive = classroomOx && (oxBusy || Boolean(oxQuiz && !oxResult));
+  const classOxExpired = classOxActive && !!oxQuiz && oxCountdown === 0;
+  const oxLocked = oxReading || (classOxExpired && (oxBusy || !oxError));
+  const showQuiz = !immersive || !quizCollapsed || oxLocked;
 
   const ownedItemIds = state.ownedItems.map((i) => i.itemId);
   const newspaperCount =
@@ -401,13 +424,22 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     }
   };
 
-  const oxSubmitLockRef = useRef<string | null>(null);
+  const oxTimerRef = useRef<OxTimer | null>(null);
+  const lastPadPosition = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const oxPending = useRef(false);
   const autoSubmittedRef = useRef(false);
 
+  const handleOxPadChange = (next: "O" | "X" | null, position: Point2D) => {
+    lastPadPosition.current = { ...position };
+    oxTimerRef.current?.onPadChange(Date.now(), lastPadPosition.current);
+    setOxPad(next);
+  };
+
   const startOxRound = async (excludeId?: string) => {
-    if (oxBusy) return;
+    if (oxPending.current || oxLocked || (oxQuiz && !oxResult)) return;
+    oxPending.current = true;
     autoSubmittedRef.current = false;
-    oxSubmitLockRef.current = null;
+    oxTimerRef.current = null;
     setQuizCollapsed(false);
     setOxQuiz(null);
     setOxBusy(true);
@@ -416,42 +448,40 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOxHint(null);
     try {
       const next = await getNextQuiz("ox", excludeId);
-      if (!next) {
+      if (!next || (classroomOx && !next.classRound)) {
         setOxError("출제할 OX 문제가 없습니다.");
         return;
       }
+      const now = Date.now();
+      const timer = new OxTimer(now, lastPadPosition.current);
+      oxTimerRef.current = timer;
+      setOxCountdown(timer.remaining(now));
       setOxQuiz(next);
-      setOxCountdown(20);
       setOxNpcBias(Math.random() < 0.5 ? "O" : "X");
     } catch {
       setOxError("OX 문제를 불러오지 못했습니다.");
     } finally {
+      oxPending.current = false;
       setOxBusy(false);
     }
   };
 
-  const submitOxChoice = async (choice: "O" | "X") => {
-    if (
-      !oxQuiz ||
-      oxBusy ||
-      oxResult ||
-      oxSubmitLockRef.current === oxQuiz.id
-    ) {
-      return;
-    }
-    oxSubmitLockRef.current = oxQuiz.id;
+  const submitOxChoice = async (choice: "O" | "X" | null) => {
+    const timer = oxTimerRef.current;
+    if (!oxQuiz || !timer || oxPending.current || oxResult) return;
+    if (classroomOx && (choice || oxCountdown > 0 || !oxQuiz.classRound)) return;
+    if (!classroomOx && !choice) return;
+    oxPending.current = true;
     if (oxCountdown === 0) autoSubmittedRef.current = true;
     setQuizCollapsed(false);
     setOxBusy(true);
     setOxError(null);
     try {
-      const res = await submitQuizAnswer({
-        quizId: oxQuiz.id,
-        answer: choice,
-        usedHint: Boolean(oxHint),
-      });
+      const common = { quizId: oxQuiz.id, usedHint: Boolean(oxHint) };
+      const res = await submitQuizAnswer(oxQuiz.classRound
+        ? { ...common, classRound: oxQuiz.classRound, position: timer.position }
+        : { ...common, answer: choice! });
       if (!res.success) {
-        oxSubmitLockRef.current = null;
         setOxError(res.error);
         return;
       }
@@ -461,11 +491,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         res.isCorrect ? "quiz_correct" : "quiz_wrong",
         sfxEnabled,
       );
-      handleStateUpdated(res.state, res.dayAdvance);
+      if (classroomOx) {
+        setState(res.state);
+        setOxReading(true);
+      } else {
+        handleStateUpdated(res.state, res.dayAdvance);
+      }
     } catch {
-      oxSubmitLockRef.current = null;
       setOxError("정답 제출 중 오류가 발생했습니다.");
     } finally {
+      oxPending.current = false;
       setOxBusy(false);
     }
   };
@@ -475,19 +510,29 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     submitOxChoiceRef.current = submitOxChoice;
   });
 
-  // OX 카운트다운 타이머 (0초 도달 시 서 있는 발판으로 자동 제출!)
+  // Background tabs may miss ticks. Always resume from the original deadline.
   useEffect(() => {
-    if (!oxQuiz || oxResult || oxCountdown <= 0) return;
-    const timer = setInterval(() => {
-      setOxCountdown((prev) => {
-        if (prev <= 1) {
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [oxQuiz, oxResult, oxCountdown]);
+    const timer = oxTimerRef.current;
+    if (!oxQuiz || oxResult || !timer) return;
+    let timeout: number;
+    const tick = () => {
+      window.clearTimeout(timeout);
+      const now = Date.now();
+      const seconds = timer.remaining(now);
+      setOxCountdown(seconds);
+      if (seconds > 0) {
+        timeout = window.setTimeout(tick, timer.deadline - now - (seconds - 1) * 1000);
+      }
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+    };
+  }, [oxQuiz, oxResult]);
 
   useEffect(() => {
     if (
@@ -495,14 +540,46 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       !oxResult &&
       oxCountdown === 0 &&
       !oxBusy &&
-      oxPad &&
+      (classroomOx || oxPad) &&
       !autoSubmittedRef.current
     ) {
       // A failed request must not submit again every time the busy flag resets.
       autoSubmittedRef.current = true;
-      void submitOxChoiceRef.current(oxPad);
+      void submitOxChoiceRef.current(classroomOx ? null : oxPad);
     }
-  }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad]);
+  }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad, classroomOx]);
+
+  // Give the class time to read the explanation before the day summary opens.
+  useEffect(() => {
+    if (!oxReading || !oxResult) return;
+    let remaining = OX_REVIEW_MS;
+    let started: number | undefined;
+    let timeout: number;
+    const release = () => {
+      setOxReading(false);
+      if (oxResult.dayAdvance) {
+        setLatestDayAdvance(oxResult.dayAdvance);
+        setOpenModal("day_advance");
+        playSoundEffect("day_advance", sfxEnabled);
+      }
+    };
+    const sync = () => {
+      if (document.hidden) {
+        window.clearTimeout(timeout);
+        if (started !== undefined) remaining -= Date.now() - started;
+        started = undefined;
+      } else if (started === undefined) {
+        started = Date.now();
+        timeout = window.setTimeout(release, remaining);
+      }
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.clearTimeout(timeout);
+    };
+  }, [oxReading, oxResult, sfxEnabled]);
 
   const syncNewspaperCount = (remaining: number) => {
     setState((prev) => ({
@@ -519,11 +596,12 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleUseOxHint = async () => {
-    if (!oxQuiz || oxBusy) return;
+    if (!oxQuiz || oxPending.current || oxResult || classOxExpired) return;
+    oxPending.current = true;
     setOxBusy(true);
     setOxError(null);
     try {
-      const res = await useNewspaperHint(oxQuiz.id);
+      const res = await requestNewspaperHint(oxQuiz.id);
       if (!res.success) {
         setOxError(res.error);
         return;
@@ -533,17 +611,18 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     } catch {
       setOxError("힌트를 불러오지 못했어요. 다시 시도해 주세요.");
     } finally {
+      oxPending.current = false;
       setOxBusy(false);
     }
   };
 
   const handleZoneActivate = (zone: TownZoneId) => {
-    if (switching) return;
+    if (switching || classOxActive || oxLocked) return;
     if (zone === "ox_plaza") {
       if (openModal === "menu") setOpenModal(null);
       if (!oxQuiz) {
         void startOxRound();
-      } else if (oxPad && !oxResult) {
+      } else if (!classroomOx && oxPad && !oxResult) {
         void submitOxChoice(oxPad);
       }
       return;
@@ -551,8 +630,17 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOpenModal(zone);
   };
 
+  const endOxRound = () => {
+    if (oxPending.current || oxLocked) return;
+    oxTimerRef.current = null;
+    setOxQuiz(null);
+    setOxError(null);
+    setOxResult(null);
+    setOxHint(null);
+  };
+
   const handleSwitch = async (choice: GradeTrack | FinplayTopic[]) => {
-    if (switching || oxBusy || state.programLocked || state.classStatus !== "active") return;
+    if (switching || oxBusy || classOxActive || oxLocked || state.programLocked || state.classStatus !== "active") return;
     setSwitchError(null);
     setSwitching(true);
     try {
@@ -563,7 +651,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         setSwitchError(res.error);
         return;
       }
-      oxSubmitLockRef.current = null;
+      oxTimerRef.current = null;
       setState(res.state);
       setOxQuiz(null);
       setOxError(null);
@@ -584,7 +672,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   const activeZoneDef = zones.find((z) => z.id === activeZone) ?? null;
   const autoHideNpcs = classmates.length >= 3;
-  const showNpcs = npcMode === "auto" ? !autoHideNpcs : npcMode === "show";
+  const showNpcs = !classroomOx && (npcMode === "auto" ? !autoHideNpcs : npcMode === "show");
 
   const handleToggleNpcs = () => {
     setNpcMode((prev) => {
@@ -652,7 +740,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <span>점프</span>
         </button>
 
-        <button
+        {!classroomOx && <button
           type="button"
           onClick={handleToggleNpcs}
           aria-pressed={showNpcs}
@@ -675,7 +763,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
                 ? "NPC 자동숨김"
                 : "NPC 숨김"}
           </span>
-        </button>
+        </button>}
 
         <button
           type="button"
@@ -737,9 +825,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           : "mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4"
       }
     >
-      {!immersive && hud}
+      {!immersive && <div className="contents" inert={classOxActive || oxLocked}>{hud}</div>}
 
-      <div className={immersive ? "fp-events" : "contents"}>
+      <div className={immersive ? "fp-events" : "contents"}
+        data-class-quiz={classroomOx && oxQuiz ? "active" : undefined}>
         {!oxQuiz && oxBusy && (
           <p
             role="status"
@@ -771,7 +860,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         )}
 
         {/* 실시간 온맵 OX 퀴즈 배너 */}
-        {immersive && oxQuiz && (
+        {immersive && oxQuiz && !oxLocked && (
           <button
             type="button"
             aria-expanded={showQuiz}
@@ -781,9 +870,87 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           >
             {showQuiz ? "OX 문제 접기" : "OX 문제 펼치기"}
             {!showQuiz && !oxResult && ` · ${oxCountdown}초`}
+            {!showQuiz && classOxActive && ` · ${oxPad ? oxPad + " 발판" : "발판 밖"}`}
           </button>
         )}
-        {oxQuiz && (
+        {classroomOx && oxQuiz && (
+          <section
+            id="campus-ox"
+            hidden={!showQuiz}
+            className="fp-round text-sm text-slate-900"
+          >
+            {oxResult ? (
+              <>
+                <div role="status" aria-atomic="true">
+                  <h2 className="fp-answer text-base font-extrabold">
+                    <span className="fp-answer-symbol" aria-hidden="true" data-answer={oxResult.correctAnswerDisplay}>{oxResult.correctAnswerDisplay}</span>
+                    시간 종료 · 정답은 {oxResult.correctAnswerDisplay}입니다
+                  </h2>
+                  <p className="mt-1 break-keep leading-relaxed">{oxResult.explanation}</p>
+                  <p className="mt-2 text-xs font-bold">
+                    {oxResult.classPad
+                      ? `내 위치 ${oxResult.classPad} · ${oxResult.isCorrect ? "정답" : "오답"}`
+                      : "발판 밖 · 미선택"}
+                    {" · "}보상 {formatWon(oxResult.rewardEarned)}
+                  </p>
+                </div>
+                {oxReading && (
+                  <p className="mt-2 text-xs font-semibold text-emerald-800">
+                    해설을 읽는 동안 잠시 이동을 멈춥니다.
+                  </p>
+                )}
+                <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">{oxQuiz.prompt}</p>
+              </>
+            ) : (
+              <>
+                <div className="fp-time-track" data-ending={oxCountdown <= 5} aria-hidden="true">
+                  <div style={{ transform: `scaleX(${oxCountdown * 1000 / OX_DURATION_MS})` }} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 font-bold">
+                  <span className="fp-clock" data-ending={oxCountdown <= 5}>
+                    {classOxExpired ? "시간 종료" : `남은 시간 ${oxCountdown}초`}
+                  </span>
+                  {!classOxExpired && <span role="status" className="fp-standing" data-answer={oxPad}>{oxPad ? `현재 위치 · ${oxPad} 발판` : "발판 밖"}</span>}
+                </div>
+                <h2 className="mt-2 break-keep font-extrabold sm:text-base">{oxQuiz.prompt}</h2>
+                <p className="mt-1 text-xs font-medium text-slate-700">
+                  {classOxExpired
+                    ? (oxError && !oxBusy ? "종료 시점의 위치로 다시 채점할 수 있어요." : "종료 시점의 위치를 확인하고 있어요.")
+                    : "왼쪽 O 또는 오른쪽 X로 이동하세요. 0초에 선 칸이 답입니다."}
+                </p>
+                {!classOxExpired && oxHint && (
+                  <p className="mt-2 rounded-lg bg-teal-50 p-2 text-teal-900">힌트 · {oxHint}</p>
+                )}
+                {oxError && <p role="alert" className="mt-1 text-sm text-rose-800">{oxError}</p>}
+              </>
+            )}
+            {!oxLocked && (
+              <div className="mt-2 flex flex-wrap justify-between gap-2">
+                <button type="button" disabled={oxBusy} onClick={endOxRound}
+                  className="min-h-11 rounded-lg border px-3 text-xs font-bold text-slate-700">
+                  OX 광장 종료
+                </button>
+                {oxResult ? (
+                  <button type="button" onClick={() => startOxRound(oxQuiz.id)}
+                    className="min-h-11 rounded-lg bg-emerald-800 px-4 font-bold text-white">
+                    다음 OX 문제 →
+                  </button>
+                ) : classOxExpired ? (
+                  <button type="button" disabled={oxBusy} onClick={() => submitOxChoice(null)}
+                    className="min-h-11 rounded-lg bg-emerald-800 px-4 font-bold text-white">
+                    채점 다시 시도
+                  </button>
+                ) : newspaperCount > 0 && !oxHint && (
+                  <button type="button" disabled={oxBusy} onClick={handleUseOxHint}
+                    className="min-h-11 rounded-lg border border-teal-300 bg-teal-50 px-3 text-xs font-bold text-teal-800">
+                    📰 힌트 ({newspaperCount})
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+        {!classroomOx && oxQuiz && (
           <section
             id="campus-ox"
             hidden={!showQuiz}
@@ -806,12 +973,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
               <button
                 type="button"
                 disabled={oxBusy}
-                onClick={() => {
-                  setOxQuiz(null);
-                  setOxError(null);
-                  setOxResult(null);
-                  setOxHint(null);
-                }}
+                onClick={endOxRound}
                 className="rounded-lg border px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
                 OX 광장 종료
@@ -981,16 +1143,21 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           equipped={state.equipped}
           ownedItemIds={ownedItemIds}
           classmates={classmates}
+          myId={inClass ? state.profileId : undefined}
+          messages={inClass && !classOxActive && !oxLocked ? room.messages : undefined}
+          muted={room.muted}
+          onClassmate={inClass && !classOxActive && !oxLocked ? openChat : undefined}
           showNpcs={showNpcs}
           discoveredSpotIds={discoveredSpotIds}
           playerEmote={playerEmote}
           jumpTrigger={jumpTrigger}
           pad={pad}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
+          deadline={classOxActive && !oxError ? oxTimerRef.current?.deadline : undefined}
           oxNpcBias={oxNpcBias}
-          disabledInput={openModal !== null}
+          disabledInput={openModal !== null || oxLocked || chatOpen}
           onActiveZoneChange={setActiveZone}
-          onOxPadChange={setOxPad}
+          onOxPadChange={handleOxPadChange}
           onFloorChange={setCampusFloor}
           onZoneActivate={handleZoneActivate}
           onDiscoverySpot={handleDiscoverySpot}
@@ -1007,6 +1174,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             <button
               type="button"
               aria-haspopup="dialog"
+              disabled={classOxActive || oxLocked}
               onClick={() => setOpenModal("menu")}
             >
               <Menu size={19} aria-hidden="true" /> 메뉴
@@ -1020,6 +1188,19 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           >
             {immersive ? <Minimize size={19} /> : <Maximize size={19} />}
           </button>
+          {inClass && !classOxActive && !oxLocked && (
+            <button
+              type="button"
+              className="fp-chat"
+              aria-haspopup="dialog"
+              aria-label={`수업 대화 열기, ${classmates.length + 1}명${unread ? ", 새 메시지" : ""}`}
+              data-unread={unread || undefined}
+              onClick={() => openChat(null)}
+            >
+              <MessagesSquare size={18} aria-hidden="true" />
+              대화 <span>{classmates.length + 1}</span>
+            </button>
+          )}
           {immersive && (
             <div className="fp-wallet">
               <span>Day {state.virtualDay}</span>
@@ -1031,6 +1212,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <button
             type="button"
             className="fp-jump"
+            disabled={oxLocked}
             onClick={handleTriggerJump}
             title="점프 (Shift)"
           >
@@ -1087,6 +1269,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             setOpenModal("wardrobe");
           }}
           aria-label="무료 아바타 스타일 꾸미기 열기"
+          disabled={classOxActive || oxLocked}
           className="fp-closet group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 py-1.5 pr-3.5 pl-1.5 text-left text-[#1A1D23] shadow-lg backdrop-blur-md transition-all hover:border-[#1C8254] hover:bg-[#F3FBF7]"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F5F4] ring-1 ring-[#E5E7EB]">
@@ -1110,7 +1293,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </button>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
-        {activeZoneDef && !(activeZoneDef.id === "ox_plaza" && oxQuiz) && (
+        {activeZoneDef && !classOxActive && !oxLocked && !(activeZoneDef.id === "ox_plaza" && oxQuiz) && (
           <div className="fp-zone pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
             <button
               type="button"
@@ -1134,22 +1317,36 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {!immersive && reactions}
 
       {/* 모바일/태블릿 가상 조이스틱 */}
-      <div className={immersive ? "fp-pad" : "contents"}>
+      <div className={immersive ? "fp-pad" : "contents"} inert={oxLocked}>
         <VirtualJoystick
           forceVisible={showTouchPad}
           pad={pad}
-          disabled={openModal !== null}
+          disabled={openModal !== null || oxLocked || chatOpen}
           immersive={immersive}
           onAction={() => {
             if (activeZone) handleZoneActivate(activeZone);
           }}
-          actionLabel={activeZoneDef ? `${activeZoneDef.emoji} 들어가기` : null}
+          actionLabel={activeZoneDef && !classOxActive && !oxLocked ? `${activeZoneDef.emoji} 들어가기` : null}
         />
       </div>
 
       {/* 5대 구역 바로가기 바 + 조작 안내 */}
       {!immersive && shortcuts}
 
+      {inClass && (
+        <ClassChat
+          {...room}
+          players={classmates}
+          myId={state.profileId}
+          open={chatOpen}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onOpenChange={open => {
+            setChatOpen(open);
+            if (!open) setRead(recent?.id);
+          }}
+        />
+      )}
       {immersive && openModal === "menu" && (
         <DialogModal
           open
@@ -1241,6 +1438,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       )}
       {openModal === "onboarding" && (
         <OnboardingTutorialModal
+          classroom={classroomOx}
           open
           nickname={state.nickname}
           gradeTrack={state.gradeTrack}
