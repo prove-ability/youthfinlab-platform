@@ -1,5 +1,12 @@
 export type PadDirection = "up" | "down" | "left" | "right";
 
+const movementKeys = new Map<string, PadDirection>([
+  ["arrowup", "up"], ["w", "up"],
+  ["arrowdown", "down"], ["s", "down"],
+  ["arrowleft", "left"], ["a", "left"],
+  ["arrowright", "right"], ["d", "right"],
+]);
+
 // Korean IMEs may send ㅈ/ㅁ/ㄴ/ㅇ/ㄷ or "Process" even outside a text field.
 export function campusKey({ code, key }: Pick<KeyboardEvent, "code" | "key">) {
   return /^Key[WASDE]$/.test(code) ? code.slice(3).toLowerCase() : key.toLowerCase();
@@ -17,7 +24,7 @@ export function padDirectionAt(
 }
 
 export class CampusPad {
-  private held = new Map<number | "keyboard", PadDirection>();
+  private held = new Map<number | string, PadDirection>();
   private direction = { dx: 0, dy: 0 };
   private stepLeft = 0;
   private tap?: { dx: number; dy: number; stride: number };
@@ -26,14 +33,21 @@ export class CampusPad {
     return this.held.has(pointer);
   }
 
-  update(pointer: number | "keyboard", direction?: PadDirection) {
-    if (this.held.get(pointer) === direction) return;
-    // Only a single, stationary finger can tap. Sliding, a second finger or
-    // keyboard activation replaces the gesture with ordinary held input.
+  pressKey(key: string) {
+    const direction = movementKeys.get(key);
+    if (!direction) return false;
+    this.update(key, direction);
+    return true;
+  }
+
+  update(source: number | string, direction?: PadDirection) {
+    if (this.held.get(source) === direction) return;
+    // Only a single finger or physical key can tap. The on-screen button's
+    // keyboard activation already has its own hold timer.
     this.tap = undefined;
-    this.stepLeft = !this.held.size && direction && pointer !== "keyboard" ? 16 : 0;
-    if (direction) this.held.set(pointer, direction);
-    else this.held.delete(pointer);
+    this.stepLeft = !this.held.size && direction && source !== "keyboard" ? 16 : 0;
+    if (direction) this.held.set(source, direction);
+    else this.held.delete(source);
 
     const active = new Set(this.held.values());
     this.direction = {
@@ -43,17 +57,17 @@ export class CampusPad {
     return this.direction;
   }
 
-  release(pointer: number) {
-    if (!this.held.has(pointer)) return;
+  release(source: number | string) {
+    if (!this.held.has(source)) return;
     const tap = this.stepLeft > 0 ? { ...this.direction, stride: this.stepLeft } : undefined;
-    const next = this.update(pointer);
+    const next = this.update(source);
     this.tap = tap;
     return next;
   }
 
   // A press and release can both land between frames. Finish at most one
   // short step on the next frame, deducting movement already made while held.
-  sample(stride: number, keyboardActive: boolean) {
+  sample(stride: number, keyboardActive = false) {
     const tap = this.tap;
     this.tap = undefined;
     if (keyboardActive) {

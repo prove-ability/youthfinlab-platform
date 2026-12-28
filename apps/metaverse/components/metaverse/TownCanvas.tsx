@@ -54,7 +54,7 @@ import {
 import { getAvatarIllustration } from "./AvatarPreview";
 import { campusCoordinates, campusViewport } from "@/lib/campus-viewport";
 import { planCampusWalk, stepCampusWalk, type CampusWalk } from "@/lib/campus-walk";
-import { campusKey, type CampusPad } from "@/lib/campus-pad";
+import { campusKey, CampusPad } from "@/lib/campus-pad";
 
 interface TownCanvasProps {
   immersive?: boolean;
@@ -1542,7 +1542,6 @@ export function TownCanvas({
   const hudCanvasRef = useRef<HTMLCanvasElement>(null);
   const [cursorMode, setCursorMode] = useState<"default" | "pointer">("default");
   const playerRef = useRef<Point2D>({ ...initialPosition });
-  const playerFacingRef = useRef<number>(0);
   const cameraRef = useRef<Point2D>(
     computeCameraPosition({
       player: initialPosition,
@@ -1557,7 +1556,7 @@ export function TownCanvas({
     spot?: TownDiscoverySpot;
   } | null>(null);
   const npcsRef = useRef<NpcActor[]>(createInitialNpcs());
-  const keysRef = useRef<Set<string>>(new Set());
+  const keysRef = useRef(new CampusPad());
   const lastZoneRef = useRef<TownZoneId | null>(null);
   const lastOxPadRef = useRef<"O" | "X" | null>(null);
   const lastFloorRef = useRef<"2F" | "1F">(getCampusFloor(initialPosition.y));
@@ -1721,20 +1720,8 @@ export function TownCanvas({
       }
 
       const key = campusKey(e);
-      if (
-        [
-          "arrowup",
-          "arrowdown",
-          "arrowleft",
-          "arrowright",
-          "w",
-          "a",
-          "s",
-          "d",
-        ].includes(key)
-      ) {
+      if (keysRef.current.pressKey(key)) {
         e.preventDefault();
-        keysRef.current.add(key);
         targetPointRef.current = null;
       }
 
@@ -1750,7 +1737,7 @@ export function TownCanvas({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current.delete(campusKey(e));
+      keysRef.current.release(campusKey(e));
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -1774,6 +1761,8 @@ export function TownCanvas({
     const invalidateView = () => { coveredView = null; };
     let walkPhase = 0;
     let finishStepAt = 0;
+    let playerFacing = 0;
+    let targetFacing = 0;
     let trailAccum = 0;
     const scenery = new Image();
     scenery.decoding = "async";
@@ -1990,13 +1979,10 @@ export function TownCanvas({
       let dy = 0;
 
       if (!p.disabledInput) {
-        const keys = keysRef.current;
-        if (keys.has("arrowup") || keys.has("w")) dy -= 1;
-        if (keys.has("arrowdown") || keys.has("s")) dy += 1;
-        if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
-        if (keys.has("arrowright") || keys.has("d")) dx += 1;
-
-        const move = p.pad.sample(stride, dx !== 0 || dy !== 0);
+        const keyboard = keysRef.current.sample(stride);
+        // Consume any simultaneous pad tap so it cannot replay on key-up.
+        const pad = p.pad.sample(stride, !!keyboard);
+        const move = keyboard ?? pad;
         if (move) {
           dx = move.dx;
           dy = move.dy;
@@ -2039,14 +2025,15 @@ export function TownCanvas({
       const moveDy = playerRef.current.y - prevPlayer.y;
       // Last segment of an automatic route counts. Pressing into a wall doesn't.
       const isMoving = moveDx !== 0 || moveDy !== 0;
+      if (isMoving) finishStepAt = now + 130;
+      const stepping = isMoving || (now < finishStepAt && !reducedMotion.matches);
+      // Finish turning through foot contact, even when the tap moved us in one frame.
       if (Math.hypot(moveDx, moveDy) > 0.25) {
-        const targetFacing = Math.atan2(moveDx, moveDy);
-        playerFacingRef.current = shortestAngleLerp(
-          playerFacingRef.current,
-          targetFacing,
-          Math.min(1, dt * 14),
-        );
+        targetFacing = shortestAngleLerp(playerFacing, Math.atan2(moveDx, moveDy), 1);
       }
+      playerFacing = stepping && !reducedMotion.matches
+        ? playerFacing + (targetFacing - playerFacing) * Math.min(1, elapsed * 22)
+        : targetFacing;
 
       // 점프 물리
       if (jumpHeightRef.current > 0 || jumpVelRef.current > 0) {
@@ -2067,8 +2054,6 @@ export function TownCanvas({
       }
 
       // 걷기 발자국 먼지 / 부스트 스파클
-      if (isMoving) finishStepAt = now + 130;
-      const stepping = isMoving || (now < finishStepAt && !reducedMotion.matches);
       if (stepping) {
         walkPhase += Math.min(elapsed, 0.1) * (isBoosted || p.hasBike ? 16 : onStairs ? 15 : 12);
       } else {
@@ -2554,7 +2539,7 @@ export function TownCanvas({
             p.avatarColor,
             p.nickname.trim(),
             isMoving,
-            playerFacingRef.current,
+            playerFacing,
             {
               isPlayer: true,
               equipped: p.equipped,
