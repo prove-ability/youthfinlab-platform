@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { requestCampusFullscreen } from "@/lib/campus-screen";
-import Script from "next/script";
 import { COMPANY } from "@repo/brand";
 import { loginWithAccount, quickJoinMetaverse, previewFinplayClass, type ClassPreview } from "@/actions/auth";
 import { createQRGuestSession } from "@/actions/qr-auth";
@@ -44,11 +43,12 @@ type TurnstileApi = {
       language?: string;
       size: "normal" | "compact";
       appearance: "interaction-only";
+      retry: "never";
       callback: (token: string) => void;
       "before-interactive-callback": () => void;
       "timeout-callback": () => void;
       "expired-callback"?: () => void;
-      "error-callback"?: () => void;
+      "error-callback": (code: string) => boolean;
     },
   ) => TurnstileWidgetId;
   remove: (widgetId: TurnstileWidgetId) => void;
@@ -62,6 +62,24 @@ declare global {
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 const TURNSTILE_ACTION = "metaverse_join";
+
+function verificationProblem(code: string) {
+  switch (code) {
+    case "110600":
+    case "110620":
+      return "확인 시간이 지났습니다. 확인란을 다시 불러와 주세요.";
+    case "200100":
+      return "기기의 날짜와 시간이 맞는지 확인한 후 다시 시도해 주세요.";
+    case "200500":
+      return "보안 확인란을 열 수 없습니다. 네트워크 연결과 브라우저의 차단 설정을 확인해 주세요.";
+    case "110100":
+    case "110110":
+    case "110200":
+      return "보안 확인 설정에 문제가 있습니다. 운영자에게 문의해 주세요.";
+    default:
+      return "보안 확인에 실패했습니다. 확인란을 다시 불러와 주세요.";
+  }
+}
 
 // These are suggestions for a new avatar. A saved style never changes the lesson.
 const suggestedStyles: Record<FinplayAudience, EquippedCosmetics> = {
@@ -110,12 +128,14 @@ export function EntryClient({
   const equipped = customStyle ?? suggestedStyles[suggestedAudience];
   const displayNickname = !checkingCode && mode === "quick" ? nickname.trim() : "";
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [interactive, setInteractive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialClassCode && !initialClass ? "진행 중인 수업을 찾을 수 없습니다. 코드를 확인해 주세요." : null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
   const [entering, startEntering] = useTransition();
   const [verification, setVerification] = useState<"checking" | "interactive" | "slow" | "error">("checking");
+  const [verificationError, setVerificationError] = useState("");
   const [challengeRevision, setChallengeRevision] = useState(0);
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
@@ -125,12 +145,47 @@ export function EntryClient({
   // Editing a non-empty nickname must not reset a pending or completed check.
   const verifyGuest = needsTurnstile && displayNickname.length > 0;
 
+  // Server-rendered buttons can be visible on a slow connection before
+  // hydration. Enable them as soon as React can handle the first tap.
+  useEffect(() => setInteractive(true), []);
+
+  useEffect(() => {
+    if (!verifyGuest) {
+      setVerification("checking");
+      setVerificationError("");
+    }
+  }, [verifyGuest]);
+
   // A stalled script or challenge must not leave a disabled form with no recovery.
   useEffect(() => {
     if (!verifyGuest || turnstileToken || verification !== "checking" || entering) return;
     const timeout = window.setTimeout(() => setVerification("slow"), 12_000);
     return () => window.clearTimeout(timeout);
   }, [verifyGuest, turnstileToken, verification, challengeRevision, entering]);
+
+  // Retry a failed script in place. Reloading the form loses the guest's outfit
+  // and nickname, and remounting next/script can reuse a failed request.
+  useEffect(() => {
+    if (!verifyGuest || turnstileScriptReady) return;
+    if (window.turnstile?.render) {
+      setTurnstileScriptReady(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.onload = () => {
+      if (window.turnstile?.render) setTurnstileScriptReady(true);
+      else setVerification("error");
+    };
+    script.onerror = () => setVerification("error");
+    document.head.appendChild(script);
+    return () => {
+      script.onload = null;
+      script.onerror = null;
+      if (!window.turnstile?.render) script.remove();
+    };
+  }, [verifyGuest, turnstileScriptReady, challengeRevision]);
 
   useEffect(() => {
     if (!verifyGuest || !turnstileScriptReady || entering) return;
@@ -168,6 +223,7 @@ export function EntryClient({
       fit();
     };
     setVerification("checking");
+    setVerificationError("");
     const options: Parameters<TurnstileApi["render"]>[1] = {
       sitekey: TURNSTILE_SITE_KEY,
       action: TURNSTILE_ACTION,
@@ -175,6 +231,8 @@ export function EntryClient({
       language: "ko",
       size: compact ? "compact" : "normal",
       appearance: "interaction-only",
+      // The retry control below owns recovery. Don't race Turnstile's timer.
+      retry: "never",
       callback: (token: string) => {
         if (!active) return;
         window.clearInterval(scaleTimer);
@@ -194,7 +252,14 @@ export function EntryClient({
       },
       "expired-callback": () => clear("checking"),
       "timeout-callback": () => clear("checking"),
-      "error-callback": () => clear("error"),
+      "error-callback": (code) => {
+        if (active && !replacing) {
+          clear("error");
+          setVerificationError(verificationProblem(code));
+        }
+        // Turnstile treats a falsy result as an unhandled widget error.
+        return true;
+      },
     };
     try {
       turnstileWidgetIdRef.current = api.render(container, options);
@@ -204,12 +269,14 @@ export function EntryClient({
       setVerification("error");
       return;
     }
-    const observer = new ResizeObserver(fit);
-    observer.observe(container);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    if (observer) observer.observe(container);
+    else window.addEventListener("resize", fit);
 
     return () => {
       active = false;
-      observer.disconnect();
+      observer?.disconnect();
+      window.removeEventListener("resize", fit);
       window.clearInterval(scaleTimer);
       if (turnstileWidgetIdRef.current !== null) {
         api.remove(turnstileWidgetIdRef.current);
@@ -252,6 +319,7 @@ export function EntryClient({
     }
     setLoading(true);
     setError(null);
+    let joined = false;
     try {
       const res = qr
         ? await createQRGuestSession(qr.classId, qr.token, nickname, gradeTrack, avatarColor, equipped)
@@ -279,6 +347,7 @@ export function EntryClient({
         return;
       }
 
+      joined = true;
       requestCampusFullscreen();
       startEntering(() => {
         router.push("/town");
@@ -287,7 +356,7 @@ export function EntryClient({
       setError("입장 처리 중 오류가 발생했습니다. 다시 시도해 주세요.");
     } finally {
       setLoading(false);
-      if (turnstileWidgetIdRef.current !== null) {
+      if (!joined && turnstileWidgetIdRef.current !== null) {
         setTurnstileToken("");
         setChallengeRevision((n) => n + 1);
       }
@@ -296,15 +365,6 @@ export function EntryClient({
 
   return (
     <main className="min-h-dvh bg-white text-[#1A1D23]">
-      {verifyGuest && (
-        <Script
-          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-          strategy="afterInteractive"
-          onReady={() => setTurnstileScriptReady(true)}
-          onError={() => setVerification("error")}
-        />
-      )}
-
       {/* www.youthfinlab.com과 동일한 스티키 화이트 헤더 */}
       <header className="sticky top-0 z-40 w-full border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-[1140px] items-center justify-between px-3 sm:px-6">
@@ -501,16 +561,18 @@ export function EntryClient({
               <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  disabled={!interactive}
                   onClick={() => setWardrobeOpen(true)}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1C8254] text-[13px] font-semibold text-white hover:bg-[#156A45]"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1C8254] text-[13px] font-semibold text-white hover:bg-[#156A45] disabled:opacity-50"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5" />
                   스타일 꾸미기
                 </button>
                 <button
                   type="button"
+                  disabled={!interactive}
                   onClick={handleRandomAvatar}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#D1D5DB] bg-white text-[13px] font-semibold text-[#1A1D23] hover:border-[#1C8254]/40 hover:bg-[#F3FBF7]"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#D1D5DB] bg-white text-[13px] font-semibold text-[#1A1D23] hover:border-[#1C8254]/40 hover:bg-[#F3FBF7] disabled:opacity-50"
                 >
                   <Shuffle className="h-3.5 w-3.5" />
                   랜덤 조합
@@ -549,6 +611,7 @@ export function EntryClient({
                   </label>
                   <input
                     id="mv-nickname"
+                    disabled={!interactive}
                     type="text"
                     autoComplete="nickname"
                     required
@@ -613,7 +676,7 @@ export function EntryClient({
                   ) : turnstileToken ? (
                     <><CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />보안 확인 완료</>
                   ) : verification === "error" ? (
-                    "보안 확인에 실패했습니다. 다시 시도해 주세요."
+                    verificationError || "보안 확인을 불러오지 못했습니다. 다시 시도해 주세요."
                   ) : verification === "slow" ? (
                     "보안 확인이 평소보다 오래 걸리고 있습니다."
                   ) : verification === "interactive" ? (
@@ -627,15 +690,11 @@ export function EntryClient({
                     type="button"
                     className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
                     onClick={() => {
-                      if (!turnstileScriptReady) {
-                        window.location.reload();
-                        return;
-                      }
                       setVerification("checking");
                       setChallengeRevision((n) => n + 1);
                     }}
                   >
-                    {turnstileScriptReady ? "확인란 다시 불러오기" : "페이지 새로고침"}
+                    확인란 다시 불러오기
                   </button>
                 )}
               </div>
@@ -649,7 +708,7 @@ export function EntryClient({
 
             <button
               type="submit"
-              disabled={loading || entering || (checkingCode && !classCode.trim()) || (needsTurnstile && (!verifyGuest || !turnstileToken))}
+              disabled={!interactive || loading || entering || (checkingCode && !classCode.trim()) || (needsTurnstile && (!verifyGuest || !turnstileToken))}
               className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
             >
               <span>

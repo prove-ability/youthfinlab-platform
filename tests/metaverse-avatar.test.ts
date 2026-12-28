@@ -183,6 +183,7 @@ describe("Finplay character rendering", () => {
     for (const detail of [true, false]) {
       const silhouettes = new Set<number>();
       const jawlines = new Set<number>();
+      const cadence: number[] = [];
       const keys = new Set<string>();
       let lastHeight = 0;
       for (const { id: age } of AVATAR_AGES) {
@@ -211,12 +212,17 @@ describe("Finplay character rendering", () => {
               const feet = new THREE.Box3().setFromObject(rig.actorGroup, true).min.y;
               expect(Math.abs(feet), age).toBeLessThan(0.025);
             }
+            cadence.push(rig.actions.walk.getEffectiveTimeScale());
           }
         } finally {
           rig.dispose();
         }
       }
       for (const group of [silhouettes, jawlines, keys]) expect(group.size).toBe(4);
+      if (!detail) {
+        expect(new Set(cadence).size).toBe(4);
+        expect(cadence).toEqual([...cadence].sort((a, b) => b - a));
+      }
     }
   });
 

@@ -29,6 +29,15 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
   if (underHat) wig.scale.set(0.934, 0.837, 0.921);
   const part = cut === "part" ? 0.003 : cut === "waves" ? -0.045 : cut === "side" ? 0.09 : 0.058;
 
+  // Let the silver follow each lock's ridges, fading from temple to crown.
+  // The base colour stays visible between strands, including on the map.
+  function temple(c: Color, x: number, y: number, phase: number) {
+    if (!silver || Math.abs(x) < 0.106) return;
+    const sweep = smoothstep((Math.abs(x) - 0.106) / 0.09) * bell((y - 0.23) / 0.109);
+    const streak = (0.5 + 0.5 * Math.sin(phase)) ** 5;
+    c.lerp(silver, sweep * (0.35 + 0.63 * streak));
+  }
+
   // Broad ribbons with a few smaller ridges sharing the curvature of the outer
   // surface. All shading travels with the strand as the avatar turns.
   function strand(
@@ -70,13 +79,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       const x = across * turn - z * slope;
       const shine = bell((t - 0.39 + 0.062 * sin) / 0.097) * 0.16;
       c.lerp(tips, 0.064 + 0.34 * t * t + shine);
-      // Threads of cool light swept back through the temples. Keep the
-      // chosen base pigment, parting and tips on every cut.
-      if (silver) {
-        const temple = smoothstep((Math.abs(center.x) - 0.13) / 0.065)
-          * bell((center.y - 0.224) / 0.094);
-        c.lerp(silver, temple * (0.38 + 0.55 * (0.5 + 0.5 * Math.sin(phase)) ** 3));
-      }
+      if (parent === wig) temple(c, center.x + tangent.y * x, center.y - tangent.x * x, phase);
       c.multiplyScalar(
         0.82 + 0.17 * Math.sin(t * pi) - 0.19 * groove + 0.038 * Math.sin(phase * 2.4),
       );
@@ -125,7 +128,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         0.14 * (1 - t) -
         gather * (0.17 * fold + 0.23 * split),
     );
-    return [0.248 * volume * sn, y, -0.016 + 0.224 * volume * cs];
+    const x = 0.248 * volume * sn;
+    temple(c, x, y, coil * 2);
+    return [x, y, -0.016 + 0.224 * volume * cs];
   });
 
   // Longer styles flow behind the neck and end at a rolled, scalloped hem.
@@ -163,6 +168,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
           c.lerp(tips, 0.07 + 0.35 * (1 - t) ** 2 + 0.1 * bell((t - 0.47) / 0.065)).multiplyScalar(
             0.93 - 0.23 * groove,
           );
+          temple(c, x, y, 6 * a + 0.9 * Math.sin(phase));
           return [
             x + (0.074 - 0.026 * layer) * taper * Math.sin(a),
             y,
@@ -210,17 +216,6 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       0.092,
       true,
     );
-    if (silver) {
-      // A narrow swept-back lock merges into the sideburn at both ends.
-      for (const inset of [0, 0.017]) {
-        m.sweep(wig, { color: "#" + silver.getHexString(), finish: "hair" }, [
-          [s * 0.127, 0.345 - inset, 0.139],
-          [s * 0.184, 0.326 - inset, 0.207],
-          [s * 0.219, 0.284 - inset, 0.188],
-          [s * 0.21, 0.192 - inset, 0.081],
-        ], inset ? 0.004 : 0.008, 0.005);
-      }
-    }
     const lo = short ? (male ? 0.191 : 0.131) : straight ? 0.062 : male ? 0.158 : 0.102;
     strand(
       wig,
