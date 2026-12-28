@@ -92,15 +92,9 @@ const contours = {
 
 // The SVG and the animated canvas share these dimensions. Pivot the head and
 // all headwear at the collar, and lengthen the legs without moving the soles.
-const proportions = {
-  child: { head: 0.93, shoulders: 0.68, leg: 0, collar: 64, torso: 0.82 },
-  teen: { head: 0.81, shoulders: 0.71, leg: 5, collar: 65, torso: 0.95 },
-  young: { head: 0.68, shoulders: 0.78, leg: 12, collar: 66, torso: 1.04 },
-  mature: { head: 0.62, shoulders: 0.92, leg: 14, collar: 68, torso: 1.12 },
-  robot: { head: 1, shoulders: 1, leg: 0, collar: 65, torso: 1 },
-};
+const fit = { head: 0.68, shoulders: 0.8, leg: 17, collar: 65, torso: 1.05 };
 
-function eye({ age, eyes, eyeColor, gender }: Look, side: number) {
+function eye({ eyes, eyeColor, gender }: Look, side: number) {
   const x = 60 + side * 9.5;
   const lashes = gender === "female";
   if (eyes === "smile") {
@@ -113,8 +107,7 @@ function eye({ age, eyes, eyeColor, gender }: Look, side: number) {
   const puppy = eyes === "puppy";
   const cool = eyes === "cool";
   const y = sleepy ? 49.4 : cool ? 49 : 48.5;
-  const openness = { child: 1.16, teen: 1.06, young: 0.95, mature: 0.8 }[age];
-  const h = ((lashes ? 4.65 : 3.9) + (puppy ? 0.55 : 0)) * openness;
+  const h = ((lashes ? 4.65 : 3.9) + (puppy ? 0.55 : 0));
   const horizontal = (dx: number) => x + side * dx;
   let iris;
   if (cat) {
@@ -138,7 +131,7 @@ function eye({ age, eyes, eyeColor, gender }: Look, side: number) {
       INK,
     );
   } else {
-    iris = oval(x, y, (eyes === "round" ? 3.8 : 4.4) + (age === "child" ? 0.6 : 0), h, eyeColor, INK);
+    iris = oval(x, y, eyes === "round" ? 3.8 : 4.4, h, eyeColor, INK);
   }
   const pupilWidth = cat ? 1.1 : puppy ? 3.2 : 2.4;
   const pupilHeight = sleepy ? 1.5 : cool ? 1.85 : cat ? 2.65 : h * 0.68;
@@ -148,7 +141,7 @@ function eye({ age, eyes, eyeColor, gender }: Look, side: number) {
   } else if (eyes === "sparkle") {
     result.push(path(`M${x} 44.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z`, "#FFFFFF"));
   } else {
-    const r = sleepy || cool ? 0.78 : (puppy ? 1.6 : 1.25) * openness;
+    const r = sleepy || cool ? 0.78 : puppy ? 1.6 : 1.25;
     result.push(oval(x - 1.2, sleepy || cool ? 49 : 47, r, r, "#FFFFFF"));
   }
   if (!sleepy && !cool) result.push(oval(x + 1.7, 50.5, 0.7, 0.7, "#FFFFFF"));
@@ -163,41 +156,29 @@ function eye({ age, eyes, eyeColor, gender }: Look, side: number) {
 }
 
 function portrait(look: Look, hat?: string) {
-  const { gender, age, hair, hairColor, tips, skin, eyes } = look;
+  const { gender, hair, hairColor, tips, skin, eyes } = look;
   const male = gender === "male";
-  const child = age === "child";
-  const mature = age === "mature";
-  const { width, jaw, chin } = contours[look.face];
-  const bottom = contours[look.face].bottom + { child: -2.5, teen: -1, young: 0, mature: 2.5 }[age];
-  const w = width + (male ? 0.7 : 0) + (child ? 1.1 : 0);
-  const j = jaw + (male ? 1.5 : 0) + (child ? 2 : mature ? 1.5 : 0);
-  const c = chin + (male ? 2 : 0) + (mature ? 2.6 : 0);
+  const { width, jaw, chin, bottom } = contours[look.face];
+  const w = width + (male ? 0.7 : 0);
+  const j = jaw + (male ? 1.5 : 0);
+  const c = chin + (male ? 2 : 0);
   const jawline = `M${60 - w} 47C${60 - j} ${bottom - 6} ${60 - c} ${bottom} 60 ${bottom}C${60 + c} ${bottom} ${60 + j} ${bottom - 6} ${60 + w} 47`;
   const angled = eyes === "cool" || eyes === "cat";
   const brow = male ? 42 : 41;
-  const blush = child ? "#FF627A77" : mature ? "#C94B4A2A" : male ? "#F2535332" : "#FB53645F";
-  const browLine = mature
-    ? "M44 43Q47 40 55 44M65 44Q73 40 76 43"
-    : `M46 ${brow}Q50 ${brow - (male ? 1 : 3)} 54 ${brow + (angled ? 2 : 0)}M66 ${brow + (angled ? 2 : 0)}Q70 ${brow - (male ? 1 : 3)} 74 ${brow}`;
+  const blush = male ? "#F2535332" : "#FB53645F";
+  const browLine = `M46 ${brow}Q50 ${brow - (male ? 1 : 3)} 54 ${brow + (angled ? 2 : 0)}M66 ${brow + (angled ? 2 : 0)}Q70 ${brow - (male ? 1 : 3)} 74 ${brow}`;
   const face = [
     oval(60 - w, 49, 4, 4.5, skin, INK),
     oval(60 + w, 49, 4, 4.5, skin, INK),
     path(jawline + `C82 20 38 20 ${60 - w} 47Z`, skin, INK),
     path(jawline + `Q${60 + j - 2} ${bottom - 3} 60 ${bottom - 3}Q${60 - j + 2} ${bottom - 3} ${60 - w} 47Z`, "#722c3925"),
-    path(browLine, "none", hairColor, (male ? 2.35 : 1.3) + (mature ? 0.5 : 0)),
-    oval(46, 54.5, child ? 4.3 : 3.5, 2.1, blush),
-    oval(74, 54.5, child ? 4.3 : 3.5, 2.1, blush),
-    path(mature ? "M55 58Q60 61 65 57" : male ? "M56 56Q60 59 64 56" : "M56.5 56Q60 60 63.5 56", "none", "#692139", 1.6),
+    path(browLine, "none", hairColor, male ? 2.35 : 1.3),
+    oval(46, 54.5, 3.5, 2.1, blush),
+    oval(74, 54.5, 3.5, 2.1, blush),
+    path(male ? "M56 56Q60 59 64 56" : "M56.5 56Q60 60 63.5 56", "none", "#692139", 1.6),
     ...eye(look, -1),
     ...eye(look, 1),
   ];
-  if (mature) {
-    face.push(
-      path("M60 51L58.8 54Q60 55.3 61.5 54.3", "none", "#74353B88", 1.1),
-      path("M45 51Q47 53 50 53M70 53Q73 53 75 51", "none", "#70384055", 1),
-      path("M56 61Q60 62 63 60.5", "none", "#FFFFFF4B", 1.1),
-    );
-  }
   face.push(
     path(bangs(hair), hairColor, INK),
     path("M45 30Q54 25 64 28M70 29L75 32", "none", tips, 2.5),
@@ -375,7 +356,6 @@ export function getAvatarIllustration(equipped: EquippedCosmetics) {
       break;
   }
   if (!robot) jacket.unshift(oval(60, 64, 5.5, 5, look.skin, INK));
-  const fit = proportions[robot ? "robot" : look.age];
   return {
     // The original jacket starts at 65, forty units above the soles at 105.
     proportions: { ...fit, neck: 105 - (40 + fit.leg) * fit.torso },

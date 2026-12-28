@@ -121,47 +121,21 @@ export function frameCharacter(
     equipped.hat === "hat-bunny" ||
     equipped.hat === "hat-crown" ||
     equipped.hat === "hat-cat-ears";
-  // Keep the framing anchored to the chin across cuts. The adult face
-  // occupies a smaller share of the body but should be just as easy to edit.
-  if (rig.fit) {
-    const { chin, head } = rig.fit;
-    const crown = equipped.hat === "hat-bunny" ? 0.63 : high ? 0.565 : 0.51;
-    const top = chin + crown * head;
-    const bust = closeUp || (portrait && !rig.hasPet);
-    const x = rig.hasPet && !bust ? 0.056 : 0;
-    const y = bust ? chin + (crown * 0.5 - 0.067) * head : (top - 0.109) / 2;
-    const height = bust
-      ? Math.max((crown + 0.255) * head, (0.76 * head) / camera.aspect)
-      : Math.max(top + 0.192, (rig.hasPet ? 0.95 : 0.7) / camera.aspect);
-    const distance = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    camera.clearViewOffset();
-    camera.zoom = 1;
-    camera.position.set(x, y + (bust ? 0.058 : 0.094) * distance, distance);
-    camera.lookAt(x, y, 0);
-    camera.updateProjectionMatrix();
-    return;
-  }
-  const height = high ? 1.15 : 1.045;
-  const center = rig.hasPet && !closeUp ? 0.056 : 0;
-  const distance =
-    Math.max(height, (rig.hasPet ? 0.94 : 0.7) / camera.aspect) /
-    (2 * Math.tan((camera.fov * Math.PI) / 360));
-  const targetY = closeUp
-    ? equipped.hat === "hat-bunny"
-      ? 0.636
-      : high
-        ? 0.594
-        : 0.553
-    : height * 0.376;
-  camera.position.set(center, targetY + 0.101 * distance, distance);
-  camera.lookAt(center, targetY, 0);
-  if (portrait && !rig.hasPet) {
-    camera.zoom = high ? 1.12 : 1.18;
-    camera.setViewOffset(100, 100, 0, -10, 100, 100);
-  } else {
-    camera.zoom = closeUp ? 1.58 : 1;
-    camera.clearViewOffset();
-  }
+  // Keep the face and its headwear centred when switching zoom levels.
+  const { chin, head } = rig.fit;
+  const crown = equipped.hat === "hat-bunny" ? 0.63 : high ? 0.565 : 0.51;
+  const top = chin + crown * head;
+  const bust = closeUp || (portrait && !rig.hasPet);
+  const x = rig.hasPet && !bust ? 0.056 : 0;
+  const y = bust ? chin + (crown * 0.5 - 0.067) * head : (top - 0.109) / 2;
+  const height = bust
+    ? Math.max((crown + 0.255) * head, (0.76 * head) / camera.aspect)
+    : Math.max(top + 0.192, (rig.hasPet ? 0.95 : 0.7) / camera.aspect);
+  const distance = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  camera.clearViewOffset();
+  camera.zoom = 1;
+  camera.position.set(x, y + (bust ? 0.058 : 0.094) * distance, distance);
+  camera.lookAt(x, y, 0);
   camera.updateProjectionMatrix();
 }
 
@@ -172,6 +146,7 @@ export function updateCharacterRig3D(
     timeSec,
     isMoving = false,
     isSprinting = false,
+    reducedMotion = false,
     facingY = 0,
     jumpUnits = 0,
     emoting = false,
@@ -180,35 +155,47 @@ export function updateCharacterRig3D(
     timeSec: number;
     isMoving?: boolean;
     isSprinting?: boolean;
+    reducedMotion?: boolean;
     facingY?: number;
     jumpUnits?: number;
     emoting?: boolean;
   },
 ) {
-  const state =
-    jumpUnits > 0.04
-      ? "jump"
-      : isMoving
-        ? isSprinting
-          ? "sprint"
-          : "walk"
-        : emoting
-          ? "emote"
-          : "idle";
+  const delta = Math.min(0.1, Math.max(0, dt));
+  // A single pad tap may travel its full distance in one frame. Finish
+  // showing that step without moving the player any farther.
+  rig.strideTime = jumpUnits > 0 || emoting || reducedMotion ? 0
+    : isMoving ? 0.13 : Math.max(0, rig.strideTime - delta);
+  let state: Character3DRig["currentAnim"] = "idle";
+  if (reducedMotion) {
+    if (isMoving && !jumpUnits) state = "step";
+  } else if (jumpUnits > 0.04) {
+    state = "jump";
+  } else if (isMoving || rig.strideTime > 0) {
+    state = isSprinting ? "sprint" : "walk";
+  } else if (emoting) {
+    state = "emote";
+  }
   if (state !== rig.currentAnim) {
     const next = rig.actions[state];
-    // Shorter legs take quicker steps. Never change the player's map speed.
-    const cadence = rig.fit?.cadence ?? 1;
-    next
-      .reset()
-      .setEffectiveTimeScale(
-        state === "sprint" ? 1.25 * cadence : state === "walk" ? 1.15 * cadence : 1,
-      );
+    next.reset().setEffectiveTimeScale(1);
+    const striding = state === "walk" || state === "sprint";
+    if (striding) {
+      const previous = rig.actions[rig.currentAnim];
+      const phase = rig.currentAnim === "walk" || rig.currentAnim === "sprint"
+        ? previous.time / previous.getClip().duration : 0.055;
+      next.time = phase * next.getClip().duration;
+    }
     next.setEffectiveWeight(1).play();
-    rig.actions[rig.currentAnim].crossFadeTo(next, 0.14, false);
+    if (reducedMotion && state === "idle") {
+      rig.mixer.stopAllAction();
+      next.play();
+    } else {
+      rig.actions[rig.currentAnim].crossFadeTo(next, striding ? 0.055 : 0.1, false);
+    }
     rig.currentAnim = state;
   }
-  rig.mixer.update(Math.min(0.05, Math.max(0, dt)));
+  rig.mixer.update(reducedMotion && state === "idle" ? 0 : delta);
   rig.actorGroup.rotation.y = facingY;
   rig.actorGroup.position.y = jumpUnits;
   // Keep the contact patch grounded as the player jumps.
@@ -256,7 +243,6 @@ export function getCharacterThumbnailCacheKey(
     equipped?.eyewear,
     equipped?.pet,
     equipped?.appearance?.gender,
-    equipped?.appearance?.age,
     equipped?.appearance?.face,
     equipped?.appearance?.hair,
     equipped?.appearance?.hairColor,
@@ -330,11 +316,11 @@ function frameItem(
     });
   }
   const x = pet ? rig.petGroup.position.x : 0;
-  const y = pet ? rig.petGroup.position.y + 0.018 : (rig.fit?.chin ?? 0.33) / 2;
+  const y = pet ? rig.petGroup.position.y + 0.018 : rig.fit.chin / 2;
   camera.position.set(x, y + 0.18, 2.1);
   camera.lookAt(x, y, 0);
   // Costume cards show the centre 1 / 1.16 of the square texture.
-  camera.zoom = pet ? 2.6 : rig.fit ? 0.84 / (rig.fit.chin + 0.07) : 2.0;
+  camera.zoom = pet ? 2.6 : 0.84 / (rig.fit.chin + 0.07);
   camera.clearViewOffset();
 }
 

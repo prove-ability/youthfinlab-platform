@@ -15,7 +15,7 @@
   flex: 1 1 118px;
 }
 .fp-basis > :last-child {
-  flex: 2 1 246px;
+  flex: 3 1 calc(7 * 44px);
 }
 .fp-choices {
   border: 0;
@@ -96,7 +96,7 @@
   font-size: 13px;
   font-weight: 700;
 }
-.fp-basis input:checked + span::after {
+.fp-basis .fp-tiles input:checked + span::after {
   content: "";
   position: absolute;
   top: 6px;

@@ -356,8 +356,7 @@ function beret(m: Model, head: Group) {
 
 export function accessorize(m: Model, joint: Group, equipped: EquippedCosmetics): void {
   const robot = equipped.character === "char-robot";
-  const offset = !robot && equipped.appearance?.age === "child" ? -0.018 : 0;
-  eyewear(m, offset ? m.group(joint, [0, offset, 0]) : joint, equipped.eyewear, robot);
+  eyewear(m, joint, equipped.eyewear, robot);
   // Fit the band to the helmet's lower, wider profile.
   const head = robot ? m.group(joint, [0, 0.013, 0]) : joint;
   if (robot) head.scale.y = 0.94;

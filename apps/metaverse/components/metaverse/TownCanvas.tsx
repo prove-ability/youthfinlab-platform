@@ -330,6 +330,7 @@ interface MapActorStyle {
   bobOffset?: number;
   jumpOffset?: number;
   walkPhase?: number;
+  reducedMotion?: boolean;
   emote?: TownEmote | null;
   speechText?: string | null;
   speechLift?: number;
@@ -413,8 +414,10 @@ function drawCharacter(
   options: MapActorStyle,
 ) {
   const jump = options?.jumpOffset ?? 0;
-  const bob = (options?.bobOffset ?? 0) - jump;
-  const stride = Math.sin(options?.walkPhase ?? 0) * 2.8;
+  const reduced = options.reducedMotion;
+  const bob = (reduced ? 0 : options.bobOffset ?? 0) - jump;
+  const stride = options.walkPhase && !jump ? Math.sin(options.walkPhase) : 0;
+  const fast = options.boosted || options.hasBike;
   const equipped = options?.equipped ?? defaultEquipment;
   const isNpc = !options?.isPlayer && !options?.isClassmate;
 
@@ -484,49 +487,59 @@ function drawCharacter(
   ctx.save();
   ctx.translate(0, (1 - torso) * (17.5 - jump));
   ctx.scale(shoulders, torso);
-  ctx.fillStyle = avatar.pants;
   ctx.strokeStyle = CHAR_INK;
   ctx.lineWidth = 1.3;
-  drawRoundedRect(ctx, -6.8, 9 - leg - jump + stride * 0.4, 5.2, 6.2 + leg, 2.3);
-  ctx.fill();
-  ctx.stroke();
-  drawRoundedRect(ctx, 1.6, 9 - leg - jump - stride * 0.4, 5.2, 6.2 + leg, 2.3);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = avatar.shoes;
-  drawRoundedRect(ctx, -7.8, 13.5 - jump + stride * 0.4, 6.8, 3.6, 1.8);
-  ctx.fill();
-  ctx.stroke();
-  drawRoundedRect(ctx, 1, 13.5 - jump - stride * 0.4, 6.8, 3.6, 1.8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = color;
-  ctx.fillRect(-6.8, 14.6 - jump + stride * 0.4, 4.8, 1.2);
-  ctx.fillRect(2, 14.6 - jump - stride * 0.4, 4.8, 1.2);
-
-  // 양팔 & 손
-  ctx.translate(0, -leg);
-  ctx.fillStyle = avatar.sleeve;
-  ctx.strokeStyle = CHAR_INK;
-  ctx.lineWidth = 1.3;
-  drawRoundedRect(ctx, -13.8, -0.5 + bob - stride * 0.35, 4.8, 9.2, 2.4);
-  ctx.fill();
-  ctx.stroke();
-  drawRoundedRect(ctx, 9, -0.5 + bob + stride * 0.35, 4.8, 9.2, 2.4);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = avatar.skin;
+  // Keep the support foot planted. The trouser leg shortens as its knee lifts.
+  const hip = 9 - leg + bob;
   for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.arc(side * 11.4, 8.6 + bob + side * stride * 0.35, 2.3, 0, Math.PI * 2);
+    const step = Math.max(0, side * stride);
+    const lift = step * (reduced ? 0.85 : fast ? 4.4 : 3.5);
+    const shoeY = 13.5 - jump - lift;
+    ctx.fillStyle = avatar.pants;
+    drawRoundedRect(ctx, side * 4.2 - 2.6, hip, 5.2, Math.max(2, shoeY + 1.7 - hip), 2.3);
     ctx.fill();
     ctx.stroke();
+
+    ctx.save();
+    ctx.translate(side * 4.4, shoeY + 1.8);
+    if (step && !reduced) {
+      ctx.rotate(-side * step * 0.18);
+      ctx.scale(1 + step * 0.12, 1 + step * 0.08);
+    }
+    ctx.fillStyle = avatar.shoes;
+    drawRoundedRect(ctx, -3.4, -1.8, 6.8, 3.6, 1.8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillRect(-2.4, -0.7, 4.8, 1.2);
+    ctx.restore();
   }
 
-  drawAvatarLayer(ctx, avatar.jacket, bob);
+  // Swing the opposite hand over the jacket and the trailing arm behind it.
+  ctx.translate(0, -leg);
+  const swing = reduced ? 0 : stride * (fast ? 1.2 : 1);
+  const trailing = swing < 0 ? -1 : 1;
+  for (const side of [trailing, -trailing]) {
+    const reach = -side * swing;
+    if (reach > 0) drawAvatarLayer(ctx, avatar.jacket, bob);
+    ctx.save();
+    ctx.translate(side * 11.4, 1.9 + bob);
+    if (reach) {
+      ctx.rotate(side * reach * (reach > 0 ? 0.51 : 0.29));
+      ctx.scale(1 + reach * 0.1, 1 - Math.abs(reach) * 0.2);
+    }
+    ctx.fillStyle = avatar.sleeve;
+    drawRoundedRect(ctx, -2.4, -2.4, 4.8, 9.2, 2.4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = avatar.skin;
+    ctx.beginPath();
+    ctx.arc(0, 6.7, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (!swing) drawAvatarLayer(ctx, avatar.jacket, bob);
   ctx.restore();
 
   ctx.save();
@@ -1760,6 +1773,7 @@ export function TownCanvas({
     let coveredView: typeof viewRef.current | null = null;
     const invalidateView = () => { coveredView = null; };
     let walkPhase = 0;
+    let finishStepAt = 0;
     let trailAccum = 0;
     const scenery = new Image();
     scenery.decoding = "async";
@@ -1991,7 +2005,6 @@ export function TownCanvas({
         }
       }
 
-      let isMoving = false;
       const prevPlayer = { ...playerRef.current };
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
@@ -1999,13 +2012,11 @@ export function TownCanvas({
           x: (dx / len) * stride,
           y: (dy / len) * stride,
         });
-        isMoving = true;
       } else if (targetPointRef.current && !p.disabledInput) {
         const { position, arrived, blocked } = stepCampusWalk(
           playerRef.current, targetPointRef.current, stride,
         );
         playerRef.current = position;
-        isMoving = !arrived && !blocked;
         if (arrived || blocked) {
           const zoneToOpen = targetPointRef.current.openZone;
           const spotToOpen = targetPointRef.current.spot;
@@ -2026,6 +2037,8 @@ export function TownCanvas({
 
       const moveDx = playerRef.current.x - prevPlayer.x;
       const moveDy = playerRef.current.y - prevPlayer.y;
+      // Last segment of an automatic route counts. Pressing into a wall doesn't.
+      const isMoving = moveDx !== 0 || moveDy !== 0;
       if (Math.hypot(moveDx, moveDy) > 0.25) {
         const targetFacing = Math.atan2(moveDx, moveDy);
         playerFacingRef.current = shortestAngleLerp(
@@ -2054,10 +2067,16 @@ export function TownCanvas({
       }
 
       // 걷기 발자국 먼지 / 부스트 스파클
+      if (isMoving) finishStepAt = now + 130;
+      const stepping = isMoving || (now < finishStepAt && !reducedMotion.matches);
+      if (stepping) {
+        walkPhase += Math.min(elapsed, 0.1) * (isBoosted || p.hasBike ? 16 : onStairs ? 15 : 12);
+      } else {
+        walkPhase = 0;
+      }
       if (isMoving) {
-        walkPhase += dt * (isBoosted ? 16 : onStairs ? 15 : 12);
         trailAccum += dt;
-        if (trailAccum >= (isBoosted ? 0.05 : 0.14)) {
+        if (!reducedMotion.matches && trailAccum >= (isBoosted ? 0.05 : 0.14)) {
           trailAccum = 0;
           particlesRef.current.push({
             x: playerRef.current.x + (Math.random() - 0.5) * 10,
@@ -2413,9 +2432,10 @@ export function TownCanvas({
               (y / WORLD_HEIGHT) * 800 + (style.isPlayer ? 2 : 0),
             );
             updateCharacterRig3D(rig, {
-              dt: animate ? dt : 0,
+              dt: animate || style.isPlayer ? elapsed : 0,
               timeSec: animate ? animationTime / 1000 + entry.idleOffset : 0,
-              isMoving: animate && moving,
+              isMoving: moving && (animate || Boolean(style.isPlayer)),
+              reducedMotion: !animate,
               isSprinting: style.boosted || style.hasBike,
               facingY: entry.facingY,
               jumpUnits: (style.jumpOffset ?? 0) / MAP_CHAR_SCALE,
@@ -2513,8 +2533,8 @@ export function TownCanvas({
                 equipped: mate.equipped,
                 emote: mate.emote,
                 nowMs: animationTime,
-                bobOffset: animate && movingMate ? Math.sin(now / 100 + nextX) * 2 : 0,
-                walkPhase: animate && movingMate ? now / 90 + nextX : 0,
+                bobOffset: animate && movingMate ? -Math.abs(Math.sin(now / 90)) * 1.5 : 0,
+                walkPhase: animate && movingMate ? now / 90 : 0,
               },
             );
           }
@@ -2542,9 +2562,10 @@ export function TownCanvas({
               emote: p.playerEmote,
               boosted: isBoosted,
               nowMs: animationTime,
-              bobOffset: animate && isMoving ? Math.sin(walkPhase) * 2.4 - stairStepBob : 0,
+              reducedMotion: !animate,
+              bobOffset: animate && stepping ? -Math.abs(Math.sin(walkPhase)) * 1.5 - stairStepBob : 0,
               jumpOffset: jumpHeightRef.current,
-              walkPhase: animate && isMoving ? walkPhase : 0,
+              walkPhase: stepping ? walkPhase : 0,
             },
             stairStepBob,
           );

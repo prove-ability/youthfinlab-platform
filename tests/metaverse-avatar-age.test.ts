@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { avatarInputSchema } from "../apps/metaverse/lib/avatar-input";
 import {
-  AVATAR_AGES,
   FREE_AVATAR_CHARACTERS,
   createRandomFreeAvatarStyle,
   customizeAvatar,
@@ -9,79 +8,35 @@ import {
   sanitizeFreeAvatarEquipped,
 } from "@repo/utils/metaverse";
 
-describe("Finplay avatar age", () => {
-  it("keeps the four visual choices independent of the learning track", () => {
-    expect(AVATAR_AGES.map(({ name }) => name)).toEqual([
-      "어린이",
-      "청소년",
-      "청년",
-      "중장년",
-    ]);
-    for (const { id: age } of AVATAR_AGES) {
-      const base = { character: "char-female-f", hat: "hat-beret" };
-      const chosen = customizeAvatar(base, { age });
-      const dressed = customizeAvatar(chosen, {
-        gender: "male",
-        face: "long",
-        costume: "char-male-d",
-      });
-      const input = avatarInputSchema.parse({ equipped: dressed });
-      const saved = sanitizeFreeAvatarEquipped(input.equipped);
-      expect(saved).toEqual({
-        ...base,
-        appearance: {
-          age,
-          gender: "male",
-          face: "long",
-          costume: "char-male-d",
-        },
-      });
-      expect(resolveAvatarAppearance(saved).age).toBe(age);
-    }
-  });
-
-  it("interprets older or unknown values without modifying existing style choices", () => {
-    const legacy = {
-      character: "char-male-a",
-      appearance: { eyes: "cat" },
-    } as const;
+describe("Finplay legacy avatar appearance", () => {
+  it.each(["child", "teen", "young", "mature"])("ignores the retired %s setting and preserves the outfit", (age) => {
+    const appearance = { gender: "male", face: "long", eyes: "cat", hair: "curls", costume: "char-male-d" } as const;
+    const outfit = { character: "char-female-f", hat: "hat-beret", appearance };
+    const legacy = { ...outfit, appearance: { ...appearance, age } };
     const parsed = avatarInputSchema.parse({ equipped: legacy });
-    expect(sanitizeFreeAvatarEquipped(parsed.equipped)).toEqual(legacy);
-    expect(resolveAvatarAppearance(legacy)).toMatchObject({
-      age: "young",
-      eyes: "cat",
+    expect(parsed.equipped).toEqual(outfit);
+    expect(sanitizeFreeAvatarEquipped(legacy)).toEqual(outfit);
+    expect(resolveAvatarAppearance(legacy)).toEqual(resolveAvatarAppearance(outfit));
+    expect(customizeAvatar(legacy, { eyes: "sparkle" })).toEqual({
+      ...outfit,
+      appearance: { ...appearance, eyes: "sparkle" },
     });
-    for (const age of ["", "adult", "future", "10", 10, null]) {
-      const equipped = JSON.parse(
-        JSON.stringify({
-          ...legacy,
-          appearance: { ...legacy.appearance, age },
-        }),
-      );
-      expect(avatarInputSchema.safeParse({ equipped }).success).toBe(false);
-      expect(sanitizeFreeAvatarEquipped(equipped)).toEqual(legacy);
-      expect(resolveAvatarAppearance(equipped)).toMatchObject({
-        age: "young",
-        eyes: "cat",
-      });
-    }
+    expect(legacy.appearance.age).toBe(age);
   });
 
-  it("preserves age on shuffle and keeps robot profiles free of human appearance fields", () => {
-    const index = FREE_AVATAR_CHARACTERS.findIndex(
-      ({ id }) => id === "char-robot",
-    );
-    const rollRobot = () => (index + 0.5) / FREE_AVATAR_CHARACTERS.length;
-    const robot = createRandomFreeAvatarStyle(rollRobot).equipped;
-    expect(robot.character).toBe("char-robot");
-    expect(
-      sanitizeFreeAvatarEquipped({ ...robot, appearance: { age: "mature" } })
-        .appearance,
-    ).toBeUndefined();
-    for (const { id: age } of AVATAR_AGES) {
-      const { equipped } = createRandomFreeAvatarStyle(rollRobot, age);
-      expect(equipped.character).not.toBe("char-robot");
-      expect(sanitizeFreeAvatarEquipped(equipped).appearance?.age).toBe(age);
-    }
+  it("discards an empty legacy appearance while keeping accessories", () => {
+    const outfit = { character: "char-female-f", pet: "pet-sprout" };
+    const input = avatarInputSchema.parse({ equipped: { ...outfit, appearance: { age: "teen" } } });
+    expect(sanitizeFreeAvatarEquipped(input.equipped)).toStrictEqual(outfit);
+  });
+
+  it("keeps random outfits free of age choices and robot profiles free of human traits", () => {
+    FREE_AVATAR_CHARACTERS.forEach(({ id }, index) => {
+      const { equipped } = createRandomFreeAvatarStyle(() => (index + 0.5) / FREE_AVATAR_CHARACTERS.length);
+      expect(equipped.character).toBe(id);
+      expect(resolveAvatarAppearance(equipped)).not.toHaveProperty("age");
+      expect(equipped).not.toHaveProperty("appearance.age");
+      if (id === "char-robot") expect(equipped.appearance).toBeUndefined();
+    });
   });
 });
