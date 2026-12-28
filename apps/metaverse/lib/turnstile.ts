@@ -46,7 +46,7 @@ export async function verifyTurnstileToken(
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
   if (!secret) {
-    if (siteKey) {
+    if (siteKey || process.env.NODE_ENV === "production") {
       return {
         ok: false,
         error: "보안 확인 설정이 올바르지 않습니다. 관리자에게 문의해 주세요.",
@@ -79,7 +79,7 @@ export async function verifyTurnstileToken(
     form.set("remoteip", remoteIp.trim());
   }
 
-  let data: SiteverifyApiResponse;
+  let data: SiteverifyApiResponse | null;
   try {
     const res = await fetchImpl(SITEVERIFY_URL, {
       method: "POST",
@@ -93,7 +93,7 @@ export async function verifyTurnstileToken(
         error: "보안 확인 서버 응답이 원활하지 않습니다. 다시 시도해 주세요.",
       };
     }
-    data = (await res.json()) as SiteverifyApiResponse;
+    data = (await res.json()) as SiteverifyApiResponse | null;
   } catch {
     return {
       ok: false,
@@ -102,10 +102,10 @@ export async function verifyTurnstileToken(
   }
 
   const returnedHostname =
-    typeof data.hostname === "string" ? data.hostname.toLowerCase() : "";
+    typeof data?.hostname === "string" ? data.hostname.toLowerCase() : "";
 
   if (
-    data.success !== true ||
+    data?.success !== true ||
     data.action !== expectedAction ||
     !allowedHostnames.has(returnedHostname)
   ) {

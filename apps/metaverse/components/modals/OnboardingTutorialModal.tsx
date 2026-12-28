@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DialogModal } from "@/components/ui/DialogModal";
+import { SPRINT_MS } from "@/lib/campus-boost";
 import {
   AUDIENCE_META,
   formatWon,
@@ -119,7 +120,11 @@ export function OnboardingTutorialModal({
               </div>
             </div>
             <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              💡 <strong>이동</strong>은 방향키, WASD 또는 화면 아래 방향 패드를 사용하세요. 지도를 누르거나 왼쪽 위 <strong>메뉴</strong>에서 구역을 선택해도 됩니다.
+              방향키·WASD·화면 아래 방향 패드로 걷거나 지도에서 목적지를 누르세요.
+              <strong className="block text-sky-800">
+                운동장 아래 파란 화살표 발판을 지나면 {SPRINT_MS / 1000}초 동안 달립니다.
+              </strong>
+              왼쪽 위 <strong>메뉴</strong>에서도 구역을 선택할 수 있어요.
             </p>
           </div>
         )}

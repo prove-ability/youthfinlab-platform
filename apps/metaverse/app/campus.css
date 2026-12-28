@@ -65,6 +65,49 @@
   top: calc(var(--top) + 54px);
   left: var(--left);
 }
+.fp-sprint[data-state="idle"] {
+  position: absolute;
+}
+.fp-sprint:not([data-state="idle"]) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffe094;
+  color: #492406;
+  box-shadow: 0 2px 5px rgb(64 36 5 / 25%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+.fp-sprint[data-state="running"] {
+  background: #ffcb54;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fp-sprint-meter {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: #8a4208;
+    transform-origin: left;
+    animation: fp-sprint-countdown linear forwards;
+  }
+}
+@keyframes fp-sprint-countdown {
+  to { transform: scaleX(0); }
+}
+/* Keep the floor number and sprint clear of the minimap and event panels. */
+[data-sprinting] .fp-badges > div:first-child span + span {
+  display: none;
+}
+@media (max-width: 480px), (max-height: 480px) {
+  [data-sprinting] .fp-badges > div:nth-child(3) {
+    display: none;
+  }
+}
 .fp-immersive .fp-closet {
   bottom: var(--bottom);
   left: var(--left);
@@ -173,8 +216,11 @@
   .fp-events .fp-discovery[data-expanded="false"] > :not(.fp-tip-open) {
     display: none;
   }
-  .fp-immersive .fp-badges {
+  .fp-immersive .fp-badges > div {
     display: none;
+  }
+  .fp-immersive[data-sprinting] .fp-events {
+    top: calc(var(--top) + 86px);
   }
   .fp-immersive .fp-zone {
     bottom: var(--bottom);

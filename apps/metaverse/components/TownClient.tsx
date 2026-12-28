@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Maximize, Menu, Minimize } from "lucide-react";
+import { ArrowUp, Maximize, Menu, Minimize, Zap } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { useCampusScreen } from "@/lib/campus-screen";
 import { CampusPad } from "@/lib/campus-pad";
+import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
 import { campusDiscovery, campusZones } from "@/lib/campus";
 import { logoutMetaverse } from "@/actions/auth";
 import {
@@ -22,6 +23,7 @@ import {
   formatWon,
   NEWSPAPER_ITEM_ID,
   PLAYER_SPAWN,
+  SPEED_PAD_MULTIPLIER,
   TOWN_DISCOVERY_SPOTS,
   TOWN_EMOTES,
   VIEWPORT_HEIGHT,
@@ -71,6 +73,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [npcMode, setNpcMode] = useState<"auto" | "show" | "hide">("auto");
   const [jumpTrigger, setJumpTrigger] = useState(0);
   const [campusFloor, setCampusFloor] = useState<"2F" | "1F">("1F");
+  const [sprint, setSprint] = useState<SprintState>("idle");
   const [wardrobeSaving, setWardrobeSaving] = useState(false);
   const [wardrobeError, setWardrobeError] = useState<string | null>(null);
 
@@ -712,8 +715,11 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           ))}
         </div>
         <p className="text-[11px] text-slate-500">
-          ⌨️ WASD/방향키 이동 · Shift 점프 · 1~5 이모티콘 · 🗺️ 미니맵/지도 클릭
-          이동 · Space 입장
+          방향키·WASD·방향 패드로 걷거나 지도를 눌러 이동하세요.
+          <strong className="block text-sky-800">
+            파란 화살표 발판을 지나면 {SPRINT_MS / 1000}초 동안 자동으로 달립니다.
+          </strong>
+          Shift 점프 · 1~5 이모티콘 · Space 입장
         </p>
       </div>
     </section>
@@ -722,6 +728,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   return (
     <div
       data-touch-pad={showTouchPad}
+      data-sprinting={sprint !== "idle" || undefined}
       className={
         immersive
           ? "fp-immersive"
@@ -985,7 +992,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onFloorChange={setCampusFloor}
           onZoneActivate={handleZoneActivate}
           onDiscoverySpot={handleDiscoverySpot}
-          onSpeedBoost={() => playSoundEffect("speed_boost", sfxEnabled)}
+          onSpeedBoost={(next) => {
+            setSprint(next);
+            if (next === "ready") playSoundEffect("speed_boost", sfxEnabled);
+          }}
           onJump={() => playSoundEffect("jump", sfxEnabled)}
           onPositionSample={handlePositionSample}
         />
@@ -1026,7 +1036,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </button>
         )}
 
-        {/* 층수 + 같은 반 접속 친구 수 + 타운 탐험 도감 배지 */}
+        {/* Keep sprint status in the same CSS coordinate space as the other badges. */}
         <div className="fp-badges pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
           <div className="flex items-center gap-1 rounded-full bg-[#1C8254]/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
             <span>{campusFloor}</span>
@@ -1054,6 +1064,17 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
               {discoveredSpotIds.length}/{TOWN_DISCOVERY_SPOTS.length}
             </span>
           </div>
+          <span className="fp-sprint" role="status" aria-atomic="true" data-state={sprint}>
+            {sprint === "idle" ? <span className="sr-only">걷기</span> : (
+              <>
+                <Zap aria-hidden="true" size={13} fill="currentColor" />
+                {sprint === "ready" ? "달리기 준비" : `달리기 ${SPEED_PAD_MULTIPLIER}배`}
+                {sprint === "running" && (
+                  <span aria-hidden="true" className="fp-sprint-meter" style={{ animationDuration: `${SPRINT_MS}ms` }} />
+                )}
+              </>
+            )}
+          </span>
         </div>
 
         {/* ZEP 스타일 좌측 하단 무료 아바타 꾸미기 버튼 */}

@@ -44,8 +44,11 @@ type TurnstileApi = {
       size: "normal" | "compact";
       appearance: "interaction-only";
       retry: "never";
+      "response-field": false;
       callback: (token: string) => void;
       "before-interactive-callback": () => void;
+      "after-interactive-callback": () => void;
+      "unsupported-callback": () => void;
       "timeout-callback": () => void;
       "expired-callback"?: () => void;
       "error-callback": (code: string) => boolean;
@@ -62,6 +65,35 @@ declare global {
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 const TURNSTILE_ACTION = "metaverse_join";
+const VERIFICATION_WAIT_MS = 12_000;
+
+// A script removed mid-download can still execute. Share the in-flight load
+// across nickname edits, mode changes and retries, but never share a token.
+let pendingTurnstile: Promise<void> | undefined;
+function loadTurnstile() {
+  if (window.turnstile?.render) return Promise.resolve();
+  if (pendingTurnstile) return pendingTurnstile;
+  pendingTurnstile = new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    const finish = () => {
+      window.clearTimeout(deadline);
+      script.onload = script.onerror = null;
+      if (window.turnstile?.render) {
+        resolve();
+      } else {
+        script.remove();
+        reject(new Error("Turnstile unavailable"));
+      }
+    };
+    // A stalled request must release the loader before the guest retries.
+    const deadline = window.setTimeout(finish, VERIFICATION_WAIT_MS);
+    script.onload = script.onerror = finish;
+    document.head.appendChild(script);
+  }).finally(() => { pendingTurnstile = undefined; });
+  return pendingTurnstile;
+}
 
 function verificationProblem(code: string) {
   switch (code) {
@@ -152,35 +184,21 @@ export function EntryClient({
     }
   }, [verifyGuest]);
 
-  // A stalled script or challenge must not leave a disabled form with no recovery.
+  // Give the challenge its own time to finish after the script has loaded.
   useEffect(() => {
-    if (!verifyGuest || turnstileToken || verification !== "checking" || entering) return;
-    const timeout = window.setTimeout(() => setVerification("slow"), 12_000);
+    if (!verifyGuest || !turnstileScriptReady || turnstileToken || verification !== "checking" || entering) return;
+    const timeout = window.setTimeout(() => setVerification("slow"), VERIFICATION_WAIT_MS);
     return () => window.clearTimeout(timeout);
-  }, [verifyGuest, turnstileToken, verification, challengeRevision, entering]);
+  }, [verifyGuest, turnstileScriptReady, turnstileToken, verification, challengeRevision, entering]);
 
-  // Retry a failed script in place. Reloading the form loses the guest's outfit
-  // and nickname, and remounting next/script can reuse a failed request.
   useEffect(() => {
     if (!verifyGuest || turnstileScriptReady) return;
-    if (window.turnstile?.render) {
-      setTurnstileScriptReady(true);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.onload = () => {
-      if (window.turnstile?.render) setTurnstileScriptReady(true);
-      else setVerification("error");
-    };
-    script.onerror = () => setVerification("error");
-    document.head.appendChild(script);
-    return () => {
-      script.onload = null;
-      script.onerror = null;
-      if (!window.turnstile?.render) script.remove();
-    };
+    let active = true;
+    loadTurnstile().then(
+      () => { if (active) setTurnstileScriptReady(true); },
+      () => { if (active) setVerification("error"); },
+    );
+    return () => { active = false; };
   }, [verifyGuest, turnstileScriptReady, challengeRevision]);
 
   useEffect(() => {
@@ -210,13 +228,15 @@ export function EntryClient({
         setChallengeRevision((n) => n + 1);
       }
     };
-    const clear = (state: "checking" | "error") => {
-      if (!active) return;
+    const clear = (message?: string) => {
+      if (!active || replacing) return;
       window.clearInterval(scaleTimer);
       verified = false;
       setTurnstileToken("");
-      setVerification(state);
-      fit();
+      setVerificationError(message ?? "");
+      setVerification(message ? "error" : "checking");
+      if (message) active = false;
+      else fit();
     };
     setVerification("checking");
     setVerificationError("");
@@ -227,16 +247,18 @@ export function EntryClient({
       language: "ko",
       size: compact ? "compact" : "normal",
       appearance: "interaction-only",
+      // The server action receives the token from callback, not a hidden field.
+      "response-field": false,
       // The retry control below owns recovery. Don't race Turnstile's timer.
       retry: "never",
       callback: (token: string) => {
-        if (!active) return;
+        if (!active || replacing || verified) return;
         window.clearInterval(scaleTimer);
         verified = true;
         setTurnstileToken(token);
       },
       "before-interactive-callback": () => {
-        if (!active) return;
+        if (!active || replacing || verified) return;
         setVerification("interactive");
         fit();
         // A change in DPR alone may fire neither a resize nor a media query
@@ -246,13 +268,16 @@ export function EntryClient({
           if (!document.hidden && window.devicePixelRatio !== pixelRatio) fit();
         }, 1000);
       },
-      "expired-callback": () => clear("checking"),
-      "timeout-callback": () => clear("checking"),
+      "after-interactive-callback": () => {
+        if (!active || replacing) return;
+        window.clearInterval(scaleTimer);
+        setVerification((state) => state === "interactive" ? "checking" : state);
+      },
+      "unsupported-callback": () => clear("이 브라우저에서는 보안 확인을 진행할 수 없습니다. 최신 버전으로 업데이트하거나 다른 브라우저로 열어 주세요."),
+      "expired-callback": () => clear(),
+      "timeout-callback": () => clear(),
       "error-callback": (code) => {
-        if (active && !replacing) {
-          clear("error");
-          setVerificationError(verificationProblem(code));
-        }
+        clear(verificationProblem(code));
         // Turnstile treats a falsy result as an unhandled widget error.
         return true;
       },
@@ -681,7 +706,7 @@ export function EntryClient({
                     <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />보안 확인 중입니다.</>
                   )}
                 </p>
-                {verifyGuest && !turnstileToken && verification !== "checking" && (
+                {verifyGuest && !turnstileToken && verification !== "checking" && !entering && (
                   <button
                     type="button"
                     className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"

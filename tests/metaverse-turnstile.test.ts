@@ -11,6 +11,7 @@ const ORIGINAL_ENV = {
 };
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const [key, value] of Object.entries(ORIGINAL_ENV)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -27,6 +28,28 @@ describe("Cloudflare Turnstile server-side siteverify", () => {
       expectedAction: METAVERSE_JOIN_TURNSTILE_ACTION,
     });
     expect(res).toEqual({ ok: true, skipped: true });
+  });
+
+  it("fails closed in production even if both settings are absent", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    delete process.env.TURNSTILE_SECRET;
+    delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+    const result = await verifyTurnstileToken({
+      token: undefined,
+      expectedAction: METAVERSE_JOIN_TURNSTILE_ACTION,
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("returns a recoverable error for an empty verification response", async () => {
+    process.env.TURNSTILE_SECRET = "fixture";
+    process.env.TURNSTILE_HOSTNAMES = "metaverse.youthfinlab.com";
+    const result = await verifyTurnstileToken({
+      token: "fixture",
+      expectedAction: METAVERSE_JOIN_TURNSTILE_ACTION,
+      fetchImpl: async () => new Response("null"),
+    });
+    expect(result.ok).toBe(false);
   });
 
   it("fails closed when sitekey is set but secret is missing", async () => {
