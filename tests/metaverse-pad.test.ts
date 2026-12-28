@@ -9,6 +9,48 @@ describe("Campus keyboard", () => {
   ])("normalizes %s/%s on both press and release", (code, key, expected) => {
     expect(campusKey({ code, key })).toBe(expected);
   });
+
+  it.each([
+    ["arrowup", 0, -1], ["arrowdown", 0, 1], ["arrowleft", -1, 0], ["arrowright", 1, 0],
+    ["w", 0, -1], ["s", 0, 1], ["a", -1, 0], ["d", 1, 0],
+  ] as const)("takes one step for a %s tap entirely between frames", (key, dx, dy) => {
+    const keys = new CampusPad();
+    expect(keys.pressKey(key)).toBe(true);
+    keys.release(key);
+    expect(keys.sample(24)).toEqual({ dx, dy, stride: 16 });
+    expect(keys.sample(24)).toBeUndefined();
+  });
+
+  it("deducts travel before release and never restarts the step on key repeat", () => {
+    const keys = new CampusPad();
+    keys.pressKey("d");
+    expect(keys.sample(6)?.stride).toBe(6);
+    keys.pressKey("d");
+    keys.release("d");
+    expect(keys.sample(6)?.stride).toBe(10);
+    expect(keys.sample(6)).toBeUndefined();
+    keys.pressKey("w");
+    keys.sample(24);
+    keys.release("w");
+    expect(keys.sample(24)).toBeUndefined();
+  });
+
+  it("keeps simultaneous physical keys independent and clears buffered taps on blur", () => {
+    const keys = new CampusPad();
+    expect(keys.pressKey("e")).toBe(false);
+    keys.pressKey("w");
+    keys.pressKey("arrowup");
+    keys.pressKey("a");
+    keys.release("w");
+    expect(keys.sample(4)).toEqual({ dx: -1, dy: -1, stride: 4 });
+    keys.release("a");
+    keys.release("arrowup");
+    expect(keys.sample(4)).toBeUndefined();
+    keys.pressKey("s");
+    keys.release("s");
+    keys.clear();
+    expect(keys.sample(4)).toBeUndefined();
+  });
 });
 
 describe("Campus direction pad", () => {
