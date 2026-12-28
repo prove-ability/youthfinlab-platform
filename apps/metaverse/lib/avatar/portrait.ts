@@ -21,7 +21,7 @@ const clamp = (v: number) => Math.max(0, Math.min(v, 1));
 // All cuts share one crown for hair and hats. The jaw has its own vertical
 // radius and curvature. Project every feature onto the same surface.
 const profiles = {
-  classic: { power: 2.32, taper: 0.16, width: 1, lower: 0.197 },
+  classic: { power: 2.41, taper: 0.13, width: 1, lower: 0.197 },
   round: { power: 2.65, taper: 0.04, width: 1.055, lower: 0.18 },
   heart: { power: 2.05, taper: 0.42, width: 1.01, lower: 0.202 },
   square: { power: 3.38, taper: 0.035, width: 1.01, lower: 0.198 },
@@ -49,7 +49,7 @@ function sculpt(x: number, y: number) {
     (0.0095 * smooth((y - 0.139) / 0.012) +
       0.004 * smooth((y - 0.149) / 0.028));
   const cheek =
-    0.005 * smooth((ax - 0.11) / 0.058) * smooth((y - 0.114) / 0.042);
+    0.0085 * smooth((ax - 0.112) / 0.062) * smooth((y - 0.111) / 0.043);
   const orbit =
     0.005 * smooth((ax - 0.085) / 0.043) * smooth((y - eyeY) / 0.046);
   return nose + cheek - orbit;
@@ -78,7 +78,7 @@ function cheekStar(m: Model, head: Group, s: number, look: Look) {
 
 function face(m: Model, head: Group, look: Look, stars: boolean) {
   const skin = { color: look.skin, finish: "skin" } as const;
-  const rose = new Color(look.skin).multiply(new Color("#ff7168"));
+  const rose = new Color(look.skin).multiply(new Color("#ff7079"));
   const ear = "#" + new Color(look.skin).lerp(rose, 0.52).getHexString();
   // Densify the front around the nose and lips without increasing the hidden half.
   m.shell(head, skin, m.detail ? 128 : 32, m.detail ? 68 : 18, (a, t, c) => {
@@ -96,11 +96,11 @@ function face(m: Model, head: Group, look: Look, stars: boolean) {
     if (z > 0) {
       z += sculpt(x, y);
       const ax = Math.abs(x);
-      const cheeks = smooth((ax - 0.12) / 0.051) * smooth((y - 0.119) / 0.029);
+      const cheeks = smooth((ax - 0.118) / 0.057) * smooth((y - 0.114) / 0.032);
       const sockets = smooth((ax - 0.085) / 0.059) * smooth((y - 0.19) / 0.049);
       const nose = smooth(x / 0.022) * smooth((y - 0.135) / 0.015);
       const lips = smooth(x / 0.036) * smooth((y - 0.091) / 0.015);
-      const blush = look.gender === "male" ? 0.29 : 0.61;
+      const blush = look.gender === "male" ? 0.4 : 0.66;
       c.lerp(rose, blush * cheeks + 0.21 * sockets + 0.24 * nose + 0.27 * lips);
       const bangs =
         look.hair === "bob" || look.hair === "sleek" || look.hair === "curls";
@@ -186,8 +186,8 @@ function smile(m: Model, head: Group, look: Look) {
   m.shell(head, "#78203a", m.detail ? 48 : 16, m.detail ? 10 : 3, (a, r, c) => {
     const u = r * Math.sin(a),
       v = r * Math.cos(a);
-    const x = (male ? 0.041 : 0.035) * u;
-    const y = 0.096 + 0.012 * u * u + v * (male ? 0.007 : 0.01) * (1 - 0.28 * u * u);
+    const x = (male ? 0.043 : 0.038) * u;
+    const y = 0.096 + 0.016 * u * u + v * (male ? 0.008 : 0.011) * (1 - 0.28 * u * u);
     c.lerp(top, clamp(0.48 + v)).lerp(
       lip,
       clamp((-v - 0.25) * 5) * clamp((0.94 - r) * 5),
@@ -238,11 +238,11 @@ function brow(m: Model, head: Group, s: number, look: Look) {
 // Half-width, lid heights, outer corner lift and taper define the silhouette.
 // Open eyes share the same domed surface for the pigment, pupils and highlights.
 const eyeShapes = {
-  round:   { width: 0.042, upper: 0.043, lower: 0.042, lift: 0.002, taper: 0 },
-  sparkle: { width: 0.046, upper: 0.046, lower: 0.045, lift: 0.004, taper: 0.08 },
+  round:   { width: 0.045, upper: 0.046, lower: 0.046, lift: 0.002, taper: 0 },
+  sparkle: { width: 0.047, upper: 0.048, lower: 0.048, lift: 0.004, taper: 0.08 },
   cool:    { width: 0.047, upper: 0.013, lower: 0.032, lift: 0.011, taper: 0.18 },
-  heart:   { width: 0.045, upper: 0.044, lower: 0.044, lift: 0.001, taper: 0 },
-  puppy:   { width: 0.047, upper: 0.042, lower: 0.044, lift: -0.013, taper: 0.17 },
+  heart:   { width: 0.046, upper: 0.046, lower: 0.046, lift: 0.001, taper: 0 },
+  puppy:   { width: 0.048, upper: 0.044, lower: 0.047, lift: -0.013, taper: 0.17 },
   cat:     { width: 0.049, upper: 0.032, lower: 0.03, lift: 0.016, taper: 0.45 },
   sleepy:  { width: 0.044, upper: 0.003, lower: 0.026, lift: -0.003, taper: 0.08 },
 };
@@ -295,9 +295,9 @@ function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
   const limbal = iris.clone().lerp(shadow, 0.82).multiplyScalar(0.4);
   const light = iris
     .clone()
-    .lerp(new Color("#ffdf90"), 0.11)
-    .multiplyScalar(1.48);
-  const irisWidth = puppy ? 0.9 : cat ? 0.62 : cool || sleepy ? 0.68 : 0.81;
+    .lerp(new Color("#ffe1a4"), 0.14)
+    .multiplyScalar(1.58);
+  const irisWidth = puppy ? 0.9 : cat ? 0.62 : cool || sleepy ? 0.68 : 0.85;
   m.shell(
     eyes,
     { color: "#fffbf6", finish: "cornea" },
@@ -404,7 +404,7 @@ function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
     shine(-0.28, 0.3, 0.011, 0.012);
     shine(0.27, -0.32, 0.0068, 0.0065);
   } else {
-    shine(-0.28, 0.35, 0.0083, 0.0098);
+    shine(-0.28, 0.35, 0.0098, 0.0112);
   }
   if (m.detail) {
     if (!puppy) shine(0.29, -0.51, 0.0044, 0.0036);

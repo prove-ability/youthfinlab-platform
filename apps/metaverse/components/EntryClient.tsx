@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { requestCampusFullscreen } from "@/lib/campus-screen";
+import { saveEntryDraft, takeEntryDraft } from "@/lib/entry-recovery";
 import { COMPANY } from "@repo/brand";
 import { loginWithAccount, quickJoinMetaverse, previewFinplayClass, type ClassPreview } from "@/actions/auth";
 import { createQRGuestSession } from "@/actions/qr-auth";
@@ -158,7 +159,9 @@ export function EntryClient({
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [interactive, setInteractive] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(initialClassCode && !initialClass ? "진행 중인 수업을 찾을 수 없습니다. 코드를 확인해 주세요." : null);
+  const [error, setError] = useState<string | { reload: string } | null>(initialClassCode && !initialClass ? "진행 중인 수업을 찾을 수 없습니다. 코드를 확인해 주세요." : null);
+  const [restored, setRestored] = useState(false);
+  const recoveryScope = qr ? "qr:" + qr.classId : "home:" + (initialGrade ?? "") + ":" + initialClassCode;
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
   const [entering, startEntering] = useTransition();
@@ -175,7 +178,48 @@ export function EntryClient({
 
   // Server-rendered buttons can be visible on a slow connection before
   // hydration. Enable them as soon as React can handle the first tap.
-  useEffect(() => setInteractive(true), []);
+  useEffect(() => {
+    const draft = takeEntryDraft(recoveryScope);
+    if (draft) {
+      setInClass(Boolean(qr) || draft.inClass);
+      setClassCode(draft.classCode);
+      // Only trust the class details from this page's server render.
+      if (!qr && draft.classCode !== initialClassCode) setPreview(null);
+      setNickname(draft.nickname);
+      setLegacyGrade(draft.legacyGrade);
+      setAudience(draft.audience);
+      setTopic(draft.topic);
+      setAvatarColor(draft.avatarColor);
+      setEquipped(draft.customStyle);
+      setError(null);
+      setRestored(true);
+    }
+    setInteractive(true);
+  }, [recoveryScope, initialClassCode, qr]);
+
+  function reloadEntry(manual: boolean) {
+    const saved = saveEntryDraft(recoveryScope, {
+      inClass, classCode: inClass ? classCode : "", nickname: mode === "quick" ? nickname : "",
+      audience, topic, legacyGrade, avatarColor, customStyle,
+    });
+    if (!saved && !manual) return false;
+    window.location.reload();
+    return true;
+  }
+
+  function handleRequestError(cause: unknown) {
+    // Only a missing Server Action proves this request never ran. Load the
+    // new document and let the user submit again after fresh verification.
+    if (unstable_isUnrecognizedActionError(cause)) {
+      if (reloadEntry(false)) return true;
+      setError({ reload: "핀플레이가 업데이트됐습니다. 이 브라우저에서는 입력을 저장할 수 없어 새로 불러오면 다시 입력해야 합니다." });
+    } else {
+      setError({ reload: checkingCode
+        ? "수업 정보를 받지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요."
+        : "입장 결과를 확인하지 못했습니다. 연결을 확인한 뒤 입장 화면을 다시 불러와 주세요." });
+    }
+    return false;
+  }
 
   useEffect(() => {
     if (!verifyGuest) {
@@ -315,7 +359,9 @@ export function EntryClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading || entering) return;
+    if (!interactive || loading || entering) return;
+    setRestored(false);
+    let reloading = false;
     if (checkingCode) {
       setLoading(true);
       setError(null);
@@ -323,10 +369,10 @@ export function EntryClient({
         const result = await previewFinplayClass(classCode);
         if (result) setPreview(result);
         else setError("진행 중인 수업을 찾을 수 없습니다. 강사가 안내한 코드를 확인해 주세요.");
-      } catch {
-        setError("수업 정보를 불러오지 못했습니다. 다시 확인해 주세요.");
+      } catch (cause) {
+        reloading = handleRequestError(cause);
       } finally {
-        setLoading(false);
+        if (!reloading) setLoading(false);
       }
       return;
     }
@@ -373,11 +419,11 @@ export function EntryClient({
       startEntering(() => {
         router.push("/town");
       });
-    } catch {
-      setError("입장 처리 중 오류가 발생했습니다. 다시 시도해 주세요.");
+    } catch (cause) {
+      reloading = handleRequestError(cause);
     } finally {
-      setLoading(false);
-      if (!joined && turnstileWidgetIdRef.current !== null) {
+      if (!reloading) setLoading(false);
+      if (!joined && !reloading && turnstileWidgetIdRef.current !== null) {
         setTurnstileToken("");
         setChallengeRevision((n) => n + 1);
       }
@@ -465,6 +511,7 @@ export function EntryClient({
                     aria-pressed={inClass === joinClass}
                     onClick={() => {
                       setInClass(joinClass);
+                      setRestored(false);
                       setError(null);
                       setPassword("");
                     }}
@@ -721,9 +768,23 @@ export function EntryClient({
               </div>
             )}
 
+            {restored && (
+              <p role="status" className="rounded-xl bg-[#EFF8F4] px-4 py-3 text-sm leading-5 text-[#145738]">
+                최신 버전으로 입장 화면을 다시 열었습니다.{" "}
+                {checkingCode ? "수업 코드를 다시 확인해 주세요." : mode === "account"
+                  ? "아이디와 비밀번호를 다시 입력해 주세요." : "선택한 내용을 확인하고 시작해 주세요."}
+              </p>
+            )}
             {error && (
-              <div role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-[13px] font-medium text-[#DC2626]">
-                {error}
+              <div role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#A12121]">
+                {typeof error === "string" ? error : (
+                  <>
+                    <p>{error.reload}</p>
+                    <button type="button" className="mt-1 min-h-12 font-bold underline" onClick={() => reloadEntry(true)}>
+                      입장 화면 다시 불러오기
+                    </button>
+                  </>
+                )}
               </div>
             )}
 

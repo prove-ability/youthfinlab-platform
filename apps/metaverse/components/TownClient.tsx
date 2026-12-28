@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, Maximize, Menu, Minimize, Zap } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { useCampusScreen } from "@/lib/campus-screen";
+import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
 import { campusDiscovery, campusZones } from "@/lib/campus";
@@ -60,6 +61,7 @@ import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialM
 export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const router = useRouter();
   const { immersive, enter, exit } = useCampusScreen(true);
+  useEffect(clearEntryDraft, []);
   const [state, setState] = useState<TownStateDto>(initialState);
   const adult = state.program?.audience === "adult";
   const zones = campusZones(adult);

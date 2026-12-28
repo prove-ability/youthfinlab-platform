@@ -7,6 +7,7 @@ import {
   type EquippedCosmetics,
 } from "@repo/utils/metaverse";
 import { getAvatarCostume } from "@/lib/avatar/costume";
+import { PORTRAIT_WIDTH } from "@/lib/avatar/proportions";
 
 interface AvatarPreviewProps {
   color: string;
@@ -83,7 +84,7 @@ function bangs(hair: Look["hair"]) {
 
 // Keep the temples fixed under every hairstyle. Only the cheeks and jaw vary.
 const contours = {
-  classic: { width: 21, jaw: 17, chin: 8, bottom: 67 },
+  classic: { width: 21, jaw: 17.7, chin: 8.5, bottom: 67 },
   round: { width: 22.8, jaw: 20, chin: 10, bottom: 65.5 },
   heart: { width: 21, jaw: 12, chin: 3, bottom: 68 },
   square: { width: 21.6, jaw: 21, chin: 16, bottom: 67 },
@@ -107,7 +108,7 @@ function eye({ eyes, eyeColor, gender }: Look, side: number) {
   const puppy = eyes === "puppy";
   const cool = eyes === "cool";
   const y = sleepy ? 49.4 : cool ? 49 : 48.5;
-  const h = ((lashes ? 4.65 : 3.9) + (puppy ? 0.55 : 0));
+  const h = (lashes ? 4.9 : 4.2) + (puppy ? 0.55 : 0);
   const horizontal = (dx: number) => x + side * dx;
   let iris;
   if (cat) {
@@ -131,7 +132,7 @@ function eye({ eyes, eyeColor, gender }: Look, side: number) {
       INK,
     );
   } else {
-    iris = oval(x, y, eyes === "round" ? 3.8 : 4.4, h, eyeColor, INK);
+    iris = oval(x, y, eyes === "round" ? 4 : 4.5, h, eyeColor, INK);
   }
   const pupilWidth = cat ? 1.1 : puppy ? 3.2 : 2.4;
   const pupilHeight = sleepy ? 1.5 : cool ? 1.85 : cat ? 2.65 : h * 0.68;
@@ -173,9 +174,9 @@ function portrait(look: Look, hat?: string) {
     path(jawline + `C82 20 38 20 ${60 - w} 47Z`, skin, INK),
     path(jawline + `Q${60 + j - 2} ${bottom - 3} 60 ${bottom - 3}Q${60 - j + 2} ${bottom - 3} ${60 - w} 47Z`, "#722c3925"),
     path(browLine, "none", hairColor, male ? 2.35 : 1.3),
-    oval(46, 54.5, 3.5, 2.1, blush),
-    oval(74, 54.5, 3.5, 2.1, blush),
-    path(male ? "M56 56Q60 59 64 56" : "M56.5 56Q60 60 63.5 56", "none", "#692139", 1.6),
+    oval(46, 54.5, 3.9, 2.3, blush),
+    oval(74, 54.5, 3.9, 2.3, blush),
+    path(male ? "M55.8 55.5Q60 60 64.2 55.5" : "M56 55.5Q60 60.5 64 55.5", "none", "#692139", 1.6),
     ...eye(look, -1),
     ...eye(look, 1),
   ];
@@ -358,7 +359,7 @@ export function getAvatarIllustration(equipped: EquippedCosmetics) {
   if (!robot) jacket.unshift(oval(60, 64, 5.5, 5, look.skin, INK));
   return {
     // The original jacket starts at 65, forty units above the soles at 105.
-    proportions: { ...fit, neck: 105 - (40 + fit.leg) * fit.torso },
+    proportions: { ...fit, headWidth: fit.head * (robot ? 1 : PORTRAIT_WIDTH), neck: 105 - (40 + fit.leg) * fit.torso },
     pants,
     sleeve: design === "college" ? CREAM : design === "basketball" ? trim : fabric,
     skin: robot ? "#E1F0FF" : look.skin,
@@ -378,8 +379,8 @@ export function AvatarPreview({
 }: AvatarPreviewProps) {
   const crownGradId = useId();
   const avatar = getAvatarIllustration(equipped);
-  const { head, shoulders, leg, collar, torso, neck } = avatar.proportions;
-  const headTransform = `translate(60 ${neck}) scale(${head}) translate(-60 ${-collar})`;
+  const { head, headWidth, shoulders, leg, collar, torso, neck } = avatar.proportions;
+  const headTransform = `translate(60 ${neck}) scale(${headWidth} ${head}) translate(-60 ${-collar})`;
   return (
     <svg
       width={size}
