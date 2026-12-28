@@ -372,14 +372,15 @@ export function createInitialNpcs(): NpcActor[] {
     {
       id: "npc-haneul",
       name: "Mia",
-      x: 850,
+      // 최대 130px까지 배회해도 운동장 중앙의 플레이어와 이름표를 가리지 않는다.
+      x: 790,
       y: 660,
       vx: 0,
       vy: 0,
       color: "#10b981",
-      homeX: 860,
+      homeX: 670,
       homeY: 660,
-      targetX: 1060,
+      targetX: 670,
       targetY: 685,
       waitTimer: 1.1,
       greeting: "중앙 계단 올라가면 바로 체육관이야!",

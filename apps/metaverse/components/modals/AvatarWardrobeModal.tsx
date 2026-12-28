@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   createRandomFreeAvatarStyle,
   type EquippedCosmetics,
@@ -49,7 +49,8 @@ function Wardrobe({
   const [avatarColor, setAvatarColor] = useState(initialColor);
   const [equipped, setEquipped] = useState(initialEquipped);
 
-  useEffect(() => {
+  // Close before React detaches the dialog so the browser can restore focus.
+  useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
     return () => node.close();

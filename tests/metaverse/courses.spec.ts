@@ -44,7 +44,20 @@ test.describe("핀플레이 참여 코스", () => {
         (await panel.count()) === 0,
         "보안 위젯이 설정된 환경에서 실행",
       );
-      await expect(panel.getByRole("status")).toBeVisible();
+      const status = panel.getByRole("status");
+      const script = page.locator('script[src^="https://challenges.cloudflare.com/turnstile/"]');
+      const nickname = page.getByLabel(/닉네임/);
+      const start = page.getByRole("button", { name: "핀플레이 시작하기" });
+      await expect(status).toContainText("닉네임을 입력하면");
+      await nickname.fill("  ");
+      await expect(script).toHaveCount(0);
+      await expect(start).toBeDisabled();
+      await page.getByRole("button", { name: "참여자 계정 로그인" }).click();
+      await expect(script).toHaveCount(0);
+      await page.getByRole("button", { name: "바로 입장하기" }).click();
+      await nickname.fill("FinTester");
+      await expect(script).toHaveCount(1);
+      await expect(status).not.toContainText("닉네임을 입력하면");
       for (const [width, height] of [
         [390, 844],
         [844, 390],
@@ -69,6 +82,12 @@ test.describe("핀플레이 참여 코스", () => {
       await expect(panel).toHaveCount(0);
       await page.getByRole("button", { name: "바로 입장하기" }).click();
       await expect(panel).toHaveCount(1);
+      await expect(nickname).toHaveValue("FinTester");
+      await expect(script).toHaveCount(1);
+      await nickname.clear();
+      await expect(status).toContainText("닉네임을 입력하면");
+      await expect(start).toBeDisabled();
+      await expect(panel.locator(":scope > div > *")).toHaveCount(0);
     });
 
     test("좁은 화면에서도 카드 전체를 눌러 선택할 수 있다", async ({

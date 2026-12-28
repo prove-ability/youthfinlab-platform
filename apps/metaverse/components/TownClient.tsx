@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUp, Maximize, Menu, Minimize } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { useCampusScreen } from "@/lib/campus-screen";
+import { CampusPad } from "@/lib/campus-pad";
 import { logoutMetaverse } from "@/actions/auth";
 import {
   getNextQuiz,
@@ -58,7 +59,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [state, setState] = useState<TownStateDto>(initialState);
   const [activeZone, setActiveZone] = useState<TownZoneId | null>(null);
   const [oxPad, setOxPad] = useState<"O" | "X" | null>(null);
-  const [joystickDir, setJoystickDir] = useState({ dx: 0, dy: 0 });
+  const [pad] = useState(() => new CampusPad());
   const [showTouchPad, setShowTouchPad] = useState(false);
   // 실제 친구 3명 이상(나 포함 4명 이상) 접속 시 타운 NPC 자동 숨김 + 수동 토글 지원
   const [npcMode, setNpcMode] = useState<"auto" | "show" | "hide">("auto");
@@ -158,17 +159,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   >(null);
   const [latestDayAdvance, setLatestDayAdvance] =
     useState<DayAdvanceResult | null>(null);
-
-  useEffect(() => {
-    const stop = () => setJoystickDir({ dx: 0, dy: 0 });
-    stop();
-    window.addEventListener("blur", stop);
-    document.addEventListener("visibilitychange", stop);
-    return () => {
-      window.removeEventListener("blur", stop);
-      document.removeEventListener("visibilitychange", stop);
-    };
-  }, [openModal, immersive, showTouchPad]);
 
   useEffect(() => {
     if (!immersive && openModal === "menu") setOpenModal(null);
@@ -950,7 +940,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           discoveredSpotIds={discoveredSpotIds}
           playerEmote={playerEmote}
           jumpTrigger={jumpTrigger}
-          joystickDir={joystickDir}
+          pad={pad}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
           oxNpcBias={oxNpcBias}
           disabledInput={openModal !== null}
@@ -1088,7 +1078,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       <div className={immersive ? "fp-pad" : "contents"}>
         <VirtualJoystick
           forceVisible={showTouchPad}
-          onDirectionChange={(dx, dy) => setJoystickDir({ dx, dy })}
+          pad={pad}
+          disabled={openModal !== null}
+          immersive={immersive}
           onAction={() => {
             if (activeZone) handleZoneActivate(activeZone);
           }}

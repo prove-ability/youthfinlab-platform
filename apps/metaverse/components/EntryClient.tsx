@@ -87,9 +87,12 @@ export function EntryClient({
   const turnstileWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
 
   const needsTurnstile = Boolean(TURNSTILE_SITE_KEY) && mode === "quick";
+  // Only load the cross-origin challenge for a guest preparing to join.
+  // Editing a non-empty nickname must not reset a pending or completed check.
+  const verifyGuest = needsTurnstile && displayNickname.length > 0;
 
   useEffect(() => {
-    if (!needsTurnstile || !turnstileScriptReady || entering) return;
+    if (!verifyGuest || !turnstileScriptReady || entering) return;
     const container = turnstileContainerRef.current;
     const api = window.turnstile;
     if (!container || turnstileWidgetIdRef.current !== null) return;
@@ -101,17 +104,23 @@ export function EntryClient({
 
     // Turnstile sizes are in CSS pixels. Never scale or clip its cross-origin frame.
     const compact = container.clientWidth < 300;
+    const pixelRatio = window.devicePixelRatio;
+    let scaleTimer: number | undefined;
     let active = true;
     let verified = false;
+    let replacing = false;
     const fit = () => {
-      // Only replace a pending normal widget when it no longer fits.
-      // A completed token and a compact challenge survive device rotation.
-      if (active && !verified && !compact && container.clientWidth > 0 && container.clientWidth < 300) {
+      // A display change can leave an embedded challenge at the old scale
+      // without changing its CSS width. Never discard a valid token.
+      if (!active || verified || replacing || !container.clientWidth) return;
+      if ((!compact && container.clientWidth < 300) || window.devicePixelRatio !== pixelRatio) {
+        replacing = true;
         setChallengeRevision((n) => n + 1);
       }
     };
     const clear = (state: "checking" | "error") => {
       if (!active) return;
+      window.clearInterval(scaleTimer);
       verified = false;
       setTurnstileToken("");
       setVerification(state);
@@ -126,11 +135,20 @@ export function EntryClient({
       appearance: "interaction-only",
       callback: (token: string) => {
         if (!active) return;
+        window.clearInterval(scaleTimer);
         verified = true;
         setTurnstileToken(token);
       },
       "before-interactive-callback": () => {
-        if (active) setVerification("interactive");
+        if (!active) return;
+        setVerification("interactive");
+        fit();
+        // A change in DPR alone may fire neither a resize nor a media query
+        // event. Watch only while a person can see an unfinished challenge.
+        window.clearInterval(scaleTimer);
+        scaleTimer = window.setInterval(() => {
+          if (!document.hidden && window.devicePixelRatio !== pixelRatio) fit();
+        }, 1000);
       },
       "expired-callback": () => clear("checking"),
       "timeout-callback": () => clear("checking"),
@@ -140,6 +158,7 @@ export function EntryClient({
       turnstileWidgetIdRef.current = api.render(container, options);
     } catch {
       active = false;
+      window.clearInterval(scaleTimer);
       setVerification("error");
       return;
     }
@@ -149,13 +168,14 @@ export function EntryClient({
     return () => {
       active = false;
       observer.disconnect();
+      window.clearInterval(scaleTimer);
       if (turnstileWidgetIdRef.current !== null) {
         api.remove(turnstileWidgetIdRef.current);
         turnstileWidgetIdRef.current = null;
         setTurnstileToken("");
       }
     };
-  }, [needsTurnstile, turnstileScriptReady, challengeRevision, entering]);
+  }, [verifyGuest, turnstileScriptReady, challengeRevision, entering]);
 
   const handleRandomAvatar = () => {
     const next = createRandomFreeAvatarStyle();
@@ -165,6 +185,10 @@ export function EntryClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === "quick" && !displayNickname) {
+      setError("닉네임을 입력해 주세요.");
+      return;
+    }
     if (needsTurnstile && !turnstileToken) {
       setError("보안 확인이 완료될 때까지 잠시만 기다려 주세요.");
       return;
@@ -214,7 +238,7 @@ export function EntryClient({
 
   return (
     <main className="min-h-dvh bg-white text-[#1A1D23]">
-      {Boolean(TURNSTILE_SITE_KEY) && (
+      {verifyGuest && (
         <Script
           src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
           strategy="afterInteractive"
@@ -533,7 +557,9 @@ export function EntryClient({
                 <div className="fp-verification flex w-full min-w-0 flex-col items-center rounded-xl bg-[#F9FAFB] py-3 ring-1 ring-inset ring-[#E5E7EB]">
                   <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
                   <p role="status" className="flex items-center gap-1.5 px-3 text-center text-[13px] leading-5 text-[#4B5563]">
-                    {turnstileToken ? (
+                    {!verifyGuest ? (
+                      <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />닉네임을 입력하면 보안 확인이 시작됩니다.</>
+                    ) : turnstileToken ? (
                       <><CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />보안 확인 완료</>
                     ) : verification === "error" ? (
                       "보안 확인에 연결하지 못했습니다."
@@ -543,7 +569,7 @@ export function EntryClient({
                       <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />보안 확인 중입니다.</>
                     )}
                   </p>
-                  {!turnstileToken && verification === "error" && (
+                  {verifyGuest && !turnstileToken && verification === "error" && (
                     <button
                       type="button"
                       className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
@@ -563,7 +589,7 @@ export function EntryClient({
 
               <button
                 type="submit"
-                disabled={loading || entering || (needsTurnstile && !turnstileToken)}
+                disabled={loading || entering || (needsTurnstile && (!verifyGuest || !turnstileToken))}
                 className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
               >
                 <span>

@@ -52,4 +52,68 @@ describe("Campus direction pad", () => {
     expect(pad.update("keyboard")).toBeUndefined();
     expect(pad.update(4, "up")).toEqual({ dx: 0, dy: -1 });
   });
+
+  it("delivers a tap between frames only once, even after implicit capture loss", () => {
+    const pad = new CampusPad();
+    pad.update(1, "left");
+    expect(pad.release(1)).toEqual({ dx: 0, dy: 0 });
+    expect(pad.update(1)).toBeUndefined(); // lostpointercapture after pointerup
+    expect(pad.sample(24, false)).toEqual({ dx: -1, dy: 0, stride: 16 });
+    expect(pad.sample(24, false)).toBeUndefined();
+  });
+
+  it("finishes only the missing distance and never extends a long hold", () => {
+    const pad = new CampusPad();
+    pad.update(1, "right");
+    expect(pad.sample(4, false)?.stride).toBe(4);
+    expect(pad.sample(4, false)?.stride).toBe(4);
+    pad.release(1);
+    expect(pad.sample(4, false)).toEqual({ dx: 1, dy: 0, stride: 8 });
+    expect(pad.sample(4, false)).toBeUndefined();
+
+    pad.update(2, "down");
+    expect(pad.sample(24, false)?.stride).toBe(24);
+    expect(pad.sample(24, false)?.stride).toBe(24);
+    pad.release(2);
+    expect(pad.sample(24, false)).toBeUndefined();
+  });
+
+  it("discards cancelled input and clears pending taps on interruption", () => {
+    const pad = new CampusPad();
+    pad.update(1, "up");
+    pad.update(1); // pointercancel or unexpected capture loss
+    pad.release(1);
+    expect(pad.sample(4, false)).toBeUndefined();
+    pad.update(2, "right");
+    pad.release(2);
+    pad.clear(); // blur, visibility change or a modal
+    expect(pad.sample(4, false)).toBeUndefined();
+  });
+
+  it("gives keyboard input priority and does not replay stale taps", () => {
+    const pad = new CampusPad();
+    pad.update(1, "left");
+    pad.release(1);
+    expect(pad.sample(4, true)).toBeUndefined();
+    expect(pad.sample(4, false)).toBeUndefined();
+    pad.update("keyboard", "right");
+    expect(pad.sample(4, false)).toEqual({ dx: 1, dy: 0, stride: 4 });
+    pad.update("keyboard");
+    expect(pad.sample(4, false)).toBeUndefined();
+  });
+
+  it("preserves held diagonals without extra steps after a slide or multitouch", () => {
+    const pad = new CampusPad();
+    pad.update(1, "down");
+    pad.update(1, "up");
+    pad.release(1);
+    expect(pad.sample(4, false)).toBeUndefined();
+    pad.update(2, "up");
+    pad.update(3, "right");
+    expect(pad.sample(4, false)).toEqual({ dx: 1, dy: -1, stride: 4 });
+    pad.release(3);
+    expect(pad.sample(4, false)).toEqual({ dx: 0, dy: -1, stride: 4 });
+    pad.release(2);
+    expect(pad.sample(4, false)).toBeUndefined();
+  });
 });

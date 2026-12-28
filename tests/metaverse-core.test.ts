@@ -523,6 +523,22 @@ describe("2D Town Collision, Zones & NPC AI", () => {
     });
   });
 
+  it("keeps NPCs clear of the spawn nameplate on entry and during roaming", () => {
+    // 첫 이동을 마친 뒤에도 운동장 서쪽 NPC가 최대 반경으로 동쪽에 접근하는 경우를 확인한다.
+    const rng = () => 0.999;
+    for (let actor of createInitialNpcs()) {
+      let closest = Infinity;
+      for (let frame = 0; frame < 120; frame++) {
+        if (Math.abs(actor.y - PLAYER_SPAWN.y) < 110) {
+          closest = Math.min(closest, Math.abs(actor.x - PLAYER_SPAWN.x));
+        }
+        actor = stepNpcActor(actor, 0.1, { rng });
+      }
+      // 20자 닉네임과 NPC 이름표를 서로 가리지 않는 간격
+      expect(closest, actor.name).toBeGreaterThanOrEqual(160);
+    }
+  });
+
   it("moves NPCs toward O/X pads when an OX round is active", () => {
     const npcs = createInitialNpcs();
     expect(npcs.length).toBeGreaterThanOrEqual(6);
