@@ -49,6 +49,11 @@ for (const app of [".", ...Object.keys(workers)]) {
         assets: { directory: ".open-next/assets", binding: "ASSETS" },
         services: [{ binding: "WORKER_SELF_REFERENCE", service: name }],
         images: { binding: "IMAGES" },
+        // Finplay transactions make multiple round trips to the production Neon primary.
+        // Keep the placement hint in sync if the primary's AWS region changes.
+        ...(production && app === "apps/metaverse"
+          ? { placement: { region: "aws:ap-southeast-1" } }
+          : {}),
         // next-themes and Stack serialize functions for inline scripts. Wrangler's
         // name-preservation helper lives in the Worker, outside those scripts.
         ...(app === "apps/admin" ? { keep_names: false } : {}),

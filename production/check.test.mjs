@@ -1,10 +1,43 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+test("only production Finplay runs near its Neon primary", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "yfl-placement-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const apps = ["admin", "stock-sim", "finance-sim", "metaverse"];
+  mkdirSync(join(cwd, "trial"));
+  writeFileSync(join(cwd, "trial", "pnpm-lock.yaml"), "");
+  for (const dir of [cwd, ...apps.map((app) => join(cwd, "apps", app))]) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "package.json"), '{"dependencies":{},"devDependencies":{}}');
+    writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{}}');
+  }
+  for (const production of [true, false]) {
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("../trial/prepare.mjs", import.meta.url))],
+      {
+        cwd,
+        env: {
+          ...process.env,
+          YFL_PRODUCTION_WORKER: production ? "yfl-metaverse-production" : undefined,
+          YFL_TRIAL_WORKER: production ? undefined : "yfl-metaverse-trial",
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr?.toString());
+    for (const app of apps) {
+      const config = JSON.parse(readFileSync(join(cwd, "apps", app, "wrangler.json"), "utf8"));
+      const expected = production && app === "metaverse" ? { region: "aws:ap-southeast-1" } : undefined;
+      assert.deepEqual(config.placement, expected);
+    }
+  }
+});
 
 for (const app of ["admin", "stock-sim", "finance-sim", "metaverse"]) {
   test(app + " production deployment isolation", (t) => {
