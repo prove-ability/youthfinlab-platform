@@ -1,45 +1,103 @@
-import { expect, test } from "@playwright/test";
+import { codeButton, codeDialog, expect, submitCode, test } from "./entry-fixture";
 
-test.describe("핀플레이 참여 코스", () => {
-  test("성인 통합 체험이 기본이며 대상과 주제는 독립적으로 바뀐다", async ({ page }) => {
+test.describe("핀플레이 프로그램 안내", () => {
+  test("기관별 수업과 네 장면을 미리 봐도 참가자 입장은 열리지 않는다", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
-    const audience = page.getByRole("group", { name: "교육 대상을 선택해 주세요" });
-    const topics = page.getByRole("group", { name: "어떤 금융 주제를 경험할까요?" });
-    const summary = page.locator("output");
-    await expect(audience.getByRole("radio")).toHaveCount(3);
-    await expect(audience.getByRole("radio").first()).toBeChecked();
-    await expect(topics.getByRole("radio")).toHaveCount(5);
-    await expect(topics.getByRole("radio", { name: "전체 주제 통합 체험" })).toBeChecked();
-    await expect(summary).toHaveText(/성인.*3,000,000원/);
-    await topics.getByRole("radio", { name: /돈 모으기.*재무 목표/ }).check();
-    await topics.getByRole("radio", { name: /돈 모으기/ }).press("ArrowRight");
-    await expect(topics.getByRole("radio", { name: /돈 불리기.*포트폴리오/ })).toBeChecked();
-    await audience.getByRole("radio", { name: "성인" }).press("ArrowRight");
-    await expect(topics.getByRole("radio", { name: /돈 불리기.*모의투자/ })).toBeChecked();
-    await expect(summary).toHaveText(/중·고등.*돈 불리기.*300,000원/);
-    await audience.getByText("초등", { exact: true }).click();
-    await expect(topics.getByRole("radio", { name: /돈 불리기.*기업과 투자/ })).toBeChecked();
-    await expect(summary).toHaveText(/초등.*돈 불리기.*100,000원/);
-    await page.getByRole("button", { name: "수업 참여" }).click();
-    await expect(topics).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "수업 확인하기" })).toBeDisabled();
-    await page.getByRole("button", { name: "자유 체험" }).click();
-    await expect(summary).toHaveText(/초등.*돈 불리기.*100,000원/);
+    await expect(page.getByRole("heading", { name: /같은 돈으로 시작하면,\s*결과도 같을까요\?/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "핀플레이 프로그램", exact: true })).toBeVisible();
+    await expect(page.getByRole("img", { name: /나의 보유 자산/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "교육 문의하기" }).first()).toHaveAttribute("href", /\/education-inquiry$/);
+    await page.getByRole("link", { name: "플레이 예시 보기" }).click();
+    const preview = page.locator("#preview");
+    const audience = page.getByRole("group", { name: "대상별 수업 예시" });
+    const steps = page.getByRole("group", { name: "미리보기 단계" });
+    await expect(preview).toBeInViewport();
+    await expect(steps.getByRole("button", { name: "OX 퀴즈" })).toHaveAttribute("aria-pressed", "true");
+    await expect(audience.getByRole("button")).toHaveCount(4);
+    for (const name of ["기업·공공기관", "중·고등학교", "초등학교", "청년센터·대학"]) {
+      const option = audience.getByRole("button", { name: new RegExp(name) });
+      await option.click();
+      await expect(option).toHaveAttribute("aria-pressed", "true");
+      await expect(preview).toContainText(name + " 수업 예시");
+      await expect(steps.getByRole("button", { name: "캐릭터" })).toHaveAttribute("aria-pressed", "true");
+      for (const [index, title] of ["캐릭터", "OX 퀴즈", "은행", "리포트"].entries()) {
+        const step = steps.getByRole("button", { name: title, exact: true });
+        await step.click();
+        await expect(step).toHaveAttribute("aria-pressed", "true");
+        await expect(preview.locator("[data-step]")).toHaveAttribute("data-step", String(index));
+      }
+    }
+    await page.getByRole("button", { name: "이전 장면" }).click();
+    await expect(steps.getByRole("button", { name: "은행" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "다음 장면" }).click();
+    await expect(steps.getByRole("button", { name: "리포트" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel(/닉네임/)).toHaveCount(0);
+    await expect(page.locator(".fp-verification")).toHaveCount(0);
+    await expect(page.getByText(/자유 체험/)).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 
-  test("기존 수업 링크의 주제를 복원한다", async ({ page }) => {
-    await page.goto("/?grade=middle");
-    await expect(page.getByRole("radio", { name: /돈 모으기/ })).toBeChecked();
-    await expect(page.getByRole("radio", { name: "중·고등" })).toBeChecked();
+  test("옛 체험 링크로 접근해도 수업 코드를 확인하기 전에는 입장할 수 없다", async ({ page }) => {
+    await page.goto("/?grade=middle&class=OPEN");
+    await expect(page.getByText(/자유 체험/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "스타일 꾸미기" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "핀플레이 시작하기" })).toHaveCount(0);
+    await expect(page.getByLabel(/닉네임/)).toHaveCount(0);
+    await codeButton(page).click();
+    const dialog = codeDialog(page);
+    const code = dialog.getByLabel("수업 코드", { exact: true });
+    await expect(code).toBeFocused();
+    await expect(code).toHaveValue("");
+    await expect(dialog.getByRole("button", { name: "수업 확인하기" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(codeButton(page)).toBeFocused();
+  });
+
+  test("잘못된 코드는 다시 입력하며 계정 수업에는 닉네임 입장을 제공하지 않는다", async ({ page, localEntry }) => {
+    await page.goto("/");
+    await codeButton(page).click();
+    await submitCode(page, "INVALID42");
+    await expect(codeDialog(page).getByRole("alert")).toBeVisible();
+    await expect(page.getByLabel(/닉네임/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "스타일 꾸미기" })).toHaveCount(0);
+    await submitCode(page, "ACCOUNT42");
+    await expect(codeDialog(page)).toHaveCount(0);
+    await expect(page.getByLabel(/아이디/)).toBeVisible();
+    await expect(page.getByLabel(/비밀번호/)).toBeVisible();
+    await expect(page.getByLabel(/닉네임/)).toHaveCount(0);
+    await expect(page.locator(".fp-verification")).toHaveCount(0);
+    expect(localEntry.codes).toEqual(["INVALID42", "ACCOUNT42"]);
+    expect(localEntry.joins).toHaveLength(0);
   });
 
   test.describe("고해상도 모바일", () => {
-    test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+    test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3, viewport: { width: 390, height: 844 } });
 
-    test("보안 확인란은 세로와 가로에서 입장 폼 너비에 맞고 계정 로그인에서는 제거된다", async ({
-      page,
-    }) => {
+    test("좁은 화면에서도 미리보기와 입장 창을 가로 스크롤 없이 사용한다", async ({ page }) => {
       await page.goto("/");
+      await page.getByRole("link", { name: "플레이 예시 보기" }).tap();
+      for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        const steps = page.getByRole("group", { name: "미리보기 단계" });
+        await steps.getByRole("button", { name: "은행" }).tap();
+        await expect(steps.getByRole("button", { name: "은행" })).toHaveAttribute("aria-pressed", "true");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await codeButton(page).tap();
+        const dialog = codeDialog(page);
+        await expect(dialog.getByLabel("수업 코드", { exact: true })).toBeVisible();
+        expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+      }
+    });
+
+    test("수업을 바꾸면 보안 확인란을 제거하고 작은 세로·가로 화면에도 확인란이 맞는다", async ({
+      page, localEntry,
+    }) => {
+      await localEntry.open();
       const panel = page.locator(".fp-verification");
       test.skip(
         (await panel.count()) === 0,
@@ -53,9 +111,6 @@ test.describe("핀플레이 참여 코스", () => {
       await nickname.fill("  ");
       await expect(script).toHaveCount(0);
       await expect(start).toBeDisabled();
-      await page.getByRole("button", { name: "수업 참여" }).click();
-      await expect(script).toHaveCount(0);
-      await page.getByRole("button", { name: "자유 체험" }).click();
       await nickname.fill("FinTester");
       await expect(script).toHaveCount(1);
       await expect(status).not.toContainText("닉네임을 입력하면");
@@ -79,48 +134,17 @@ test.describe("핀플레이 참여 코스", () => {
           )
           .toBe(true);
       }
-      await page.getByRole("button", { name: "수업 참여" }).click();
-      await expect(panel).toHaveCount(0);
-      await page.getByRole("button", { name: "자유 체험" }).click();
-      await expect(panel).toHaveCount(1);
-      await expect(nickname).toHaveValue("FinTester");
-      await expect(script).toHaveCount(1);
       await nickname.clear();
       await expect(status).toContainText("닉네임을 입력하면");
       await expect(start).toBeDisabled();
       await expect(panel.locator(":scope > div > *")).toHaveCount(0);
-    });
-
-    test("좁은 화면에서도 카드 전체를 눌러 선택할 수 있다", async ({
-      page,
-    }) => {
-      await page.goto("/?grade=high");
-      const group = page.getByRole("group", {
-        name: "어떤 금융 주제를 경험할까요?",
-      });
-      await expect(
-        group.getByRole("radio", { name: /돈 지키기/ }),
-      ).toBeChecked();
-      for (const width of [320, 390, 430]) {
-        await page.setViewportSize({ width, height: 844 });
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await expect(page.getByRole("button", { name: "수업 참여" })).toBeInViewport();
-        await expect(page.getByRole("radio", { name: /돈 쓰기/ })).toBeInViewport();
-        for (const topic of ["돈 모으기", "돈 불리기", "돈 지키기", "돈 쓰기"]) {
-          await group.getByText(topic, { exact: true }).tap();
-          await expect(
-            group.getByRole("radio", { name: new RegExp(topic) }),
-          ).toBeChecked();
-        }
-        const fits = await group.evaluate((el) =>
-          [el, ...el.querySelectorAll("label, output")].every(
-            (node) =>
-              node.scrollWidth <= node.clientWidth &&
-              node.getBoundingClientRect().right <= innerWidth,
-          ),
-        );
-        expect(fits).toBe(true);
-      }
+      await nickname.fill("FinTester");
+      await expect(start).toBeEnabled();
+      await page.getByRole("button", { name: "코드 변경" }).tap();
+      await submitCode(page, "ACCOUNT42");
+      await expect(page.getByLabel(/아이디/)).toBeVisible();
+      await expect(panel).toHaveCount(0);
+      await expect(nickname).toHaveCount(0);
     });
   });
 });

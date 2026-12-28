@@ -4,7 +4,7 @@ import "./globals.css";
 
 const APP_NAME = "핀플레이";
 const APP_DESCRIPTION =
-  "기업 임직원 연수부터 학교 금융교육까지, 가상 경제활동을 통해 소비·저축·투자·위험 관리에 관한 금융 의사결정의 결과를 직접 경험하세요.";
+  "같은 돈으로 시작하면, 결과도 같을까요? 학교와 청년센터, 기업·기관에서 함께하는 핀플레이에서 소비와 저축부터 투자와 자산관리까지 내 선택이 만드는 차이를 경험하세요.";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -18,14 +18,15 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_METAVERSE_APP_URL || "http://localhost:3400",
   ),
   title: {
-    default: `${APP_NAME} | ${COMPANY.wordmark} 인터랙티브 금융 플레이그라운드`,
+    default: `${APP_NAME} | ${COMPANY.wordmark} 인터랙티브 금융 시뮬레이션`,
     template: `%s | ${COMPANY.wordmark}`,
   },
   description: APP_DESCRIPTION,
   keywords: [
     "금융 교육",
     "핀플레이",
-    "금융 플레이그라운드",
+    "금융 시뮬레이션",
+    "청년 금융교육",
     "기업 금융 연수",
     "자산 관리 시뮬레이션",
     "금융 퀴즈",
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ko_KR",
     siteName: `${COMPANY.wordmark} ${APP_NAME}`,
-    title: `${APP_NAME} | ${COMPANY.wordmark} 인터랙티브 금융 플레이그라운드`,
+    title: `${APP_NAME} | ${COMPANY.wordmark} 인터랙티브 금융 시뮬레이션`,
     description: APP_DESCRIPTION,
   },
   appleWebApp: {

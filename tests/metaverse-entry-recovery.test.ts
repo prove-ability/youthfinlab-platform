@@ -6,11 +6,9 @@ import {
 } from "../apps/metaverse/lib/entry-recovery";
 
 const draft = {
-  inClass: false,
-  classCode: "",
+  inClass: true,
+  classCode: "ABC123",
   nickname: "봄",
-  audience: "teen",
-  topic: "invest",
   legacyGrade: "middle",
   avatarColor: "#1C8254",
   customStyle: { character: "char-female-f", appearance: { face: "round" } },
@@ -29,6 +27,15 @@ describe("핀플레이 입장 복구", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("이전 자유 체험의 저장값을 수업 입장에 재사용하지 않는다", () => {
+    for (const patch of [{ inClass: false }, { classCode: " open " }, { classCode: "" }]) {
+      stored = JSON.stringify({ ...draft, scope: "home", savedAt: Date.now(), ...patch });
+      expect(takeEntryDraft("home")).toBeNull();
+    }
+    saveEntryDraft("qr:first", { ...draft, classCode: "" });
+    expect(takeEntryDraft("qr:first")?.nickname).toBe("봄");
   });
 
   it("허용한 항목만 한 번 넘기고 인증 정보는 제외한다", () => {

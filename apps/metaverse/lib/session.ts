@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import type { MetaverseSessionUser } from "./auth";
+import { membershipQuery } from "./class-access";
 
 const SESSION_COOKIE_NAME = "metaverse_session";
 
@@ -72,7 +73,8 @@ export async function createSession(user: MetaverseSessionUser) {
   });
 }
 
-export async function getSession(): Promise<MetaverseSessionUser | null> {
+// Use only for queries that enforce activeClassMember in the same round trip.
+export async function getSignedSession(): Promise<MetaverseSessionUser | null> {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
 
@@ -81,6 +83,13 @@ export async function getSession(): Promise<MetaverseSessionUser | null> {
   }
 
   return decode(sessionCookie.value);
+}
+
+export async function getSession(): Promise<MetaverseSessionUser | null> {
+  const user = await getSignedSession();
+  if (!user) return null;
+  const [member] = await membershipQuery(user);
+  return member ? user : null;
 }
 
 export async function deleteSession() {

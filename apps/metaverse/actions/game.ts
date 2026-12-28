@@ -19,10 +19,8 @@ import {
   generateInitialHint,
   getItemById,
   GOLDEN_PIGGYBANK_ITEM_ID,
-  parseFinplayProgram,
   programCategories,
   type FinplayProgram,
-  type FinplayTopic,
   gradeQuizAnswer,
   INSURANCE_ITEM_ID,
   isFreeAvatarOptionForSlot,
@@ -48,9 +46,10 @@ import {
 } from "@repo/utils/metaverse";
 import { PROGRAM_QUIZZES } from "@repo/utils/finplay-quizzes";
 import { and, count, desc, eq, getTableColumns, inArray, isNull, like, notLike, or, sql } from "drizzle-orm";
-import { initialFinplayProfile } from "../lib/program-entry";
+import { activeClassMember, quizMemberQuery, townMemberQuery } from "../lib/class-access";
+import type { MetaverseSessionUser } from "../lib/auth";
 import { z } from "zod";
-import { withAuth } from "@/lib/with-auth";
+import { withAuth, withMemberRead } from "@/lib/with-auth";
 import { avatarInputSchema } from "../lib/avatar-input";
 import { issueClassOxRound, validClassOxRound, type ClassOxRound } from "../lib/class-ox";
 
@@ -106,7 +105,7 @@ interface KnownClassMeta {
  */
 async function lockActiveProfileForWrite(
   tx: DbTransaction,
-  guestId: string,
+  user: MetaverseSessionUser,
 ): Promise<
   | {
       ok: true;
@@ -116,49 +115,27 @@ async function lockActiveProfileForWrite(
     }
   | { ok: false; error: string }
 > {
-  const [profile] = await tx
-    .select()
-    .from(metaverseProfiles)
-    .where(eq(metaverseProfiles.guestId, guestId))
-    .for("update");
-
-  if (!profile) {
-    return { ok: false, error: "프로필을 찾을 수 없습니다." };
-  }
-
-  const [course] = await tx
+  const [row] = await tx
     .select({
+      profile: metaverseProfiles,
       nickname: guests.nickname,
-      name: classes.name,
-      code: classes.code,
-      status: classes.status,
-      createdBy: classes.createdBy,
-      programType: classes.programType,
+      classOwnerId: classes.createdBy,
+      classMeta: { name: classes.name, code: classes.code, status: classes.status },
     })
-    .from(classes)
-    .innerJoin(guests, eq(guests.id, profile.guestId))
-    .where(eq(classes.id, profile.classId));
+    .from(metaverseProfiles)
+    .innerJoin(guests, eq(guests.id, metaverseProfiles.guestId))
+    .innerJoin(classes, eq(classes.id, metaverseProfiles.classId))
+    .where(activeClassMember(user))
+    .for("update", { of: metaverseProfiles });
 
-  if (!course || course.programType !== "metaverse") {
-    return { ok: false, error: "유효한 메타버스 수업이 아닙니다." };
+  if (!row) {
+    return { ok: false, error: "현재 참여 중인 수업을 찾을 수 없습니다." };
   }
-
-  if (course.status !== "active") {
-    return {
-      ok: false,
-      error: "종료되었거나 비활성화된 세션입니다. 금융 리포트만 확인할 수 있어요.",
-    };
-  }
-
   return {
     ok: true,
-    profile: { ...profile, nickname: course.nickname },
-    classOwnerId: course.createdBy,
-    classMeta: {
-      name: course.name,
-      code: course.code,
-      status: course.status,
-    },
+    profile: { ...row.profile, nickname: row.nickname },
+    classOwnerId: row.classOwnerId,
+    classMeta: row.classMeta,
   };
 }
 
@@ -289,7 +266,7 @@ async function loadTownStateFromKnownProfile(
     classStatus: classMeta.status,
     gradeTrack: profile.gradeTrack,
     program: profile.metaverseProgram,
-    programLocked: Boolean(profile.metaverseProgram) && classMeta.code !== "OPEN",
+    programLocked: Boolean(profile.metaverseProgram),
     cash: profile.cash,
     savings: profile.savings,
     principalDeposited: profile.principalDeposited,
@@ -318,59 +295,12 @@ async function loadTownStateFromKnownProfile(
   };
 }
 
-async function loadTownStateForGuest(
-  guestId: string,
-  classId: string,
-): Promise<TownStateDto> {
-  let profile = await db.query.metaverseProfiles.findFirst({
-    where: eq(metaverseProfiles.guestId, guestId),
-    with: {
-      guest: { columns: { nickname: true } },
-      class: { columns: { name: true, code: true, status: true } },
-    },
-  });
-
-  if (!profile) {
-    const course = await db.query.classes.findFirst({
-      where: and(eq(classes.id, classId), eq(classes.programType, "metaverse")),
-      columns: { metaverseProgram: true },
-    });
-    if (!course) throw new Error("수업을 찾을 수 없습니다.");
-    await db
-      .insert(metaverseProfiles)
-      .values({
-        guestId,
-        classId,
-        ...initialFinplayProfile(course.metaverseProgram, "elementary"),
-      })
-      .onConflictDoNothing({ target: metaverseProfiles.guestId });
-
-    profile = await db.query.metaverseProfiles.findFirst({
-      where: eq(metaverseProfiles.guestId, guestId),
-      with: {
-        guest: { columns: { nickname: true } },
-        class: { columns: { name: true, code: true, status: true } },
-      },
-    });
-  }
-
-  if (!profile) {
-    throw new Error("메타버스 프로필을 불러올 수 없습니다.");
-  }
-
-  return loadTownStateFromKnownProfile(
-    { ...profile, nickname: profile.guest?.nickname ?? null },
-    {
-      name: profile.class?.name ?? "핀플레이",
-      code: profile.class?.code ?? "OPEN",
-      status: profile.class?.status ?? "active",
-    },
-  );
-}
-
-export const getTownState = withAuth(async (user) => {
-  return loadTownStateForGuest(user.id, user.classId);
-});
+export const getTownState = withMemberRead(
+  townMemberQuery,
+  async (row) => loadTownStateFromKnownProfile(
+    { ...row.profile, nickname: row.nickname }, row.classMeta,
+  ),
+);
 
 // 외부 문제 ID를 명시적으로 참조하는 서브쿼리. 프로필별 정답 목록 전체를 전송하지 않는다.
 function alreadySolvedBy(profileId: string) {
@@ -389,23 +319,14 @@ function alreadySolvedBy(profileId: string) {
  * 다음 문제 출제 (정답·해설·힌트 절대 미노출 — 서버 권위형).
  * 매 요청마다 불필요한 시드 COUNT 왕복을 피하고, 기본 퀴즈가 비어 있을 때만 지연 시드합니다.
  */
-export const getNextQuiz = withAuth(
+export const getNextQuiz = withMemberRead(
+  quizMemberQuery,
   async (
-    user,
+    profile,
     quizType: QuizType,
     excludeQuizId?: string,
   ): Promise<TownQuiz | null> => {
-    const profile = await db.query.metaverseProfiles.findFirst({
-      where: eq(metaverseProfiles.guestId, user.id),
-      columns: { id: true, classId: true, gradeTrack: true, metaverseProgram: true },
-      with: {
-        class: { columns: { status: true, createdBy: true, code: true } },
-      },
-    });
-    if (!profile) throw new Error("프로필을 찾을 수 없습니다.");
-    if (profile.class?.status !== "active") return null;
-
-    const classOwnerId = profile.class.createdBy;
+    const classOwnerId = profile.classOwnerId;
     const quizWhere = and(
       eq(metaverseQuizzes.isActive, true),
       eq(metaverseQuizzes.gradeTrack, profile.gradeTrack),
@@ -472,7 +393,7 @@ export const getNextQuiz = withAuth(
       category: picked.category,
       isCustom: picked.isCustom,
       alreadySolved: picked.alreadySolved,
-      ...(picked.quizType === "ox" && profile.class.code !== "OPEN"
+      ...(picked.quizType === "ox"
         ? { classRound: issueClassOxRound(profile.id, picked.id) }
         : {}),
     };
@@ -484,7 +405,7 @@ export const getNextQuiz = withAuth(
  */
 export const useNewspaperHint = withAuth(async (user, quizId: string) => {
   return dbWithTransaction.transaction(async (tx) => {
-    const locked = await lockActiveProfileForWrite(tx, user.id);
+    const locked = await lockActiveProfileForWrite(tx, user);
     if (!locked.ok) {
       return { success: false as const, error: locked.error };
     }
@@ -576,7 +497,7 @@ export const submitQuizAnswer = withAuth(
     }
 
     const outcome = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) {
         return { ok: false as const, error: locked.error };
       }
@@ -604,7 +525,7 @@ export const submitQuizAnswer = withAuth(
         };
       }
 
-      const classroomOx = quiz.quizType === "ox" && locked.classMeta.code !== "OPEN";
+      const classroomOx = quiz.quizType === "ox";
       let classPad: "O" | "X" | null | undefined;
       if (classroomOx) {
         if (
@@ -851,7 +772,7 @@ export const bankTransfer = withAuth(
     { success: true; state: TownStateDto } | { success: false; error: string }
   > => {
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) return { ok: false as const, error: locked.error };
       const { profile, classMeta } = locked;
 
@@ -945,7 +866,7 @@ export const updateSavingsGoal = withAuth(
     }
 
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) return { ok: false as const, error: locked.error };
 
       await tx
@@ -988,7 +909,7 @@ export const buyShopItem = withAuth(
   > => {
     const item = getItemById(itemId);
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) return { ok: false as const, error: locked.error };
       const { profile, classMeta } = locked;
 
@@ -1071,7 +992,7 @@ export const respondToFlashSale = withAuth(
     { success: true; state: TownStateDto } | { success: false; error: string }
   > => {
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) return { ok: false as const, error: locked.error };
       const { profile, classMeta } = locked;
 
@@ -1210,7 +1131,7 @@ export const saveAvatarAndRoom = withAuth(
     }
 
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) return { ok: false as const, error: locked.error };
       const { profile, classMeta } = locked;
 
@@ -1318,28 +1239,6 @@ export const saveAvatarAndRoom = withAuth(
 
 const gradeTrackSchema = z.enum(["elementary", "middle", "high"]);
 
-export const switchFinplayTopics = withAuth(
-  async (user, topics: FinplayTopic[]): Promise<
-    { success: true; state: TownStateDto } | { success: false; error: string }
-  > => {
-    const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
-      if (!locked.ok) return locked;
-      if (locked.classMeta.code !== "OPEN" || !locked.profile.metaverseProgram) {
-        return { ok: false as const, error: "수업 주제는 강사가 설정합니다." };
-      }
-      const program = parseFinplayProgram({ ...locked.profile.metaverseProgram, topics });
-      if (!program) return { ok: false as const, error: "체험 주제를 확인해 주세요." };
-      await tx.update(metaverseProfiles)
-        .set({ metaverseProgram: program })
-        .where(eq(metaverseProfiles.id, locked.profile.id));
-      return { ...locked, profile: { ...locked.profile, metaverseProgram: program } };
-    });
-    if (!result.ok) return { success: false, error: result.error };
-    return { success: true, state: await loadTownStateFromKnownProfile(result.profile, result.classMeta) };
-  },
-);
-
 export const switchGradeTrack = withAuth(
   async (
     user,
@@ -1353,7 +1252,7 @@ export const switchGradeTrack = withAuth(
     }
 
     const result = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user.id);
+      const locked = await lockActiveProfileForWrite(tx, user);
       if (!locked.ok) return { ok: false as const, error: locked.error };
 
       if (locked.profile.metaverseProgram) {
