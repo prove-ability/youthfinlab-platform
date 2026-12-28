@@ -67,6 +67,10 @@ describe("Campus fullscreen requests", () => {
 });
 
 describe("Finplay campus", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it.each([
     [390, 844],
     [844, 390],
@@ -132,11 +136,13 @@ describe("Finplay campus", () => {
     }
   });
 
-  it("clips foreground shapes only when the character is behind them", () => {
+  it("reuses foreground paths without caching the camera transform or player opacity", () => {
     const pixels = new Uint8ClampedArray(WORLD_WIDTH * WORLD_HEIGHT);
+    const rect = vi.fn();
+    vi.stubGlobal("Path2D", class {
+      rect = rect;
+    });
     const c = {
-      beginPath: vi.fn(),
-      rect: vi.fn(),
       clip: vi.fn(),
       drawImage: vi.fn(),
       save: vi.fn(),
@@ -146,11 +152,44 @@ describe("Finplay campus", () => {
     const art = {} as HTMLImageElement;
     const offset = 4 * ((100 * WORLD_WIDTH) / 2 + 60);
     pixels[offset] = pixels[offset + 4] = 39; // ground Y = 234
-    drawCampusForeground(pen, art, pixels, 120, 242, 0, false);
+    const empty = drawCampusForeground(pen, art, pixels, 120, 242, 0, false);
+    expect(empty.path).toBeNull();
+    expect(drawCampusForeground(pen, art, pixels, 120, 242, 0, false, empty)).toBe(empty);
     expect(c.drawImage).not.toHaveBeenCalled();
-    drawCampusForeground(pen, art, pixels, 120, 210, 0, true);
-    expect(c.rect).toHaveBeenCalledWith(120, 200, 4, 2);
-    expect(c.drawImage).toHaveBeenCalledTimes(1);
-    expect(c.restore).toHaveBeenCalledTimes(1);
+    const mask = drawCampusForeground(pen, art, pixels, 120.1, 210.1, 0, true, empty);
+    expect(rect).toHaveBeenCalledWith(120, 200, 4, 2);
+    expect(pen.globalAlpha).toBe(0.49);
+    const same = drawCampusForeground(pen, art, pixels, 120.8, 210.8, 0, false, mask);
+    expect(same).toBe(mask);
+    expect(rect).toHaveBeenCalledTimes(1);
+    expect(c.clip.mock.calls).toEqual([[mask.path], [mask.path]]);
+    expect(c.drawImage.mock.calls[0]).toEqual([art, 156, 244, 172, 192, 78, 122, 86, 96]);
+    expect(c.drawImage.mock.calls[1]).toEqual(c.drawImage.mock.calls[0]);
+    expect(pen.globalAlpha).toBe(0.68);
+    expect(c.restore).toHaveBeenCalledTimes(2);
+  });
+
+  it("updates depth clipping at the exact ground boundary and when moving, jumping or replacing the map", () => {
+    const pixels = new Uint8ClampedArray(WORLD_WIDTH * WORLD_HEIGHT);
+    pixels[4 * ((70 * WORLD_WIDTH) / 2 + 60)] = 39;
+    vi.stubGlobal("Path2D", class {
+      rect = vi.fn();
+    });
+    const pen = {
+      clip: vi.fn(), save: vi.fn(), restore: vi.fn(), drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    const art = {} as HTMLImageElement;
+    const base = drawCampusForeground(pen, art, pixels, 120, 231.9, 0, false);
+    expect(base.path).toBeNull(); // The branch is above the standing character.
+    const jump = drawCampusForeground(pen, art, pixels, 120, 231.9, 14, false, base);
+    expect(jump.path).not.toBeNull();
+    // Hold the pixel rectangle fixed while crossing the six-unit depth boundary.
+    const crossing = drawCampusForeground(pen, art, pixels, 120, 232, 14.1, false, jump);
+    expect([crossing.top, crossing.bottom]).toEqual([jump.top, jump.bottom]);
+    expect(crossing.path).toBeNull();
+    expect(drawCampusForeground(pen, art, pixels, 188, 231.9, 14, false, jump).path).toBeNull();
+    const other = new Uint8ClampedArray(pixels.length);
+    expect(drawCampusForeground(pen, art, other, 120, 231.9, 14, false, jump).path).toBeNull();
+    expect(pen.drawImage).toHaveBeenCalledTimes(1);
   });
 });

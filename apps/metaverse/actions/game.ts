@@ -45,7 +45,7 @@ import {
   type RoomPlacement,
 } from "@repo/utils/metaverse";
 import { PROGRAM_QUIZZES } from "@repo/utils/finplay-quizzes";
-import { and, count, desc, eq, inArray, isNull, like, notLike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, isNull, like, notLike, or, sql } from "drizzle-orm";
 import { initialFinplayProfile } from "../lib/program-entry";
 import { z } from "zod";
 import { withAuth } from "@/lib/with-auth";
@@ -197,16 +197,16 @@ async function ensureSeedQuizzes(program: FinplayProgram | null) {
 }
 
 /**
- * 이미 확보된 프로필 행과 수업 메타를 바탕으로 단일 병렬 라운드트립(1 RTT)으로 TownStateDto 조립.
+ * 이미 확보된 프로필과 수업 메타로 TownStateDto 조립.
  * 쓰기 트랜잭션 직후 중복되는 profiles+guests+classes JOIN 왕복을 제거합니다.
  */
 async function loadTownStateFromKnownProfile(
   profile: PlayerProfile,
   classMeta: KnownClassMeta,
 ): Promise<TownStateDto> {
-  // 전체 원장/풀이 이력을 풀스캔하지 않고 DB SQL 집계 + 최근 50건만 병렬 조회
+  // 독립적인 네 조회를 Neon HTTP 요청 한 건에 담는다. 원장 상세는 최근 50건만 전송한다.
   const [itemRows, recentLedger, ledgerAggRows, attemptStatRows] =
-    await Promise.all([
+    await db.batch([
       db
         .select({
           itemId: metaverseItems.itemId,
@@ -367,6 +367,19 @@ export const getTownState = withAuth(async (user) => {
   return loadTownStateForGuest(user.id, user.classId);
 });
 
+// 외부 문제 ID를 명시적으로 참조하는 서브쿼리. 프로필별 정답 목록 전체를 전송하지 않는다.
+function alreadySolvedBy(profileId: string) {
+  const correctAttempt = db
+    .select({ one: sql`1` })
+    .from(metaverseQuizAttempts)
+    .where(and(
+      eq(metaverseQuizAttempts.profileId, profileId),
+      eq(metaverseQuizAttempts.quizId, metaverseQuizzes.id),
+      eq(metaverseQuizAttempts.isCorrect, true),
+    ));
+  return sql<boolean>`exists (${correctAttempt})`;
+}
+
 /**
  * 다음 문제 출제 (정답·해설·힌트 절대 미노출 — 서버 권위형).
  * 매 요청마다 불필요한 시드 COUNT 왕복을 피하고, 기본 퀴즈가 비어 있을 때만 지연 시드합니다.
@@ -410,7 +423,7 @@ export const getNextQuiz = withAuth(
       ),
     );
 
-    const [initialCandidates, solvedRows] = await Promise.all([
+    const fetchCandidates = () =>
       db
         .select({
           id: metaverseQuizzes.id,
@@ -420,46 +433,25 @@ export const getNextQuiz = withAuth(
           rewardAmount: metaverseQuizzes.rewardAmount,
           category: metaverseQuizzes.category,
           isCustom: metaverseQuizzes.isCustom,
-        })
-        .from(metaverseQuizzes)
-        .where(quizWhere),
-      db
-        .selectDistinct({ quizId: metaverseQuizAttempts.quizId })
-        .from(metaverseQuizAttempts)
-        .where(
-          and(
-            eq(metaverseQuizAttempts.profileId, profile.id),
-            eq(metaverseQuizAttempts.isCorrect, true),
-          ),
-        ),
-    ]);
-
-    let candidates = initialCandidates;
-    if (!candidates.some((q) => !q.isCustom)) {
-      await ensureSeedQuizzes(profile.metaverseProgram);
-      candidates = await db
-        .select({
-          id: metaverseQuizzes.id,
-          gradeTrack: metaverseQuizzes.gradeTrack,
-          quizType: metaverseQuizzes.quizType,
-          prompt: metaverseQuizzes.prompt,
-          rewardAmount: metaverseQuizzes.rewardAmount,
-          category: metaverseQuizzes.category,
-          isCustom: metaverseQuizzes.isCustom,
+          alreadySolved: alreadySolvedBy(profile.id),
         })
         .from(metaverseQuizzes)
         .where(quizWhere);
+
+    let candidates = await fetchCandidates();
+    if (!candidates.some((q) => !q.isCustom)) {
+      await ensureSeedQuizzes(profile.metaverseProgram);
+      candidates = await fetchCandidates();
     }
 
     if (candidates.length === 0) return null;
 
-    const solvedIds = new Set(solvedRows.map((a) => a.quizId));
     const filtered =
       candidates.length > 1 && excludeQuizId
         ? candidates.filter((q) => q.id !== excludeQuizId)
         : candidates;
 
-    const unsolved = filtered.filter((q) => !solvedIds.has(q.id));
+    const unsolved = filtered.filter((q) => !q.alreadySolved);
     const pool = unsolved.length > 0 ? unsolved : filtered;
     const customPool = pool.filter((q) => q.isCustom);
     const pickPool = customPool.length > 0 ? customPool : pool;
@@ -474,7 +466,7 @@ export const getNextQuiz = withAuth(
       rewardAmount: picked.rewardAmount,
       category: picked.category,
       isCustom: picked.isCustom,
-      alreadySolved: solvedIds.has(picked.id),
+      alreadySolved: picked.alreadySolved,
     };
   },
 );
@@ -578,19 +570,14 @@ export const submitQuizAnswer = withAuth(
       }
       const { profile, classOwnerId } = locked;
 
-      const [quiz, prevCorrect] = await Promise.all([
-        tx.query.metaverseQuizzes.findFirst({
-          where: eq(metaverseQuizzes.id, input.quizId),
-        }),
-        tx.query.metaverseQuizAttempts.findFirst({
-          where: and(
-            eq(metaverseQuizAttempts.profileId, profile.id),
-            eq(metaverseQuizAttempts.quizId, input.quizId),
-            eq(metaverseQuizAttempts.isCorrect, true),
-          ),
-          columns: { id: true },
-        }),
-      ]);
+      // 프로필 잠금을 잡은 후 조회해야 동시 제출에서도 복습 보상이 적용된다.
+      const [quiz] = await tx
+        .select({
+          ...getTableColumns(metaverseQuizzes),
+          alreadySolved: alreadySolvedBy(profile.id),
+        })
+        .from(metaverseQuizzes)
+        .where(eq(metaverseQuizzes.id, input.quizId));
       if (
         !quiz ||
         !isQuizAccessibleToStudent(
@@ -615,7 +602,7 @@ export const submitQuizAnswer = withAuth(
         baseReward: quiz.rewardAmount,
         isCorrect,
         previousStreak: profile.streak,
-        alreadySolvedCorrectly: Boolean(prevCorrect),
+        alreadySolvedCorrectly: quiz.alreadySolved,
       });
 
       let nextCash = profile.cash + rewardInfo.rewardEarned;
