@@ -7,7 +7,6 @@ const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const appearance = z
   .object({
     gender: z.string(),
-    age: z.string(),
     face: z.string(),
     hair: z.string(),
     hairColor: hexColor,

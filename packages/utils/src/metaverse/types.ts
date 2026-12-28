@@ -59,12 +59,8 @@ export interface ItemDef {
   educationNote: string;
 }
 
-/** 아바타의 외형에만 사용합니다. 참여자의 나이 및 수업 대상과 독립적입니다. */
-export type AvatarAge = "child" | "teen" | "young" | "mature";
-
 export interface AvatarAppearance {
   gender: "female" | "male";
-  age: AvatarAge;
   face: "classic" | "round" | "heart" | "square" | "long";
   hair: "buns" | "bob" | "waves" | "pony" | "twins" | "sleek" | "side" | "crop" | "curls" | "part";
   hairColor: string;

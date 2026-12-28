@@ -73,7 +73,7 @@ function Wardrobe({
   }, []);
 
   function randomize() {
-    const next = createRandomFreeAvatarStyle(undefined, equipped.appearance?.age);
+    const next = createRandomFreeAvatarStyle();
     setAvatarColor(next.avatarColor);
     setEquipped(next.equipped);
   }

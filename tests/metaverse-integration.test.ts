@@ -415,7 +415,6 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
   it("persists custom avatars through entry, wardrobe, room-only updates and reload", async () => {
     const appearance = {
       gender: "female",
-      age: "child",
       face: "round",
       hair: "twins",
       hairColor: "#765FA8",
@@ -425,10 +424,10 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       costume: "char-male-b",
     } as const;
     const outfit = { character: "char-female-b", appearance, hat: "hat-beret" };
-    // 파생된 머리 끝 색상은 클라이언트가 전송해도 프로필에 저장하지 않습니다.
+    // 이전 클라이언트의 연령대와 파생된 머리 끝 색상은 프로필에 저장하지 않습니다.
     const submitted = {
       ...outfit,
-      appearance: { ...appearance, hairColor: "#765fa8", tips: "#FFFFFF" },
+      appearance: { ...appearance, age: "child", hairColor: "#765fa8", tips: "#FFFFFF" },
     };
     const joined = await metaverseAuth.quickJoinMetaverse({
       nickname: "코디테스트",
@@ -439,9 +438,19 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const initial = await metaverseGame.getTownState();
     expect(initial.equipped).toEqual(outfit);
 
+    // A pre-existing profile can save its outfit without losing any active choices.
+    const legacy = { ...outfit, appearance: { ...appearance, age: "mature" } };
+    await db.update(schema.metaverseProfiles)
+      .set({ equippedJson: legacy })
+      .where(eq(schema.metaverseProfiles.id, initial.profileId));
+    const reopened = await metaverseGame.getTownState();
+    expect(await metaverseGame.saveAvatarAndRoom({ equipped: reopened.equipped }))
+      .toMatchObject({ success: true, state: { equipped: outfit, nickname: "코디테스트" } });
+    expect((await metaverseGame.getTownState()).equipped).toEqual(outfit);
+
     const updated = {
       character: "char-male-d",
-      appearance: { gender: "male", age: "mature", face: "square", hair: "part", eyes: "cat" },
+      appearance: { gender: "male", face: "square", hair: "part", eyes: "cat" },
       eyewear: "eye-glasses",
     } as const;
     const saved = await metaverseGame.saveAvatarAndRoom({ equipped: updated });
@@ -451,7 +460,6 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect((await metaverseGame.getTownState()).equipped).toEqual(updated);
 
     for (const invalid of [
-      { age: "not-in-catalog" },
       { face: "not-in-catalog" },
       { eyes: "not-in-catalog" },
       { costume: "hat-cat-ears" },
@@ -801,7 +809,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     } as const;
     const equipped = {
       character: "char-male-c",
-      appearance: { hair: "curls", age: "teen" },
+      appearance: { hair: "curls" },
     } as const;
     const loginOk = await metaverseAuth.loginWithAccount({
       ...credentials,
@@ -940,7 +948,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const qr = await classes.generateQRToken(id);
     expect(await metaverseQR.verifyQRToken(qr.qrToken!, id)).toMatchObject({ success: true, program });
     expect((await metaverseQR.createQRGuestSession(id, "invalid", "QR참여")).success).toBe(false);
-    const equipped = { character: "char-female-f", appearance: { age: "young" } } as const;
+    const equipped = { character: "char-female-f" } as const;
     const joined = await metaverseQR.createQRGuestSession(id, qr.qrToken!, "QR참여", "middle", "#1C8254", equipped);
     expect(joined.success).toBe(true);
     expect(await metaverseGame.getTownState()).toMatchObject({ ...expected, equipped, nickname: "QR참여" });

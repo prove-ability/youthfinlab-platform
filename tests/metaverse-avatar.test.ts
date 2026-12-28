@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { avatarInputSchema } from "../apps/metaverse/lib/avatar-input";
 import {
   applyAvatarPreset,
-  AVATAR_AGES,
   AVATAR_COSTUMES,
   AVATAR_EYES,
   AVATAR_FACES,
@@ -178,51 +177,79 @@ describe("Finplay character rendering", () => {
     }
   });
 
-  it("changes face geometry and body proportions without changing the floor or map budget", async () => {
+  it("keeps the same three-head silhouette for both body styles and legacy saves", async () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
-    for (const detail of [true, false]) {
-      const silhouettes = new Set<number>();
-      const jawlines = new Set<number>();
-      const cadence: number[] = [];
-      const keys = new Set<string>();
-      let lastHeight = 0;
-      for (const { id: age } of AVATAR_AGES) {
-        const equipped = { character: "char-male-d", appearance: { age } };
-        const rig = buildAvatar({ color, equipped, detail });
+    for (const gender of ["male", "female"] as const) {
+      const equipped = { character: "char-male-d", appearance: { gender, hair: "side" as const } };
+      for (const age of ["child", "teen", "young", "mature"]) {
+        const old = { ...equipped, appearance: { ...equipped.appearance, age } };
+        expect(getMapRigAppearance(color, old, false).key).toBe(getMapRigAppearance(color, equipped, false).key);
+        const rig = buildAvatar({ color, equipped: old, detail: false });
         try {
-          keys.add(getMapRigAppearance(color, equipped, false).key);
           const actor = new THREE.Box3().setFromObject(rig.actorGroup, true);
           const face = new THREE.Box3().setFromObject(rig.head, true);
           expect(actor.min.y).toBeCloseTo(0, 3);
-          expect(actor.max.y).toBeGreaterThan(lastHeight);
-          lastHeight = actor.max.y;
-          silhouettes.add(Math.round(100 * (face.max.y - face.min.y) / actor.max.y));
-          // Measure mesh space so scaling the same head four times cannot pass.
-          const skin = rig.head.getObjectByName(detail ? "skin" : "satin")!;
-          expect(skin).toBeInstanceOf(THREE.Mesh);
-          const geometry = (skin as InstanceType<typeof THREE.Mesh>).geometry;
-          geometry.computeBoundingBox();
-          jawlines.add(geometry.boundingBox!.min.y);
-          if (!detail) {
-            let draws = 0;
-            rig.root.traverseVisible((obj) => { if (obj instanceof THREE.Mesh) draws++; });
-            expect(draws).toBeLessThanOrEqual(11);
-            for (let i = 0; i < 24; i++) {
-              updateCharacterRig3D(rig, { dt: 1 / 30, timeSec: i / 30, isMoving: true });
-              const feet = new THREE.Box3().setFromObject(rig.actorGroup, true).min.y;
-              expect(Math.abs(feet), age).toBeLessThan(0.025);
-            }
-            cadence.push(rig.actions.walk.getEffectiveTimeScale());
-          }
+          const ratio = actor.max.y / (face.max.y - face.min.y);
+          expect(ratio).toBeGreaterThan(2.8);
+          expect(ratio).toBeLessThan(3.25);
         } finally {
           rig.dispose();
         }
       }
-      for (const group of [silhouettes, jawlines, keys]) expect(group.size).toBe(4);
-      if (!detail) {
-        expect(new Set(cadence).size).toBe(4);
-        expect(cadence).toEqual([...cadence].sort((a, b) => b - a));
+    }
+  });
+
+  it("alternates the loaded foot and opposite arm without losing ground contact", async () => {
+    const { buildAvatar, THREE } = await loadThreeCharacterDeps();
+    const rig = buildAvatar({ color, detail: false });
+    const joint = (name: string) => rig.actorGroup.getObjectByName(name)!;
+    const ankle = (side: string) => joint("ankle-" + side).getWorldPosition(new THREE.Vector3());
+    const hand = (side: string) => joint("arm-" + side).localToWorld(
+      new THREE.Vector3(side === "left" ? 0.13 : -0.13, -0.09, 0.009),
+    );
+    try {
+      for (const sprint of [false, true]) {
+        const lifts = [0, 0];
+        let strides = 0;
+        for (let i = 0; i < 36; i++) {
+          updateCharacterRig3D(rig, { dt: 1 / 30, timeSec: i / 30, isMoving: true, isSprinting: sprint });
+          // Match WebGLRenderer's update of the skin's inverse bind matrix.
+          rig.root.updateMatrixWorld(true);
+          const l = ankle("left"), r = ankle("right");
+          lifts[0] = Math.max(lifts[0]!, l.y - r.y);
+          lifts[1] = Math.max(lifts[1]!, r.y - l.y);
+          if (Math.abs(l.z - r.z) > 0.15) {
+            expect((l.z - r.z) * (hand("left").z - hand("right").z)).toBeLessThan(0);
+            strides++;
+          }
+          const feet = new THREE.Box3().setFromObject(rig.actorGroup, true).min.y;
+          expect(Math.abs(feet)).toBeLessThan(0.018);
+        }
+        expect(strides).toBeGreaterThan(10);
+        expect(Math.min(...lifts)).toBeGreaterThan(sprint ? 0.085 : 0.06);
       }
+    } finally {
+      rig.dispose();
+    }
+  });
+
+  it("finishes a single tap and softens steps when reduced motion is selected", async () => {
+    const { buildAvatar, THREE } = await loadThreeCharacterDeps();
+    const rig = buildAvatar({ color, detail: false });
+    const footHeight = () => rig.root.getObjectByName("ankle-right")!.getWorldPosition(new THREE.Vector3()).y;
+    try {
+      const rest = footHeight();
+      for (let i = 0; i < 6; i++) updateCharacterRig3D(rig, { dt: 1 / 60, timeSec: i / 60, isMoving: i === 0 });
+      expect(footHeight() - rest).toBeGreaterThan(0.045);
+      for (let i = 0; i < 16; i++) updateCharacterRig3D(rig, { dt: 1 / 60, timeSec: i / 60 });
+      expect(rig.currentAnim).toBe("idle");
+      expect(footHeight()).toBeCloseTo(rest, 3);
+      for (let i = 0; i < 6; i++)
+        updateCharacterRig3D(rig, { dt: 1 / 30, timeSec: 0, isMoving: true, reducedMotion: true });
+      expect(footHeight() - rest).toBeGreaterThan(0.006);
+      expect(footHeight() - rest).toBeLessThan(0.024);
+    } finally {
+      rig.dispose();
     }
   });
 
@@ -300,9 +327,9 @@ describe("Finplay character rendering", () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
     const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
     const point = new THREE.Vector3();
-    for (const { id: age } of AVATAR_AGES) {
+    for (const gender of ["male", "female"] as const) {
       for (const hat of [undefined, "hat-bunny", "hat-crown", "hat-cat-ears", "hat-headset"]) {
-        const equipped = { character: "char-female-b", pet: "pet-sprout", hat, appearance: { age } };
+        const equipped = { character: "char-female-b", pet: "pet-sprout", hat, appearance: { gender } };
         const rig = buildAvatar({ color, equipped, display: true });
         frameCharacter(camera, rig, equipped);
         camera.updateMatrixWorld();
