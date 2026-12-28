@@ -184,9 +184,9 @@
   --y: 50%;
 }
 [data-slot="costume"] .fp-item-figure > svg {
-  --image-width: 178%;
-  --y: 73.5%;
-  clip-path: inset(54% 0 0);
+  --image-width: 154%;
+  --y: 65%;
+  clip-path: inset(42% 0 0);
 }
 [data-slot="costume"] .fp-item-figure > svg > g > circle {
   display: none;

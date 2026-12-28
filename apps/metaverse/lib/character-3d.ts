@@ -121,6 +121,26 @@ export function frameCharacter(
     equipped.hat === "hat-bunny" ||
     equipped.hat === "hat-crown" ||
     equipped.hat === "hat-cat-ears";
+  // Keep the framing anchored to the chin across cuts. The adult face
+  // occupies a smaller share of the body but should be just as easy to edit.
+  if (rig.fit) {
+    const { chin, head } = rig.fit;
+    const crown = equipped.hat === "hat-bunny" ? 0.63 : high ? 0.565 : 0.51;
+    const top = chin + crown * head;
+    const bust = closeUp || (portrait && !rig.hasPet);
+    const x = rig.hasPet && !bust ? 0.056 : 0;
+    const y = bust ? chin + (crown * 0.5 - 0.067) * head : (top - 0.109) / 2;
+    const height = bust
+      ? Math.max((crown + 0.255) * head, (0.76 * head) / camera.aspect)
+      : Math.max(top + 0.192, (rig.hasPet ? 0.95 : 0.7) / camera.aspect);
+    const distance = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    camera.clearViewOffset();
+    camera.zoom = 1;
+    camera.position.set(x, y + (bust ? 0.058 : 0.094) * distance, distance);
+    camera.lookAt(x, y, 0);
+    camera.updateProjectionMatrix();
+    return;
+  }
   const height = high ? 1.15 : 1.045;
   const center = rig.hasPet && !closeUp ? 0.056 : 0;
   const distance =
@@ -234,6 +254,7 @@ export function getCharacterThumbnailCacheKey(
     equipped?.eyewear,
     equipped?.pet,
     equipped?.appearance?.gender,
+    equipped?.appearance?.age,
     equipped?.appearance?.face,
     equipped?.appearance?.hair,
     equipped?.appearance?.hairColor,
@@ -307,10 +328,11 @@ function frameItem(
     });
   }
   const x = pet ? rig.petGroup.position.x : 0;
-  const y = pet ? rig.petGroup.position.y + 0.018 : 0.165;
+  const y = pet ? rig.petGroup.position.y + 0.018 : (rig.fit?.chin ?? 0.33) / 2;
   camera.position.set(x, y + 0.18, 2.1);
   camera.lookAt(x, y, 0);
-  camera.zoom = pet ? 2.6 : 2.0;
+  // Costume cards show the centre 1 / 1.16 of the square texture.
+  camera.zoom = pet ? 2.6 : rig.fit ? 0.84 / (rig.fit.chin + 0.07) : 2.0;
   camera.clearViewOffset();
 }
 

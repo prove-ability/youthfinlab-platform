@@ -12,6 +12,7 @@ interface AvatarPreviewProps {
   color: string;
   equipped?: EquippedCosmetics;
   size?: number;
+  closeUp?: boolean;
   className?: string;
 }
 
@@ -89,7 +90,17 @@ const contours = {
   long: { width: 19, jaw: 15, chin: 7, bottom: 70 },
 };
 
-function eye({ eyes, eyeColor, gender }: Look, side: number) {
+// The SVG and the animated canvas share these dimensions. Pivot the head and
+// all headwear at the collar, and lengthen the legs without moving the soles.
+const proportions = {
+  child: { head: 0.91, shoulders: 0.69, leg: 0, collar: 64, torso: 0.86 },
+  teen: { head: 0.79, shoulders: 0.73, leg: 6, collar: 65, torso: 0.97 },
+  young: { head: 0.68, shoulders: 0.78, leg: 12, collar: 66, torso: 1.04 },
+  mature: { head: 0.62, shoulders: 0.89, leg: 14, collar: 68, torso: 1.12 },
+  robot: { head: 1, shoulders: 1, leg: 0, collar: 65, torso: 1 },
+};
+
+function eye({ age, eyes, eyeColor, gender }: Look, side: number) {
   const x = 60 + side * 9.5;
   const lashes = gender === "female";
   if (eyes === "smile") {
@@ -102,8 +113,9 @@ function eye({ eyes, eyeColor, gender }: Look, side: number) {
   const puppy = eyes === "puppy";
   const cool = eyes === "cool";
   const y = sleepy ? 49.4 : cool ? 49 : 48.5;
-  const h = (lashes ? 4.65 : 3.9) + (puppy ? 0.55 : 0);
-const horizontal = (dx: number) => x + side * dx;
+  const openness = { child: 1.16, teen: 1.06, young: 0.95, mature: 0.8 }[age];
+  const h = ((lashes ? 4.65 : 3.9) + (puppy ? 0.55 : 0)) * openness;
+  const horizontal = (dx: number) => x + side * dx;
   let iris;
   if (cat) {
     iris = path(
@@ -126,7 +138,7 @@ const horizontal = (dx: number) => x + side * dx;
       INK,
     );
   } else {
-    iris = oval(x, y, eyes === "round" ? 3.8 : 4.4, h, eyeColor, INK);
+    iris = oval(x, y, (eyes === "round" ? 3.8 : 4.4) + (age === "child" ? 0.6 : 0), h, eyeColor, INK);
   }
   const pupilWidth = cat ? 1.1 : puppy ? 3.2 : 2.4;
   const pupilHeight = sleepy ? 1.5 : cool ? 1.85 : cat ? 2.65 : h * 0.68;
@@ -136,7 +148,7 @@ const horizontal = (dx: number) => x + side * dx;
   } else if (eyes === "sparkle") {
     result.push(path(`M${x} 44.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z`, "#FFFFFF"));
   } else {
-    const r = sleepy || cool ? 0.78 : puppy ? 1.6 : 1.25;
+    const r = sleepy || cool ? 0.78 : (puppy ? 1.6 : 1.25) * openness;
     result.push(oval(x - 1.2, sleepy || cool ? 49 : 47, r, r, "#FFFFFF"));
   }
   if (!sleepy && !cool) result.push(oval(x + 1.7, 50.5, 0.7, 0.7, "#FFFFFF"));
@@ -151,28 +163,41 @@ const horizontal = (dx: number) => x + side * dx;
 }
 
 function portrait(look: Look, hat?: string) {
-  const { gender, hair, hairColor, tips, skin, eyes } = look;
+  const { gender, age, hair, hairColor, tips, skin, eyes } = look;
   const male = gender === "male";
-  const { width, jaw, chin, bottom } = contours[look.face];
-  const w = width + (male ? 0.7 : 0);
-  const j = jaw + (male ? 1.5 : 0);
-  const c = chin + (male ? 2 : 0);
+  const child = age === "child";
+  const mature = age === "mature";
+  const { width, jaw, chin } = contours[look.face];
+  const bottom = contours[look.face].bottom + { child: -2.5, teen: -1, young: 0, mature: 2.5 }[age];
+  const w = width + (male ? 0.7 : 0) + (child ? 1.1 : 0);
+  const j = jaw + (male ? 1.5 : 0) + (child ? 2 : mature ? 1.5 : 0);
+  const c = chin + (male ? 2 : 0) + (mature ? 2.6 : 0);
   const jawline = `M${60 - w} 47C${60 - j} ${bottom - 6} ${60 - c} ${bottom} 60 ${bottom}C${60 + c} ${bottom} ${60 + j} ${bottom - 6} ${60 + w} 47`;
   const angled = eyes === "cool" || eyes === "cat";
   const brow = male ? 42 : 41;
-  const blush = male ? "#F2535332" : "#FB53645F";
+  const blush = child ? "#FF627A77" : mature ? "#C94B4A2A" : male ? "#F2535332" : "#FB53645F";
+  const browLine = mature
+    ? "M44 43Q47 40 55 44M65 44Q73 40 76 43"
+    : `M46 ${brow}Q50 ${brow - (male ? 1 : 3)} 54 ${brow + (angled ? 2 : 0)}M66 ${brow + (angled ? 2 : 0)}Q70 ${brow - (male ? 1 : 3)} 74 ${brow}`;
   const face = [
     oval(60 - w, 49, 4, 4.5, skin, INK),
     oval(60 + w, 49, 4, 4.5, skin, INK),
     path(jawline + `C82 20 38 20 ${60 - w} 47Z`, skin, INK),
     path(jawline + `Q${60 + j - 2} ${bottom - 3} 60 ${bottom - 3}Q${60 - j + 2} ${bottom - 3} ${60 - w} 47Z`, "#722c3925"),
-    path(`M46 ${brow}Q50 ${brow - (male ? 1 : 3)} 54 ${brow + (angled ? 2 : 0)}M66 ${brow + (angled ? 2 : 0)}Q70 ${brow - (male ? 1 : 3)} 74 ${brow}`, "none", hairColor, male ? 2.35 : 1.3),
-    oval(46, 54.5, 3.5, 2.1, blush),
-    oval(74, 54.5, 3.5, 2.1, blush),
-    path(male ? "M56 56Q60 59 64 56" : "M56.5 56Q60 60 63.5 56", "none", "#692139", 1.6),
+    path(browLine, "none", hairColor, (male ? 2.35 : 1.3) + (mature ? 0.5 : 0)),
+    oval(46, 54.5, child ? 4.3 : 3.5, 2.1, blush),
+    oval(74, 54.5, child ? 4.3 : 3.5, 2.1, blush),
+    path(mature ? "M55 58Q60 61 65 57" : male ? "M56 56Q60 59 64 56" : "M56.5 56Q60 60 63.5 56", "none", "#692139", 1.6),
     ...eye(look, -1),
     ...eye(look, 1),
   ];
+  if (mature) {
+    face.push(
+      path("M60 51L58.8 54Q60 55.3 61.5 54.3", "none", "#74353B88", 1.1),
+      path("M45 51Q47 53 50 53M70 53Q73 53 75 51", "none", "#70384055", 1),
+      path("M56 61Q60 62 63 60.5", "none", "#FFFFFF4B", 1.1),
+    );
+  }
   face.push(
     path(bangs(hair), hairColor, INK),
     path("M45 30Q54 25 64 28M70 29L75 32", "none", tips, 2.5),
@@ -205,7 +230,7 @@ function robotFace(hat?: string) {
 export function getAvatarIllustration(equipped: EquippedCosmetics) {
   const look = resolveAvatarAppearance(equipped);
   const robot = resolveAvatarCharacterId(equipped) === "char-robot";
-const [cut, primary, trim, pants, design] = getAvatarCostume(robot ? "char-robot" : look.costume);
+  const [cut, primary, trim, pants, design] = getAvatarCostume(robot ? "char-robot" : look.costume);
   const fabric = cut === "overalls" ? trim : primary;
   const gold = "#FFBE50";
   const broadShoulders = look.gender === "male" && !robot;
@@ -349,13 +374,18 @@ const [cut, primary, trim, pants, design] = getAvatarCostume(robot ? "char-robot
       );
       break;
   }
+  if (!robot) jacket.unshift(oval(60, 64, 5.5, 5, look.skin, INK));
+  const fit = proportions[robot ? "robot" : look.age];
   return {
+    // The original jacket starts at 65, forty units above the soles at 105.
+    proportions: { ...fit, neck: 105 - (40 + fit.leg) * fit.torso },
     pants,
     sleeve: design === "college" ? CREAM : design === "basketball" ? trim : fabric,
     skin: robot ? "#E1F0FF" : look.skin,
     shoes,
     back: robot ? [] : backHair(look, equipped.hat),
-    front: [...jacket, ...(robot ? robotFace(equipped.hat) : portrait(look, equipped.hat))],
+    jacket,
+    front: robot ? robotFace(equipped.hat) : portrait(look, equipped.hat),
   };
 }
 
@@ -363,15 +393,20 @@ export function AvatarPreview({
   color,
   equipped = {},
   size = 64,
+  closeUp = false,
   className = "",
 }: AvatarPreviewProps) {
   const crownGradId = useId();
   const avatar = getAvatarIllustration(equipped);
+  const { head, shoulders, leg, collar, torso, neck } = avatar.proportions;
+  const headTransform = `translate(60 ${neck}) scale(${head}) translate(-60 ${-collar})`;
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 120 120"
+      viewBox={closeUp
+        ? `${60 - 39 * head} ${neck - (collar + 4) * head} ${78 * head} ${78 * head}`
+        : "0 0 120 120"}
       className={`shrink-0 ${className}`}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -385,115 +420,123 @@ export function AvatarPreview({
         </linearGradient>
       </defs>
       <ellipse cx="60" cy="108" rx="22" ry="5.5" fill="rgba(15,23,42,0.16)" />
-      {avatar.back.map((item, i) => (
-        <path key={i} {...item} />
-      ))}
-      {[-1, 1].map((side) => (
-        <g key={side} transform={`translate(60 0) scale(${side} 1)`} stroke={INK} strokeWidth="1.5">
-          <rect x="4" y="90" width="9" height="12" rx="4.2" fill={avatar.pants} />
-          <rect x="2" y="96" width="14" height="9" rx="3" fill={avatar.shoes} />
-          <path d="M4 102H14" stroke={color} strokeWidth="2.2" />
-          <path d="M18 71Q27 77 25 86" fill="none" strokeWidth="10" />
-          <path d="M18 71Q27 77 25 86" fill="none" stroke={avatar.sleeve} strokeWidth="7.5" />
-          <circle cx="25" cy="87" r="4.2" fill={avatar.skin} />
-        </g>
-      ))}
-      {avatar.front.map((item, i) => (
-        <path key={i} {...item} />
-      ))}
+      <g transform={headTransform}>
+        {avatar.back.map((item, i) => (
+          <path key={i} {...item} />
+        ))}
+      </g>
+      <g transform={`translate(60 105) scale(${shoulders} ${torso}) translate(-60 ${-105 - leg})`}>
+        {[-1, 1].map((side) => (
+          <g key={side} transform={`translate(60 0) scale(${side} 1)`} stroke={INK} strokeWidth="1.5">
+            <rect x="4" y="90" width="9" height={12 + leg} rx="4.2" fill={avatar.pants} />
+            <rect x="2" y={96 + leg} width="14" height="9" rx="3" fill={avatar.shoes} />
+            <path d={`M4 ${102 + leg}H14`} stroke={color} strokeWidth="2.2" />
+            <path d="M18 71Q27 77 25 86" fill="none" strokeWidth="10" />
+            <path d="M18 71Q27 77 25 86" fill="none" stroke={avatar.sleeve} strokeWidth="7.5" />
+            <circle cx="25" cy="87" r="4.2" fill={avatar.skin} />
+          </g>
+        ))}
+        {avatar.jacket.map((item, i) => (
+          <path key={i} {...item} />
+        ))}
+      </g>
+      <g transform={headTransform}>
+        {avatar.front.map((item, i) => (
+          <path key={i} {...item} />
+        ))}
 
-      {/* 안경 / 얼굴 포인트 */}
-      {equipped.eyewear === "eye-glasses" && (
-        <g>
-          <circle cx="50.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#352849" strokeWidth="1.8" />
-          <circle cx="69.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#352849" strokeWidth="1.8" />
-          <path d="M57.7 48.2 Q60 47 62.3 48.2" fill="none" stroke="#352849" strokeWidth="1.8" />
-          <line x1="46.5" y1="45" x2="49" y2="43.5" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" />
-          <line x1="65.5" y1="45" x2="68" y2="43.5" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" />
-        </g>
-      )}
-      {equipped.eyewear === "eye-sunglasses" && (
-        <g>
-          <rect x="41.5" y="43" width="16.5" height="10.5" rx="4" fill="rgba(15,23,42,0.88)" stroke="#334155" strokeWidth="1.4" />
-          <rect x="62" y="43" width="16.5" height="10.5" rx="4" fill="rgba(15,23,42,0.88)" stroke="#334155" strokeWidth="1.4" />
-          <line x1="58" y1="47" x2="62" y2="47" stroke="#0F172A" strokeWidth="2.2" />
-          <line x1="45" y1="50.5" x2="49.5" y2="45.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.8" strokeLinecap="round" />
-          <line x1="65.5" y1="50.5" x2="70" y2="45.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.8" strokeLinecap="round" />
-        </g>
-      )}
-      {equipped.eyewear === "eye-blush-star" && (
-        <g fill="#FACC15" stroke="#B45309" strokeWidth="0.7">
-          <polygon points="43,51 44.2,53.2 46.5,53.5 44.8,55 45.2,57.2 43,56 40.8,57.2 41.2,55 39.5,53.5 41.8,53.2" />
-          <polygon points="77,51 78.2,53.2 80.5,53.5 78.8,55 79.2,57.2 77,56 74.8,57.2 75.2,55 73.5,53.5 75.8,53.2" />
-        </g>
-      )}
+        {/* 안경 / 얼굴 포인트 */}
+        {equipped.eyewear === "eye-glasses" && (
+          <g>
+            <circle cx="50.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#352849" strokeWidth="1.8" />
+            <circle cx="69.5" cy="48.5" r="7.2" fill="rgba(224,231,255,0.22)" stroke="#352849" strokeWidth="1.8" />
+            <path d="M57.7 48.2 Q60 47 62.3 48.2" fill="none" stroke="#352849" strokeWidth="1.8" />
+            <line x1="46.5" y1="45" x2="49" y2="43.5" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" />
+            <line x1="65.5" y1="45" x2="68" y2="43.5" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" />
+          </g>
+        )}
+        {equipped.eyewear === "eye-sunglasses" && (
+          <g>
+            <rect x="41.5" y="43" width="16.5" height="10.5" rx="4" fill="rgba(15,23,42,0.88)" stroke="#334155" strokeWidth="1.4" />
+            <rect x="62" y="43" width="16.5" height="10.5" rx="4" fill="rgba(15,23,42,0.88)" stroke="#334155" strokeWidth="1.4" />
+            <line x1="58" y1="47" x2="62" y2="47" stroke="#0F172A" strokeWidth="2.2" />
+            <line x1="45" y1="50.5" x2="49.5" y2="45.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="65.5" y1="50.5" x2="70" y2="45.5" stroke="rgba(255,255,255,0.45)" strokeWidth="1.8" strokeLinecap="round" />
+          </g>
+        )}
+        {equipped.eyewear === "eye-blush-star" && (
+          <g fill="#FACC15" stroke="#B45309" strokeWidth="0.7">
+            <polygon points="43,51 44.2,53.2 46.5,53.5 44.8,55 45.2,57.2 43,56 40.8,57.2 41.2,55 39.5,53.5 41.8,53.2" />
+            <polygon points="77,51 78.2,53.2 80.5,53.5 78.8,55 79.2,57.2 77,56 74.8,57.2 75.2,55 73.5,53.5 75.8,53.2" />
+          </g>
+        )}
 
-      {/* 모자 / 헤드웨어 (6종) */}
-      {equipped.hat === "hat-beret" && (
-        <g>
-          <path
-            d="M36 33 C36 16, 62 12, 82 22 C87 26, 86 34, 78 35 C66 32, 48 31, 36 33 Z"
-            fill="#BE123C"
-            stroke={INK}
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-          <path d="M58 17 L61 12" stroke="#881337" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M44 24 Q58 19 72 23" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="2" strokeLinecap="round" />
-        </g>
-      )}
-      {equipped.hat === "hat-headset" && (
-        <g>
-          <path d="M35 45 C35 19, 85 19, 85 45" fill="none" stroke="#1E293B" strokeWidth="4.2" strokeLinecap="round" />
-          <path d="M37 44 C37 22, 83 22, 83 44" fill="none" stroke="#38BDF8" strokeWidth="1.5" strokeLinecap="round" />
-          <rect x="30" y="40" width="8.5" height="16" rx="4" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
-          <rect x="81.5" y="40" width="8.5" height="16" rx="4" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
-        </g>
-      )}
-      {equipped.hat === "hat-bunny" && (
-        <g>
-          {/* 토끼 귀 */}
-          <ellipse cx="47" cy="14" rx="5.5" ry="13" transform="rotate(-10 47 14)" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" />
-          <ellipse cx="47" cy="15" rx="2.7" ry="8" transform="rotate(-10 47 15)" fill="#F9A8D4" />
-          <ellipse cx="73" cy="14" rx="5.5" ry="13" transform="rotate(10 73 14)" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" />
-          <ellipse cx="73" cy="15" rx="2.7" ry="8" transform="rotate(10 73 15)" fill="#F9A8D4" />
-          {/* 비니 밴드 */}
-          <path d="M35 33 C38 12 82 12 85 33 Q60 29 35 33 Z" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-        </g>
-      )}
-      {equipped.hat === "hat-cat-ears" && (
-        <g>
-          <path d="M39 32 Q60 18 81 32" fill="none" stroke="#DB2777" strokeWidth="3" strokeLinecap="round" />
-          <polygon points="38,31 42,14 53,26" fill="#F472B6" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-          <polygon points="41.5,28 43.5,18.5 50,26" fill="#FBCFE8" />
-          <polygon points="82,31 78,14 67,26" fill="#F472B6" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-          <polygon points="78.5,28 76.5,18.5 70,26" fill="#FBCFE8" />
-        </g>
-      )}
-      {equipped.hat === "hat-cap" && (
-        <g>
-          <path d="M36 32 C38 8 82 8 84 32 Z" fill="#2563EB" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-          <rect x="33" y="29" width="56" height="6" rx="3" fill="#1D4ED8" stroke={INK} strokeWidth="1.6" />
-          <circle cx="60" cy="24.5" r="3.4" fill="#FFFFFF" />
-          <circle cx="60" cy="24.5" r="1.5" fill="#FACC15" />
-        </g>
-      )}
-      {equipped.hat === "hat-crown" && (
-        <g>
-          <polygon
-            points="43,26 46,12 53,20 60,9 67,20 74,12 77,26"
-            fill={`url(#${crownGradId})`}
-            stroke="#854D0E"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-          <rect x="43" y="24" width="34" height="4.2" rx="2" fill="#EAB308" stroke="#854D0E" strokeWidth="1.4" />
-          <circle cx="60" cy="20" r="2.2" fill="#EF4444" />
-          <circle cx="50" cy="21.5" r="1.7" fill="#10B981" />
-          <circle cx="70" cy="21.5" r="1.7" fill="#3B82F6" />
-        </g>
-      )}
-
+        {/* 모자 / 헤드웨어 (6종) */}
+        {equipped.hat === "hat-beret" && (
+          <g>
+            <path
+              d="M36 33 C36 16, 62 12, 82 22 C87 26, 86 34, 78 35 C66 32, 48 31, 36 33 Z"
+              fill="#BE123C"
+              stroke={INK}
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            <path d="M58 17 L61 12" stroke="#881337" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M44 24 Q58 19 72 23" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="2" strokeLinecap="round" />
+          </g>
+        )}
+        {equipped.hat === "hat-headset" && (
+          <g>
+            <path d="M35 45 C35 19, 85 19, 85 45" fill="none" stroke="#1E293B" strokeWidth="4.2" strokeLinecap="round" />
+            <path d="M37 44 C37 22, 83 22, 83 44" fill="none" stroke="#38BDF8" strokeWidth="1.5" strokeLinecap="round" />
+            <rect x="30" y="40" width="8.5" height="16" rx="4" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
+            <rect x="81.5" y="40" width="8.5" height="16" rx="4" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
+          </g>
+        )}
+        {equipped.hat === "hat-bunny" && (
+          <g>
+            {/* 토끼 귀 */}
+            <ellipse cx="47" cy="14" rx="5.5" ry="13" transform="rotate(-10 47 14)" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" />
+            <ellipse cx="47" cy="15" rx="2.7" ry="8" transform="rotate(-10 47 15)" fill="#F9A8D4" />
+            <ellipse cx="73" cy="14" rx="5.5" ry="13" transform="rotate(10 73 14)" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" />
+            <ellipse cx="73" cy="15" rx="2.7" ry="8" transform="rotate(10 73 15)" fill="#F9A8D4" />
+            {/* 비니 밴드 */}
+            <path d="M35 33 C38 12 82 12 85 33 Q60 29 35 33 Z" fill="#FFF1F2" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+          </g>
+        )}
+        {equipped.hat === "hat-cat-ears" && (
+          <g>
+            <path d="M39 32 Q60 18 81 32" fill="none" stroke="#DB2777" strokeWidth="3" strokeLinecap="round" />
+            <polygon points="38,31 42,14 53,26" fill="#F472B6" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+            <polygon points="41.5,28 43.5,18.5 50,26" fill="#FBCFE8" />
+            <polygon points="82,31 78,14 67,26" fill="#F472B6" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+            <polygon points="78.5,28 76.5,18.5 70,26" fill="#FBCFE8" />
+          </g>
+        )}
+        {equipped.hat === "hat-cap" && (
+          <g>
+            <path d="M36 32 C38 8 82 8 84 32 Z" fill="#2563EB" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+            <rect x="33" y="29" width="56" height="6" rx="3" fill="#1D4ED8" stroke={INK} strokeWidth="1.6" />
+            <circle cx="60" cy="24.5" r="3.4" fill="#FFFFFF" />
+            <circle cx="60" cy="24.5" r="1.5" fill="#FACC15" />
+          </g>
+        )}
+        {equipped.hat === "hat-crown" && (
+          <g>
+            <polygon
+              points="43,26 46,12 53,20 60,9 67,20 74,12 77,26"
+              fill={`url(#${crownGradId})`}
+              stroke="#854D0E"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+            <rect x="43" y="24" width="34" height="4.2" rx="2" fill="#EAB308" stroke="#854D0E" strokeWidth="1.4" />
+            <circle cx="60" cy="20" r="2.2" fill="#EF4444" />
+            <circle cx="50" cy="21.5" r="1.7" fill="#10B981" />
+            <circle cx="70" cy="21.5" r="1.7" fill="#3B82F6" />
+          </g>
+        )}
+      </g>
       {/* 반려 펫 (4종) */}
       {equipped.pet === "pet-sprout" && (
         <g transform="translate(86, 73)">

@@ -415,6 +415,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
   it("persists custom avatars through entry, wardrobe, room-only updates and reload", async () => {
     const appearance = {
       gender: "female",
+      age: "child",
       face: "round",
       hair: "twins",
       hairColor: "#765FA8",
@@ -440,7 +441,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
     const updated = {
       character: "char-male-d",
-      appearance: { gender: "male", face: "square", hair: "part", eyes: "cat" },
+      appearance: { gender: "male", age: "mature", face: "square", hair: "part", eyes: "cat" },
       eyewear: "eye-glasses",
     } as const;
     const saved = await metaverseGame.saveAvatarAndRoom({ equipped: updated });
@@ -450,6 +451,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect((await metaverseGame.getTownState()).equipped).toEqual(updated);
 
     for (const invalid of [
+      { age: "not-in-catalog" },
       { face: "not-in-catalog" },
       { eyes: "not-in-catalog" },
       { costume: "hat-cat-ears" },
@@ -799,7 +801,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     } as const;
     const equipped = {
       character: "char-male-c",
-      appearance: { hair: "curls" },
+      appearance: { hair: "curls", age: "teen" },
     } as const;
     const loginOk = await metaverseAuth.loginWithAccount({
       ...credentials,
@@ -938,7 +940,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const qr = await classes.generateQRToken(id);
     expect(await metaverseQR.verifyQRToken(qr.qrToken!, id)).toMatchObject({ success: true, program });
     expect((await metaverseQR.createQRGuestSession(id, "invalid", "QR참여")).success).toBe(false);
-    const equipped = { character: "char-female-f" } as const;
+    const equipped = { character: "char-female-f", appearance: { age: "young" } } as const;
     const joined = await metaverseQR.createQRGuestSession(id, qr.qrToken!, "QR참여", "middle", "#1C8254", equipped);
     expect(joined.success).toBe(true);
     expect(await metaverseGame.getTownState()).toMatchObject({ ...expected, equipped, nickname: "QR참여" });

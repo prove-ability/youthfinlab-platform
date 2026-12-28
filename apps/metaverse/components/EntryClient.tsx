@@ -63,6 +63,17 @@ declare global {
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
 const TURNSTILE_ACTION = "metaverse_join";
 
+// These are suggestions for a new avatar. A saved style never changes the lesson.
+const suggestedStyles: Record<FinplayAudience, EquippedCosmetics> = {
+  adult: { character: "char-female-f", appearance: { age: "young" } },
+  teen: { character: DEFAULT_AVATAR_CHARACTER_ID, pet: "pet-sprout", appearance: { age: "teen" } },
+  elementary: { character: DEFAULT_AVATAR_CHARACTER_ID, pet: "pet-sprout", appearance: { age: "child" } },
+};
+
+function legacyAudience(grade: GradeTrack): FinplayAudience {
+  return grade === "elementary" ? "elementary" : "teen";
+}
+
 export function EntryClient({
   initialClassCode,
   initialGrade,
@@ -81,7 +92,7 @@ export function EntryClient({
   const checkingCode = inClass && !course;
   const mode = course?.loginMethod === "account" ? "account" : "quick";
   const [audience, setAudience] = useState<FinplayAudience>(
-    initialGrade === "elementary" ? "elementary" : initialGrade ? "teen" : "adult",
+    initialGrade ? legacyAudience(initialGrade) : "adult",
   );
   const [topic, setTopic] = useState<TopicChoice>(
     initialGrade === "elementary" ? "spend" : initialGrade === "middle" ? "save" : initialGrade === "high" ? "protect" : "all",
@@ -92,13 +103,11 @@ export function EntryClient({
   const [password, setPassword] = useState("");
   const [legacyGrade, setLegacyGrade] = useState<GradeTrack>(initialGrade ?? "elementary");
   const program = course?.program;
-  const adult = course ? program?.audience === "adult" : audience === "adult";
   const gradeTrack = course && !program ? legacyGrade : AUDIENCE_META[program?.audience ?? audience].gradeTrack;
   const [avatarColor, setAvatarColor] = useState("#1C8254");
   const [customStyle, setEquipped] = useState<EquippedCosmetics | null>(null);
-  const equipped: EquippedCosmetics = customStyle ?? (adult
-    ? { character: "char-female-f" }
-    : { character: DEFAULT_AVATAR_CHARACTER_ID, pet: "pet-sprout" });
+  const suggestedAudience = program?.audience ?? (course ? legacyAudience(legacyGrade) : audience);
+  const equipped = customStyle ?? suggestedStyles[suggestedAudience];
   const displayNickname = !checkingCode && mode === "quick" ? nickname.trim() : "";
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -211,7 +220,7 @@ export function EntryClient({
   }, [verifyGuest, turnstileScriptReady, challengeRevision, entering]);
 
   const handleRandomAvatar = () => {
-    const next = createRandomFreeAvatarStyle();
+    const next = createRandomFreeAvatarStyle(undefined, equipped.appearance?.age);
     setAvatarColor(next.avatarColor);
     setEquipped(next.equipped);
   };
@@ -460,7 +469,7 @@ export function EntryClient({
                     내 3D 캐릭터
                   </h2>
                   <p className="mt-1 text-[13px] text-[#6B7280]">
-                    얼굴과 헤어스타일, 의상을 선택하세요.
+                    연령대부터 의상까지 직접 꾸며 보세요.
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[#F3FBF7] px-2.5 py-1 text-[12px] font-semibold text-[#156A45]">

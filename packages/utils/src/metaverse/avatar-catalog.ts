@@ -2,7 +2,7 @@
  * @file 100% 무료 아바타 꾸미기 스튜디오 카탈로그 (헤어·의상·모자·안경·펫·컬러).
  * 모든 학생이 비용 부담 없이 매력적인 나만의 캠퍼스 캐릭터를 즉시 꾸밀 수 있습니다.
  */
-import type { AvatarAppearance, EquippedCosmetics } from "./types";
+import type { AvatarAge, AvatarAppearance, EquippedCosmetics } from "./types";
 
 interface AvatarOptionBase {
   id: string;
@@ -138,6 +138,8 @@ export const FREE_AVATAR_CHARACTERS: readonly AvatarModel[] = [
 
 export const DEFAULT_AVATAR_CHARACTER_ID = "char-female-b";
 
+const humanChars = FREE_AVATAR_CHARACTERS.filter((c) => c.id !== "char-robot");
+
 const CHARACTER_MODEL_FILE_MAP = new Map<string, string>(
   FREE_AVATAR_CHARACTERS.map((c) => [c.id, c.modelFile]),
 );
@@ -154,7 +156,6 @@ export function resolveAvatarCharacterId(
   const seedKey = `${equipped?.hair ?? ""}|${equipped?.outfit ?? ""}`;
   if (seedKey === "|") return DEFAULT_AVATAR_CHARACTER_ID;
 
-  const humanChars = FREE_AVATAR_CHARACTERS.filter((c) => c.id !== "char-robot");
   let hash = 0;
   for (let i = 0; i < seedKey.length; i += 1) {
     hash = (hash * 31 + seedKey.charCodeAt(i)) >>> 0;
@@ -209,6 +210,13 @@ export const AVATAR_HAIRCUTS = [
   { id: "curls", name: "볼륨 펌" },
   { id: "part", name: "가르마" },
 ] as const;
+
+export const AVATAR_AGES = [
+  { id: "child", name: "어린이" },
+  { id: "teen", name: "청소년" },
+  { id: "young", name: "청년" },
+  { id: "mature", name: "중장년" },
+] as const satisfies readonly { id: AvatarAge; name: string }[];
 
 export const AVATAR_FACES = [
   { id: "classic", name: "달걀형" },
@@ -281,6 +289,8 @@ export function sanitizeAvatarAppearance(
   if (!input) return;
   const clean: Partial<AvatarAppearance> = {};
   if (input.gender === "female" || input.gender === "male") clean.gender = input.gender;
+  const age = AVATAR_AGES.find((item) => item.id === input.age);
+  if (age) clean.age = age.id;
   const face = AVATAR_FACES.find((item) => item.id === input.face);
   if (face) clean.face = face.id;
   const hair = AVATAR_HAIRCUTS.find((item) => item.id === input.hair);
@@ -308,6 +318,7 @@ export function resolveAvatarAppearance(equipped?: EquippedCosmetics): AvatarApp
   const edit = id === "char-robot" ? undefined : equipped?.appearance;
   return {
     gender: edit?.gender ?? (id.startsWith("char-male") ? "male" : "female"),
+    age: AVATAR_AGES.find((item) => item.id === edit?.age)?.id ?? "young",
     face: AVATAR_FACES.find((item) => item.id === edit?.face)?.id ?? "classic",
     hair: edit?.hair ?? hair,
     skin: edit?.skin ?? skin,
@@ -626,11 +637,13 @@ export function sanitizeFreeAvatarEquipped(
 
 export function createRandomFreeAvatarStyle(
   rng: () => number = Math.random,
+  age?: AvatarAge,
 ): { avatarColor: string; equipped: EquippedCosmetics } {
   const pick = <T,>(arr: readonly T[]): T =>
     arr[Math.floor(rng() * arr.length) % arr.length]!;
 
-  const character = pick(FREE_AVATAR_CHARACTERS);
+  // 연령대를 선택했다면 외모를 적용할 수 있는 사람 캐릭터에서만 고릅니다.
+  const character = pick(age ? humanChars : FREE_AVATAR_CHARACTERS);
   const accent = pick(FREE_AVATAR_ACCENT_COLORS);
   const hair = pick(FREE_AVATAR_HAIR_STYLES);
   const hairColor = pick(FREE_HAIR_COLORS);
@@ -645,6 +658,7 @@ export function createRandomFreeAvatarStyle(
       character: character.id,
       ...(character.id === "char-robot" ? {} : {
         appearance: {
+          ...(age ? { age } : {}),
           hair: pick(AVATAR_HAIRCUTS).id,
           hairColor: hairColor.hex,
           face: pick(AVATAR_FACES).id,

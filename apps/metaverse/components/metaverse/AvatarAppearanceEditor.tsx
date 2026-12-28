@@ -4,6 +4,7 @@ import { useId, useRef, type ReactNode } from "react";
 import { Bot, UserRound } from "lucide-react";
 import {
   applyAvatarPreset,
+  AVATAR_AGES,
   AVATAR_EYES,
   AVATAR_EYE_COLORS,
   AVATAR_FACES,
@@ -262,12 +263,11 @@ export function AvatarAppearanceEditor({
               }
               onPick={(gender) => edit({ gender })}
             />
-            <AvatarPalette
-              label="피부 톤"
-              value={look.skin}
-              options={AVATAR_SKIN_COLORS}
-              original={original.skin}
-              onPick={(skin) => edit({ skin: skin === original.skin ? undefined : skin })}
+            <Choices
+              label="연령대"
+              value={look.age}
+              options={AVATAR_AGES}
+              onPick={(age) => edit({ age })}
             />
           </div>
           <Choices
@@ -276,6 +276,13 @@ export function AvatarAppearanceEditor({
             value={look.face}
             onPick={(face) => edit({ face })}
             icon={(c) => <FaceIcon shape={c.id} skin={look.skin} />}
+          />
+          <AvatarPalette
+            label="피부 톤"
+            value={look.skin}
+            options={AVATAR_SKIN_COLORS}
+            original={original.skin}
+            onPick={(skin) => edit({ skin: skin === original.skin ? undefined : skin })}
           />
           <Choices
             label="헤어스타일"
