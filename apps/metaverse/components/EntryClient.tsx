@@ -41,6 +41,7 @@ type TurnstileApi = {
       sitekey: string;
       action: string;
       theme?: "light" | "dark" | "auto";
+      language?: string;
       size: "normal" | "compact";
       appearance: "interaction-only";
       callback: (token: string) => void;
@@ -105,7 +106,7 @@ export function EntryClient({
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
   const [entering, startEntering] = useTransition();
-  const [verification, setVerification] = useState<"checking" | "interactive" | "error">("checking");
+  const [verification, setVerification] = useState<"checking" | "interactive" | "slow" | "error">("checking");
   const [challengeRevision, setChallengeRevision] = useState(0);
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
@@ -114,6 +115,13 @@ export function EntryClient({
   // Only load the cross-origin challenge for a guest preparing to join.
   // Editing a non-empty nickname must not reset a pending or completed check.
   const verifyGuest = needsTurnstile && displayNickname.length > 0;
+
+  // A stalled script or challenge must not leave a disabled form with no recovery.
+  useEffect(() => {
+    if (!verifyGuest || turnstileToken || verification !== "checking" || entering) return;
+    const timeout = window.setTimeout(() => setVerification("slow"), 12_000);
+    return () => window.clearTimeout(timeout);
+  }, [verifyGuest, turnstileToken, verification, challengeRevision, entering]);
 
   useEffect(() => {
     if (!verifyGuest || !turnstileScriptReady || entering) return;
@@ -155,6 +163,7 @@ export function EntryClient({
       sitekey: TURNSTILE_SITE_KEY,
       action: TURNSTILE_ACTION,
       theme: "light",
+      language: "ko",
       size: compact ? "compact" : "normal",
       appearance: "interaction-only",
       callback: (token: string) => {
@@ -589,26 +598,35 @@ export function EntryClient({
             {needsTurnstile && (
               <div className="fp-verification flex w-full min-w-0 flex-col items-center rounded-xl bg-[#F9FAFB] py-3 ring-1 ring-inset ring-[#E5E7EB]">
                 <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
-                <p role="status" className="flex items-center gap-1.5 px-3 text-center text-[13px] leading-5 text-[#4B5563]">
+                <p role="status" className="flex items-center gap-1.5 px-2 text-center text-sm leading-5 break-keep text-[#374151]">
                   {!verifyGuest ? (
                     <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />닉네임을 입력하면 보안 확인이 시작됩니다.</>
                   ) : turnstileToken ? (
                     <><CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />보안 확인 완료</>
                   ) : verification === "error" ? (
-                    "보안 확인에 연결하지 못했습니다."
+                    "보안 확인에 실패했습니다. 다시 시도해 주세요."
+                  ) : verification === "slow" ? (
+                    "보안 확인이 평소보다 오래 걸리고 있습니다."
                   ) : verification === "interactive" ? (
-                    <span className="mt-2">위의 보안 확인을 완료해 주세요.</span>
+                    <span className="mt-2">‘사람인지 확인하십시오’ 옆의 체크박스를 눌러 주세요.</span>
                   ) : (
                     <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />보안 확인 중입니다.</>
                   )}
                 </p>
-                {verifyGuest && !turnstileToken && verification === "error" && (
+                {verifyGuest && !turnstileToken && verification !== "checking" && (
                   <button
                     type="button"
                     className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
-                    onClick={() => turnstileScriptReady ? setChallengeRevision((n) => n + 1) : window.location.reload()}
+                    onClick={() => {
+                      if (!turnstileScriptReady) {
+                        window.location.reload();
+                        return;
+                      }
+                      setVerification("checking");
+                      setChallengeRevision((n) => n + 1);
+                    }}
                   >
-                    {turnstileScriptReady ? "다시 확인하기" : "페이지 새로고침"}
+                    {turnstileScriptReady ? "확인란 다시 불러오기" : "페이지 새로고침"}
                   </button>
                 )}
               </div>
