@@ -84,11 +84,11 @@ function bangs(hair: Look["hair"]) {
 
 // Keep the temples fixed under every hairstyle. Only the cheeks and jaw vary.
 const contours = {
-  classic: { width: 21, jaw: 17.7, chin: 8.5, bottom: 67 },
-  round: { width: 22.8, jaw: 20, chin: 10, bottom: 65.5 },
-  heart: { width: 21, jaw: 12, chin: 3, bottom: 68 },
-  square: { width: 21.6, jaw: 21, chin: 16, bottom: 67 },
-  long: { width: 19, jaw: 15, chin: 7, bottom: 70 },
+  classic: { width: 21, jaw: 19, chin: 9, bottom: 67 },
+  round: { width: 22.5, jaw: 23, chin: 12, bottom: 64 },
+  heart: { width: 22, jaw: 19, chin: 3, bottom: 68 },
+  square: { width: 21.6, jaw: 21.6, chin: 19, bottom: 67.5 },
+  long: { width: 18.8, jaw: 18, chin: 8, bottom: 70 },
 };
 
 // The SVG and the animated canvas share these dimensions. Pivot the head and
@@ -161,9 +161,10 @@ function portrait(look: Look, hat?: string) {
   const male = gender === "male";
   const { width, jaw, chin, bottom } = contours[look.face];
   const w = width + (male ? 0.7 : 0);
-  const j = jaw + (male ? 1.5 : 0);
-  const c = chin + (male ? 2 : 0);
-  const jawline = `M${60 - w} 47C${60 - j} ${bottom - 6} ${60 - c} ${bottom} 60 ${bottom}C${60 + c} ${bottom} ${60 + j} ${bottom - 6} ${60 + w} 47`;
+  const j = jaw + (male ? 1 : 0);
+  const c = chin + (male ? 1.5 : 0);
+  const corner = look.face === "square" ? bottom : look.face === "heart" ? 56 : bottom - 6;
+  const jawline = `M${60 - w} 47C${60 - j} ${corner} ${60 - c} ${bottom} 60 ${bottom}C${60 + c} ${bottom} ${60 + j} ${corner} ${60 + w} 47`;
   const angled = eyes === "cool" || eyes === "cat";
   const brow = male ? 42 : 41;
   const blush = male ? "#F2535332" : "#FB53645F";
@@ -359,7 +360,7 @@ export function getAvatarIllustration(equipped: EquippedCosmetics) {
   if (!robot) jacket.unshift(oval(60, 64, 5.5, 5, look.skin, INK));
   return {
     // The original jacket starts at 65, forty units above the soles at 105.
-    proportions: { ...fit, headWidth: fit.head * (robot ? 1 : PORTRAIT_WIDTH), neck: 105 - (40 + fit.leg) * fit.torso },
+    proportions: { ...fit, headWidth: fit.head * (robot ? 1 : PORTRAIT_WIDTH[look.face]), neck: 105 - (40 + fit.leg) * fit.torso },
     pants,
     sleeve: design === "college" ? CREAM : design === "basketball" ? trim : fabric,
     skin: robot ? "#E1F0FF" : look.skin,

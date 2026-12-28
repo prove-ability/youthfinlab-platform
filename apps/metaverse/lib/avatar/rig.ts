@@ -127,7 +127,7 @@ export function buildAvatar({
   // Broaden the whole portrait, including the hair and eyewear. Keep the
   // crown, chin and neck at their three-head bind heights.
   if (id !== "char-robot") {
-    head.scale.x *= PORTRAIT_WIDTH;
+    head.scale.x *= PORTRAIT_WIDTH[appearance.face];
     head.scale.z *= 1.035;
   }
   for (const side of ["left", "right"]) {

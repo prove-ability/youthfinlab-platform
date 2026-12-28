@@ -1,7 +1,15 @@
 import type { AvatarAppearance } from "@repo/utils/metaverse";
 
 export const HIP_HEIGHT = 0.276;
-export const PORTRAIT_WIDTH = 1.06;
+// Carry the broad or slender silhouette through the hair, glasses and hats,
+// even when the jaw is only a few pixels wide on the map.
+export const PORTRAIT_WIDTH = {
+  classic: 1.06,
+  round: 1.116,
+  heart: 1.083,
+  square: 1.092,
+  long: 0.98,
+} satisfies Record<AvatarAppearance["face"], number>;
 
 // One silhouette for all human avatars. The sole-to-chin distance is twice
 // the height of the unadorned head. Hair and hats may extend above it.

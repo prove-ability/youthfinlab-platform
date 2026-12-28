@@ -18,14 +18,14 @@ const sides = [-1, 1];
 const smooth = (x: number) => Math.exp(-x * x);
 const clamp = (v: number) => Math.max(0, Math.min(v, 1));
 
-// All cuts share one crown for hair and hats. The jaw has its own vertical
-// radius and curvature. Project every feature onto the same surface.
+// Local coordinates keep the crown fitted to the hair. The lower radius
+// sets chin height, power rounds the corners and taper narrows the jaw.
 const profiles = {
-  classic: { power: 2.41, taper: 0.13, width: 1, lower: 0.197 },
-  round: { power: 2.65, taper: 0.04, width: 1.055, lower: 0.18 },
-  heart: { power: 2.05, taper: 0.42, width: 1.01, lower: 0.202 },
-  square: { power: 3.38, taper: 0.035, width: 1.01, lower: 0.198 },
-  long: { power: 2.25, taper: 0.13, width: 0.89, lower: 0.216 },
+  classic: { power: 2.31, taper: 0.19, width: 0.99, lower: 0.198 },
+  round: { power: 2.77, taper: 0.025, width: 1.05, lower: 0.17 },
+  heart: { power: 1.84, taper: 0.6, width: 1.042, lower: 0.204 },
+  square: { power: 4.45, taper: 0.03, width: 1.018, lower: 0.202 },
+  long: { power: 2.46, taper: 0.092, width: 0.89, lower: 0.22 },
 } satisfies Record<Look["face"], Record<"power" | "taper" | "width" | "lower", number>>;
 
 function width(y: number, look: Look) {
@@ -33,12 +33,12 @@ function width(y: number, look: Look) {
   const male = look.gender === "male";
   const blend = clamp((0.28 - y) / 0.09);
   const scale = 1 + (profile.width - 1 + (male ? 0.019 : 0)) * blend * blend * (3 - 2 * blend);
-  const taper = profile.taper * (male ? 0.65 : 1);
+  const taper = profile.taper * (male ? 0.84 : 1);
   return 0.221 * scale * (1 - taper * clamp((0.18 - y) / 0.177) ** 1.6);
 }
 
 function crossSection(u: number, look: Look) {
-  const power = profiles[look.face].power + (look.gender === "male" ? 0.32 : 0);
+  const power = profiles[look.face].power + (look.gender === "male" ? 0.24 : 0);
   return Math.max(0, 1 - Math.abs(u) ** (u < 0 ? power : exponent));
 }
 

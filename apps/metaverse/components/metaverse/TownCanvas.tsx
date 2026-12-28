@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { ClassMessage } from "@/lib/classroom";
+import { spreadCrowd } from "@/lib/class-crowd";
 import type * as THREE_NS from "three";
 import {
   BASE_PLAYER_SPEED,
@@ -37,6 +39,7 @@ import {
   createCharacterRig3D,
   getMapRigAppearance,
   loadThreeCharacterDeps,
+  renderCharacterThumbnail3D,
   updateCharacterRig3D,
   type Character3DRig,
   type MapRigAppearance,
@@ -46,6 +49,7 @@ import {
   campusDiscovery,
   campusZoneAt,
   campusZones,
+  drawCampusArena,
   drawCampusDetails,
   drawCampusForeground,
   loadCampusDepth,
@@ -66,17 +70,22 @@ interface TownCanvasProps {
   equipped: EquippedCosmetics;
   ownedItemIds: readonly string[];
   classmates?: readonly ClassmatePresenceDto[];
+  myId?: string;
+  messages?: readonly ClassMessage[];
+  muted?: ReadonlySet<string>;
+  onClassmate?: (id: string) => void;
   showNpcs?: boolean;
   discoveredSpotIds?: readonly string[];
   playerEmote?: TownEmote | null;
   jumpTrigger?: number;
   pad: CampusPad;
   oxRoundActive: boolean;
+  deadline?: number;
   /** NPC가 OX 라운드에서 나뉘어 몰려갈 목표(군중심리 연출) */
   oxNpcBias?: "O" | "X" | null;
   disabledInput: boolean;
   onActiveZoneChange: (zone: TownZoneId | null) => void;
-  onOxPadChange: (pad: "O" | "X" | null) => void;
+  onOxPadChange: (pad: "O" | "X" | null, position: Point2D) => void;
   onFloorChange?: (floor: "2F" | "1F") => void;
   onZoneActivate: (zone: TownZoneId) => void;
   onDiscoverySpot?: (spot: TownDiscoverySpot) => void;
@@ -1279,83 +1288,7 @@ function buildStaticTownLayer(scale: number, adult: boolean): HTMLCanvasElement 
   for (const zone of campusZones(adult)) {
     const { rect } = zone;
 
-    if (zone.id === "ox_plaza") {
-      // 2F 체육관 원목 농구코트 OX 아레나
-      ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
-      drawRoundedRect(ctx, rect.x + 6, rect.y + 10, rect.width, rect.height, 26);
-      ctx.fill();
-
-      // 체육관 외곽 딥네이비 프레임
-      ctx.fillStyle = "#1e293b";
-      drawRoundedRect(ctx, rect.x, rect.y, rect.width, rect.height, 24);
-      ctx.fill();
-
-      // 원목 마루 농구코트
-      const courtX = rect.x + 14;
-      const courtY = rect.y + 50;
-      const courtW = rect.width - 28;
-      const courtH = rect.height - 64;
-      ctx.fillStyle = "#e8b979";
-      drawRoundedRect(ctx, courtX, courtY, courtW, courtH, 16);
-      ctx.fill();
-
-      // 원목 마루 결 스트라이프
-      ctx.fillStyle = "rgba(180, 83, 9, 0.08)";
-      for (let py = courtY + 14; py < courtY + courtH; py += 20) {
-        ctx.fillRect(courtX + 6, py, courtW - 12, 8);
-      }
-
-      // 농구코트 흰색 라인 (센터라인, 센터서클, 양쪽 페인트존)
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
-      ctx.lineWidth = 3;
-      drawRoundedRect(ctx, courtX + 6, courtY + 6, courtW - 12, courtH - 12, 12);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(rect.x + rect.width / 2, courtY + 6);
-      ctx.lineTo(rect.x + rect.width / 2, courtY + courtH - 6);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(rect.x + rect.width / 2, courtY + courtH / 2, 36, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 좌우 농구 골대 백보드 & 림
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 2;
-      ctx.fillRect(courtX + 8, courtY + courtH / 2 - 22, 6, 44);
-      ctx.strokeRect(courtX + 8, courtY + courtH / 2 - 22, 6, 44);
-      ctx.fillRect(courtX + courtW - 14, courtY + courtH / 2 - 22, 6, 44);
-      ctx.strokeRect(courtX + courtW - 14, courtY + courtH / 2 - 22, 6, 44);
-
-      ctx.strokeStyle = "#ea580c";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(courtX + 20, courtY + courtH / 2, 6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(courtX + courtW - 20, courtY + courtH / 2, 6, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // 상단 체육관 스코어보드 배너
-      ctx.fillStyle = "#0f172a";
-      drawRoundedRect(ctx, rect.x + 56, rect.y + 9, rect.width - 112, 34, 14);
-      ctx.fill();
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 1.6;
-      drawRoundedRect(ctx, rect.x + 56, rect.y + 9, rect.width - 112, 34, 14);
-      ctx.stroke();
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 15px Pretendard, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(
-        adult ? "2F OX 아레나" : "🏀 2F 체육관 · OX 퀴즈 아레나",
-        rect.x + rect.width / 2,
-        rect.y + 26,
-      );
-      continue;
-    }
+    if (zone.id === "ox_plaza") continue;
 
     // 건물 그림자 & 본체 (지붕 아래로 깔끔하게 정렬된 외벽 테두리 - PR #94 수정 유지)
     ctx.fillStyle = "rgba(15,23,42,0.14)";
@@ -1520,12 +1453,13 @@ export function TownCanvas({
   equipped,
   ownedItemIds,
   classmates = [],
+  myId, messages, muted, onClassmate,
   showNpcs = true,
   discoveredSpotIds = [],
   playerEmote = null,
   jumpTrigger = 0,
   pad,
-  oxRoundActive,
+  oxRoundActive, deadline,
   oxNpcBias,
   disabledInput,
   onActiveZoneChange,
@@ -1576,12 +1510,12 @@ export function TownCanvas({
     avatarColor,
     equipped,
     hasBike,
-    classmates,
+    classmates, myId, messages, muted,
     showNpcs,
     discoveredSpotIds,
     playerEmote,
     pad,
-    oxRoundActive,
+    oxRoundActive, deadline,
     oxNpcBias,
     disabledInput,
     onActiveZoneChange,
@@ -1601,12 +1535,12 @@ export function TownCanvas({
       avatarColor,
       equipped,
       hasBike,
-      classmates,
+      classmates, myId, messages, muted,
       showNpcs,
       discoveredSpotIds,
       playerEmote,
       pad,
-      oxRoundActive,
+      oxRoundActive, deadline,
       oxNpcBias,
       disabledInput,
       onActiveZoneChange,
@@ -1624,12 +1558,12 @@ export function TownCanvas({
     avatarColor,
     equipped,
     hasBike,
-    classmates,
+    classmates, myId, messages, muted,
     showNpcs,
     discoveredSpotIds,
     playerEmote,
     pad,
-    oxRoundActive,
+    oxRoundActive, deadline,
     oxNpcBias,
     disabledInput,
     onActiveZoneChange,
@@ -1893,6 +1827,14 @@ export function TownCanvas({
     void initThreeOverlay();
 
     let startedOtherRig = false;
+    let roster: readonly ClassmatePresenceDto[] | undefined;
+    let crowd: readonly ClassmatePresenceDto[] = [];
+    let nextLayout = 0;
+    const sprites = new WeakMap<EquippedCosmetics, HTMLCanvasElement | HTMLImageElement>();
+    const previews = new AbortController();
+    let dense = false;
+    const detailed = new Set<string>();
+    const named = new Set<string>();
     const ensureRig3D = (
       id: string,
       color: string,
@@ -1978,7 +1920,8 @@ export function TownCanvas({
       let dx = 0;
       let dy = 0;
 
-      if (!p.disabledInput) {
+      const canMove = !p.disabledInput && (!p.deadline || Date.now() < p.deadline);
+      if (canMove) {
         const keyboard = keysRef.current.sample(stride);
         // Consume any simultaneous pad tap so it cannot replay on key-up.
         const pad = p.pad.sample(stride, !!keyboard);
@@ -1998,7 +1941,7 @@ export function TownCanvas({
           x: (dx / len) * stride,
           y: (dy / len) * stride,
         });
-      } else if (targetPointRef.current && !p.disabledInput) {
+      } else if (targetPointRef.current && canMove) {
         const { position, arrived, blocked } = stepCampusWalk(
           playerRef.current, targetPointRef.current, stride,
         );
@@ -2009,7 +1952,7 @@ export function TownCanvas({
           targetPointRef.current = null;
           if (zoneToOpen && detectActiveZone(position) === zoneToOpen) {
             p.onZoneActivate(zoneToOpen);
-          } else if (arrived && spotToOpen) {
+          } else if (arrived && spotToOpen && !p.oxRoundActive) {
             spawnBurst(spotToOpen.x, spotToOpen.y, 14, [
               "#facc15",
               "#34d399",
@@ -2030,6 +1973,9 @@ export function TownCanvas({
       // Finish turning through foot contact, even when the tap moved us in one frame.
       if (Math.hypot(moveDx, moveDy) > 0.25) {
         targetFacing = shortestAngleLerp(playerFacing, Math.atan2(moveDx, moveDy), 1);
+      } else if (p.myId && now > finishStepAt + 350 && detectOxPad(playerRef.current)) {
+        // Face the class once settled on a pad, without changing the player's position.
+        targetFacing = shortestAngleLerp(playerFacing, 0, reducedMotion.matches ? 1 : Math.min(1, elapsed * 8));
       }
       playerFacing = stepping && !reducedMotion.matches
         ? playerFacing + (targetFacing - playerFacing) * Math.min(1, elapsed * 22)
@@ -2079,14 +2025,10 @@ export function TownCanvas({
           });
         }
 
-        const movedDist = Math.hypot(
-          playerRef.current.x - lastReportedPosRef.current.x,
-          playerRef.current.y - lastReportedPosRef.current.y,
-        );
-        if (movedDist >= 16) {
-          lastReportedPosRef.current = { ...playerRef.current };
-          p.onPositionSample?.(lastReportedPosRef.current);
-        }
+      }
+      if (isMoving) {
+        lastReportedPosRef.current = { ...playerRef.current };
+        p.onPositionSample?.(lastReportedPosRef.current);
       }
 
       // 카메라 추적
@@ -2111,7 +2053,7 @@ export function TownCanvas({
       if (boostChange) p.onSpeedBoost?.(boostChange);
 
       // 숨겨진 탐험 포인트 자동 발견 감지
-      const touchedSpot = detectDiscoverySpot(playerRef.current, 32);
+      const touchedSpot = !p.oxRoundActive && !p.disabledInput && detectDiscoverySpot(playerRef.current, 32);
       if (touchedSpot) {
         if (lastTriggeredSpotIdRef.current !== touchedSpot.id) {
           lastTriggeredSpotIdRef.current = touchedSpot.id;
@@ -2141,12 +2083,12 @@ export function TownCanvas({
       const currentPad = detectOxPad(playerRef.current);
       if (currentPad !== lastOxPadRef.current) {
         lastOxPadRef.current = currentPad;
-        p.onOxPadChange(currentPad);
+        p.onOxPadChange(currentPad, { ...playerRef.current });
       }
 
       // NPC 이동 업데이트
       const npcs = npcsRef.current;
-      for (let idx = 0; idx < npcs.length; idx += 1) {
+      for (let idx = 0; p.showNpcs && idx < npcs.length; idx += 1) {
         const npc = npcs[idx];
         if (!npc) continue;
         let oxChoice: "O" | "X" | null = null;
@@ -2212,6 +2154,10 @@ export function TownCanvas({
             if (mini) {
               mini.imageSmoothingQuality = "high";
               mini.drawImage(staticLayer, 0, 0, overview.width, overview.height);
+              mini.save();
+              mini.scale(overview.width / WORLD_WIDTH, overview.height / WORLD_HEIGHT);
+              drawCampusArena(mini);
+              mini.restore();
             }
           }
 
@@ -2348,6 +2294,41 @@ export function TownCanvas({
             }
           }
 
+          // Keep high-detail characters close by and reuse small portraits in
+          // the stands. A little hysteresis keeps walking from churning GPU resources.
+          if (roster !== p.classmates || now > nextLayout) {
+            roster = p.classmates;
+            crowd = p.myId ? spreadCrowd(roster, playerRef.current) : roster;
+            const distance = (m: ClassmatePresenceDto) =>
+              Math.hypot(m.x - playerRef.current.x, m.y - playerRef.current.y)
+                - (detailed.has("mate:" + m.profileId) ? 45 : 0);
+            const sorted = [...crowd].sort((a, b) => distance(a) - distance(b));
+            dense = sorted.length > 12 && distance(sorted[12]!) < 200;
+            const limit = dense ? 0 : viewWidth < 700 ? 7 : 14;
+            detailed.clear();
+            named.clear();
+            sorted.slice(0, limit).forEach((m, i) => {
+              detailed.add("mate:" + m.profileId);
+              if (crowd.length <= limit || i < (viewWidth < 700 ? 2 : 4)) named.add(m.profileId);
+            });
+            nextLayout = now + 450;
+          }
+          const clock = Date.now();
+          const bubbles = new Map<string, string>();
+          let poke = 0;
+          for (const m of p.messages ?? []) {
+            const age = clock - m.at;
+            if (age > 4000) continue;
+            if (m.kind === "chat") {
+              const chars = Array.from(m.text);
+              bubbles.set(m.from, chars.slice(0, 15).join("") + (chars.length > 15 ? "…" : ""));
+            } else if (m.target && age < 2200) {
+              bubbles.set(m.from, "콕!");
+              bubbles.set(m.target, m.nickname + "님이 콕!");
+              if (m.target === p.myId && age < 560 && !reducedMotion.matches)
+                poke = Math.sin(age * Math.PI / 560) * 12;
+            }
+          }
           startedOtherRig = false;
           const used3DIds = new Set<string>();
           const animate = !reducedMotion.matches;
@@ -2367,7 +2348,8 @@ export function TownCanvas({
           ) => {
             const screenX = x - camX;
             const screenY = y - camY;
-            if (use3D) used3DIds.add(id);
+            const highDetail = !style.isClassmate || detailed.has(id);
+            if (use3D && highDetail) used3DIds.add(id);
             if (
               screenX < -70 ||
               screenX > viewWidth + 70 ||
@@ -2379,7 +2361,38 @@ export function TownCanvas({
               return;
             }
 
-            const entry = use3D
+            if (!highDetail && style.equipped) {
+              const outfit = style.equipped;
+              let sprite = sprites.get(outfit);
+              if (!sprite) {
+                sprite = document.createElement("canvas");
+                sprite.width = sprite.height = 144;
+                const pen = sprite.getContext("2d");
+                if (pen) {
+                  pen.scale(2, 2);
+                  drawCharacter(pen, 36, 46, color, "", { equipped: outfit, isClassmate: true });
+                  sprites.set(outfit, sprite);
+                  if (use3D) void renderCharacterThumbnail3D(color, outfit, previews.signal, "campus")
+                    .then(url => {
+                      if (!url || previews.signal.aborted) return;
+                      const image = new Image();
+                      image.onload = () => sprites.set(outfit, image);
+                      image.src = url;
+                    });
+                }
+              }
+              const portrait = sprite;
+              actors.push({ y, draw: () => {
+                const close = dense && Math.hypot(playerRef.current.x - x, playerRef.current.y - y) < 43;
+                if (close) ctx.globalAlpha = 0.35;
+                const side = dense ? 38 : 56;
+                ctx.drawImage(portrait, x - side / 2, y - side * 0.74 + (style.bobOffset ?? 0), side, side);
+                if (close) ctx.globalAlpha = 1;
+                if (style.speechText || style.emote) drawActorNameAndBubble(hudCtx ?? ctx, x, y, label, style);
+              } });
+              return;
+            }
+            const entry = use3D && highDetail
               ? ensureRig3D(id, color, style.equipped, style.hasBike)
               : null;
             if (!entry?.rig) {
@@ -2419,6 +2432,23 @@ export function TownCanvas({
             });
 
             const labels = hudCtx ?? ctx;
+            if (style.isPlayer && dense) {
+              // Keep the local player identifiable even when a whole class shares one pad.
+              const top = y - 59 - (style.jumpOffset ?? 0);
+              labels.save();
+              labels.beginPath();
+              labels.moveTo(x - 7, top);
+              labels.lineTo(x + 7, top);
+              labels.lineTo(x, top + 8);
+              labels.closePath();
+              labels.strokeStyle = "#15372e";
+              labels.lineWidth = 3;
+              labels.lineJoin = "round";
+              labels.stroke();
+              labels.fillStyle = "#ffdf62";
+              labels.fill();
+              labels.restore();
+            }
             if (baked && depth && hudCtx) {
               entry.foreground = drawCampusForeground(
                 hudCtx,
@@ -2482,7 +2512,7 @@ export function TownCanvas({
 
           const smoothMap = classmateSmoothPosRef.current;
           const activeClassmateIds = new Set<string>();
-          for (const mate of p.classmates) {
+          for (const mate of crowd) {
             activeClassmateIds.add(mate.profileId);
             const cur = smoothMap.get(mate.profileId) ?? {
               x: mate.x,
@@ -2501,13 +2531,15 @@ export function TownCanvas({
               nextX,
               nextY,
               mate.avatarColor,
-              mate.nickname.trim(),
+              named.has(mate.profileId) || bubbles.has(mate.profileId) ? mate.nickname.trim() : "",
               movingMate,
               Math.atan2(mDx, mDy),
               {
                 isClassmate: true,
                 equipped: mate.equipped,
-                emote: mate.emote,
+                speechText: bubbles.get(mate.profileId),
+                emote: !p.muted?.has(mate.profileId) && mate.emoteAt && clock - Date.parse(mate.emoteAt) < 6000
+                  ? mate.emote : null,
                 nowMs: animationTime,
                 bobOffset: animate && movingMate ? -Math.abs(Math.sin(now / 90)) * 1.5 : 0,
                 walkPhase: animate && movingMate ? now / 90 : 0,
@@ -2535,12 +2567,13 @@ export function TownCanvas({
               isPlayer: true,
               equipped: p.equipped,
               hasBike: p.hasBike,
+              speechText: p.myId ? bubbles.get(p.myId) : null,
               emote: p.playerEmote,
               boosted: isBoosted,
               nowMs: animationTime,
               reducedMotion: !animate,
               bobOffset: animate && stepping ? -Math.abs(Math.sin(walkPhase)) * 1.5 - stairStepBob : 0,
-              jumpOffset: jumpHeightRef.current,
+              jumpOffset: jumpHeightRef.current + poke,
               walkPhase: stepping ? walkPhase : 0,
             },
             stairStepBob,
@@ -2630,10 +2663,10 @@ export function TownCanvas({
           }
 
           // 접속 친구
-          for (const mate of p.classmates) {
-            overlayCtx.fillStyle = "#5cc192";
+          for (const mate of crowd) {
+            overlayCtx.fillStyle = crowd.length > 20 ? "#aeffce" : "#5cc192";
             overlayCtx.beginPath();
-            overlayCtx.arc(mate.x * sx, mate.y * sy, 2.8, 0, Math.PI * 2);
+            overlayCtx.arc(mate.x * sx, mate.y * sy, crowd.length > 20 ? 1 : 2.8, 0, Math.PI * 2);
             overlayCtx.fill();
           }
 
@@ -2698,6 +2731,7 @@ export function TownCanvas({
     rafId = requestAnimationFrame(renderFrame);
     return () => {
       disposed = true;
+      previews.abort();
       scenery.onload = null;
       releaseDepth();
       removeContextListeners?.();
@@ -2724,6 +2758,19 @@ export function TownCanvas({
     };
   };
 
+  const classmateAt = (x: number, y: number) => {
+    let distance = 23;
+    let match: string | undefined;
+    for (const [id, point] of classmateSmoothPosRef.current) {
+      const d = Math.hypot(x - point.x, (y - point.y + 21) * 0.68);
+      if (d < distance) {
+        distance = d;
+        match = id;
+      }
+    }
+    return match;
+  };
+
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (disabledInput) {
       hoverTargetRef.current = null;
@@ -2745,6 +2792,11 @@ export function TownCanvas({
       return;
     }
 
+    if (onClassmate && !oxRoundActive && classmateAt(coords.wx, coords.wy)) {
+      hoverTargetRef.current = null;
+      if (cursorMode !== "pointer") setCursorMode("pointer");
+      return;
+    }
     const zone = campusZoneAt(coords.wx, coords.wy, adult);
     if (zone) {
       hoverTargetRef.current = {
@@ -2779,8 +2831,16 @@ export function TownCanvas({
       return;
     }
 
+    if (onClassmate && !oxRoundActive) {
+      const hit = classmateAt(coords.wx, coords.wy);
+      if (hit) {
+        onClassmate(hit);
+        return;
+      }
+    }
+
     // 2. 보물 포인트 클릭
-    const clickedSpot = detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 26);
+    const clickedSpot = !oxRoundActive && detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 26);
     if (clickedSpot) {
       ripplesRef.current.push({ x: clickedSpot.x, y: clickedSpot.y, age: 0 });
       if (
