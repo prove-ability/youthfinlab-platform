@@ -1,4 +1,5 @@
 import type { Group } from "three";
+import type { Proportions } from "./proportions";
 import type { Model } from "./model";
 
 const ivory = "#FFF6DF";
@@ -690,8 +691,8 @@ function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
   m.ellipsoid(
     body,
     cut === "robot" ? pants : cloth(pants),
-    [0, -0.005, 0],
-    [0.118, 0.043, 0.076],
+    [0, 0, 0],
+    [0.118, 0.034, 0.076],
     undefined,
     0.72,
   );
@@ -704,7 +705,8 @@ function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
       [0.025, 0.123, 0.089],
       [0.05, 0.125, 0.092],
       [0.091, 0.12, 0.09],
-      [0.123, 0.112, 0.084],
+      [0.123, 0.118, 0.084],
+      [0.139, 0.106, 0.08],
       [0.148, ribbed ? 0.084 : 0.09, ribbed ? 0.067 : 0.073],
       [0.165, 0.055, 0.052],
     ],
@@ -779,7 +781,7 @@ function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
   }
 }
 
-function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string) {
+function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string, fit: Proportions | null) {
   const [cut, fabric, trim, , design] = outfit;
   const robot = cut === "robot";
   const sleeveColor =
@@ -861,6 +863,12 @@ function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string
       );
     }
   }
+  // Fit the cuff and fingers separately so a long sleeve never stretches a hand.
+  if (fit) {
+    const scale = fit.leg * 0.99 / arm.scale.y;
+    arm = m.group(arm, [0, -0.11 * (1 - scale), 0]);
+    arm.scale.y = scale;
+  }
   const glove = robot ? fabric : skinPaint(skin);
   m.ellipsoid(
     arm,
@@ -918,7 +926,16 @@ function shoeColors([, fabric, trim, , design]: Outfit): [upper: string, stripe:
       return [ivory, fabric];
   }
 }
-function sneaker(m: Model, leg: Group, side: number, outfit: Outfit) {
+function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Proportions | null) {
+  // The ankle is 0.086 units above the sole. Extend the trousers to that
+  // seam, retaining the sole, toe cap, socks and laces at shoe scale.
+  const shoe = m.group(leg, [0, -(fit?.hip ?? 0.176), 0]);
+  if (fit) {
+    const foot = fit.leg * 1.05;
+    shoe.scale.setScalar(foot);
+    leg = m.group(leg, [0, 0, 0]);
+    leg.scale.set(fit.leg, (fit.hip - 0.086 * foot) / 0.09, fit.leg);
+  }
   const [cut, fabric, trim, pants, design] = outfit;
   const robot = cut === "robot";
   const boots = design === "trail" || design === "biker";
@@ -927,7 +944,7 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit) {
   if (design === "track" || design === "daisy") {
     // Knee socks are continuous under the shorts so the walking cycle can never expose a gap.
     const track = design === "track";
-    m.ellipsoid(leg, cloth(ivory), [0, -0.073, 0], [0.043, 0.06, 0.044], undefined, 0.68);
+    m.ellipsoid(leg, cloth(ivory), [0, -0.062, 0], [0.043, 0.044, 0.044], undefined, 0.68);
     m.loft(
       leg,
       cloth(pants),
@@ -973,7 +990,7 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit) {
       0.003,
     );
   } else {
-    m.ellipsoid(leg, pants, [0, -0.034, 0], [0.054, 0.086, 0.056], undefined, 0.69, (c, _, y) =>
+    m.ellipsoid(leg, pants, [0, -0.034, 0], [0.054, fit ? 0.072 : 0.086, 0.056], undefined, 0.69, (c, _, y) =>
       c.multiplyScalar(1 - Math.abs(y + 0.023) * 5),
     );
   }
@@ -986,7 +1003,6 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit) {
       m.ellipsoid(pouch, gold, [0, 0.009, 0.016], [0.005, 0.005, 0.003]);
     }
   }
-  const shoe = m.group(leg, [0, -0.176, 0]);
   const [upper, stripe] = shoeColors(outfit);
   const toe = boots ? ink : dress ? upper : design === "bolt" ? trim : "#F5E7D5";
   const sole = boots ? "#2B2731" : dress ? "#45263A" : "#F4EADB";
@@ -1102,30 +1118,44 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit) {
   }
 }
 
-export function dressAvatar(m: Model, rig: Group, id: string, accent: string, skin: string): void {
+export function dressAvatar(m: Model, rig: Group, id: string, accent: string, skin: string, fit: Proportions | null): void {
   const outfit = getAvatarCostume(id);
   const body = m.group(rig.getObjectByName("torso")!, [0, 0, 0.018]);
+  if (fit) body.scale.set(fit.shoulder, fit.body / 0.167, fit.shoulderDepth);
   m.ellipsoid(
     body,
     outfit[0] === "robot" ? ink : skinPaint(skin),
     [0, 0.173, 0.006],
-    [0.054, 0.053, 0.053],
+    [fit?.neckWidth ?? 0.054, 0.053, fit?.neckWidth ?? 0.053],
+    undefined,
+    1,
+    (c, _, y) => c.multiplyScalar(1 - 0.32 * Math.min(1, Math.max(0, (y + 0.01) * 35))),
   );
   jacket(m, body, outfit, accent);
+  if (fit && outfit[0] === "blazer") {
+    // A turned-up collar frames the neck above the lapels.
+    m.loft(body, cloth(outfit[4] === "biker" ? outfit[1] : ivory), [
+      [0.145, 0.061, 0.059, 0, 0.006],
+      [0.164, 0.054, 0.052, 0, 0.006],
+      [0.17, 0.05, 0.05, 0, 0.006],
+      [0.17, 0.045, 0.045, 0, 0.006],
+    ]);
+  }
   for (const side of sides) {
     const name = side > 0 ? "left" : "right";
     // The source clips rotate each arm inward 30–45° from the bind pose.
     const arm = m.group(
       rig.getObjectByName(`arm-${name}`)!,
       [side * 0.01, 0, 0.009],
-      [-0.09, 0, side * 1.12],
+      [-0.09, 0, side * (fit ? Math.PI / 4 + fit.stance : 1.12)],
     );
-    sleeve(m, arm, side, outfit, skin);
+    if (fit) arm.scale.set(fit.leg, fit.arm / 0.176, fit.leg);
+    sleeve(m, arm, side, outfit, skin, fit);
     const leg = m.group(
       rig.getObjectByName(`leg-${name}`)!,
-      [-side * 0.012, 0, 0.016],
+      [side * (fit ? 0.068 * fit.leg - 0.08357 : -0.012), 0, 0.016],
       [0, side * 0.13, 0],
     );
-    sneaker(m, leg, side, outfit);
+    sneaker(m, leg, side, outfit, fit);
   }
 }

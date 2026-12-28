@@ -44,6 +44,7 @@ function Wardrobe({
   onApply,
 }: AvatarWardrobeModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const appearancePanel = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>("appearance");
   const [closeUp, setCloseUp] = useState(false);
   const [avatarColor, setAvatarColor] = useState(initialColor);
@@ -56,8 +57,23 @@ function Wardrobe({
     return () => node.close();
   }, []);
 
+  // When two rows collapse into one, a mobile browser can retain the old
+  // scroll position. Keep the focused group and its legend together.
+  useLayoutEffect(() => {
+    const panel = appearancePanel.current!;
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const group = panel.querySelector(".fp-basis fieldset:focus-within");
+      if (group && group.clientHeight <= panel.clientHeight) {
+        group.scrollIntoView({ block: "nearest" });
+      }
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+
   function randomize() {
-    const next = createRandomFreeAvatarStyle();
+    const next = createRandomFreeAvatarStyle(undefined, equipped.appearance?.age);
     setAvatarColor(next.avatarColor);
     setEquipped(next.equipped);
   }
@@ -158,6 +174,7 @@ function Wardrobe({
               }}
             />
             <div
+              ref={appearancePanel}
               role="tabpanel"
               aria-label="외모"
               hidden={tab !== "appearance"}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { avatarInputSchema } from "../apps/metaverse/lib/avatar-input";
 import {
   applyAvatarPreset,
+  AVATAR_AGES,
   AVATAR_COSTUMES,
   AVATAR_EYES,
   AVATAR_FACES,
@@ -177,6 +178,48 @@ describe("Finplay character rendering", () => {
     }
   });
 
+  it("changes face geometry and body proportions without changing the floor or map budget", async () => {
+    const { buildAvatar, THREE } = await loadThreeCharacterDeps();
+    for (const detail of [true, false]) {
+      const silhouettes = new Set<number>();
+      const jawlines = new Set<number>();
+      const keys = new Set<string>();
+      let lastHeight = 0;
+      for (const { id: age } of AVATAR_AGES) {
+        const equipped = { character: "char-male-d", appearance: { age } };
+        const rig = buildAvatar({ color, equipped, detail });
+        try {
+          keys.add(getMapRigAppearance(color, equipped, false).key);
+          const actor = new THREE.Box3().setFromObject(rig.actorGroup, true);
+          const face = new THREE.Box3().setFromObject(rig.head, true);
+          expect(actor.min.y).toBeCloseTo(0, 3);
+          expect(actor.max.y).toBeGreaterThan(lastHeight);
+          lastHeight = actor.max.y;
+          silhouettes.add(Math.round(100 * (face.max.y - face.min.y) / actor.max.y));
+          // Measure mesh space so scaling the same head four times cannot pass.
+          const skin = rig.head.getObjectByName(detail ? "skin" : "satin")!;
+          expect(skin).toBeInstanceOf(THREE.Mesh);
+          const geometry = (skin as InstanceType<typeof THREE.Mesh>).geometry;
+          geometry.computeBoundingBox();
+          jawlines.add(geometry.boundingBox!.min.y);
+          if (!detail) {
+            let draws = 0;
+            rig.root.traverseVisible((obj) => { if (obj instanceof THREE.Mesh) draws++; });
+            expect(draws).toBeLessThanOrEqual(11);
+            for (let i = 0; i < 24; i++) {
+              updateCharacterRig3D(rig, { dt: 1 / 30, timeSec: i / 30, isMoving: true });
+              const feet = new THREE.Box3().setFromObject(rig.actorGroup, true).min.y;
+              expect(Math.abs(feet), age).toBeLessThan(0.025);
+            }
+          }
+        } finally {
+          rig.dispose();
+        }
+      }
+      for (const group of [silhouettes, jawlines, keys]) expect(group.size).toBe(4);
+    }
+  });
+
   it("builds every preset at studio and map detail with finite geometry and bounded map draws", async () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
     function inspect(rig: Character3DRig) {
@@ -251,37 +294,33 @@ describe("Finplay character rendering", () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
     const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
     const point = new THREE.Vector3();
-    for (const hat of [
-      undefined,
-      "hat-bunny",
-      "hat-crown",
-      "hat-cat-ears",
-      "hat-headset",
-    ]) {
-      const equipped = { character: "char-female-b", pet: "pet-sprout", hat };
-      const rig = buildAvatar({ color, equipped, display: true });
-      frameCharacter(camera, rig, equipped);
-      camera.updateMatrixWorld();
-      try {
-        for (const facingY of [-0.23, 1.57, Math.PI]) {
-          updateCharacterRig3D(rig, { dt: 0.016, timeSec: 0.2, facingY });
-          rig.root.updateMatrixWorld();
-          let extent = 0;
-          rig.root.traverseVisible((obj) => {
-            if (!(obj instanceof THREE.Mesh) || obj === rig.shadowDisc) return;
-            const positions = obj.geometry.getAttribute("position");
-            for (let i = 0; i < positions.count; i++) {
-              point
-                .fromBufferAttribute(positions, i)
-                .applyMatrix4(obj.matrixWorld)
-                .project(camera);
-              extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
-            }
-          });
-          expect(extent, hat).toBeLessThan(1);
+    for (const { id: age } of AVATAR_AGES) {
+      for (const hat of [undefined, "hat-bunny", "hat-crown", "hat-cat-ears", "hat-headset"]) {
+        const equipped = { character: "char-female-b", pet: "pet-sprout", hat, appearance: { age } };
+        const rig = buildAvatar({ color, equipped, display: true });
+        frameCharacter(camera, rig, equipped);
+        camera.updateMatrixWorld();
+        try {
+          for (const facingY of [-0.23, 1.57, Math.PI]) {
+            updateCharacterRig3D(rig, { dt: 0.016, timeSec: 0.2, facingY });
+            rig.root.updateMatrixWorld();
+            let extent = 0;
+            rig.root.traverseVisible((obj) => {
+              if (!(obj instanceof THREE.Mesh) || obj === rig.shadowDisc) return;
+              const positions = obj.geometry.getAttribute("position");
+              for (let i = 0; i < positions.count; i++) {
+                point
+                  .fromBufferAttribute(positions, i)
+                  .applyMatrix4(obj.matrixWorld)
+                  .project(camera);
+                extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
+              }
+            });
+            expect(extent, hat).toBeLessThan(1);
+          }
+        } finally {
+          rig.dispose();
         }
-      } finally {
-        rig.dispose();
       }
     }
   });

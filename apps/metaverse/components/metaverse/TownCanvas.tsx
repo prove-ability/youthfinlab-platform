@@ -356,6 +356,7 @@ function compileAvatar(equipped: EquippedCosmetics) {
   return {
     ...avatar,
     back: avatar.back.map(compile),
+    jacket: avatar.jacket.map(compile),
     front: avatar.front.map(compile),
   };
 }
@@ -389,6 +390,18 @@ function drawAvatarLayer(
     }
   }
   ctx.restore();
+}
+
+// The original canvas layer projects each pair of SVG units to one map unit,
+// with y=70 at the actor origin. Keep headwear on the same pivot as the face.
+function positionHead(
+  ctx: CanvasRenderingContext2D,
+  { head, collar, neck }: ReturnType<typeof compileAvatar>["proportions"],
+  bob: number,
+) {
+  ctx.translate(0, bob + (neck - 70) / 2);
+  ctx.scale(head, head);
+  ctx.translate(0, -bob - (collar - 70) / 2);
 }
 
 function drawCharacter(
@@ -460,16 +473,24 @@ function drawCharacter(
     ctx.restore();
   }
 
+  ctx.save();
+  positionHead(ctx, avatar.proportions, bob);
   drawAvatarLayer(ctx, avatar.back, bob);
+  ctx.restore();
 
   // 다리 & 스니커즈
+  const { shoulders, torso } = avatar.proportions;
+  const leg = avatar.proportions.leg / 2;
+  ctx.save();
+  ctx.translate(0, (1 - torso) * (17.5 - jump));
+  ctx.scale(shoulders, torso);
   ctx.fillStyle = avatar.pants;
   ctx.strokeStyle = CHAR_INK;
   ctx.lineWidth = 1.3;
-  drawRoundedRect(ctx, -6.8, 9 - jump + stride * 0.4, 5.2, 6.2, 2.3);
+  drawRoundedRect(ctx, -6.8, 9 - leg - jump + stride * 0.4, 5.2, 6.2 + leg, 2.3);
   ctx.fill();
   ctx.stroke();
-  drawRoundedRect(ctx, 1.6, 9 - jump - stride * 0.4, 5.2, 6.2, 2.3);
+  drawRoundedRect(ctx, 1.6, 9 - leg - jump - stride * 0.4, 5.2, 6.2 + leg, 2.3);
   ctx.fill();
   ctx.stroke();
 
@@ -486,6 +507,7 @@ function drawCharacter(
   ctx.fillRect(2, 14.6 - jump - stride * 0.4, 4.8, 1.2);
 
   // 양팔 & 손
+  ctx.translate(0, -leg);
   ctx.fillStyle = avatar.sleeve;
   ctx.strokeStyle = CHAR_INK;
   ctx.lineWidth = 1.3;
@@ -504,6 +526,11 @@ function drawCharacter(
     ctx.stroke();
   }
 
+  drawAvatarLayer(ctx, avatar.jacket, bob);
+  ctx.restore();
+
+  ctx.save();
+  positionHead(ctx, avatar.proportions, bob);
   drawAvatarLayer(ctx, avatar.front, bob);
 
   // 안경 / 얼굴 포인트 (3종)
@@ -685,6 +712,8 @@ function drawCharacter(
     ctx.arc(5, -22.5 + bob, 1.1, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.restore();
 
   // 반려 펫 (4종)
   const petFloat = Math.sin((options?.nowMs ?? 0) / 240) * 2.2;

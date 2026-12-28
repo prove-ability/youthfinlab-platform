@@ -17,6 +17,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
   const male = look.gender === "male";
   const hair = { color: look.hairColor, finish: "hair" } as const;
   const tips = new Color(look.tips);
+  const silver = look.age === "mature"
+    ? new Color(look.hairColor).lerp(new Color("#cad1e4"), 0.55)
+    : null;
   const underHat = hat === "hat-cap" || hat === "hat-beret" || hat === "hat-bunny";
   const short = ["crop", "part", "side", "curls"].includes(cut);
   const straight = cut === "bob" || cut === "sleek";
@@ -67,6 +70,13 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       const x = across * turn - z * slope;
       const shine = bell((t - 0.39 + 0.062 * sin) / 0.097) * 0.16;
       c.lerp(tips, 0.064 + 0.34 * t * t + shine);
+      // Threads of cool light swept back through the temples. Keep the
+      // chosen base pigment, parting and tips on every cut.
+      if (silver) {
+        const temple = smoothstep((Math.abs(center.x) - 0.13) / 0.065)
+          * bell((center.y - 0.224) / 0.094);
+        c.lerp(silver, temple * (0.38 + 0.55 * (0.5 + 0.5 * Math.sin(phase)) ** 3));
+      }
       c.multiplyScalar(
         0.82 + 0.17 * Math.sin(t * pi) - 0.19 * groove + 0.038 * Math.sin(phase * 2.4),
       );
@@ -200,6 +210,17 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       0.092,
       true,
     );
+    if (silver) {
+      // A narrow swept-back lock merges into the sideburn at both ends.
+      for (const inset of [0, 0.017]) {
+        m.sweep(wig, { color: "#" + silver.getHexString(), finish: "hair" }, [
+          [s * 0.127, 0.345 - inset, 0.139],
+          [s * 0.184, 0.326 - inset, 0.207],
+          [s * 0.219, 0.284 - inset, 0.188],
+          [s * 0.21, 0.192 - inset, 0.081],
+        ], inset ? 0.004 : 0.008, 0.005);
+      }
+    }
     const lo = short ? (male ? 0.191 : 0.131) : straight ? 0.062 : male ? 0.158 : 0.102;
     strand(
       wig,

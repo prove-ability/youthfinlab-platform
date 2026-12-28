@@ -17,6 +17,7 @@ import {
   resolveAvatarCharacterId,
   type EquippedCosmetics,
 } from "@repo/utils/metaverse";
+import { proportions } from "./proportions";
 import { Model } from "./model";
 import { sculptPortrait } from "./portrait";
 import { dressAvatar } from "./costume";
@@ -46,6 +47,32 @@ const clips = motion.animations.map(
       }),
     ),
 );
+
+// The short robot rig can swing a leg through 60° in a step. On the
+// longer human legs, keep the same foot travel with a shallower arc.
+// Reuse the adjusted tracks across all players without per-frame IK.
+const humanClips = clips.map((clip) => {
+  if (clip.name !== "walk" && clip.name !== "sprint") return clip;
+  const walk = clip.name === "walk";
+  const tracks = clip.tracks.map((track) => {
+    if (track.name === "root.position") {
+      const lift = track.clone();
+      for (let i = 1; i < lift.values.length; i += 3)
+        lift.values[i] = lift.values[i]! * (walk ? 0.095 : 0.27);
+      return lift;
+    }
+    if (!track.name.startsWith("leg-")) return track;
+    // Both source clips rotate the hips about X only.
+    const leg = track.clone();
+    for (let i = 0; i < leg.values.length; i += 4) {
+      const halfAngle = Math.asin(leg.values[i]!) * (walk ? 0.42 : 0.55);
+      leg.values[i] = Math.sin(halfAngle);
+      leg.values[i + 3] = -Math.cos(halfAngle);
+    }
+    return leg;
+  });
+  return new AnimationClip(clip.name, clip.duration, tracks);
+});
 
 // Share the small alpha mask across avatars, keeping texture disposal independent.
 function shadowPixels(size: number) {
@@ -113,13 +140,19 @@ export function buildAvatar({
   const head = new Group();
   bones.get("head")!.add(head);
   const appearance = resolveAvatarAppearance(equipped);
-  // Sleeves, arms and the collar follow the torso joint. Compensate at the
-  // head so changing the shoulder width never stretches a hat or glasses.
-  if (id !== "char-robot") {
-    const male = appearance.gender === "male";
+  const fit = id === "char-robot" ? null : proportions(appearance);
+  if (fit) {
+    // Shift the entire bind pose so the hip pivots and the jump clip move
+    // together. Only scale the meshes, never a parent of a rotating joint.
     const torso = bones.get("torso")!;
-    torso.scale.set(male ? 1.115 : 0.945, male ? 1.095 : 1, male ? 1.06 : 1);
-    head.scale.setScalar(male ? 0.963 : 1).divide(torso.scale);
+    skeleton.position.y = fit.hip - torso.position.y;
+    bones.get("head")!.position.y = fit.body + fit.neck;
+    head.scale.setScalar(fit.head);
+    for (const side of ["left", "right"]) {
+      const arm = bones.get("arm-" + side)!;
+      arm.position.x *= fit.shoulder * (1 + fit.taper);
+      arm.position.y *= (fit.body / 0.167) * (1 + fit.taper * 0.48);
+    }
   }
   // Item cards hide the entire head or actor in frameItem. Keep the same
   // animated joints, but don't generate geometry for those hidden subtrees.
@@ -127,7 +160,7 @@ export function buildAvatar({
     ? { eyes: new Group(), mouth: null, skin: appearance.skin }
     : sculptPortrait(model, head, id, equipped);
   if (thumbnail !== "pet")
-    dressAvatar(model, skeleton, appearance.costume, color, skin);
+    dressAvatar(model, skeleton, appearance.costume, color, skin, fit);
   if (!thumbnail) accessorize(model, head, { ...equipped, character: id });
   const petType = thumbnail === "costume" ? "" : (equipped.pet ?? "");
   const petGroup = new Group();
@@ -202,6 +235,27 @@ export function buildAvatar({
       ]);
   }
   model.build();
+  if (fit?.taper) {
+    // Shape all layers together, including the piping, lapels and pockets.
+    // The derivative corrects normals for the change in width along the seam.
+    const torso = bones.get("torso")!;
+    for (const mesh of torso.children) {
+      if (!(mesh instanceof Mesh)) continue;
+      const p = mesh.geometry.getAttribute("position");
+      const n = mesh.geometry.getAttribute("normal");
+      for (let i = 0; i < p.count; i++) {
+        const h = p.getY(i) / fit.body;
+        const t = Math.max(0, Math.min(1, (h - 0.12) / 0.62));
+        const width = 1 + fit.taper * (2 * t * t * (3 - 2 * t) - 1);
+        const slope = fit.taper * 12 * t * (1 - t) / (0.62 * fit.body);
+        const x = p.getX(i);
+        const nx = n.getX(i) / width;
+        n.setXY(i, nx, n.getY(i) - slope * x * nx);
+        p.setX(i, x * width);
+      }
+      mesh.geometry.normalizeNormals();
+    }
+  }
   const hasPet = petGroup.children.length > 0;
   if (hasPet) root.add(petGroup);
 
@@ -232,7 +286,7 @@ export function buildAvatar({
   root.add(shadowDisc, auraRing);
   const mixer = new AnimationMixer(skeleton);
   const action = (name: string) =>
-    mixer.clipAction(clips.find((c) => c.name === name)!);
+    mixer.clipAction((fit ? humanClips : clips).find((c) => c.name === name)!);
   const actions = {
     idle: action("idle"),
     walk: action("walk"),
@@ -249,6 +303,7 @@ export function buildAvatar({
   return {
     root,
     actorGroup,
+    fit,
     head,
     eyes,
     mouth,

@@ -293,11 +293,8 @@ export function Avatar3DViewer({
           color={color}
           equipped={equipped}
           size={size * 0.85}
-          className={
-            closeUp
-              ? "max-h-full max-w-full origin-[50%_35%] scale-[1.65]"
-              : "max-h-full max-w-full"
-          }
+          closeUp={closeUp}
+          className="max-h-full max-w-full"
         />
       </div>
     );

@@ -7,10 +7,20 @@ import type { Model, Point } from "./model";
 import { hairStyle } from "./hair";
 import { robot } from "./robot";
 
-type Look = ReturnType<typeof resolveAvatarAppearance>;
+// Keep the features on the actual skin surface. Heights are relative to the
+// common crown so every hairstyle, face shape and headpiece stays compatible.
+const ages = {
+  child:  { jaw: -0.015, power: 0.18, cheek: 0.011, eyeY: 0.159, lid: 1.16, span: 1.10, nose: 0.60, lip: 0.093, smile: 0.017, blush: 1.38 },
+  teen:   { jaw: -0.006, power: 0, cheek: 0.006, eyeY: 0.173, lid: 1, span: 1, nose: 0.87, lip: 0.093, smile: 0.014, blush: 1.05 },
+  young:  { jaw: 0.01, power: -0.09, cheek: 0.002, eyeY: 0.18, lid: 0.83, span: 0.96, nose: 1.22, lip: 0.085, smile: 0.012, blush: 0.76 },
+  mature: { jaw: 0.023, power: 0.12, cheek: 0.001, eyeY: 0.184, lid: 0.66, span: 0.94, nose: 1.6, lip: 0.075, smile: 0.01, blush: 0.47 },
+};
+type Look = ReturnType<typeof resolveAvatarAppearance> & {
+  traits: (typeof ages)[keyof typeof ages];
+  lower: number;
+};
 const glint = { color: "#fffefa", finish: "light" } as const;
 const ink = "#24142b";
-const eyeY = 0.177;
 const centerY = 0.206;
 const radiusY = 0.197;
 const exponent = 2.32;
@@ -34,34 +44,38 @@ function width(y: number, look: Look) {
   const blend = clamp((0.28 - y) / 0.09);
   const scale = 1 + (profile.width - 1 + (male ? 0.019 : 0)) * blend * blend * (3 - 2 * blend);
   const taper = profile.taper * (male ? 0.65 : 1);
-  return 0.221 * scale * (1 - taper * clamp((0.18 - y) / 0.177) ** 1.6);
+  const cheek = look.traits.cheek * smooth((y - 0.123) / 0.064);
+  const plane = look.age === "mature"
+    ? 0.005 * smooth((y - 0.134) / 0.032) + (male ? 0.011 : -0.006) * smooth((y - 0.052) / 0.043)
+    : 0;
+  return 0.221 * scale * (1 - taper * clamp((0.18 - y) / look.lower) ** 1.6) + cheek + plane;
 }
 
 function crossSection(u: number, look: Look) {
-  const power = profiles[look.face].power + (look.gender === "male" ? 0.32 : 0);
+  const power = profiles[look.face].power + look.traits.power + (look.gender === "male" ? 0.32 : 0);
   return Math.max(0, 1 - Math.abs(u) ** (u < 0 ? power : exponent));
 }
 
-function sculpt(x: number, y: number) {
+function sculpt(x: number, y: number, look: Look) {
+  const { nose, cheek, eyeY, lip } = look.traits;
   const ax = Math.abs(x);
-  const nose =
-    smooth(x / 0.016) *
-    (0.0095 * smooth((y - 0.139) / 0.012) +
-      0.004 * smooth((y - 0.149) / 0.028));
-  const cheek =
-    0.005 * smooth((ax - 0.11) / 0.058) * smooth((y - 0.114) / 0.042);
-  const orbit =
-    0.005 * smooth((ax - 0.085) / 0.043) * smooth((y - eyeY) / 0.046);
-  return nose + cheek - orbit;
+  const tip = 0.137 - (nose - 1) * 0.016;
+  const bridge = nose * smooth(x / (0.013 + nose * 0.004)) *
+    (0.0095 * smooth((y - tip) / 0.012) + 0.005 * smooth((y - tip - 0.014) / (0.02 + nose * 0.014)));
+  const cheeks = (0.004 + cheek) * smooth((ax - 0.11) / 0.058) * smooth((y - 0.115) / 0.042);
+  const orbit = (0.002 + nose * 0.003) * smooth((ax - 0.085) / 0.043) * smooth((y - eyeY) / 0.041);
+  const chin = 0.004 * nose * smooth(x / 0.057) * smooth((y - lip + 0.043) / 0.023);
+  return bridge + cheeks + chin - orbit;
 }
 
 function depth(x: number, y: number, look: Look) {
-  const u = (y - centerY) / (y < centerY ? profiles[look.face].lower : radiusY);
+  const u = (y - centerY) / (y < centerY ? look.lower : radiusY);
   const radius = crossSection(u, look) - Math.abs(x / width(y, look)) ** exponent;
-  return 0.195 * Math.max(0, radius) ** (1 / exponent) + sculpt(x, y);
+  return 0.195 * Math.max(0, radius) ** (1 / exponent) + sculpt(x, y, look);
 }
 
 function face(m: Model, head: Group, look: Look) {
+  const { lip, eyeY } = look.traits;
   const skin = { color: look.skin, finish: "skin" } as const;
   const rose = new Color(look.skin).multiply(new Color("#ff7168"));
   const ear = "#" + new Color(look.skin).lerp(rose, 0.52).getHexString();
@@ -69,7 +83,7 @@ function face(m: Model, head: Group, look: Look) {
   m.shell(head, skin, m.detail ? 128 : 32, m.detail ? 68 : 18, (a, t, c) => {
     const theta = a - 0.48 * Math.sin(a);
     const u = Math.cos(Math.PI * (1 - t));
-    const y = centerY + (u < 0 ? profiles[look.face].lower : radiusY) * u;
+    const y = centerY + (u < 0 ? look.lower : radiusY) * u;
     const r = crossSection(u, look) ** (1 / exponent);
     const sx = Math.sin(theta),
       cz = Math.cos(theta);
@@ -79,13 +93,13 @@ function face(m: Model, head: Group, look: Look) {
     const x = width(y, look) * rr * sx;
     let z = 0.195 * rr * cz;
     if (z > 0) {
-      z += sculpt(x, y);
+      z += sculpt(x, y, look);
       const ax = Math.abs(x);
       const cheeks = smooth((ax - 0.12) / 0.051) * smooth((y - 0.119) / 0.029);
-      const sockets = smooth((ax - 0.085) / 0.059) * smooth((y - 0.19) / 0.049);
+      const sockets = smooth((ax - 0.085) / 0.059) * smooth((y - eyeY - 0.009) / 0.049);
       const nose = smooth(x / 0.022) * smooth((y - 0.135) / 0.015);
-      const lips = smooth(x / 0.036) * smooth((y - 0.091) / 0.015);
-      const blush = look.gender === "male" ? 0.29 : 0.61;
+      const lips = smooth(x / 0.036) * smooth((y - lip + 0.005) / 0.015);
+      const blush = (look.gender === "male" ? 0.29 : 0.56) * look.traits.blush;
       c.lerp(rose, blush * cheeks + 0.21 * sockets + 0.24 * nose + 0.27 * lips);
       const bangs =
         look.hair === "bob" || look.hair === "sleek" || look.hair === "curls";
@@ -94,6 +108,12 @@ function face(m: Model, head: Group, look: Look) {
         0.42 * clamp((y - fringe + 0.034) * 18) +
         0.19 * clamp((ax - 0.139) * 14);
       c.multiplyScalar(1 - 0.27 * sockets - shade - 0.13 * lips);
+      if (look.age === "mature") {
+        // A defined cheek plane and a soft shadow along the jaw.
+        const chin = clamp((0.102 - y) * 14 + 0.3 * smooth((ax - 0.17) / 0.04));
+        const light = smooth((ax - 0.105) / 0.058) * smooth((y - 0.121) / 0.018);
+        c.multiplyScalar(1 + light * 0.09 - chin * (look.gender === "male" ? 0.26 : 0.1));
+      }
       c.multiplyScalar(
         1 + 0.22 * smooth(x / 0.01) * smooth((y - 0.144) / 0.006),
       );
@@ -125,14 +145,21 @@ function face(m: Model, head: Group, look: Look) {
         );
       }
     }
-    // Two tiny glossy accents on the high point of each cheek.
-    if (m.detail) {
+    // A softly sculpted lower lid catches the rim light on mature portraits.
+    if (look.age === "mature" && look.eyes !== "smile") {
+      const shadow = "#" + new Color(look.skin).multiplyScalar(0.57).getHexString();
+      const point = (x: number, y: number): Point => [s * x, y, depth(x, y, look) + 0.0012];
+      m.sweep(head, { color: shadow, finish: "skin" }, [
+        point(0.082, 0.146), point(0.11, 0.138), point(0.127, 0.155), point(0.139, 0.17),
+      ], 0.002, 0.002);
+    }
+    if (m.detail && look.age !== "mature") {
       const tint =
         "#" +
         new Color(look.skin).lerp(new Color("#ffeac6"), 0.35).getHexString();
       for (let i = 0; i < 2; i++) {
         const x = s * (0.126 + 0.009 * i),
-          y = 0.121 + 0.003 * i;
+          y = (look.age === "child" ? 0.093 : 0.121) + 0.003 * i;
         m.ellipsoid(
           head,
           { color: tint, finish: "skin" },
@@ -147,10 +174,11 @@ function face(m: Model, head: Group, look: Look) {
     const tip =
       "#" +
       new Color(look.skin).lerp(new Color("#fff0dc"), 0.27).getHexString();
+    const y = 0.14 - (look.traits.nose - 1) * 0.016;
     m.ellipsoid(
       head,
       { color: tip, finish: "skin" },
-      [-0.002, 0.142, depth(-0.002, 0.142, look)],
+      [-0.002, y, depth(-0.002, y, look)],
       [0.0041, 0.0019, 0.001],
     );
   }
@@ -160,13 +188,16 @@ function face(m: Model, head: Group, look: Look) {
 // taper rolls sharp corners back into the skin at the ends of the smile.
 function smile(m: Model, head: Group, look: Look) {
   const male = look.gender === "male";
+  const mature = look.age === "mature";
+  const line = look.traits.lip;
   const lip = new Color("#e56870");
   const top = new Color("#46132e");
   m.shell(head, "#78203a", m.detail ? 48 : 16, m.detail ? 10 : 3, (a, r, c) => {
     const u = r * Math.sin(a),
       v = r * Math.cos(a);
-    const x = (male ? 0.041 : 0.035) * u;
-    const y = 0.096 + 0.012 * u * u + v * (male ? 0.007 : 0.01) * (1 - 0.28 * u * u);
+    const x = ((male ? 0.041 : 0.035) + (mature ? 0.009 : 0)) * u;
+    const lift = look.traits.smile * u * u + (mature ? 0.0035 * u : 0);
+    const y = line + lift + v * (male ? 0.007 : 0.01) * (1 - 0.28 * u * u);
     c.lerp(top, clamp(0.48 + v)).lerp(
       lip,
       clamp((-v - 0.25) * 5) * clamp((0.94 - r) * 5),
@@ -180,7 +211,7 @@ function smile(m: Model, head: Group, look: Look) {
     m.ellipsoid(
       head,
       bottom,
-      [0, 0.082, depth(0, 0.082, look) + 0.0003],
+      [0, line - 0.014, depth(0, line - 0.014, look) + 0.0003],
       [0.009, 0.0013, 0.0016],
       [0.35, 0, 0],
     );
@@ -191,8 +222,9 @@ function brow(m: Model, head: Group, s: number, look: Look) {
   const girl = look.gender === "female";
   const slant = look.eyes === "cool" || look.eyes === "cat";
   const soft = look.eyes === "puppy" || look.eyes === "smile";
-  const y = (girl ? 0.235 : 0.226) - (look.eyes === "sleepy" ? 0.009 : 0);
-  const arch = girl ? 0.019 : 0.009;
+  const mature = look.age === "mature";
+  const y = (mature ? 0.006 : 0) + look.traits.eyeY + (girl ? 0.058 : 0.05) * look.traits.lid - (look.eyes === "sleepy" ? 0.009 : 0);
+  const arch = (girl ? 0.019 : 0.009) + (mature ? 0.008 : 0);
   const c = new Color(look.hairColor).lerp(new Color(ink), 0.48);
   c.multiplyScalar(0.61);
   const point = (x: number, height: number): Point => [
@@ -206,10 +238,10 @@ function brow(m: Model, head: Group, s: number, look: Look) {
     [
       point(girl ? 0.051 : 0.043, y + (slant ? -0.015 : soft ? 0.009 : 0)),
       point(0.063, y + (slant ? 0 : arch)),
-      point(0.099, y + arch + (slant ? 0.005 : 0)),
-      point(girl ? 0.123 : 0.127, y + (soft ? -0.013 : slant ? 0.005 : -0.004)),
+      point(mature ? 0.112 : 0.099, y + arch + (slant ? 0.005 : 0)),
+      point(mature ? 0.143 : girl ? 0.123 : 0.127, y + (soft ? -0.013 : slant ? 0.005 : -0.004)),
     ],
-    girl ? 0.0049 : 0.0093,
+    (girl ? 0.0049 : 0.0093) * (mature ? 1.4 : look.age === "child" ? 0.82 : 1),
     0.004,
   );
 }
@@ -228,12 +260,13 @@ const eyeShapes = {
 
 function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
   const girl = look.gender === "female";
+  const { eyeY, span, lid: opening } = look.traits;
   const shape = look.eyes;
   const x0 = side * (girl ? 0.086 : 0.084);
   if (shape === "smile") {
     const p = (u: number, v: number): Point => {
-      const x = x0 + 0.044 * u,
-        y = (girl ? 0.044 : 0.032) * v;
+      const x = x0 + 0.044 * u * span,
+        y = (girl ? 0.044 : 0.032) * v * opening;
       return [x, y, depth(x, eyeY + y, look) + 0.003];
     };
     m.sweep(
@@ -257,14 +290,15 @@ function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
   const cat = shape === "cat";
   const sleepy = shape === "sleepy";
   const profile = eyeShapes[shape];
-  const width = profile.width - (girl ? 0 : 0.002);
-  const upper = profile.upper * (girl ? 1 : 0.77);
-  const lower = profile.lower * (girl ? 1 : 0.9);
+  const width = (profile.width - (girl ? 0 : 0.002)) * span;
+  const upper = profile.upper * opening * (girl ? 1 : 0.77);
+  const lower = profile.lower * opening * (girl ? 1 : 0.9);
   const bulge = sleepy ? 0.006 : cool ? 0.009 : 0.014;
   const point = (u: number, v: number, bias = 0): Point => {
     const x = x0 + width * u;
     const h = v > 0 ? upper : lower;
-    const dy = h * v * (1 - profile.taper * u * u) + profile.lift * side * u;
+    const taper = profile.taper + (look.age === "mature" ? 0.09 : 0);
+    const dy = h * v * (1 - taper * u * u) + (profile.lift + (look.age === "mature" ? 0.003 : 0)) * side * u;
     const z = depth(x, eyeY + dy, look) + 0.002 + bulge * Math.max(0, 1 - u * u - v * v);
     return [x, dy, z + bias];
   };
@@ -276,7 +310,7 @@ function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
     .clone()
     .lerp(new Color("#ffdf90"), 0.11)
     .multiplyScalar(1.48);
-  const irisWidth = puppy ? 0.9 : cat ? 0.62 : cool || sleepy ? 0.68 : 0.81;
+  const irisWidth = (puppy ? 0.9 : cat ? 0.62 : cool || sleepy ? 0.68 : 0.81) * Math.sqrt(opening);
   m.shell(
     eyes,
     { color: "#fffbf6", finish: "cornea" },
@@ -355,7 +389,7 @@ function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
       eyes,
       glint,
       point(u, v, 0.001),
-      [rx, ry, 0.0025],
+      [rx * span, ry * opening, 0.0025],
       [0.04 + v * 0.44, 0.26 * side + 0.39 * u, 0.22],
     );
   };
@@ -411,13 +445,16 @@ export function sculptPortrait(
   equipped: EquippedCosmetics,
 ) {
   const eyes = new Group();
-  eyes.position.y = eyeY;
+  eyes.position.y = 0.177;
   head.add(eyes);
   if (id === "char-robot") {
     robot(m, head, eyes, equipped);
     return { eyes, mouth: null, skin: "#e1f0ff" };
   }
-  const look = resolveAvatarAppearance(equipped);
+  const style = resolveAvatarAppearance(equipped);
+  const traits = ages[style.age];
+  const look = { ...style, traits, lower: profiles[style.face].lower + traits.jaw };
+  eyes.position.y = traits.eyeY;
   face(m, head, look);
   for (const side of sides) {
     brow(m, head, side, look);
@@ -426,7 +463,7 @@ export function sculptPortrait(
   // Only the close-up model needs a separate joint for the smile.
   const mouth = m.detail ? new Group() : null;
   if (mouth) {
-    mouth.position.set(0, 0.096, depth(0, 0.096, look));
+    mouth.position.set(0, traits.lip, depth(0, traits.lip, look));
     head.add(mouth);
     smile(m, m.group(mouth, [0, -mouth.position.y, -mouth.position.z]), look);
   } else {

@@ -1,6 +1,10 @@
 .fp-wardrobe {
   container: fp-wardrobe / size;
 }
+.fp-wardrobe [role="tabpanel"] {
+  /* On rotation, the two appearance groups can reflow into one row. */
+  overflow-anchor: none;
+}
 
 /* Short landscape dialogs need a usable list beside the avatar at phone widths. */
 @container fp-wardrobe (min-width: 460px) and (max-height: 480px) {
@@ -57,17 +61,5 @@
   }
   .fp-wardrobe-body > div > [role="tabpanel"] {
     padding: 8px 12px;
-  }
-  /* Wrap the seven skin swatches below gender when they would crowd each other. */
-  .fp-wardrobe-body .fp-basis {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-  .fp-wardrobe-body .fp-basis > :first-child {
-    flex: 1 1 104px;
-  }
-  .fp-wardrobe-body .fp-basis > :last-child {
-    flex: 3 1 calc(7 * 44px);
   }
 }
