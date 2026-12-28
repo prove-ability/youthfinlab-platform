@@ -19,7 +19,7 @@ import {
   resolveAvatarCharacterId,
   type EquippedCosmetics,
 } from "@repo/utils/metaverse";
-import { proportions } from "./proportions";
+import { PORTRAIT_WIDTH, proportions } from "./proportions";
 import { articulateLegs, strides } from "./gait";
 import { Model } from "./model";
 import { sculptPortrait } from "./portrait";
@@ -124,6 +124,12 @@ export function buildAvatar({
   skeleton.position.y = fit.hip - torso.position.y;
   bones.get("head")!.position.y = fit.body + fit.neck;
   head.scale.setScalar(fit.head);
+  // Broaden the whole portrait, including the hair and eyewear. Keep the
+  // crown, chin and neck at their three-head bind heights.
+  if (id !== "char-robot") {
+    head.scale.x *= PORTRAIT_WIDTH;
+    head.scale.z *= 1.035;
+  }
   for (const side of ["left", "right"]) {
     bones.get("leg-" + side)!.position.z += 0.016;
     const arm = bones.get("arm-" + side)!;

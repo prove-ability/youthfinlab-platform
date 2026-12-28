@@ -398,11 +398,11 @@ function drawAvatarLayer(
 // with y=70 at the actor origin. Keep headwear on the same pivot as the face.
 function positionHead(
   ctx: CanvasRenderingContext2D,
-  { head, collar, neck }: ReturnType<typeof compileAvatar>["proportions"],
+  { head, headWidth, collar, neck }: ReturnType<typeof compileAvatar>["proportions"],
   bob: number,
 ) {
   ctx.translate(0, bob + (neck - 70) / 2);
-  ctx.scale(head, head);
+  ctx.scale(headWidth, head);
   ctx.translate(0, -bob - (collar - 70) / 2);
 }
 

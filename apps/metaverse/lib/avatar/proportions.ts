@@ -1,6 +1,7 @@
 import type { AvatarAppearance } from "@repo/utils/metaverse";
 
 export const HIP_HEIGHT = 0.276;
+export const PORTRAIT_WIDTH = 1.06;
 
 // One silhouette for all human avatars. The sole-to-chin distance is twice
 // the height of the unadorned head. Hair and hats may extend above it.
