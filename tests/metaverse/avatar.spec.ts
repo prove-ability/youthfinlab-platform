@@ -142,6 +142,7 @@ test.describe("핀플레이 아바타", () => {
     expect(await canvas.evaluate((el, original) => el === original, first)).toBe(true);
     await button("스타일 적용하기").click();
     await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
     await expect(page.getByText("FinTester", { exact: true })).toBeVisible();
     await open.click();
     for (const name of ["남성", ...changes]) await expect(pick(name)).toBeChecked();
@@ -159,6 +160,7 @@ test.describe("핀플레이 아바타", () => {
     await expect(pick("단발")).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
     await open.click();
     await expect(pick("웨이브")).toBeChecked();
     await expect(pick("하트형")).toBeChecked();

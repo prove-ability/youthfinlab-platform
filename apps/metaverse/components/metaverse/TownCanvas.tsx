@@ -50,7 +50,7 @@ import {
 import { getAvatarIllustration } from "./AvatarPreview";
 import { campusCoordinates, campusViewport } from "@/lib/campus-viewport";
 import { planCampusWalk, stepCampusWalk, type CampusWalk } from "@/lib/campus-walk";
-import { campusKey } from "@/lib/campus-pad";
+import { campusKey, type CampusPad } from "@/lib/campus-pad";
 
 interface TownCanvasProps {
   immersive?: boolean;
@@ -64,7 +64,7 @@ interface TownCanvasProps {
   discoveredSpotIds?: readonly string[];
   playerEmote?: TownEmote | null;
   jumpTrigger?: number;
-  joystickDir: { dx: number; dy: number };
+  pad: CampusPad;
   oxRoundActive: boolean;
   /** NPC가 OX 라운드에서 나뉘어 몰려갈 목표(군중심리 연출) */
   oxNpcBias?: "O" | "X" | null;
@@ -1474,7 +1474,7 @@ export function TownCanvas({
   discoveredSpotIds = [],
   playerEmote = null,
   jumpTrigger = 0,
-  joystickDir,
+  pad,
   oxRoundActive,
   oxNpcBias,
   disabledInput,
@@ -1532,7 +1532,7 @@ export function TownCanvas({
     showNpcs,
     discoveredSpotIds,
     playerEmote,
-    joystickDir,
+    pad,
     oxRoundActive,
     oxNpcBias,
     disabledInput,
@@ -1556,7 +1556,7 @@ export function TownCanvas({
       showNpcs,
       discoveredSpotIds,
       playerEmote,
-      joystickDir,
+      pad,
       oxRoundActive,
       oxNpcBias,
       disabledInput,
@@ -1578,7 +1578,7 @@ export function TownCanvas({
     showNpcs,
     discoveredSpotIds,
     playerEmote,
-    joystickDir,
+    pad,
     oxRoundActive,
     oxNpcBias,
     disabledInput,
@@ -1928,6 +1928,9 @@ export function TownCanvas({
         (p.hasBike ? BICYCLE_SPEED_MULTIPLIER : 1) *
         (isBoosted ? SPEED_PAD_MULTIPLIER : 1);
 
+      // Allow 10–20 fps devices to keep pace, but never step across a narrow
+      // obstacle or a boost pad in one frame after a long pause.
+      let stride = Math.min(28, speed * Math.min(0.1, elapsed));
       let dx = 0;
       let dy = 0;
 
@@ -1938,22 +1941,17 @@ export function TownCanvas({
         if (keys.has("arrowleft") || keys.has("a")) dx -= 1;
         if (keys.has("arrowright") || keys.has("d")) dx += 1;
 
-        if (
-          dx === 0 &&
-          dy === 0 &&
-          (p.joystickDir.dx !== 0 || p.joystickDir.dy !== 0)
-        ) {
-          dx = p.joystickDir.dx;
-          dy = p.joystickDir.dy;
+        const move = p.pad.sample(stride, dx !== 0 || dy !== 0);
+        if (move) {
+          dx = move.dx;
+          dy = move.dy;
+          stride = move.stride;
           targetPointRef.current = null;
         }
       }
 
       let isMoving = false;
       const prevPlayer = { ...playerRef.current };
-      // Allow 10–20 fps devices to keep pace, but never step across a narrow
-      // obstacle or a boost pad in one frame after a long pause.
-      const stride = Math.min(28, speed * Math.min(0.1, elapsed));
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         playerRef.current = resolvePlayerMovement(playerRef.current, {

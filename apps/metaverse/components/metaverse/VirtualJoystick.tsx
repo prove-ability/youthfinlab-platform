@@ -2,10 +2,12 @@
 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { CampusPad, padDirectionAt, type PadDirection } from "../../lib/campus-pad";
+import { type CampusPad, padDirectionAt, type PadDirection } from "../../lib/campus-pad";
 
 interface VirtualJoystickProps {
-  onDirectionChange: (dx: number, dy: number) => void;
+  pad: CampusPad;
+  immersive: boolean;
+  disabled: boolean;
   onAction: () => void;
   actionLabel?: string | null;
   forceVisible?: boolean;
@@ -16,19 +18,19 @@ interface VirtualJoystickProps {
  * Modern Web Guidance(form-factor-adaptation): pointer: coarse 기기에서 자동 노출되며 48x48px 터치 타깃을 보장합니다.
  */
 export function VirtualJoystick({
-  onDirectionChange,
+  pad,
+  immersive,
+  disabled,
   onAction,
   actionLabel,
   forceVisible = false,
 }: VirtualJoystickProps) {
-  const [pad] = useState(() => new CampusPad());
   const [active, setActive] = useState({ dx: 0, dy: 0 });
   const keyTimer = useRef<number | undefined>(undefined);
 
   function publish(next: { dx: number; dy: number } | undefined) {
     if (!next) return;
     setActive(next);
-    onDirectionChange(next.dx, next.dy);
   }
 
   const stop = useEffectEvent(() => {
@@ -44,16 +46,16 @@ export function VirtualJoystick({
       document.removeEventListener("visibilitychange", stop);
       stop();
     };
-  }, [forceVisible]);
+  }, [forceVisible, immersive, disabled]);
 
-  const release = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const cancel = (e: React.PointerEvent<HTMLButtonElement>) => {
     publish(pad.update(e.pointerId));
   };
 
   const bindDir = (direction: PadDirection, pressed: boolean) => ({
     "data-active": pressed,
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (e.button !== 0) return;
+      if (disabled || e.button !== 0) return;
       e.preventDefault();
       e.currentTarget.setPointerCapture(e.pointerId);
       publish(pad.update(e.pointerId, direction));
@@ -65,12 +67,12 @@ export function VirtualJoystick({
       const next = padDirectionAt(grid.getBoundingClientRect(), e.clientX, e.clientY);
       publish(pad.update(e.pointerId, next));
     },
-    onPointerUp: release,
-    onPointerCancel: release,
-    onLostPointerCapture: release,
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => publish(pad.release(e.pointerId)),
+    onPointerCancel: cancel,
+    onLostPointerCapture: cancel,
     onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
       // Keyboard and screen-reader activation has no pointer hold/release pair.
-      if (e.detail !== 0) return;
+      if (disabled || e.detail !== 0) return;
       window.clearTimeout(keyTimer.current);
       publish(pad.update("keyboard", direction));
       keyTimer.current = window.setTimeout(() => publish(pad.update("keyboard")), 160);
