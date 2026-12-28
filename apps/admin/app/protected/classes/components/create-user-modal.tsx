@@ -4,8 +4,10 @@ import { useState } from "react";
 import { Button } from "@repo/ui";
 import { createUser } from "@/actions/userActions";
 import { Modal } from "@/components/common/modal";
+import { AUDIENCE_META, type FinplayAudience } from "@repo/utils/metaverse";
 
 interface CreateUserModalProps {
+  audience?: FinplayAudience;
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
   classId: string;
@@ -25,6 +27,7 @@ interface CreateUserModalProps {
 }
 
 export function CreateUserModal({
+  audience,
   isOpen,
   setIsOpen,
   classId,
@@ -40,6 +43,8 @@ export function CreateUserModal({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
+  const adult = audience === "adult";
+  const participant = audience ? "참여자" : "학생";
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -81,8 +86,8 @@ export function CreateUserModal({
         (e.target as HTMLFormElement).reset();
       }
     } catch (error) {
-      console.error("학생 등록 중 오류:", error);
-      alert("학생 등록 중 오류가 발생했습니다.");
+      console.error(`${participant} 등록 중 오류`, error);
+      alert(`${participant} 등록 중 오류가 발생했습니다.`);
     } finally {
       setIsSubmitting(false);
     }
@@ -92,7 +97,7 @@ export function CreateUserModal({
     <Modal
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
-      title="새 학생 등록"
+      title={`새 ${participant} 등록`}
       size="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -135,44 +140,48 @@ export function CreateUserModal({
           )}
         </div>
 
-        <div>
-          <label
-            htmlFor="grade"
-            className="block text-sm font-medium text-gray-700 mb-1"
-          >
-            학년 *
-          </label>
-          <select
-            id="grade"
-            name="grade"
-            required
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">학년을 선택하세요</option>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
-              <option key={grade} value={grade}>
-                {grade}학년
-              </option>
-            ))}
-          </select>
-          {errors.grade && (
-            <p className="text-red-500 text-xs mt-1">{errors.grade[0]}</p>
-          )}
-        </div>
+        {adult ? (
+          <input type="hidden" name="grade" value={AUDIENCE_META.adult.label} />
+        ) : (
+          <div>
+            <label
+              htmlFor="grade"
+              className="block text-sm font-medium text-gray-700 mb-1"
+            >
+              학년 *
+            </label>
+            <select
+              id="grade"
+              name="grade"
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">학년을 선택하세요</option>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((grade) => (
+                <option key={grade} value={grade}>
+                  {grade}학년
+                </option>
+              ))}
+            </select>
+            {errors.grade && (
+              <p className="text-red-500 text-xs mt-1">{errors.grade[0]}</p>
+            )}
+          </div>
+        )}
 
         <div>
           <label
             htmlFor="school_name"
             className="block text-sm font-medium text-gray-700 mb-1"
           >
-            학교명 *
+            {adult ? "소속" : "학교명"} *
           </label>
           <input
             type="text"
             id="school_name"
             name="school_name"
             required
-            placeholder="예: 서울고등학교"
+            placeholder={adult ? "회사명, 기관명 또는 개인" : "예: 서울고등학교"}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           {errors.school_name && (

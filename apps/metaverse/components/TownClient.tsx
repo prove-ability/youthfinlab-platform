@@ -6,11 +6,13 @@ import { ArrowUp, Maximize, Menu, Minimize } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { useCampusScreen } from "@/lib/campus-screen";
 import { CampusPad } from "@/lib/campus-pad";
+import { campusDiscovery, campusZones } from "@/lib/campus";
 import { logoutMetaverse } from "@/actions/auth";
 import {
   getNextQuiz,
   saveAvatarAndRoom,
   submitQuizAnswer,
+  switchFinplayTopics,
   switchGradeTrack,
   useNewspaperHint,
   type SubmitQuizResult,
@@ -22,12 +24,12 @@ import {
   PLAYER_SPAWN,
   TOWN_DISCOVERY_SPOTS,
   TOWN_EMOTES,
-  TOWN_ZONES,
   VIEWPORT_HEIGHT,
   VIEWPORT_WIDTH,
   type ClassmatePresenceDto,
   type DayAdvanceResult,
   type EquippedCosmetics,
+  type FinplayTopic,
   type GradeTrack,
   type Point2D,
   type PublicQuizDto,
@@ -57,6 +59,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const router = useRouter();
   const { immersive, enter, exit } = useCampusScreen(true);
   const [state, setState] = useState<TownStateDto>(initialState);
+  const adult = state.program?.audience === "adult";
+  const zones = campusZones(adult);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const [activeZone, setActiveZone] = useState<TownZoneId | null>(null);
   const [oxPad, setOxPad] = useState<"O" | "X" | null>(null);
   const [pad] = useState(() => new CampusPad());
@@ -93,7 +99,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   const handleDiscoverySpot = (spot: TownDiscoverySpot) => {
     setTipExpanded(false);
-    setActiveDiscovery(spot);
+    setActiveDiscovery(campusDiscovery(spot, adult));
     setDiscoveredSpotIds((prev) => {
       if (prev.includes(spot.id)) return prev;
       const next = [...prev, spot.id];
@@ -514,6 +520,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleZoneActivate = (zone: TownZoneId) => {
+    if (switching) return;
     if (zone === "ox_plaza") {
       if (openModal === "menu") setOpenModal(null);
       if (!oxQuiz) {
@@ -526,15 +533,28 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOpenModal(zone);
   };
 
-  const handleSwitchTrack = async (track: GradeTrack) => {
-    const res = await switchGradeTrack(track);
-    if (res.success) {
+  const handleSwitch = async (choice: GradeTrack | FinplayTopic[]) => {
+    if (switching || oxBusy || state.programLocked || state.classStatus !== "active") return;
+    setSwitchError(null);
+    setSwitching(true);
+    try {
+      const res = Array.isArray(choice)
+        ? await switchFinplayTopics(choice)
+        : await switchGradeTrack(choice);
+      if (!res.success) {
+        setSwitchError(res.error);
+        return;
+      }
       oxSubmitLockRef.current = null;
       setState(res.state);
       setOxQuiz(null);
       setOxError(null);
       setOxResult(null);
       setOxHint(null);
+    } catch {
+      setSwitchError("주제를 변경하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      setSwitching(false);
     }
   };
 
@@ -545,7 +565,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     router.refresh();
   };
 
-  const activeZoneDef = TOWN_ZONES.find((z) => z.id === activeZone) ?? null;
+  const activeZoneDef = zones.find((z) => z.id === activeZone) ?? null;
   const autoHideNpcs = classmates.length >= 3;
   const showNpcs = npcMode === "auto" ? !autoHideNpcs : npcMode === "show";
 
@@ -571,7 +591,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         setLatestDayAdvance(null);
         setOpenModal("day_advance");
       }}
-      onSwitchTrack={handleSwitchTrack}
+      onSwitch={handleSwitch}
+      switching={switching}
+      switchError={switchError}
+      quizInProgress={oxBusy || Boolean(oxQuiz && !oxResult)}
       onLogout={handleLogout}
     />
   );
@@ -581,7 +604,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       <div
         className="flex flex-wrap items-center gap-1.5"
         role="group"
-        aria-label="친구들에게 이모티콘 보내기"
+        aria-label="참여자에게 이모티콘 보내기"
       >
         <span className="mr-1 text-xs font-bold text-slate-600">이모티콘</span>
         {TOWN_EMOTES.map((emote) => (
@@ -618,7 +641,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           aria-pressed={showNpcs}
           title={
             npcMode === "auto" && autoHideNpcs
-              ? "친구 3명 이상 접속으로 타운 NPC 자동 숨김 중 (클릭해 켜기)"
+              ? "다른 참여자 3명 이상 접속으로 타운 NPC 자동 숨김 중 (클릭해 켜기)"
               : "타운 NPC(봇) 표시 켜기/끄기"
           }
           className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
@@ -660,7 +683,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-3 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          {TOWN_ZONES.map((z) => (
+          {zones.map((z) => (
             <button
               key={z.id}
               type="button"
@@ -931,6 +954,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       >
         <TownCanvas
           immersive={immersive}
+          adult={adult}
           nickname={state.nickname}
           avatarColor={state.avatarColor}
           equipped={state.equipped}
@@ -995,12 +1019,12 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <div className="flex items-center gap-1 rounded-full bg-[#1C8254]/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
             <span>{campusFloor}</span>
             <span className="font-semibold text-emerald-100">
-              {campusFloor === "2F" ? "체육관 · 교실동" : "운동장 · 캠퍼스"}
+              {campusFloor === "2F" ? (adult ? "아레나 · 금융 센터" : "체육관 · 교실동") : "운동장 · 캠퍼스"}
             </span>
           </div>
           <div className="flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white shadow backdrop-blur">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            <span>우리 반 {classmates.length + 1}명 참여 중</span>
+            <span>{adult ? "참여자" : "우리 반"} {classmates.length + 1}명{!adult && " 참여 중"}</span>
           </div>
           <div
             className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow backdrop-blur ${
@@ -1185,6 +1209,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           open
           nickname={state.nickname}
           gradeTrack={state.gradeTrack}
+          program={state.program}
+          programLocked={state.programLocked}
           onClose={dismissOnboarding}
           onStart={immersive ? enter : undefined}
           onQuickStart={(zone) => {

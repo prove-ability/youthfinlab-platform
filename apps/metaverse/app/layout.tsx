@@ -4,7 +4,7 @@ import "./globals.css";
 
 const APP_NAME = "핀플레이";
 const APP_DESCRIPTION =
-  "학교 수업부터 기업 연수·워크숍까지 — 3D 캐릭터와 함께 OX·단답 금융 퀴즈, 자산 운용, 합리적 의사결정을 체험하는 youthfinlab 인터랙티브 금융 플레이그라운드";
+  "기업 임직원 연수부터 학교 금융교육까지, 가상 경제활동을 통해 소비·저축·투자·위험 관리에 관한 금융 의사결정의 결과를 직접 경험하세요.";
 
 export const viewport: Viewport = {
   width: "device-width",

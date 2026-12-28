@@ -119,10 +119,10 @@ export const QUIZ_PRESET_PACKS: readonly QuizPresetPack[] = [
   },
   {
     id: "middle_smart_pack",
-    title: "중등 스마트 금융·소비 팩",
+    title: "중·고등 스마트 금융·소비 팩",
     subtitle: "기회비용, 구독경제, 체크카드, 정기적금, 환율 기초 8문항 (OX 5 + 단답 3)",
     gradeTrack: "middle",
-    badge: "🚀 중등 실전",
+    badge: "중·고등 실전",
     items: [
       {
         gradeTrack: "middle",
@@ -208,10 +208,10 @@ export const QUIZ_PRESET_PACKS: readonly QuizPresetPack[] = [
   },
   {
     id: "high_credit_invest_pack",
-    title: "고등 신용·투자·세금 팩",
+    title: "성인 신용·투자·세금 팩",
     subtitle: "복리·72법칙, 신용점수, ETF 분산투자, 인플레이션, 원천징수 8문항 (OX 5 + 단답 3)",
     gradeTrack: "high",
-    badge: "🎓 고등 심화",
+    badge: "성인 심화",
     items: [
       {
         gradeTrack: "high",
@@ -380,15 +380,18 @@ export interface CsvQuizParseResult {
   errors: CsvQuizParseError[];
 }
 
-function normalizeTrackCell(raw: string): GradeTrack | null {
+function normalizeTrackCell(raw: string, legacyHeader: boolean): GradeTrack | null {
   const v = raw.trim().toLowerCase();
   if (v === "elementary" || v === "초등" || v === "초등학생" || v === "초") {
     return "elementary";
   }
-  if (v === "middle" || v === "중등" || v === "중학생" || v === "중") {
+  if (v === "teen" || v === "중·고등" || v === "중고등" || v === "middle" || v === "중등" || v === "중학생" || v === "중") {
     return "middle";
   }
-  if (v === "high" || v === "고등" || v === "고등학생" || v === "고") {
+  if (v === "고등" || v === "고등학생" || v === "고") {
+    return legacyHeader ? "high" : "middle";
+  }
+  if (v === "adult" || v === "성인" || v === "high") {
     return "high";
   }
   return null;
@@ -407,10 +410,10 @@ function normalizeQuizTypeCell(raw: string): QuizType | null {
 
 function normalizeCategoryCell(raw: string): QuizCategory {
   const v = raw.trim().toLowerCase();
-  if (v === "saving" || v.includes("저축") || v.includes("이자")) return "saving";
-  if (v === "spending" || v.includes("소비")) return "spending";
-  if (v === "credit" || v.includes("신용")) return "credit";
-  if (v === "investing" || v.includes("투자")) return "investing";
+  if (v === "돈 모으기" || v === "saving" || v.includes("저축") || v.includes("이자")) return "saving";
+  if (v === "돈 쓰기" || v === "spending" || v.includes("소비")) return "spending";
+  if (v === "돈 지키기" || v === "credit" || v.includes("신용")) return "credit";
+  if (v === "돈 불리기" || v === "investing" || v.includes("투자")) return "investing";
   return "allowance";
 }
 
@@ -418,11 +421,11 @@ function resolveHeaderMap(headerRow: string[]): Record<string, number> {
   const map: Record<string, number> = {};
   headerRow.forEach((cell, idx) => {
     const key = cell.replace(/\s+/g, "").toLowerCase();
-    if (["학년트랙", "학년", "트랙", "gradetrack", "track"].includes(key)) {
+    if (["교육대상", "대상", "학년트랙", "학년", "트랙", "gradetrack", "track"].includes(key)) {
       map.gradeTrack = idx;
     } else if (["유형", "문제유형", "퀴즈유형", "quiztype", "type"].includes(key)) {
       map.quizType = idx;
-    } else if (["카테고리", "영역", "category"].includes(key)) {
+    } else if (["주제", "금융주제", "카테고리", "영역", "category"].includes(key)) {
       map.category = idx;
     } else if (["문제", "문제내용", "질문", "prompt", "question"].includes(key)) {
       map.prompt = idx;
@@ -470,13 +473,15 @@ export function parseQuizzesCsv(csvText: string): CsvQuizParseResult {
         {
           rowNumber: 1,
           reason:
-            "필수 열 헤더(학년트랙, 유형, 문제, 정답, 해설)를 찾을 수 없습니다. 템플릿을 다운로드해 사용해 주세요.",
+            "필수 열 헤더(교육 대상, 유형, 문제, 정답, 해설)를 찾을 수 없습니다. 템플릿을 다운로드해 사용해 주세요.",
         },
       ],
     };
   }
 
   const valid: ParsedCsvQuizRow[] = [];
+  // Keep the original high-school track for spreadsheets exported before the audience selector.
+  const legacyHeader = !records[0]?.some((key) => /^(교육)?대상$/.test(key.replace(/\s/g, "")));
   const errors: CsvQuizParseError[] = [];
   const dataRows = records.slice(1);
 
@@ -496,11 +501,11 @@ export function parseQuizzesCsv(csvText: string): CsvQuizParseResult {
       return idx !== undefined ? (row[idx] ?? "").trim() : "";
     };
 
-    const gradeTrack = normalizeTrackCell(cell("gradeTrack"));
+    const gradeTrack = normalizeTrackCell(cell("gradeTrack"), legacyHeader);
     if (!gradeTrack) {
       errors.push({
         rowNumber,
-        reason: "학년트랙은 초등 / 중등 / 고등 중 하나여야 합니다.",
+        reason: "교육 대상은 성인 / 중·고등 / 초등 중 하나여야 합니다.",
       });
       continue;
     }
@@ -607,7 +612,7 @@ export function parseQuizzesCsv(csvText: string): CsvQuizParseResult {
  */
 export function buildQuizTemplateCsv(): string {
   const header = [
-    "학년트랙",
+    "교육 대상",
     "유형",
     "카테고리",
     "문제",
@@ -629,7 +634,7 @@ export function buildQuizTemplateCsv(): string {
       1000,
     ],
     [
-      "중등",
+      "중·고등",
       "단답형",
       "소비",
       "하나를 선택하면서 포기하게 되는 가장 큰 가치를 무엇이라고 할까요?",
@@ -637,6 +642,16 @@ export function buildQuizTemplateCsv(): string {
       "ㄱㅎㅂㅇ",
       "한정된 예산을 쓸 때는 포기하는 대안의 가치(기회비용)를 함께 생각해야 해요.",
       1500,
+    ],
+    [
+      "성인",
+      "단답형",
+      "투자",
+      "여러 자산에 나누어 투자할 때 각 자산이 차지하는 비율을 정하는 과정을 무엇이라고 합니까?",
+      "자산배분, 자산 배분",
+      "ㅈㅅㅂㅂ",
+      "자산배분은 투자 목표와 기간에 맞춰 주식, 채권 등 자산별 비중을 정하는 과정입니다.",
+      2000,
     ],
   ].map((row) => row.map(escapeCsvCell).join(","));
 

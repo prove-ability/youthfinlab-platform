@@ -8,6 +8,7 @@ import { getStocks } from "@/actions/stockActions";
 import { generateGameData } from "@/actions/gameDataActions";
 import { Manager, Client, Stock, Class } from "@/types";
 import { Modal } from "@/components/common/modal";
+import { FinplayProgramFields } from "./finplay-program-fields";
 
 type CreatedClassWithRelations = Class & {
   client: Client | null;
@@ -23,12 +24,14 @@ interface GameDataGenerationParams {
 }
 
 interface CreateClassModalProps {
+  startWithFinplay?: boolean;
   isOpen: boolean;
   setIsOpen: (open: boolean) => void;
   onClassCreated: (newClass: CreatedClassWithRelations) => void;
 }
 
 export function CreateClassModal({
+  startWithFinplay = false,
   isOpen,
   setIsOpen,
   onClassCreated,
@@ -47,7 +50,7 @@ export function CreateClassModal({
   const [isGeneratingGameData, setIsGeneratingGameData] = useState(false);
   const [programType, setProgramType] = useState<
     "stock_game" | "finance_sim" | "metaverse"
-  >("stock_game");
+  >(startWithFinplay ? "metaverse" : "stock_game");
   const [difficulty, setDifficulty] = useState<"normal" | "easy">("normal");
   const [eventMode, setEventMode] = useState<"basic" | "crisis">("basic");
   const [eventDifficulty, setEventDifficulty] = useState<
@@ -181,13 +184,13 @@ export function CreateClassModal({
       setLastGenerationParams(null);
       setSelectedClientId("");
       setDifficulty("normal");
-      setProgramType("stock_game");
+      setProgramType(startWithFinplay ? "metaverse" : "stock_game");
       setEventMode("basic");
       setEventDifficulty("normal");
       setGenerationError(null);
       cancelled.current = false;
     }
-  }, [isOpen]);
+  }, [isOpen, startWithFinplay]);
 
   useEffect(() => {
     if (selectedClientId) {
@@ -345,7 +348,7 @@ export function CreateClassModal({
         if (!isSubmitting && !isGeneratingGameData) setIsOpen(false);
       }}
       title="새 수업 추가"
-      size="md"
+      size={programType === "metaverse" ? "xl" : "md"}
     >
       {isLoading ? (
         <div className="text-center py-4">수업 설정 정보를 불러오는 중…</div>
@@ -353,7 +356,7 @@ export function CreateClassModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <fieldset
             disabled={isSubmitting || !!lastGenerationParams}
-            className="space-y-4"
+            className="min-w-0 space-y-4"
           >
             <legend className="sr-only">수업 설정</legend>
             <div>
@@ -373,11 +376,11 @@ export function CreateClassModal({
             </div>
 
             {/* 프로그램 유형 선택 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+            <fieldset className="min-w-0">
+              <legend className="block text-sm font-medium text-gray-700 mb-2">
                 프로그램 유형 *
-              </label>
-              <div className="grid grid-cols-3 gap-2">
+              </legend>
+              <div className="grid grid-cols-3 gap-2 text-center break-keep [&>label]:max-sm:px-1 [&>label]:focus-within:outline-2 [&>label]:focus-within:outline-offset-2 [&>label]:focus-within:outline-blue-700">
                 <label
                   className={`flex flex-col items-center gap-1 p-3 border rounded-lg cursor-pointer transition-colors ${
                     programType === "stock_game"
@@ -393,7 +396,7 @@ export function CreateClassModal({
                     onChange={() => setProgramType("stock_game")}
                     className="sr-only"
                   />
-                  <span className="text-lg">📈</span>
+                  <span aria-hidden="true" className="text-lg">📈</span>
                   <span className="text-sm font-medium">주식 투자 게임</span>
                 </label>
                 <label
@@ -411,7 +414,7 @@ export function CreateClassModal({
                     onChange={() => setProgramType("finance_sim")}
                     className="sr-only"
                   />
-                  <span className="text-lg">💰</span>
+                  <span aria-hidden="true" className="text-lg">💰</span>
                   <span className="text-sm font-medium">재무 시뮬레이션</span>
                 </label>
                 <label
@@ -429,12 +432,13 @@ export function CreateClassModal({
                     onChange={() => setProgramType("metaverse")}
                     className="sr-only"
                   />
-                  <span className="text-lg">🗺️</span>
-                  <span className="text-sm font-medium">용돈 메타버스</span>
+                  <span aria-hidden="true" className="text-lg">🗺️</span>
+                  <span className="text-sm font-medium">핀플레이</span>
                 </label>
               </div>
-            </div>
+            </fieldset>
 
+            {programType === "metaverse" && <FinplayProgramFields />}
             {programType === "stock_game" && (
               <fieldset className="space-y-3">
                 <legend className="font-semibold">게임 모드</legend>
@@ -637,17 +641,17 @@ export function CreateClassModal({
             </div>
 
             {/* 로그인 방식 선택 */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+            <fieldset key={programType === "metaverse" ? "finplay" : "general"} className="min-w-0">
+              <legend className="block text-sm font-medium text-gray-700 mb-2">
                 로그인 방식 *
-              </label>
+              </legend>
               <div className="space-y-2">
                 <label className="flex items-start gap-3 p-3 border border-gray-300 rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
                   <input
                     type="radio"
                     name="loginMethod"
                     value="account"
-                    defaultChecked
+                    defaultChecked={programType !== "metaverse"}
                     className="mt-1 w-4 h-4 text-blue-600 focus:ring-2 focus:ring-blue-500"
                   />
                   <div className="flex-1">
@@ -655,7 +659,7 @@ export function CreateClassModal({
                       계정 기반 로그인
                     </div>
                     <div className="text-sm text-gray-500">
-                      학생들이 수업 코드, 아이디, 비밀번호를 입력하여
+                      참여자가 수업 코드, 아이디, 비밀번호를 입력하여
                       로그인합니다.
                     </div>
                   </div>
@@ -666,20 +670,22 @@ export function CreateClassModal({
                     type="radio"
                     name="loginMethod"
                     value="qr"
+                    defaultChecked={programType === "metaverse"}
                     className="mt-1 w-4 h-4 text-blue-600 focus:ring-2 focus:ring-blue-500"
                   />
                   <div className="flex-1">
                     <div className="font-medium text-gray-900">
-                      QR 코드 로그인
+                      {programType === "metaverse" ? "QR·수업 코드 로그인" : "QR 코드 로그인"}
                     </div>
                     <div className="text-sm text-gray-500">
-                      강사가 QR 코드를 표시하면 학생들이 스캔하여 바로
-                      접속합니다.
+                      {programType === "metaverse"
+                        ? "QR을 스캔하거나 수업 코드를 입력한 뒤 닉네임으로 참여합니다."
+                        : "강사가 QR 코드를 표시하면 참여자가 스캔하여 바로 접속합니다."}
                     </div>
                   </div>
                 </label>
               </div>
-            </div>
+            </fieldset>
 
             {/* 게임 데이터 자동 생성 옵션 (주식 게임 전용) */}
             {programType === "stock_game" && !isEvent && (
@@ -784,36 +790,23 @@ export function CreateClassModal({
               </div>
             )}
 
-            <div>
-              <label
-                htmlFor="start_date"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                시작일 *
-              </label>
-              <input
-                type="date"
-                id="start_date"
-                name="start_date"
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="end_date"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                종료일 (선택사항)
-              </label>
-              <input
-                type="date"
-                id="end_date"
-                name="end_date"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+            {programType !== "metaverse" && ["start_date", "end_date"].map((field) => (
+              <div key={field}>
+                <label
+                  htmlFor={field}
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
+                  {field === "start_date" ? "시작일 *" : "종료일 (선택사항)"}
+                </label>
+                <input
+                  type="date"
+                  id={field}
+                  name={field}
+                  required={field === "start_date"}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            ))}
           </fieldset>
 
           {/* 게임 데이터 생성 상태 */}

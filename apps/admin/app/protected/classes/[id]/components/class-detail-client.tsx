@@ -20,6 +20,7 @@ import { CreateUserModal } from "../../components/create-user-modal";
 import { ClassSurveyView } from "./ClassSurveyView";
 import { QRDisplayModal } from "../../components/qr-display-modal";
 import { Class, Client, Manager } from "@/types";
+import { finplaySummary } from "@/lib/finplay";
 import { useQuery } from "@tanstack/react-query";
 
 type Student = Awaited<ReturnType<typeof getUsersByClass>>["data"][number];
@@ -54,6 +55,7 @@ export function ClassDetailClient({
   classId,
 }: ClassDetailClientProps) {
   const router = useRouter();
+  const participant = classData.programType === "metaverse" ? "참여자" : "학생";
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabType>("students");
   const [searchTerm, setSearchTerm] = useState("");
@@ -77,7 +79,7 @@ export function ClassDetailClient({
     queryFn: async () => {
       const res = await getUsersByClass(classId);
       if (!res || !("data" in res)) {
-        throw new Error("학생 목록을 불러오는 중 오류가 발생했습니다.");
+        throw new Error(`${participant} 목록을 불러오는 중 오류가 발생했습니다.`);
       }
       const rows = res.data as Student[];
       // 서버 응답을 UI 경량 타입으로 매핑
@@ -162,11 +164,11 @@ export function ClassDetailClient({
 
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) {
-      alert("삭제할 학생을 선택해주세요");
+      alert("삭제할 계정을 선택해 주세요.");
       return;
     }
 
-    const confirmMessage = `선택한 ${selectedIds.size}명의 학생을 삭제하시겠습니까?\n\n⚠️ 다음 데이터가 함께 삭제됩니다:\n- 거래 내역\n- 보유 주식\n- 지갑 정보\n\n⚠️ 설문 응답은 보존됩니다.\n\n이 작업은 되돌릴 수 없습니다.`;
+    const confirmMessage = `선택한 ${participant} ${selectedIds.size}명을 삭제하시겠습니까?\n\n⚠️ 다음 데이터가 함께 삭제됩니다:\n- 거래 내역\n- 보유 주식\n- 지갑 정보\n\n⚠️ 설문 응답은 보존됩니다.\n\n이 작업은 되돌릴 수 없습니다.`;
 
     if (!confirm(confirmMessage)) {
       return;
@@ -195,7 +197,7 @@ export function ClassDetailClient({
       }
     } catch (err) {
       console.error("삭제 오류:", err);
-      alert("학생 삭제 중 오류가 발생했습니다");
+      alert(`${participant} 삭제 중 오류가 발생했습니다`);
     } finally {
       setIsDeleting(false);
     }
@@ -204,7 +206,7 @@ export function ClassDetailClient({
   return (
     <div className="space-y-6">
       {/* 헤더 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-4">
           <Button
             onClick={() => router.back()}
@@ -232,6 +234,21 @@ export function ClassDetailClient({
 
       {/* 클래스 정보 카드 */}
       <div className="bg-white rounded-lg shadow-md p-6">
+        {classData.programType === "metaverse" && (
+          <div className="mb-5 space-y-1 border-b pb-4 text-sm text-slate-700">
+            <p className="font-semibold text-emerald-800">
+              핀플레이 · 수업 코드 {classData.code}
+            </p>
+            {classData.metaverseProgram && (
+              <p className="break-keep">
+                {finplaySummary(classData.metaverseProgram)}
+              </p>
+            )}
+            {classData.status === "setting" && (
+              <p>클래스 관리에서 ‘수업 관리 → 진행 시작’을 누르면 참여자가 입장할 수 있습니다.</p>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="flex items-center space-x-3">
             <Building2 className="w-5 h-5 text-blue-500" />
@@ -268,7 +285,7 @@ export function ClassDetailClient({
               }`}
             >
               <Users className="w-5 h-5" />
-              학생 관리 ({filteredStudents.length})
+              {participant} 관리 ({filteredStudents.length})
             </button>
             <button
               onClick={() => setActiveTab("surveys")}
@@ -291,7 +308,7 @@ export function ClassDetailClient({
               <div className="p-6 border-b border-gray-200">
                 <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
                   <h2 className="text-xl font-semibold text-gray-900">
-                    학생 관리 ({filteredStudents.length}명)
+                    {participant} 관리 ({filteredStudents.length}명)
                   </h2>
                   <div className="flex gap-2">
                     {selectedIds.size > 0 && (
@@ -311,6 +328,7 @@ export function ClassDetailClient({
                       </Button>
                     )}
                     <StudentBulkUpload
+                      audience={classData.metaverseProgram?.audience}
                       classId={classId}
                       clientId={classData.clientId}
                       onCompleted={async () => {
@@ -343,7 +361,7 @@ export function ClassDetailClient({
                       size="sm"
                       onClick={() => setIsCreateStudentOpen(true)}
                     >
-                      + 학생 등록
+                      + {participant} 등록
                     </Button>
                   </div>
                 </div>
@@ -353,7 +371,7 @@ export function ClassDetailClient({
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <input
                     type="text"
-                    placeholder="학생 이름, 닉네임, 전화번호, 소속으로 검색..."
+                    placeholder={`${participant} 이름, 닉네임, 전화번호, 소속으로 검색...`}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -367,7 +385,7 @@ export function ClassDetailClient({
                   <div className="text-center py-12">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#19391f] mx-auto mb-4"></div>
                     <p className="text-gray-500 text-lg">
-                      학생 목록을 불러오는 중…
+                      {participant} 목록을 불러오는 중…
                     </p>
                   </div>
                 ) : error ? (
@@ -401,7 +419,7 @@ export function ClassDetailClient({
                     <p className="text-gray-500 text-lg">
                       {searchTerm
                         ? "검색 결과가 없습니다."
-                        : "등록된 학생이 없습니다."}
+                        : classData.programType === "metaverse" ? "등록된 참여자가 없습니다." : "등록된 학생이 없습니다."}
                     </p>
                   </div>
                 ) : (
@@ -421,7 +439,7 @@ export function ClassDetailClient({
                             />
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            학생 정보
+                            {participant} 정보
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             로그인 정보
@@ -430,7 +448,7 @@ export function ClassDetailClient({
                             연락처
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            소속/학년
+                            {classData.programType === "metaverse" ? "소속/대상" : "소속/학년"}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             등록일
@@ -491,7 +509,7 @@ export function ClassDetailClient({
                                   {student.affiliation ?? "-"}
                                 </div>
                                 <div className="text-sm text-gray-500">
-                                  {student.grade ?? "?"}학년
+                                  {student.grade ?? "?"}{/^\d+$/.test(student.grade) ? "학년" : ""}
                                 </div>
                               </div>
                             </td>
@@ -509,6 +527,7 @@ export function ClassDetailClient({
               </div>
             </div>
             <CreateUserModal
+              audience={classData.metaverseProgram?.audience}
               isOpen={isCreateStudentOpen}
               setIsOpen={setIsCreateStudentOpen}
               classId={classId}

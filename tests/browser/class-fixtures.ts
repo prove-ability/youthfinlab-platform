@@ -11,10 +11,10 @@ export const getClasses = async () =>
         data:
           location.search === "?seed" ? [{ id: "course", name: "테스트" }] : [],
       };
-export const createClass = async () => ({
-  data: { id: "class-" + ++attempts.classes },
-  message: "created",
-});
+export const createClass = async (data: FormData) => {
+  Object.assign(window, { submittedProgram: data.get("metaverseProgram") });
+  return { data: { id: "class-" + ++attempts.classes }, message: "created" };
+};
 export const getClientsAndManagers = async () => ({
   clients: [{ id: "client", name: "고객사" }],
   managers: [{ id: "manager", clientId: "client", name: "담당자" }],

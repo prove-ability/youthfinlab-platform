@@ -17,7 +17,9 @@ import {
   generateInitialHint,
   getItemById,
   getQuizPresetPackById,
+  AUDIENCE_META,
   GRADE_TRACK_META,
+  programTitle,
   MAX_CSV_QUIZ_UPLOAD_ROWS,
   parseAcceptedAnswersInput,
   SEED_METAVERSE_QUIZZES,
@@ -28,6 +30,7 @@ import {
   type QuizCategory,
   type QuizType,
 } from "@repo/utils/metaverse";
+import { PROGRAM_QUIZZES } from "@repo/utils/finplay-quizzes";
 import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -40,23 +43,12 @@ function ownedMetaverseClass(userId: string) {
   );
 }
 
-/**
- * 기본 45문항(초·중·고 각 15문항)을 멱등적으로 시드합니다.
- */
-export async function ensureSeedMetaverseQuizzes() {
-  const existing = await db
-    .select({ count: count() })
-    .from(metaverseQuizzes)
-    .where(eq(metaverseQuizzes.isCustom, false));
-
-  if ((existing[0]?.count ?? 0) >= SEED_METAVERSE_QUIZZES.length) {
-    return;
-  }
-
+// 강사는 첫 참여자 입장 전에도 새 과정과 기존 수업 문항을 모두 검토할 수 있습니다.
+async function ensureSeedMetaverseQuizzes() {
   await db
     .insert(metaverseQuizzes)
     .values(
-      SEED_METAVERSE_QUIZZES.map((q) => ({
+      [...SEED_METAVERSE_QUIZZES, ...PROGRAM_QUIZZES].map((q) => ({
         slug: q.slug,
         gradeTrack: q.gradeTrack,
         quizType: q.quizType,
@@ -125,6 +117,7 @@ export interface MetaverseStudentSummaryRow {
   guestId: string;
   nickname: string;
   gradeTrack: GradeTrack;
+  programLabel: string;
   virtualDay: number;
   streak: number;
   report: FinancialReport;
@@ -154,6 +147,7 @@ export const getMetaverseClassSummary = withAuth(
           id: true,
           guestId: true,
           gradeTrack: true,
+          metaverseProgram: true,
           cash: true,
           savings: true,
           virtualDay: true,
@@ -237,6 +231,7 @@ export const getMetaverseClassSummary = withAuth(
     }
 
     const students: MetaverseStudentSummaryRow[] = profiles.map((p) => {
+      const program = classData.metaverseProgram ?? p.metaverseProgram;
       const ownedItems = itemsByProfile.get(p.id) ?? [];
       const attemptStats = attemptStatsByProfile.get(p.id) ?? {
         total: 0,
@@ -256,8 +251,11 @@ export const getMetaverseClassSummary = withAuth(
       return {
         profileId: p.id,
         guestId: p.guestId,
-        nickname: p.guest?.nickname || p.guest?.name || "학생",
+        nickname: p.guest?.nickname || p.guest?.name || "참여자",
         gradeTrack: p.gradeTrack,
+        programLabel: program
+          ? `${AUDIENCE_META[program.audience].label} · ${programTitle(program)}`
+          : GRADE_TRACK_META[p.gradeTrack].shortLabel,
         virtualDay: p.virtualDay,
         streak: p.streak,
         report,
@@ -306,7 +304,7 @@ export const getMetaverseClassSummary = withAuth(
     const csvContent = buildStudentsReportCsv(
       students.map((s) => ({
         nickname: s.nickname,
-        gradeTrack: GRADE_TRACK_META[s.gradeTrack].shortLabel,
+        gradeTrack: s.programLabel,
         virtualDay: s.virtualDay,
         cash: s.report.cash,
         savings: s.report.savings,
@@ -324,7 +322,7 @@ export const getMetaverseClassSummary = withAuth(
       exportedAtIso: new Date().toISOString(),
       rows: students.map((s) => ({
         nickname: s.nickname,
-        gradeTrack: GRADE_TRACK_META[s.gradeTrack].shortLabel,
+        gradeTrack: s.programLabel,
         virtualDay: s.virtualDay,
         cash: s.report.cash,
         savings: s.report.savings,
@@ -445,7 +443,7 @@ export const getMetaverseStudentDetail = withAuth(
 
     return {
       profileId: profile.id,
-      nickname: profile.guest?.nickname || profile.guest?.name || "학생",
+      nickname: profile.guest?.nickname || profile.guest?.name || "참여자",
       gradeTrack: profile.gradeTrack,
       virtualDay: profile.virtualDay,
       streak: profile.streak,
@@ -554,7 +552,9 @@ export const getMetaverseQuizzes = withAuth(
 
     let rows = await queryQuizzes();
     // 기본 시드 문제가 없는 초기 DB일 때만 지연 시드 (평소 불필요한 COUNT 왕복 0회)
-    if (!filters?.classId && !rows.some((r) => !r.isCustom)) {
+    const seeds = rows.filter((r) => !r.isCustom);
+    if (!filters?.classId && (!seeds.some((r) => r.slug?.startsWith("fp2-")) ||
+        !seeds.some((r) => !r.slug?.startsWith("fp2-")))) {
       await ensureSeedMetaverseQuizzes();
       rows = await queryQuizzes();
     }
@@ -568,6 +568,7 @@ export const getMetaverseQuizzes = withAuth(
       category: row.category,
       prompt: row.prompt,
       acceptedAnswers: row.acceptedAnswersJson,
+      legacySeed: !row.isCustom && !row.slug?.startsWith("fp2-"),
       hintText: row.hintText,
       explanation: row.explanation,
       rewardAmount: row.rewardAmount,

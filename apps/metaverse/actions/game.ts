@@ -18,10 +18,14 @@ import {
   generateInitialHint,
   getItemById,
   GOLDEN_PIGGYBANK_ITEM_ID,
-  GRADE_TRACK_META,
+  parseFinplayProgram,
+  programCategories,
+  type FinplayProgram,
+  type FinplayTopic,
   gradeQuizAnswer,
   INSURANCE_ITEM_ID,
   isFreeAvatarOptionForSlot,
+  MAX_SAVINGS_GOAL,
   NEWSPAPER_ITEM_ID,
   QUIZZES_PER_VIRTUAL_DAY,
   resolveDayAdvance,
@@ -40,7 +44,9 @@ import {
   type QuizType,
   type RoomPlacement,
 } from "@repo/utils/metaverse";
-import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { PROGRAM_QUIZZES } from "@repo/utils/finplay-quizzes";
+import { and, count, desc, eq, inArray, isNull, like, notLike, or, sql } from "drizzle-orm";
+import { initialFinplayProfile } from "../lib/program-entry";
 import { z } from "zod";
 import { withAuth } from "@/lib/with-auth";
 import { avatarInputSchema } from "../lib/avatar-input";
@@ -52,6 +58,8 @@ export interface TownStateDto {
   classCode: string;
   classStatus: "setting" | "active" | "ended";
   gradeTrack: GradeTrack;
+  program: FinplayProgram | null;
+  programLocked: boolean;
   cash: number;
   savings: number;
   principalDeposited: number;
@@ -154,32 +162,24 @@ async function lockActiveProfileForWrite(
  */
 function isQuizAccessibleToStudent(
   quiz: QuizRow,
-  gradeTrack: GradeTrack,
-  classId: string,
+  profile: PlayerProfile,
   classOwnerId: string,
 ): boolean {
   if (!quiz.isActive) return false;
-  if (quiz.gradeTrack !== gradeTrack) return false;
-  if (!quiz.isCustom) return true;
-  if (quiz.classId === classId) return true;
+  if (quiz.gradeTrack !== profile.gradeTrack) return false;
+  if (profile.metaverseProgram && !programCategories(profile.metaverseProgram).includes(quiz.category)) return false;
+  if (!quiz.isCustom) return Boolean(quiz.slug?.startsWith("fp2-")) === Boolean(profile.metaverseProgram);
+  if (quiz.classId === profile.classId) return true;
   if (quiz.classId === null && quiz.createdBy === classOwnerId) return true;
   return false;
 }
 
-async function ensureSeedQuizzes() {
-  const existing = await db
-    .select({ count: count() })
-    .from(metaverseQuizzes)
-    .where(eq(metaverseQuizzes.isCustom, false));
-
-  if ((existing[0]?.count ?? 0) >= SEED_METAVERSE_QUIZZES.length) {
-    return;
-  }
-
+async function ensureSeedQuizzes(program: FinplayProgram | null) {
+  const seeds = program ? PROGRAM_QUIZZES : SEED_METAVERSE_QUIZZES;
   await db
     .insert(metaverseQuizzes)
     .values(
-      SEED_METAVERSE_QUIZZES.map((q) => ({
+      seeds.map((q) => ({
         slug: q.slug,
         gradeTrack: q.gradeTrack,
         quizType: q.quizType,
@@ -283,6 +283,8 @@ async function loadTownStateFromKnownProfile(
     classCode: classMeta.code,
     classStatus: classMeta.status,
     gradeTrack: profile.gradeTrack,
+    program: profile.metaverseProgram,
+    programLocked: Boolean(profile.metaverseProgram) && classMeta.code !== "OPEN",
     cash: profile.cash,
     savings: profile.savings,
     principalDeposited: profile.principalDeposited,
@@ -324,18 +326,17 @@ async function loadTownStateForGuest(
   });
 
   if (!profile) {
-    const startCash = GRADE_TRACK_META.elementary.startingCash;
+    const course = await db.query.classes.findFirst({
+      where: and(eq(classes.id, classId), eq(classes.programType, "metaverse")),
+      columns: { metaverseProgram: true },
+    });
+    if (!course) throw new Error("수업을 찾을 수 없습니다.");
     await db
       .insert(metaverseProfiles)
       .values({
         guestId,
         classId,
-        gradeTrack: "elementary",
-        cash: startCash,
-        savings: 0,
-        principalDeposited: 0,
-        savingsGoalAmount: startCash * 2,
-        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+        ...initialFinplayProfile(course.metaverseProgram, "elementary"),
       })
       .onConflictDoNothing({ target: metaverseProfiles.guestId });
 
@@ -378,7 +379,7 @@ export const getNextQuiz = withAuth(
   ): Promise<PublicQuizDto | null> => {
     const profile = await db.query.metaverseProfiles.findFirst({
       where: eq(metaverseProfiles.guestId, user.id),
-      columns: { id: true, classId: true, gradeTrack: true },
+      columns: { id: true, classId: true, gradeTrack: true, metaverseProgram: true },
       with: {
         class: { columns: { status: true, createdBy: true } },
       },
@@ -391,8 +392,16 @@ export const getNextQuiz = withAuth(
       eq(metaverseQuizzes.isActive, true),
       eq(metaverseQuizzes.gradeTrack, profile.gradeTrack),
       eq(metaverseQuizzes.quizType, quizType),
+      profile.metaverseProgram
+        ? inArray(metaverseQuizzes.category, programCategories(profile.metaverseProgram))
+        : undefined,
       or(
-        eq(metaverseQuizzes.isCustom, false),
+        and(
+          eq(metaverseQuizzes.isCustom, false),
+          profile.metaverseProgram
+            ? like(metaverseQuizzes.slug, "fp2-%")
+            : or(isNull(metaverseQuizzes.slug), notLike(metaverseQuizzes.slug, "fp2-%")),
+        ),
         eq(metaverseQuizzes.classId, profile.classId),
         and(
           isNull(metaverseQuizzes.classId),
@@ -427,7 +436,7 @@ export const getNextQuiz = withAuth(
 
     let candidates = initialCandidates;
     if (!candidates.some((q) => !q.isCustom)) {
-      await ensureSeedQuizzes();
+      await ensureSeedQuizzes(profile.metaverseProgram);
       candidates = await db
         .select({
           id: metaverseQuizzes.id,
@@ -471,7 +480,7 @@ export const getNextQuiz = withAuth(
 );
 
 /**
- * 청소년 경제신문 아이템 1개 소모 → 서버에서 힌트 반환.
+ * 경제신문 아이템 1개 소모 → 서버에서 힌트 반환.
  */
 export const useNewspaperHint = withAuth(async (user, quizId: string) => {
   return dbWithTransaction.transaction(async (tx) => {
@@ -496,8 +505,7 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
       !quiz ||
       !isQuizAccessibleToStudent(
         quiz,
-        profile.gradeTrack,
-        profile.classId,
+        profile,
         classOwnerId,
       )
     ) {
@@ -510,7 +518,7 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
     if (!newspaper || newspaper.quantity < 1) {
       return {
         success: false as const,
-        error: "보유한 청소년 경제신문이 없습니다. 타운 상점에서 구매해 보세요!",
+        error: "보유한 경제신문이 없습니다. 상점에서 구매해 보세요!",
       };
     }
 
@@ -587,8 +595,7 @@ export const submitQuizAnswer = withAuth(
         !quiz ||
         !isQuizAccessibleToStudent(
           quiz,
-          profile.gradeTrack,
-          profile.classId,
+          profile,
           classOwnerId,
         )
       ) {
@@ -885,7 +892,7 @@ const goalSchema = z.object({
     .number()
     .int()
     .min(500, "목표 금액은 500원 이상이어야 합니다.")
-    .max(10_000_000),
+    .max(MAX_SAVINGS_GOAL, "목표 금액은 1,000만 원 이하여야 합니다."),
 });
 
 export const updateSavingsGoal = withAuth(
@@ -1275,6 +1282,28 @@ export const saveAvatarAndRoom = withAuth(
 
 const gradeTrackSchema = z.enum(["elementary", "middle", "high"]);
 
+export const switchFinplayTopics = withAuth(
+  async (user, topics: FinplayTopic[]): Promise<
+    { success: true; state: TownStateDto } | { success: false; error: string }
+  > => {
+    const result = await dbWithTransaction.transaction(async (tx) => {
+      const locked = await lockActiveProfileForWrite(tx, user.id);
+      if (!locked.ok) return locked;
+      if (locked.classMeta.code !== "OPEN" || !locked.profile.metaverseProgram) {
+        return { ok: false as const, error: "수업 주제는 강사가 설정합니다." };
+      }
+      const program = parseFinplayProgram({ ...locked.profile.metaverseProgram, topics });
+      if (!program) return { ok: false as const, error: "체험 주제를 확인해 주세요." };
+      await tx.update(metaverseProfiles)
+        .set({ metaverseProgram: program })
+        .where(eq(metaverseProfiles.id, locked.profile.id));
+      return { ...locked, profile: { ...locked.profile, metaverseProgram: program } };
+    });
+    if (!result.ok) return { success: false, error: result.error };
+    return { success: true, state: await loadTownStateFromKnownProfile(result.profile, result.classMeta) };
+  },
+);
+
 export const switchGradeTrack = withAuth(
   async (
     user,
@@ -1291,6 +1320,9 @@ export const switchGradeTrack = withAuth(
       const locked = await lockActiveProfileForWrite(tx, user.id);
       if (!locked.ok) return { ok: false as const, error: locked.error };
 
+      if (locked.profile.metaverseProgram) {
+        return { ok: false as const, error: "입장한 교육 대상은 변경할 수 없습니다." };
+      }
       await tx
         .update(metaverseProfiles)
         .set({ gradeTrack: parsed.data })

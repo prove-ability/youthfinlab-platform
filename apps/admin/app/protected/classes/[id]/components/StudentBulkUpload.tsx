@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 
 import { bulkCreateUsers } from "@/actions/userActions";
+import { AUDIENCE_META, type FinplayAudience } from "@repo/utils/metaverse";
 
 export interface BulkRowInput {
   phone: string;
@@ -21,6 +22,7 @@ export interface BulkRowInput {
 }
 
 interface StudentBulkUploadProps {
+  audience?: FinplayAudience;
   classId: string;
   clientId: string;
   onCompleted?: (result: {
@@ -60,7 +62,7 @@ interface ValidatedRow {
 
 function parseCSV(text: string): ParsedRow[] {
   // very simple CSV parser: split by newlines, then by comma
-  // Expect header: 전화번호,이름,학교,학년
+  // 성인 핀플레이 수업은 학년 열 없이 전화번호,이름,소속만 받는다.
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
   if (lines.length === 0) return [];
   // header row is ignored; continue parsing data rows
@@ -77,14 +79,14 @@ function parseCSV(text: string): ParsedRow[] {
   });
 }
 
-function validateRows(rows: ParsedRow[]): ValidatedRow[] {
+function validateRows(rows: ParsedRow[], adult: boolean): ValidatedRow[] {
   const phoneRegex = /\d{9,13}/;
   return rows.map((row) => {
     const errors: string[] = [];
     const name = row.name?.trim();
     const phoneRaw = row.phone?.replace(/[^\d]/g, "");
     const affiliation = row.school?.trim();
-    const gradeStr = String(row.grade).trim();
+    const gradeStr = adult ? AUDIENCE_META.adult.label : String(row.grade).trim();
 
     if (!name) errors.push("이름 누락");
     if (!phoneRaw) errors.push("전화번호 누락");
@@ -105,6 +107,7 @@ function validateRows(rows: ParsedRow[]): ValidatedRow[] {
 }
 
 export function StudentBulkUpload({
+  audience,
   classId,
   clientId,
   onCompleted,
@@ -117,6 +120,8 @@ export function StudentBulkUpload({
   const [resultMsg, setResultMsg] = useState<string>("");
   const [reading, setReading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const adult = audience === "adult";
+  const headers = adult ? "전화번호,이름,소속" : "전화번호,이름,학교,학년";
 
   const hasErrors = useMemo(
     () => (validated ? validated.some((v) => !v.valid) : false),
@@ -137,7 +142,7 @@ export function StudentBulkUpload({
     setReading(true);
     const text = await file.text();
     const parsed = parseCSV(text);
-    const v = validateRows(parsed);
+    const v = validateRows(parsed, adult);
     setValidated(v);
     setReading(false);
     // reset input so selecting same file again works
@@ -145,12 +150,12 @@ export function StudentBulkUpload({
   };
 
   const onDownloadSample = () => {
-    const csv = "전화번호,이름,학교,학년\n";
+    const csv = `\uFEFF${headers}\n`;
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "student_sample.csv";
+    a.download = adult ? "finplay_participants.csv" : "student_sample.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -230,7 +235,7 @@ export function StudentBulkUpload({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>학생 일괄 업로드 확인</DialogTitle>
+            <DialogTitle>{audience ? "참여자" : "학생"} 일괄 업로드 확인</DialogTitle>
             <DialogDescription>
               파일: {fileName || "(파일명 없음)"}
             </DialogDescription>
@@ -260,7 +265,7 @@ export function StudentBulkUpload({
               <span className="text-xs text-muted-foreground truncate">
                 {fileName
                   ? `선택된 파일: ${fileName}`
-                  : "헤더가 포함된 CSV 파일을 선택하세요 (전화번호,이름,학교,학년)"}
+                  : `헤더가 포함된 CSV 파일을 선택하세요 (${headers})`}
               </span>
             </div>
 
@@ -288,8 +293,8 @@ export function StudentBulkUpload({
                     <div className="col-span-1">행</div>
                     <div className="col-span-3">이름</div>
                     <div className="col-span-3">전화번호</div>
-                    <div className="col-span-3">학교</div>
-                    <div className="col-span-1">학년</div>
+                    <div className="col-span-3">{adult ? "소속" : "학교"}</div>
+                    {!adult && <div className="col-span-1">학년</div>}
                     <div className="col-span-12 md:col-span-12 mt-2 md:mt-0">
                       오류
                     </div>
@@ -303,7 +308,7 @@ export function StudentBulkUpload({
                       <div className="col-span-3">{v.row.name}</div>
                       <div className="col-span-3">{v.row.phone}</div>
                       <div className="col-span-3">{v.row.school}</div>
-                      <div className="col-span-1">{v.row.grade}</div>
+                      {!adult && <div className="col-span-1">{v.row.grade}</div>}
                       <div className="col-span-12 md:col-span-12 text-red-600">
                         {v.errors.join(", ")}
                       </div>

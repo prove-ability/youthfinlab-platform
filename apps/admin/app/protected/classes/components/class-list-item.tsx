@@ -8,6 +8,7 @@ import { deleteClass, updateClassStatus } from "@/actions/classActions";
 import { CreateUserModal } from "./create-user-modal";
 import { useRouter } from "next/navigation";
 import { Class, Manager, Client } from "@/types";
+import { AUDIENCE_META } from "@repo/utils/metaverse";
 
 interface ClassWithRelations extends Class {
   isMarketEvent?: boolean;
@@ -127,7 +128,7 @@ export function ClassListItem({
               {classItem.programType === "finance_sim"
                 ? "재무"
                 : classItem.programType === "metaverse"
-                  ? "메타버스"
+                  ? "핀플레이"
                   : "주식"}
             </span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.className}`}>
@@ -156,7 +157,14 @@ export function ClassListItem({
               {new Date(classItem.createdAt).toLocaleDateString("ko-KR")}
             </p>
           </div>
-          <div>
+          {classItem.programType === "metaverse" && classItem.metaverseProgram ? (
+            <div>
+              <span className="text-gray-400">교육 대상</span>
+              <p className="font-medium text-gray-700 mt-0.5">
+                {AUDIENCE_META[classItem.metaverseProgram.audience].label} · {classItem.metaverseProgram.durationMinutes}분
+              </p>
+            </div>
+          ) : <div>
             <span className="text-gray-400">현재 Day</span>
             <p className="font-medium text-gray-700 mt-0.5">
               {classItem.currentDay || 1}
@@ -164,7 +172,7 @@ export function ClassListItem({
                 <span className="text-gray-400"> / {classItem.totalDays}</span>
               )}
             </p>
-          </div>
+          </div>}
         </div>
       </Link>
 
@@ -183,7 +191,7 @@ export function ClassListItem({
             onClick={() => setIsStudentModalOpen(true)}
             className="text-xs text-emerald-600 hover:bg-emerald-50 h-7 px-2.5"
           >
-            학생 추가
+            {classItem.programType === "metaverse" ? "참여자 추가" : "학생 추가"}
           </Button>
         </div>
         <details className="yfl-secondary-actions">
@@ -231,6 +239,7 @@ export function ClassListItem({
       </div>
 
       <CreateUserModal
+        audience={classItem.metaverseProgram?.audience}
         isOpen={isStudentModalOpen}
         setIsOpen={setIsStudentModalOpen}
         classId={classItem.id}

@@ -1,5 +1,6 @@
 import { getMetaverseClasses } from "@/actions/metaverseActions";
 import { formatWon } from "@repo/utils/metaverse";
+import { finplaySummary } from "@/lib/finplay";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -18,21 +19,21 @@ export default async function MetaversePage() {
         <div>
           <h1 className="text-2xl font-bold">핀플레이 (인터랙티브 금융 플레이그라운드)</h1>
           <p className="text-sm text-muted-foreground">
-            학교 수업부터 기업 연수·워크숍까지 메타버스 세션을 운영하고 참여자 금융 성향 리포트와 커스텀 퀴즈를 관리합니다.
+            기업 연수부터 학교 수업까지, 교육 대상과 금융 주제에 맞춰 수업을 개설하고 참여자별 리포트를 확인하세요.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/protected/metaverse/quizzes"
             className="inline-flex items-center gap-2 rounded-lg border bg-card px-4 py-2 text-sm font-medium hover:bg-muted transition-colors"
           >
-            📝 메타버스 퀴즈 관리
+            퀴즈 관리
           </Link>
           <Link
-            href="/protected/classes"
+            href="/protected/classes?create=finplay"
             className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 transition-colors"
           >
-            + 새 메타버스 수업 만들기
+            + 핀플레이 수업 만들기
           </Link>
         </div>
       </div>
@@ -41,17 +42,16 @@ export default async function MetaversePage() {
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-center">
           <div className="mb-4 rounded-full bg-violet-50 p-6 text-3xl">🗺️</div>
           <h3 className="mb-1 text-lg font-semibold">
-            아직 메타버스 세션이 없습니다
+            아직 핀플레이 수업이 없습니다
           </h3>
           <p className="mb-4 max-w-md text-sm text-muted-foreground">
-            클래스 관리에서 프로그램 유형을 &quot;메타버스&quot;로 선택해 세션을
-            만들고, QR 코드 또는 세션 코드로 참여자들을 핀플레이에 초대해 보세요.
+            교육 대상과 주제를 선택한 뒤 수업을 시작하세요. 참여자는 QR 코드 또는 수업 코드로 입장할 수 있습니다.
           </p>
           <Link
-            href="/protected/classes"
+            href="/protected/classes?create=finplay"
             className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
           >
-            클래스 관리로 이동
+            첫 수업 만들기
           </Link>
         </div>
       ) : (
@@ -92,6 +92,11 @@ export default async function MetaversePage() {
                 </div>
 
                 <div className="mb-3 text-sm text-muted-foreground">
+                  {cls.metaverseProgram && (
+                    <p className="mb-2 break-keep font-semibold text-emerald-800">
+                      {finplaySummary(cls.metaverseProgram)}
+                    </p>
+                  )}
                   <p>
                     {cls.client?.name ?? "고객사 미지정"} ·{" "}
                     {cls.manager?.name ?? "담당자 미지정"}
@@ -106,7 +111,7 @@ export default async function MetaversePage() {
 
                 <div className="flex flex-wrap items-center gap-4 text-sm">
                   <div>
-                    <span className="text-muted-foreground">참여 학생</span>{" "}
+                    <span className="text-muted-foreground">참여자</span>{" "}
                     <span className="font-semibold text-violet-700">
                       {cls.participantCount}명
                     </span>

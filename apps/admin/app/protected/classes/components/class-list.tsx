@@ -17,9 +17,9 @@ interface ClassWithRelations extends Class {
   manager: Manager | null;
 }
 
-export function ClassList() {
+export function ClassList({ startWithFinplay = false }: { startWithFinplay?: boolean }) {
   const queryClient = useQueryClient();
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(startWithFinplay);
   const [editingClass, setEditingClass] = useState<ClassWithRelations | null>(
     null
   );
@@ -113,6 +113,7 @@ export function ClassList() {
       )}
 
       <CreateClassModal
+        startWithFinplay={startWithFinplay}
         isOpen={isCreateModalOpen}
         setIsOpen={setIsCreateModalOpen}
         onClassCreated={handleClassCreated}

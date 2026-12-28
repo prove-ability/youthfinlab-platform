@@ -11,6 +11,7 @@ import {
   formatWon,
   GOLDEN_PIGGYBANK_ITEM_ID,
   GRADE_TRACK_META,
+  MAX_SAVINGS_GOAL,
 } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { playSoundEffect } from "@/lib/sound-fx";
@@ -124,22 +125,22 @@ export function BankModal({
     >
       <div className="space-y-5">
         {/* 요약 카드 */}
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200/80">
+        <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 ring-1 ring-amber-200/80 sm:block sm:py-3">
             <p className="text-xs text-amber-800">보유 현금</p>
-            <p className="mt-1 text-lg font-extrabold text-amber-950">
+            <p className="text-lg font-extrabold text-amber-950 sm:mt-1">
               {formatWon(state.cash)}
             </p>
           </div>
-          <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200/80">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-emerald-200/80 sm:block sm:py-3">
             <p className="text-xs text-emerald-800">은행 저축액</p>
-            <p className="mt-1 text-lg font-extrabold text-emerald-950">
+            <p className="text-lg font-extrabold text-emerald-950 sm:mt-1">
               {formatWon(state.savings)}
             </p>
           </div>
-          <div className="rounded-xl bg-teal-50 p-3 ring-1 ring-teal-200/80">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-teal-50 px-3 py-2 ring-1 ring-teal-200/80 sm:block sm:py-3">
             <p className="text-xs text-teal-800">다음 날 예상 이자</p>
-            <p className="mt-1 text-lg font-extrabold text-teal-900">
+            <p className="text-lg font-extrabold text-teal-900 sm:mt-1">
               +{formatWon(nextInterest.interestEarned)}
             </p>
           </div>
@@ -195,15 +196,16 @@ export function BankModal({
               </button>
             </div>
 
-            <div className="flex gap-2">
+            <div className="grid gap-2 sm:flex">
               <input
                 type="number"
+                aria-label={tab === "deposit" ? "입금 금액(원)" : "출금 금액(원)"}
                 min={1000}
                 step={1000}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
-                className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+                className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-semibold sm:text-sm"
               />
               <button
                 type="submit"
@@ -247,16 +249,19 @@ export function BankModal({
               type="text"
               value={goalLabel}
               onChange={(e) => setGoalLabel(e.target.value)}
-              placeholder="목표 이름 (예: 게이밍 의자)"
-              className="rounded-lg border bg-white px-3 py-1.5 text-xs sm:col-span-1"
+              aria-label="저축 목표 이름"
+              placeholder={state.program?.audience === "adult" ? "목표 이름 (예: 이사 비용)" : "목표 이름 (예: 게이밍 의자)"}
+              className="min-w-0 rounded-lg border bg-white px-3 py-1.5 text-base sm:text-xs"
             />
             <input
               type="number"
+              aria-label="저축 목표 금액(원)"
+              max={MAX_SAVINGS_GOAL}
               min={10000}
               step={10000}
               value={goalAmount}
               onChange={(e) => setGoalAmount(e.target.value)}
-              className="rounded-lg border bg-white px-3 py-1.5 text-xs"
+              className="min-w-0 rounded-lg border bg-white px-3 py-1.5 text-base sm:text-xs"
             />
             <button
               type="submit"

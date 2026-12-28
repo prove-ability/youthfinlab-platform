@@ -6,19 +6,83 @@ import {
   TOWN_ZONES,
   WORLD_WIDTH,
   WORLD_HEIGHT,
+  type TownDiscoverySpot,
   type TownZoneId,
 } from "@repo/utils/metaverse";
 
 type Zone = (typeof TOWN_ZONES)[number];
 type Pen = CanvasRenderingContext2D;
 
+// The same coordinates, entrances and NPCs serve both versions of the campus.
+const adultZoneNames: Record<TownZoneId, string> = {
+  ox_plaza: "2F OX 아레나",
+  quiz_center: "2F 금융 퀴즈 센터",
+  bank: "2F 핀플레이 중앙은행",
+  shop: "1F 라이프스타일 숍",
+  my_room: "1F 마이룸",
+};
+const adultZones = TOWN_ZONES.map((zone) => ({ ...zone, label: adultZoneNames[zone.id] }));
+
+export function campusZones(adult: boolean) {
+  return adult ? adultZones : TOWN_ZONES;
+}
+
+export const adultGreetings: Record<string, string> = {
+  "npc-minsu": "2층 OX 아레나에서 함께 풀어 볼까요?",
+  "npc-jiwon": "연속 정답에는 추가 보상이 있습니다.",
+  "npc-haneul": "중앙 계단 위가 OX 아레나예요.",
+  "npc-seojun": "숍에서 자전거를 사면 더 빠르게 이동할 수 있어요.",
+  "npc-yuna": "2층 은행에서 게임 속 이자를 확인해 보세요.",
+  "npc-doyoon": "화면 아래에서 캐릭터를 꾸밀 수 있어요.",
+  "npc-chaewon": "2층 금융 퀴즈 센터에서 단답형에 도전해 보세요.",
+  "npc-siwoo": "마이룸에서 금융 리포트를 저장해 보세요.",
+};
+
+const adultDiscoveries: Record<string, Pick<TownDiscoverySpot, "title" | "tip" | "district">> = {
+  "spot-plaza-fountain": {
+    title: "급여일의 예산 계획",
+    tip: "급여에서 고정비와 저축 목표액을 먼저 빼면 이번 달에 쓸 수 있는 금액은 얼마인가요?",
+    district: "1F 중앙 운동장",
+  },
+  "spot-west-pond": {
+    title: "예상 밖의 지출",
+    tip: "이번 달 수리비가 생겼다고 가정하고, 비상금으로 얼마를 충당할 수 있을지 계산해 보세요.",
+    district: "1F 서쪽 연못",
+  },
+  "spot-academy-garden": {
+    title: "투자 비중 점검",
+    tip: "두 펀드에 같은 금액을 투자했습니다. A사 주식이 각 펀드의 10%와 30%라면, 전체 투자액에서 A사가 차지하는 비중은 20%입니다.",
+    district: "2F 금융 퀴즈 센터 앞",
+  },
+  "spot-bank-vault": {
+    title: "게임 속 금리 비교",
+    tip: "라이프스타일 숍의 황금 저금통은 게임 속 금리를 3%p 높여 줍니다. 구매 비용과 추가 이자를 비교해 보세요.",
+    district: "2F 핀플레이 중앙은행 앞",
+  },
+  "spot-shop-alley": {
+    title: "할인과 예산",
+    tip: "할인된 금액보다 실제 결제할 금액에 집중해 보세요. 이번 달 지출 계획에 포함된 구매인가요?",
+    district: "1F 라이프스타일 숍 앞",
+  },
+  "spot-south-park": {
+    title: "목표 금액 나누기",
+    tip: "이사 비용 120만 원을 6개월 동안 모으려면 매달 얼마를 저축해야 할까요? 은행에서 목표를 정해 보세요.",
+    district: "1F 남쪽 공원",
+  },
+};
+
+export function campusDiscovery(spot: TownDiscoverySpot, adult: boolean) {
+  const copy = adult && adultDiscoveries[spot.id];
+  return copy ? { ...spot, ...copy } : spot;
+}
+
 // The roof rises above the walk blocker. Only pointer hit testing uses its projected extent.
 function signY(zone: Zone) {
   return zone.id === "ox_plaza" ? 89 : zone.rect.y < 500 ? 41 : 750;
 }
 
-export function campusZoneAt(x: number, y: number) {
-  return TOWN_ZONES.find((zone) => {
+export function campusZoneAt(x: number, y: number, adult = false) {
+  return campusZones(adult).find((zone) => {
     const r = zone.rect;
     const dx = Math.abs(x - r.x - r.width / 2);
     if (zone.id !== "ox_plaza") {
@@ -142,6 +206,7 @@ export function drawCampusDetails(
   pad: "O" | "X" | null,
   hover: TownZoneId | null,
   baked: boolean,
+  adult = false,
 ) {
   c.save();
   c.textAlign = "center";
@@ -149,7 +214,7 @@ export function drawCampusDetails(
   c.lineCap = "round";
   c.lineJoin = "round";
   speedTiles(c, t);
-  for (const zone of TOWN_ZONES) {
+  for (const zone of campusZones(adult)) {
     const active = zoneId === zone.id || hover === zone.id;
     if (zone.id === "ox_plaza") paintCourt(c, pad);
     else {

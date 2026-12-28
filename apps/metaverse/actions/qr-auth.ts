@@ -8,15 +8,22 @@ import {
   metaverseProfiles,
 } from "@repo/db";
 import {
+  AUDIENCE_META,
   GRADE_TRACK_META,
+  sanitizeFreeAvatarEquipped,
+  type EquippedCosmetics,
+  type FinplayProgram,
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { createSession } from "@/lib/session";
 
+import { avatarInputSchema } from "../lib/avatar-input";
+import { initialFinplayProfile } from "../lib/program-entry";
+
 export type QRVerifyResult =
-  | { success: true; classId: string; className: string }
+  | { success: true; classId: string; className: string; program: FinplayProgram | null }
   | {
       success: false;
       reason:
@@ -39,6 +46,7 @@ export async function verifyQRToken(
       columns: {
         id: true,
         name: true,
+        metaverseProgram: true,
         status: true,
         loginMethod: true,
         qrToken: true,
@@ -50,7 +58,7 @@ export async function verifyQRToken(
       return { success: false, reason: "invalid_class" };
     }
 
-    if (classData.qrToken !== token) {
+    if (!token || classData.qrToken !== token) {
       return { success: false, reason: "invalid_token" };
     }
 
@@ -73,6 +81,7 @@ export async function verifyQRToken(
       success: true,
       classId: classData.id,
       className: classData.name,
+      program: classData.metaverseProgram,
     };
   } catch (error) {
     console.error("Metaverse QR token verification error:", error);
@@ -82,46 +91,31 @@ export async function verifyQRToken(
 
 export async function createQRGuestSession(
   classId: string,
+  token: string,
   nickname: string,
   gradeTrack: GradeTrack = "elementary",
   avatarColor: string = "#3b82f6",
+  equipped?: EquippedCosmetics,
 ): Promise<{ success: boolean; error?: string }> {
-  const cleanName = nickname.trim();
+  const cleanName = typeof nickname === "string" ? nickname.trim() : "";
   if (!cleanName || cleanName.length > 20) {
     return { success: false, error: "닉네임은 1~20자로 입력해 주세요." };
   }
 
+  const avatar = avatarInputSchema.safeParse({ avatarColor, equipped });
+  if (!avatar.success || !["elementary", "middle", "high"].includes(gradeTrack)) {
+    return { success: false, error: "입장 정보를 다시 확인해 주세요." };
+  }
   try {
-    const classData = await db.query.classes.findFirst({
-      where: and(
-        eq(classes.id, classId),
-        eq(classes.programType, "metaverse"),
-      ),
-      columns: {
-        id: true,
-        status: true,
-        loginMethod: true,
-      },
-    });
-
-    if (!classData) {
-      return { success: false, error: "클래스를 찾을 수 없습니다." };
+    // Recheck expiry, token rotation and class status after time in the wardrobe.
+    const verified = await verifyQRToken(token, classId);
+    if (!verified.success) {
+      return { success: false, error: "이 QR로 입장할 수 없습니다. 강사님께 최신 QR을 요청해 주세요." };
     }
-
-    if (classData.status !== "active") {
-      return {
-        success: false,
-        error: "현재 진행 중인 수업이 아닙니다. 강사님께 문의해 주세요.",
-      };
-    }
-
-    if (classData.loginMethod !== "qr") {
-      return { success: false, error: "QR 로그인이 허용되지 않은 수업입니다." };
-    }
-
+    const { program } = verified;
+    const initial = initialFinplayProfile(program, gradeTrack);
     const loginId = `qr_${Date.now()}_${randomUUID().slice(0, 8)}`;
     const password = randomUUID().slice(0, 12);
-    const startCash = GRADE_TRACK_META[gradeTrack].startingCash;
 
     const txResult = await dbWithTransaction.transaction(async (tx) => {
       const existingGuest = await tx.query.guests.findFirst({
@@ -143,7 +137,7 @@ export async function createQRGuestSession(
           classId,
           mobilePhone: "",
           affiliation: "QR 로그인",
-          grade: GRADE_TRACK_META[gradeTrack].shortLabel,
+          grade: program ? AUDIENCE_META[program.audience].label : GRADE_TRACK_META[gradeTrack].shortLabel,
         })
         .returning({
           id: guests.id,
@@ -159,13 +153,9 @@ export async function createQRGuestSession(
       await tx.insert(metaverseProfiles).values({
         guestId: created.id,
         classId,
-        gradeTrack,
-        cash: startCash,
-        savings: 0,
-        principalDeposited: 0,
-        savingsGoalAmount: startCash * 2,
-        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+        ...initial,
         avatarColor,
+        equippedJson: sanitizeFreeAvatarEquipped(avatar.data.equipped),
       });
 
       return { ok: true as const, guest: created };

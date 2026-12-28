@@ -25,6 +25,7 @@ export async function verifyCredentials(
       where: and(
         eq(classes.code, classCode.trim().toUpperCase()),
         eq(classes.programType, "metaverse"),
+        eq(classes.loginMethod, "account"),
       ),
       columns: { id: true, status: true },
     });

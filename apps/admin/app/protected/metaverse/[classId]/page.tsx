@@ -2,6 +2,7 @@ import { getMetaverseClassSummary } from "@/actions/metaverseActions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MetaverseClassDashboard } from "./components/metaverse-class-dashboard";
+import { finplaySummary } from "@/lib/finplay";
 
 export default async function MetaverseClassDetailPage({
   params,
@@ -21,12 +22,17 @@ export default async function MetaverseClassDetailPage({
         <div>
           <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
             <Link href="/protected/metaverse" className="hover:underline">
-              용돈 메타버스
+              핀플레이
             </Link>
             <span>/</span>
             <span>{result.classData.name}</span>
           </div>
           <h1 className="text-2xl font-bold">{result.classData.name}</h1>
+          {result.classData.metaverseProgram && (
+            <p className="mt-1 break-keep text-sm font-semibold text-emerald-800">
+              {finplaySummary(result.classData.metaverseProgram)}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             {result.classData.client?.name} · {result.classData.manager?.name} ·
             수업 코드{" "}
@@ -41,7 +47,7 @@ export default async function MetaverseClassDetailPage({
             href={`/protected/metaverse/${classId}/live`}
             className="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
-            📺 교실 현황판 (TV 모드)
+            📺 실시간 현황판 (TV 모드)
           </Link>
           <Link
             href={`/protected/classes/${classId}`}

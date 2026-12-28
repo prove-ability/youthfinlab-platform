@@ -101,7 +101,7 @@ export function MyRoomModal({
     <DialogModal
       open={open}
       onClose={onClose}
-      title="1F 동아리실 · 마이룸"
+      title={state.program?.audience === "adult" ? "1F 마이룸" : "1F 동아리실 · 마이룸"}
       subtitle="마이룸 인테리어 가구를 배치하고 금융 리포트를 확인해 보세요."
       icon="🏠"
       maxWidthClass="max-w-3xl"

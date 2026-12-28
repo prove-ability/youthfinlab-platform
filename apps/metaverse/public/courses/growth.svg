@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <defs>
+    <linearGradient id="teal" x1=".05" x2=".95" y2=".35"><stop stop-color="#B9F5DC"/><stop offset=".32" stop-color="#5DDFB2"/><stop offset=".76" stop-color="#1BA67D"/><stop offset="1" stop-color="#0B8068"/></linearGradient>
+    <linearGradient id="blue" y2=".25"><stop stop-color="#C7DEFF"/><stop offset=".3" stop-color="#8ABAF5"/><stop offset="1" stop-color="#3B77BF"/></linearGradient>
+    <linearGradient id="gold" x2=".35" y2="1"><stop stop-color="#FFE495"/><stop offset="1" stop-color="#F39D28"/></linearGradient>
+    <radialGradient id="shade"><stop stop-color="#136569" stop-opacity=".28"/><stop offset="1" stop-color="#136569" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="40" cy="68" rx="37" ry="8" fill="url(#shade)"/>
+  <rect x="11" y="47" width="15" height="21" rx="4" fill="url(#blue)"/>
+  <ellipse cx="18.5" cy="49" rx="7.4" ry="3" fill="#C4E4FF"/>
+  <rect x="32" y="38" width="15" height="30" rx="4" fill="url(#teal)"/>
+  <ellipse cx="39.5" cy="40" rx="7.4" ry="3" fill="#A8F2D7"/>
+  <rect x="53" y="28" width="15" height="40" rx="4" fill="url(#teal)"/>
+  <ellipse cx="60.5" cy="30" rx="7.4" ry="3" fill="#A8F2D7"/>
+  <path d="M10 37 30 20l11 7 22-17m-13 0h13v12" stroke="#BB711B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 2)"/>
+  <path d="M10 37 30 20l11 7 22-17m-13 0h13v12" stroke="url(#gold)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

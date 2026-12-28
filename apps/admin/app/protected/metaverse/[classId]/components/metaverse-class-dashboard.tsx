@@ -8,8 +8,6 @@ import {
 import {
   buildDetailedClassReportCsv,
   formatWon,
-  GRADE_TRACK_META,
-  type GradeTrack,
 } from "@repo/utils/metaverse";
 import { Modal } from "@/components/common/modal";
 
@@ -50,7 +48,11 @@ export function MetaverseClassDashboard({
 }: {
   summary: DashboardSummary;
 }) {
-  const [gradeFilter, setGradeFilter] = useState<"all" | GradeTrack>("all");
+  const [gradeFilter, setGradeFilter] = useState("all");
+  const programs = useMemo(
+    () => [...new Set(summary.students.map((row) => row.programLabel))],
+    [summary.students],
+  );
   const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<StudentDetailData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -58,7 +60,7 @@ export function MetaverseClassDashboard({
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
     return summary.students.filter((s) => {
-      if (gradeFilter !== "all" && s.gradeTrack !== gradeFilter) return false;
+      if (gradeFilter !== "all" && s.programLabel !== gradeFilter) return false;
       if (q && !s.nickname.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -94,7 +96,7 @@ export function MetaverseClassDashboard({
       exportedAtIso: new Date().toISOString(),
       rows: filteredStudents.map((s) => ({
         nickname: s.nickname,
-        gradeTrack: GRADE_TRACK_META[s.gradeTrack].shortLabel,
+        gradeTrack: s.programLabel,
         virtualDay: s.virtualDay,
         cash: s.report.cash,
         savings: s.report.savings,
@@ -145,12 +147,12 @@ export function MetaverseClassDashboard({
       {/* KPI 카드 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border bg-card p-4">
-          <p className="text-xs text-muted-foreground">메타버스 참여 학생</p>
+          <p className="text-xs text-muted-foreground">핀플레이 참여자</p>
           <p className="mt-1 text-2xl font-bold text-violet-700">
             {summary.participantCount}명
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            등록 학생 {summary.studentCount}명
+            등록 인원 {summary.studentCount}명
           </p>
         </div>
         <div className="rounded-xl border bg-card p-4">
@@ -211,21 +213,23 @@ export function MetaverseClassDashboard({
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="학생 이름 검색..."
+              aria-label="참여자 이름 검색"
+              placeholder="참여자 이름 검색"
               className="rounded-lg border px-3 py-1.5 text-sm"
             />
-            <select
-              value={gradeFilter}
-              onChange={(e) =>
-                setGradeFilter(e.target.value as "all" | GradeTrack)
-              }
-              className="rounded-lg border px-3 py-1.5 text-sm"
-            >
-              <option value="all">전체 코스</option>
-              {Object.values(GRADE_TRACK_META).map(({ id, label }) => (
-                <option key={id} value={id}>{label}</option>
-              ))}
-            </select>
+            {programs.length > 1 && (
+              <select
+                aria-label="교육 과정 필터"
+                value={gradeFilter}
+                onChange={(e) => setGradeFilter(e.target.value)}
+                className="max-w-full rounded-lg border px-3 py-1.5 text-sm"
+              >
+                <option value="all">전체 과정</option>
+                {programs.map((label) => (
+                  <option key={label} value={label}>{label}</option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               onClick={handleDownloadCsv}
@@ -238,15 +242,15 @@ export function MetaverseClassDashboard({
 
         {filteredStudents.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            아직 표시할 학생 참여 기록이 없습니다.
+            표시할 참여 기록이 없습니다.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="border-b text-xs text-muted-foreground">
                 <tr>
-                  <th className="py-2.5 pr-3">학생명</th>
-                  <th className="py-2.5 px-3">트랙</th>
+                  <th className="py-2.5 pr-3">참여자명</th>
+                  <th className="py-2.5 px-3">교육 과정</th>
                   <th className="py-2.5 px-3">가상 일자</th>
                   <th className="py-2.5 px-3 text-right">총자산</th>
                   <th className="py-2.5 px-3 text-right">저축률</th>
@@ -261,7 +265,7 @@ export function MetaverseClassDashboard({
                     <td className="py-3 pr-3 font-medium">{s.nickname}</td>
                     <td className="py-3 px-3">
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-                        {GRADE_TRACK_META[s.gradeTrack].shortLabel}
+                        {s.programLabel}
                       </span>
                     </td>
                     <td className="py-3 px-3">Day {s.virtualDay}</td>

@@ -12,9 +12,9 @@ test.describe("핀플레이 아바타", () => {
     await expect(label).toBeVisible();
     await button("랜덤 조합").click();
     await expect(label).toBeVisible();
-    await button("참여자 계정 로그인").click();
+    await button("수업 참여").click();
     await expect(label).toHaveCount(0);
-    await button("바로 입장하기").click();
+    await button("자유 체험").click();
     await expect(label).toBeVisible();
     await input.fill("   ");
     await expect(label).toHaveCount(0);
@@ -86,10 +86,10 @@ test.describe("핀플레이 아바타", () => {
     await expect(canvas).toBeVisible({ timeout: 15000 });
     const first = await canvas.elementHandle();
     const before = await canvas.screenshot();
-    await expect(pick("더블 번")).toBeChecked();
+    await expect(pick("긴 생머리")).toBeChecked();
     await pick("여성").press("ArrowRight");
     await expect(pick("남성")).toBeChecked();
-    await expect(pick("더블 번")).toBeChecked();
+    await expect(pick("긴 생머리")).toBeChecked();
     await expect(pick("달걀형")).toBeChecked();
     for (const shape of ["둥근형", "사각형", "긴 얼굴", "하트 눈", "강아지 눈", "졸린 눈"]) {
       await pick(shape).check();
@@ -116,7 +116,7 @@ test.describe("핀플레이 아바타", () => {
     await expect(button("얼굴 확대")).toBeVisible();
     await button("레드 후디").click();
     await button("의상 초기화").click();
-    await expect(button("그린 바시티")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("차콜 재킷")).toHaveAttribute("aria-pressed", "true");
     await button("레드 후디").click();
     await pick("골드 앰버").check();
     await tab("안경").click();

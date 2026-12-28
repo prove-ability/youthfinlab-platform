@@ -26,7 +26,7 @@ function getAppUrl(
   if (programType === "metaverse") {
     return (
       process.env.NEXT_PUBLIC_METAVERSE_APP_URL ||
-      "http://localhost:3400"
+      (process.env.NODE_ENV === "production" ? "https://metaverse.youthfinlab.com" : "http://localhost:3400")
     );
   }
   return (
@@ -144,11 +144,11 @@ export function QRDisplayModal({
             {/* 안내 메시지 */}
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <h3 className="font-semibold text-blue-900 mb-2">
-                📱 학생들에게 QR 코드를 보여주세요
+                📱 참여자에게 QR 코드를 보여주세요
               </h3>
               <ul className="text-sm text-blue-800 space-y-1">
                 <li>
-                  • 학생들이 휴대폰으로 QR 코드를 스캔하면 자동으로 접속됩니다
+                  • 휴대폰으로 QR 코드를 스캔하면 수업 입장 화면이 열립니다
                 </li>
                 <li>• 닉네임만 입력하면 바로 게임을 시작할 수 있습니다</li>
                 <li>• 이 QR 코드는 12시간 동안 유효합니다</li>
@@ -164,8 +164,9 @@ export function QRDisplayModal({
                 <p className="text-sm text-gray-600">수업 QR 코드</p>
               </div>
 
-              <div className="bg-white p-6 rounded-lg shadow-lg">
+              <div className="w-full max-w-[348px] bg-white p-2 sm:p-6 rounded-lg shadow-lg">
                 <QRCodeSVG
+                  className="h-auto w-full"
                   value={qrUrl}
                   size={300}
                   level="H"

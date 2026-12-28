@@ -262,7 +262,7 @@ const PERSONA_DETAILS: Record<
     title: "계획형 저축왕",
     badge: "🏦",
     summary:
-      "버는 용돈의 상당 부분을 꾸준히 저축해 이자 혜택을 챙기는 탄탄한 저축가입니다.",
+      "소득의 상당 부분을 꾸준히 저축해 이자 혜택을 챙기는 탄탄한 저축가입니다.",
   },
   asset_builder: {
     title: "전략적 자산 설계자",
@@ -271,7 +271,7 @@ const PERSONA_DETAILS: Record<
       "황금 저금통·생활 보험권 등 미래 수익과 위험 대비에 먼저 투자하는 똑똑한 금융가입니다.",
   },
   balanced_planner: {
-    title: "균형 잡힌 용돈 플래너",
+    title: "균형 잡힌 예산 플래너",
     badge: "⚖️",
     summary:
       "저축·자산·즐거운 소비 사이의 균형을 안정적으로 유지하며 합리적으로 판단합니다.",
@@ -507,8 +507,8 @@ export interface StudentCsvRow {
 
 export function buildStudentsReportCsv(rows: readonly StudentCsvRow[]): string {
   const header = [
-    "학생명",
-    "학년 트랙",
+    "참여자명",
+    "교육 대상·주제",
     "가상 일자",
     "보유 현금",
     "저축 잔액",
@@ -578,7 +578,7 @@ export function buildDetailedClassReportCsv(params: {
   const metaLines = [
     ["수업명", className, "수업 코드", classCode, "추출 시각", exportedAtIso],
     [
-      "참여 학생 수",
+      "참여자 수",
       `${count}명`,
       "평균 총자산",
       avgAssets,
@@ -591,8 +591,8 @@ export function buildDetailedClassReportCsv(params: {
   ].map((r) => r.map(escapeCsvCell).join(","));
 
   const header = [
-    "학생명",
-    "학년 트랙",
+    "참여자명",
+    "교육 대상·주제",
     "가상 일자",
     "보유 현금",
     "저축 잔액",

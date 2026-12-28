@@ -106,13 +106,13 @@ export function QuizCenterModal({
       open={open}
       onClose={onClose}
       title="단답 퀴즈 센터"
-      subtitle="멘토 NPC의 금융 질문에 단답으로 답하고 용돈을 벌어보세요!"
+      subtitle="금융 질문에 단답으로 답하고 퀴즈 보상을 받으세요."
       icon="🎓"
       maxWidthClass="max-w-xl"
     >
       {loading ? (
         <div className="py-12 text-center text-sm text-slate-500">
-          멘토 선생님이 문제를 준비하는 중…
+          문제를 준비하고 있습니다…
         </div>
       ) : !quiz ? (
         <div className="py-10 text-center text-sm text-slate-500">
@@ -127,7 +127,7 @@ export function QuizCenterModal({
               </span>
               {quiz.isCustom && (
                 <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">
-                  선생님 출제 문제
+                  강사 출제 문제
                 </span>
               )}
               {quiz.alreadySolved && (

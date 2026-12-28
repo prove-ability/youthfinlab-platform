@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { TownStateDto } from "@/actions/game";
 import { renderReportCardToBlob } from "@/lib/report-card-export";
-import { formatWon } from "@repo/utils/metaverse";
+import { AUDIENCE_META, formatWon, programTitle } from "@repo/utils/metaverse";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { Download, Printer } from "lucide-react";
 
@@ -63,6 +63,11 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-5">
+        {state.program && (
+          <p className="text-sm font-semibold text-emerald-800">
+            {AUDIENCE_META[state.program.audience].label} 과정 · {programTitle(state.program)}
+          </p>
+        )}
         {/* 이미지 저장 & 인쇄 바 */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-200/80 print:hidden">
           <p className="text-xs font-medium text-slate-600">

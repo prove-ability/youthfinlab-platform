@@ -144,7 +144,7 @@ export const createUser = withAuth(async (user, formData: FormData) => {
     revalidatePath("/protected/classes");
     return {
       success: true,
-      message: `학생 계정이 생성되었습니다.\n\n로그인 ID: ${loginId}\n비밀번호: pw1234`,
+      message: `${validatedData.grade === "성인" ? "참여자" : "학생"} 계정이 생성되었습니다.\n\n로그인 ID: ${loginId}\n비밀번호: pw1234`,
       createdGuest,
       error: undefined,
     };

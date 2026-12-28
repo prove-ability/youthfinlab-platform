@@ -32,7 +32,7 @@ const TABS: Array<{ id: ItemKind; label: string; tag: string; desc: string }> = 
     id: "want_furniture",
     label: "마이룸 가구",
     tag: "꾸미기",
-    desc: "동아리실 마이룸을 멋지게 꾸미는 인테리어 가구 (목표 저축으로 도전해 보세요!)",
+    desc: "마이룸 인테리어 가구를 살 때 필요한 예산과 저축 목표를 비교해 보세요.",
   },
 ];
 
@@ -86,7 +86,7 @@ export function ShopModal({
     <DialogModal
       open={open}
       onClose={onClose}
-      title="핀플레이 매점 · 상점"
+      title={state.program?.audience === "adult" ? "라이프스타일 숍" : "핀플레이 매점 · 상점"}
       subtitle={`보유 현금: ${formatWon(state.cash)} · 구매 전 '꾸미기 소비'와 '경제 자산'을 비교해 보세요!`}
       icon="🛍️"
       maxWidthClass="max-w-3xl"
