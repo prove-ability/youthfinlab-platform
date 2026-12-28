@@ -1,9 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./entry-fixture";
 
 test.describe("핀플레이 아바타", () => {
-  test("연령대 선택을 표시하지 않고 교육 대상을 바꿔도 꾸민 외모를 유지한다", async ({ page }) => {
-    await page.goto("/");
-    const audience = page.getByRole("group", { name: "교육 대상을 선택해 주세요" });
+  test("연령대 선택을 표시하지 않고 수업 캐릭터의 외모를 유지한다", async ({ page, localEntry }) => {
+    await localEntry.open();
     const open = page.getByRole("button", { name: "스타일 꾸미기", exact: true });
     const wardrobe = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
     const pick = (name: string) => wardrobe.getByRole("radio", { name, exact: true });
@@ -16,23 +15,19 @@ test.describe("핀플레이 아바타", () => {
     await pick("고양이 눈").check();
     await wardrobe.getByRole("button", { name: "스타일 적용하기" }).click();
 
-    for (const name of ["중·고등", "초등", "성인"]) {
-      const target = audience.getByRole("radio", { name, exact: true });
-      await audience.getByText(name, { exact: true }).click();
-      await open.click();
-      await expect(wardrobe.getByRole("group", { name: "연령대" })).toHaveCount(0);
-      for (const chosen of ["사각형", "볼륨 펌", "고양이 눈"]) await expect(pick(chosen)).toBeChecked();
-      await page.keyboard.press("Escape");
-      await expect(target).toBeChecked();
-    }
+    await open.click();
+    await expect(wardrobe.getByRole("group", { name: "연령대" })).toHaveCount(0);
+    for (const chosen of ["사각형", "볼륨 펌", "고양이 눈"]) await expect(pick(chosen)).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("region", { name: "수업 정보" })).toContainText("성인");
   });
 
   test.describe("모바일", () => {
     test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
-    test("화면 회전 후에도 성별과 피부 톤을 선택하고 교육 대상을 유지한다", async ({ page }) => {
+    test("화면 회전 후에도 성별과 피부 톤을 선택하고 강사가 지정한 과정을 유지한다", async ({ page, localEntry }) => {
       await page.setViewportSize({ width: 320, height: 568 });
-      await page.goto("/?grade=high");
+      await localEntry.open();
       const open = page.getByRole("button", { name: "스타일 꾸미기", exact: true });
       const wardrobe = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
       const gender = wardrobe.getByRole("group", { name: "성별" });
@@ -61,7 +56,7 @@ test.describe("핀플레이 아바타", () => {
       }
       await skin.getByRole("radio", { name: "캐러멜" }).tap();
       await apply.tap();
-      await expect(page.getByRole("radio", { name: "중·고등" })).toBeChecked();
+      await expect(page.getByRole("region", { name: "수업 정보" })).toContainText("성인");
       await open.tap();
       await expect(gender.getByRole("radio", { name: "여성" })).toBeChecked();
       await expect(skin.getByRole("radio", { name: "캐러멜" })).toBeChecked();

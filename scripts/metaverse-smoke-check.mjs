@@ -10,7 +10,7 @@ export const DEFAULT_SMOKE_TARGETS = [
     label: "유스핀 타운 메인",
     url: "https://metaverse.youthfinlab.com/",
     expectStatus: 200,
-    expectText: "유스핀",
+    expectText: "수업 코드로 입장",
   },
   {
     id: "metaverse_health",

@@ -1,30 +1,17 @@
 "use server";
 
+import { db, classes, metaverseProfiles } from "@repo/db";
 import {
-  db,
-  dbWithTransaction,
-  classes,
-  clients,
-  managers,
-  guests,
-  metaverseProfiles,
-} from "@repo/db";
-import {
-  AUDIENCE_META,
-  defaultProgram,
-  parseFinplayProgram,
-  type FinplayAudience,
   type FinplayProgram,
-  type FinplayTopic,
-  GRADE_TRACK_META,
   sanitizeFreeAvatarEquipped,
   type EquippedCosmetics,
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import { and, eq } from "drizzle-orm";
-import { randomUUID } from "crypto";
 import { headers } from "next/headers";
 import { verifyCredentials } from "@/lib/auth";
+import { createClassGuest } from "../lib/class-guest";
+import { instructorCode } from "../lib/class-access";
 import { avatarInputSchema } from "../lib/avatar-input";
 import { initialFinplayProfile } from "../lib/program-entry";
 import { createSession, deleteSession } from "@/lib/session";
@@ -33,9 +20,6 @@ import {
   verifyTurnstileToken,
 } from "@/lib/turnstile";
 import { z } from "zod";
-
-const OPEN_CLASS_CODE = "OPEN";
-const SYSTEM_OWNER_ID = "00000000-0000-4000-8000-000000000001";
 
 export type ClassPreview = {
   name: string;
@@ -46,13 +30,12 @@ export type ClassPreview = {
 
 // Only disclose the participation details. The join action checks the class again.
 export async function previewFinplayClass(code: string): Promise<ClassPreview | null> {
-  if (typeof code !== "string") return null;
-  const normalized = code.trim().toUpperCase();
-  if (!normalized || normalized === OPEN_CLASS_CODE || normalized.length > 20) return null;
+  const parsed = instructorCode.safeParse(code);
+  if (!parsed.success) return null;
   const course = await db.query.classes.findFirst({
     columns: { name: true, code: true, loginMethod: true, metaverseProgram: true },
     where: and(
-      eq(classes.code, normalized),
+      eq(classes.code, parsed.data),
       eq(classes.programType, "metaverse"),
       eq(classes.status, "active"),
     ),
@@ -68,69 +51,8 @@ const quickJoinSchema = avatarInputSchema.extend({
     .min(1, "닉네임을 입력해 주세요.")
     .max(20, "닉네임은 20자 이내로 입력해 주세요."),
   gradeTrack: z.enum(["elementary", "middle", "high"]).default("elementary"),
-  classCode: z.string().trim().max(20).optional().default(""),
+  classCode: instructorCode,
 });
-
-async function ensureOpenMetaverseClass() {
-  const existing = await db.query.classes.findFirst({
-    columns: { id: true },
-    where: and(
-      eq(classes.code, OPEN_CLASS_CODE),
-      eq(classes.programType, "metaverse"),
-    ),
-  });
-  if (existing) return existing;
-
-  return dbWithTransaction.transaction(async (tx) => {
-    const again = await tx.query.classes.findFirst({
-      columns: { id: true },
-      where: and(
-        eq(classes.code, OPEN_CLASS_CODE),
-        eq(classes.programType, "metaverse"),
-      ),
-    });
-    if (again) return again;
-
-    const [client] = await tx
-      .insert(clients)
-      .values({
-        name: "유스핀랩 공용 체험",
-        createdBy: SYSTEM_OWNER_ID,
-      })
-      .returning({ id: clients.id });
-    if (!client) throw new Error("공용 고객사 초기화에 실패했습니다.");
-
-    const [manager] = await tx
-      .insert(managers)
-      .values({
-        name: "유스핀랩 멘토",
-        clientId: client.id,
-        createdBy: SYSTEM_OWNER_ID,
-      })
-      .returning({ id: managers.id });
-    if (!manager) throw new Error("공용 담당자 초기화에 실패했습니다.");
-
-    const [created] = await tx
-      .insert(classes)
-      .values({
-        name: "핀플레이 자유 체험반",
-        code: OPEN_CLASS_CODE,
-        totalDays: 1,
-        currentDay: 1,
-        status: "active",
-        loginMethod: "qr",
-        programType: "metaverse",
-        difficulty: "normal",
-        createdBy: SYSTEM_OWNER_ID,
-        clientId: client.id,
-        managerId: manager.id,
-      })
-      .returning({ id: classes.id });
-    if (!created) throw new Error("공용 체험반 생성에 실패했습니다.");
-
-    return created;
-  });
-}
 
 async function getClientIp(): Promise<string | undefined> {
   try {
@@ -145,14 +67,10 @@ async function getClientIp(): Promise<string | undefined> {
   return undefined;
 }
 
-/**
- * 자유 체험은 사용자가 고른 대상과 주제, 수업은 강사가 설정한 과정으로 시작합니다.
- */
 export async function quickJoinMetaverse(input: {
   nickname: string;
   gradeTrack: GradeTrack;
-  selection?: { audience: FinplayAudience; topics: FinplayTopic[] };
-  classCode?: string;
+  classCode: string;
   avatarColor?: string;
   equipped?: EquippedCosmetics;
   turnstileToken?: string;
@@ -173,101 +91,10 @@ export async function quickJoinMetaverse(input: {
     return { success: false, error: turnstileCheck.error };
   }
 
-  const { nickname, classCode, avatarColor, equipped } = parsed.data;
-  const cleanEquipped = sanitizeFreeAvatarEquipped(equipped);
-  const normalizedCode = classCode.toUpperCase();
-
-  let targetClass;
-  let program: FinplayProgram | null = null;
-  if (!normalizedCode || normalizedCode === OPEN_CLASS_CODE) {
-    if (input.selection !== undefined) {
-      // Clients can select an audience and topics, never their own balance.
-      const selected = parseFinplayProgram({ ...defaultProgram(), audience: input.selection?.audience, topics: input.selection?.topics });
-      if (!selected) return { success: false, error: "교육 대상과 주제를 다시 선택해 주세요." };
-      program = { ...defaultProgram(selected.audience), topics: selected.topics };
-    }
-    if (process.env.METAVERSE_OPEN_DEMO_DISABLED === "true") {
-      return {
-        success: false,
-        error:
-          "현재 자유 체험을 이용할 수 없습니다. 강사가 안내한 수업 코드를 입력해 주세요.",
-      };
-    }
-    targetClass = await ensureOpenMetaverseClass();
-  } else {
-    targetClass = await db.query.classes.findFirst({
-      columns: { id: true, status: true, loginMethod: true, metaverseProgram: true },
-      where: and(
-        eq(classes.code, normalizedCode),
-        eq(classes.programType, "metaverse"),
-      ),
-    });
-    if (!targetClass) {
-      return {
-        success: false,
-        error: "유효하지 않은 메타버스 수업 코드입니다. 코드를 다시 확인해 주세요.",
-      };
-    }
-    if (targetClass.status !== "active") {
-      return {
-        success: false,
-        error: "현재 진행 중인 수업이 아닙니다. 강사님께 수업 시작을 요청해 주세요.",
-      };
-    }
-    if (targetClass.loginMethod !== "qr") {
-      return { success: false, error: "참여자 계정으로 로그인해 주세요." };
-    }
-    program = targetClass.metaverseProgram;
-  }
-
-  const initial = initialFinplayProfile(program, parsed.data.gradeTrack);
-  const loginId = `mv_${Date.now()}_${randomUUID().slice(0, 8)}`;
-  const password = randomUUID().slice(0, 12);
-
-  const guest = await dbWithTransaction.transaction(async (tx) => {
-    const [createdGuest] = await tx
-      .insert(guests)
-      .values({
-        name: nickname,
-        nickname,
-        loginId,
-        password,
-        classId: targetClass.id,
-        mobilePhone: "",
-        affiliation: "메타버스 체험",
-        grade: program ? AUDIENCE_META[program.audience].label : GRADE_TRACK_META[initial.gradeTrack].shortLabel,
-      })
-      .returning({
-        id: guests.id,
-        nickname: guests.nickname,
-        name: guests.name,
-        loginId: guests.loginId,
-        classId: guests.classId,
-      });
-
-    if (!createdGuest) {
-      throw new Error("참여자 계정을 생성하지 못했습니다.");
-    }
-
-    await tx.insert(metaverseProfiles).values({
-      guestId: createdGuest.id,
-      classId: targetClass.id,
-      ...initial,
-      avatarColor: avatarColor ?? "#2563EB",
-      equippedJson: cleanEquipped,
-    });
-
-    return createdGuest;
+  const { nickname, classCode, gradeTrack, avatarColor, equipped } = parsed.data;
+  return createClassGuest({ classCode }, {
+    nickname, gradeTrack, avatarColor: avatarColor ?? "#2563EB", equipped,
   });
-
-  await createSession({
-    id: guest.id,
-    name: guest.nickname || guest.name,
-    loginId: guest.loginId,
-    classId: guest.classId,
-  });
-
-  return { success: true };
 }
 
 /**
@@ -281,11 +108,13 @@ export async function loginWithAccount(input: {
   avatarColor?: string;
   equipped?: EquippedCosmetics;
 }): Promise<{ success: true } | { success: false; error: string }> {
-  const result = await verifyCredentials(
-    input.loginId.trim(),
-    input.password.trim(),
-    input.classCode.trim(),
-  );
+  const code = instructorCode.safeParse(input?.classCode);
+  if (!code.success) return { success: false, error: "강사가 안내한 수업 코드를 입력해 주세요." };
+  if (typeof input.loginId !== "string" || typeof input.password !== "string" ||
+      !input.loginId.trim() || !input.password.trim()) {
+    return { success: false, error: "아이디와 비밀번호를 입력해 주세요." };
+  }
+  const result = await verifyCredentials(input.loginId.trim(), input.password.trim(), code.data);
 
   if (!result.success) {
     const msgMap = {
@@ -302,7 +131,13 @@ export async function loginWithAccount(input: {
       return { success: false, error: "아바타 스타일을 확인해 주세요." };
     }
     const course = await db.query.classes.findFirst({
-      where: and(eq(classes.id, result.user.classId), eq(classes.programType, "metaverse"), eq(classes.status, "active")),
+      where: and(
+        eq(classes.id, result.user.classId),
+        eq(classes.code, code.data),
+        eq(classes.loginMethod, "account"),
+        eq(classes.programType, "metaverse"),
+        eq(classes.status, "active"),
+      ),
       columns: { metaverseProgram: true },
     });
     if (!course) return { success: false, error: "현재 진행 중인 수업이 아닙니다." };

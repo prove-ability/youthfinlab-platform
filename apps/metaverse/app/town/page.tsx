@@ -1,14 +1,8 @@
 import { getTownState } from "@/actions/game";
-import { getSession } from "@/lib/session";
-import { redirect } from "next/navigation";
 import { TownClient } from "@/components/TownClient";
 
 export default async function TownPage() {
-  const session = await getSession();
-  if (!session) {
-    redirect("/");
-  }
-
+  // getTownState checks the active session and redirects unauthorised visitors.
   const initialState = await getTownState();
   return <TownClient initialState={initialState} />;
 }

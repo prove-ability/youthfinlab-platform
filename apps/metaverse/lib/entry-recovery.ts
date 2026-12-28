@@ -1,10 +1,6 @@
 import {
-  FINPLAY_AUDIENCES,
-  FINPLAY_TOPICS,
   sanitizeFreeAvatarEquipped,
   type EquippedCosmetics,
-  type FinplayAudience,
-  type FinplayTopic,
   type GradeTrack,
 } from "@repo/utils/metaverse";
 
@@ -12,11 +8,9 @@ const KEY = "finplay:entry-recovery:v1";
 const MAX_AGE_MS = 90_000;
 
 type EntryDraft = {
-  inClass: boolean;
+  inClass: true;
   classCode: string;
   nickname: string;
-  audience: FinplayAudience;
-  topic: FinplayTopic | "all";
   legacyGrade: GradeTrack;
   avatarColor: string;
   customStyle: EquippedCosmetics | null;
@@ -26,9 +20,9 @@ type EntryDraft = {
 // form, URL, server response, QR token, account credentials or Turnstile token.
 export function saveEntryDraft(scope: string, draft: EntryDraft): boolean {
   try {
-    const { inClass, classCode, nickname, audience, topic, legacyGrade, avatarColor, customStyle } = draft;
+    const { inClass, classCode, nickname, legacyGrade, avatarColor, customStyle } = draft;
     sessionStorage.setItem(KEY, JSON.stringify({
-      scope, savedAt: Date.now(), inClass, classCode, nickname, audience, topic,
+      scope, savedAt: Date.now(), inClass, classCode, nickname,
       legacyGrade, avatarColor, customStyle: customStyle && sanitizeFreeAvatarEquipped(customStyle),
     }));
     return true;
@@ -57,16 +51,15 @@ export function takeEntryDraft(scope: string): EntryDraft | null {
     const age = Date.now() - d.savedAt;
     if (
       d.scope !== scope || !Number.isFinite(age) || age < 0 || age > MAX_AGE_MS ||
-      typeof d.inClass !== "boolean" ||
+      d.inClass !== true ||
       typeof d.classCode !== "string" || d.classCode.length > 20 ||
+      (!scope.startsWith("qr:") && (!d.classCode.trim() || d.classCode.trim().toUpperCase() === "OPEN")) ||
       typeof d.nickname !== "string" || d.nickname.length > 20 ||
-      !FINPLAY_AUDIENCES.includes(d.audience) ||
-      (d.topic !== "all" && !FINPLAY_TOPICS.includes(d.topic)) ||
       !["elementary", "middle", "high"].includes(d.legacyGrade) ||
       typeof d.avatarColor !== "string" || !/^#[0-9a-f]{6}$/i.test(d.avatarColor)
     ) return null;
-    const { inClass, classCode, nickname, audience, topic, legacyGrade, avatarColor } = d;
-    return { inClass, classCode, nickname, audience, topic, legacyGrade, avatarColor,
+    const { inClass, classCode, nickname, legacyGrade, avatarColor } = d;
+    return { inClass, classCode, nickname, legacyGrade, avatarColor,
       customStyle: d.customStyle ? sanitizeFreeAvatarEquipped(d.customStyle) : null };
   } catch {
     return null;

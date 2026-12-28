@@ -48,7 +48,7 @@ describe("Metaverse HMAC Session Cookie Security", () => {
     expect(rawCookie).toBeDefined();
     expect(rawCookie).toContain(".");
 
-    const restored = await mod.getSession();
+    const restored = await mod.getSignedSession();
     expect(restored).toEqual(sampleUser);
 
     // Payload tampering must fail HMAC verification

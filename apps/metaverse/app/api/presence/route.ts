@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gte, ne } from "drizzle-orm";
+import { and, desc, eq, exists, gte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db, guests, metaverseProfiles } from "@repo/db";
 import {
@@ -9,7 +9,8 @@ import {
   type ClassmatePresenceDto,
   type TownEmote,
 } from "@repo/utils/metaverse";
-import { getSession } from "@/lib/session";
+import { getSignedSession } from "@/lib/session";
+import { membershipQuery } from "../../../lib/class-access";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ function isValidEmote(value: string | null): value is TownEmote {
  * 같은 반에서 최근 60초 내 활동한 친구 아바타 위치·이모티콘을 경량 조회합니다.
  */
 export async function GET() {
-  const session = await getSession();
+  const session = await getSignedSession();
   if (!session) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -42,7 +43,7 @@ export async function GET() {
   const nowMs = Date.now();
   const activeSince = new Date(nowMs - ACTIVE_WINDOW_MS);
 
-  const rows = await db
+  const roster = db
     .select({
       profileId: metaverseProfiles.id,
       nickname: guests.nickname,
@@ -58,12 +59,16 @@ export async function GET() {
     .where(
       and(
         eq(metaverseProfiles.classId, session.classId),
+        eq(guests.classId, session.classId),
         ne(metaverseProfiles.guestId, session.id),
         gte(metaverseProfiles.lastSeenAt, activeSince),
       ),
     )
     .orderBy(desc(metaverseProfiles.lastSeenAt))
     .limit(MAX_CLASSMATES);
+
+  const [[member], rows] = await db.batch([membershipQuery(session), roster]);
+  if (!member) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const classmates: ClassmatePresenceDto[] = rows.map((row) => {
     const emoteFresh =
@@ -102,7 +107,7 @@ export async function GET() {
  * 내 아바타 좌표와 최근 이모티콘을 경량 업데이트합니다.
  */
 export async function POST(request: Request) {
-  const session = await getSession();
+  const session = await getSignedSession();
   if (!session) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -144,10 +149,16 @@ export async function POST(request: Request) {
     updateValues.lastEmoteAt = parsed.data.emote ? now : null;
   }
 
-  await db
+  const [updated] = await db
     .update(metaverseProfiles)
     .set(updateValues)
-    .where(eq(metaverseProfiles.guestId, session.id));
+    .where(and(
+      eq(metaverseProfiles.guestId, session.id),
+      eq(metaverseProfiles.classId, session.classId),
+      exists(membershipQuery(session)),
+    ))
+    .returning({ id: metaverseProfiles.id });
+  if (!updated) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   return NextResponse.json(
     { ok: true, serverTime: now.toISOString() },

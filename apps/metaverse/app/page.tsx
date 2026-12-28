@@ -14,8 +14,9 @@ export default async function HomePage({
   }
 
   const params = await searchParams;
-  const code = (params.class || params.code || "").trim().toUpperCase();
-  const initialClassCode = code === "OPEN" ? "" : code;
+  const value = params.class || params.code;
+  const code = typeof value === "string" ? value.trim().toUpperCase() : "";
+  const initialClassCode = code.length <= 20 && code !== "OPEN" ? code : "";
   const initialGrade =
     params.grade === "elementary" || params.grade === "middle" || params.grade === "high"
       ? params.grade

@@ -37,14 +37,6 @@ body {
   overflow-wrap: break-word;
 }
 
-/* www.youthfinlab.com 히어로 3D 블롭 CSS 폴백 */
-.yfl-blob-fallback {
-  border-radius: 58% 42% 46% 54% / 52% 46% 54% 48%;
-  background:
-    radial-gradient(40% 36% at 15% 20%, rgba(165, 245, 206, 0.72), transparent 65%),
-    radial-gradient(42% 38% at 88% 85%, rgba(111, 220, 178, 0.58), transparent 65%);
-}
-
 /* Modern Web Guidance (natural-interactions): tactile press, cursor & keyboard focus */
 :where(button, [role="button"], select, a) {
   transition:

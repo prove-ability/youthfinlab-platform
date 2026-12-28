@@ -1,20 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./entry-fixture";
 
 test.describe("핀플레이 아바타", () => {
-  test("직접 입력한 닉네임만 표시하고 캐릭터와 로그인 방식에 따라 이름을 만들지 않는다", async ({
-    page,
+  test("직접 입력한 닉네임만 표시하고 캐릭터에 따라 이름을 만들지 않는다", async ({
+    page, localEntry,
   }) => {
-    await page.goto("/");
+    await localEntry.open();
     const input = page.getByLabel(/닉네임/);
     const label = page.getByText("별빛하늘", { exact: true });
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await input.fill("  별빛하늘  ");
     await expect(label).toBeVisible();
     await button("랜덤 조합").click();
-    await expect(label).toBeVisible();
-    await button("수업 참여").click();
-    await expect(label).toHaveCount(0);
-    await button("자유 체험").click();
     await expect(label).toBeVisible();
     await input.fill("   ");
     await expect(label).toHaveCount(0);
@@ -29,7 +25,7 @@ test.describe("핀플레이 아바타", () => {
   });
 
   test("옷장과 입장 화면에서 렌더러를 유지하고 동작 줄이기에서도 수동 회전한다", async ({
-    page,
+    page, localEntry,
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -37,7 +33,7 @@ test.describe("핀플레이 아바타", () => {
       if (/X4122|THREE\.WebGLProgram: Shader Error/.test(message.text())) errors.push(message.text());
     });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await localEntry.open();
     const preview = page.getByRole("button", { name: /3D 캐릭터 미리보기/ });
     const canvas = preview.locator("canvas");
     await expect(canvas).toBeVisible({ timeout: 15000 });
@@ -71,9 +67,9 @@ test.describe("핀플레이 아바타", () => {
     expect(errors).toEqual([]);
   });
 
-  test("외모와 의상은 따로 선택하고, 적용한 뒤 다시 열거나 취소해도 유지한다", async ({ page }) => {
+  test("외모와 의상은 따로 선택하고, 적용한 뒤 다시 열거나 취소해도 유지한다", async ({ page, localEntry }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await localEntry.open();
     const open = page.getByRole("button", { name: "스타일 꾸미기", exact: true });
     const dialog = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
     const pick = (name: string) => dialog.getByRole("radio", { name, exact: true });
@@ -170,9 +166,9 @@ test.describe("핀플레이 아바타", () => {
     await expect(button("치즈 고양이 펫")).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("작은 가로 화면에서도 목록과 적용 버튼을 함께 보고 회전 후 선택을 유지한다", async ({ page }) => {
+  test("작은 가로 화면에서도 목록과 적용 버튼을 함께 보고 회전 후 선택을 유지한다", async ({ page, localEntry }) => {
     await page.setViewportSize({ width: 568, height: 320 });
-    await page.goto("/");
+    await localEntry.open();
     await page.locator('[aria-label^="3D"] canvas').first().waitFor();
     await page.getByRole("button", { name: "스타일 꾸미기", exact: true }).click();
     const wardrobe = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
@@ -196,7 +192,7 @@ test.describe("핀플레이 아바타", () => {
   });
 
   test("WebGL을 사용할 수 없을 때 모바일에서 2D 미리보기와 선택 기능을 유지한다", async ({
-    page,
+    page, localEntry,
   }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.addInitScript(() => {
@@ -207,7 +203,7 @@ test.describe("핀플레이 아바타", () => {
         },
       });
     });
-    await page.goto("/");
+    await localEntry.open();
     await page.getByRole("button", { name: "스타일 꾸미기", exact: true }).click();
     const wardrobe = page.getByRole("dialog", { name: /무료 3D 캐릭터/ });
     await expect(wardrobe.locator('svg[viewBox="0 0 120 120"]').first()).toBeVisible({

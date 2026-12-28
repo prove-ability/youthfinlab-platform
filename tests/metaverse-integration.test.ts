@@ -5,7 +5,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
-import { admin, deleteSession } from "./identity";
+import { admin } from "./identity";
+import { deleteSession, getSession, getSignedSession } from "../apps/metaverse/lib/session";
+import * as identity from "../apps/metaverse/app/api/classroom/identity/route";
 import * as clients from "../apps/admin/src/actions/clientActions";
 import * as managers from "../apps/admin/src/actions/managerActions";
 import * as classes from "../apps/admin/src/actions/classActions";
@@ -31,6 +33,24 @@ import {
   OX_PAD_X,
   PLAYER_SPAWN,
 } from "@repo/utils/metaverse";
+
+// Keep the admin fixture, but run actual Finplay cookie and membership checks.
+vi.mock("./identity", async (original) => ({
+  ...await original<typeof import("./identity")>(),
+  ...await import("../apps/metaverse/lib/session"),
+  ...await import("../apps/metaverse/lib/with-auth"),
+}));
+vi.mock("next/headers", () => {
+  const jar = new Map<string, string>();
+  return {
+    headers: async () => new Headers(),
+    cookies: async () => ({
+      get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined,
+      set: (name: string, value: string) => jar.set(name, value),
+      delete: (name: string) => jar.delete(name),
+    }),
+  };
+});
 
 const { generateDrizzleJson, generateMigration } = createRequire(
   import.meta.url,
@@ -426,6 +446,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
   });
 
   it("persists custom avatars through entry, wardrobe, room-only updates and reload", async () => {
+    const course = await createActiveMetaverseClass("코디 테스트");
     const appearance = {
       gender: "female",
       face: "round",
@@ -444,6 +465,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     };
     const joined = await metaverseAuth.quickJoinMetaverse({
       nickname: "코디테스트",
+      classCode: course.code,
       gradeTrack: "middle",
       equipped: submitted,
     });
@@ -498,6 +520,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(position.ok).toBe(true);
     const friend = await metaverseAuth.quickJoinMetaverse({
       nickname: "같은반친구",
+      classCode: course.code,
       gradeTrack: "middle",
     });
     expect(friend.success).toBe(true);
@@ -557,26 +580,120 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     await deleteSession();
   });
 
-  it("keeps immediate OX button answers available in OPEN", async () => {
-    expect((await metaverseAuth.quickJoinMetaverse({ nickname: "자유체험", gradeTrack: "high" })).success).toBe(true);
-    const quiz = await metaverseGame.getNextQuiz("ox");
-    expect(quiz?.classRound).toBeUndefined();
-    expect((await metaverseGame.submitQuizAnswer({ quizId: quiz!.id, answer: "O" })).success).toBe(true);
+  it("rejects missing, blank and reserved codes without creating a public class", async () => {
+    await deleteSession();
+    const before = await db.$count(schema.classes);
+    for (const classCode of [undefined, "", "   ", "OPEN", " open ", "X".repeat(21)]) {
+      expect(await metaverseAuth.previewFinplayClass(classCode!)).toBeNull();
+      expect(await metaverseAuth.quickJoinMetaverse({
+        nickname: "테스트", gradeTrack: "high", classCode: classCode!,
+      })).toMatchObject({ success: false });
+      expect(await metaverseAuth.loginWithAccount({
+        loginId: "test", password: "test", gradeTrack: "high", classCode: classCode!,
+      })).toMatchObject({ success: false });
+    }
+    expect(await db.$count(schema.classes)).toBe(before);
+    expect(await getSignedSession()).toBeNull();
+  });
+
+  it("rechecks rotated, expired and mismatched QR invitations after character setup", async () => {
+    await deleteSession();
+    const course = await createActiveMetaverseClass("QR 유효기간");
+    const other = await createActiveMetaverseClass("다른 수업 QR");
+    const first = await classes.generateQRToken(course.id);
+    expect((await metaverseQR.verifyQRToken(first.qrToken!, course.id)).success).toBe(true);
+    const fresh = await classes.generateQRToken(course.id);
+    expect(await metaverseQR.createQRGuestSession(course.id, first.qrToken!, "이전 QR")).toMatchObject({ success: false });
+    expect(await metaverseQR.createQRGuestSession(other.id, fresh.qrToken!, "다른 QR")).toMatchObject({ success: false });
+    expect(await metaverseQR.createQRGuestSession("not-a-class", fresh.qrToken!, "잘못된 QR")).toMatchObject({ success: false });
+    expect((await metaverseQR.verifyQRToken(fresh.qrToken!, course.id)).success).toBe(true);
+    await db.update(schema.classes).set({ qrExpiresAt: new Date(Date.now() - 1) })
+      .where(eq(schema.classes.id, course.id));
+    expect(await metaverseQR.verifyQRToken(fresh.qrToken!, course.id))
+      .toEqual({ success: false, reason: "expired_token" });
+    expect(await metaverseQR.createQRGuestSession(course.id, fresh.qrToken!, "만료 QR")).toMatchObject({ success: false });
+    expect(await db.$count(schema.guests, eq(schema.guests.classId, course.id))).toBe(0);
+    expect(await getSignedSession()).toBeNull();
+  });
+
+  it("revokes the old class cookie when either the roster or the profile moves to another active class", async () => {
+    const course = await createActiveMetaverseClass("기존 반");
+    const other = await createActiveMetaverseClass("전입 반");
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "소속 검증", gradeTrack: "middle", classCode: course.code,
+    })).success).toBe(true);
+    const user = await getSession();
+    if (!user) throw new Error("Expected an active student");
+    const rosterRow = eq(schema.guests.id, user.id);
+    const profileRow = eq(schema.metaverseProfiles.guestId, user.id);
+    await db.update(schema.guests).set({ classId: other.id }).where(rosterRow);
+    expect(await getSession()).toBeNull();
+    expect((await identity.GET()).status).toBe(403);
+    await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
+    await db.update(schema.guests).set({ classId: course.id }).where(rosterRow);
+    expect(await getSession()).toEqual(user);
+    await db.update(schema.metaverseProfiles).set({ classId: other.id }).where(profileRow);
+    expect(await getSession()).toBeNull();
+    expect((await presence.GET()).status).toBe(401);
+    await expect(metaverseGame.getNextQuiz("short")).rejects.toThrow("NEXT_REDIRECT");
     await deleteSession();
   });
 
-  it("supports quickJoinMetaverse into OPEN demo class and grade track switching", async () => {
+  it("blocks retired invitations and signed cookies across town, roster, interaction and game actions without deleting history", async () => {
+    const course = await createActiveMetaverseClass("기존 체험 기록");
+    const qr = await classes.generateQRToken(course.id);
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "기존 참여자", gradeTrack: "high", classCode: course.code,
+    })).success).toBe(true);
+    const session = await getSession();
+    const town = await metaverseGame.getTownState();
+    expect((await identity.GET()).status).toBe(200);
+    const existing = await db.query.metaverseProfiles.findFirst({
+      where: eq(schema.metaverseProfiles.id, town.profileId),
+    });
+    await db.update(schema.classes).set({ code: "OPEN" }).where(eq(schema.classes.id, course.id));
+    expect(await getSignedSession()).toEqual(session);
+    expect(await getSession()).toBeNull();
+    expect(await metaverseQR.verifyQRToken(qr.qrToken!, course.id)).toMatchObject({ success: false });
+    expect(await metaverseQR.createQRGuestSession(course.id, qr.qrToken!, "참여자")).toMatchObject({ success: false });
+    expect(await metaverseAuth.quickJoinMetaverse({
+      nickname: "참여자", gradeTrack: "high", classCode: " OPEN ",
+    })).toMatchObject({ success: false });
+    expect((await identity.GET()).status).toBe(403);
+    expect((await presence.GET()).status).toBe(401);
+    expect((await presence.POST(new Request("http://localhost/api/presence", {
+      method: "POST", body: JSON.stringify({ x: 77, y: 84 }),
+    }))).status).toBe(401);
+    await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(metaverseGame.getNextQuiz("ox")).rejects.toThrow("NEXT_REDIRECT");
+    await expect(metaverseGame.bankTransfer({ action: "deposit", amount: 1000 })).rejects.toThrow("NEXT_REDIRECT");
+    expect(await db.query.metaverseProfiles.findFirst({
+      where: eq(schema.metaverseProfiles.id, town.profileId),
+    })).toEqual(existing);
+    expect(await db.$count(schema.guests, eq(schema.guests.classId, course.id))).toBe(1);
+    await deleteSession();
+    const historicalUser = await db.query.guests.findFirst({ where: eq(schema.guests.classId, course.id) });
+    await db.update(schema.classes).set({ loginMethod: "account" }).where(eq(schema.classes.id, course.id));
+    expect(await metaverseAuth.loginWithAccount({
+      loginId: historicalUser!.loginId, password: historicalUser!.password,
+      gradeTrack: "high", classCode: "OPEN",
+    })).toMatchObject({ success: false });
+    expect(await getSignedSession()).toBeNull();
+  });
+
+  it("preserves legacy course balances and interest rates on instructor code entry", async () => {
+    const course = await createActiveMetaverseClass("기존 수업");
     const res = await metaverseAuth.quickJoinMetaverse({
       nickname: "고등지민",
       gradeTrack: "high",
-      classCode: "",
+      classCode: " " + course.code.toLowerCase() + " ",
       avatarColor: "#7c3aed",
     });
     expect(res.success).toBe(true);
 
     const state = await metaverseGame.getTownState();
     expect(state.nickname).toBe("고등지민");
-    expect(state.classCode).toBe("OPEN");
+    expect(state.classCode).toBe(course.code);
     expect(state.gradeTrack).toBe("high");
     expect(state.cash).toBe(500_000);
     expect(state.interestRate).toBe(0.08);
@@ -769,29 +886,21 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       ]);
     }
 
-    // 5. 수업 종료(ended) 후 신규 QR 입장 & 모든 쓰기 거래 차단 + 리포트 조회는 허용!
-    expect((await classes.updateClassStatus(mvClass.id, "ended")).success).toBe(
-      true,
-    );
-    expect(
-      (await metaverseQR.createQRGuestSession(mvClass.id, qr.qrToken!, "지각생", "middle"))
-        .success,
-    ).toBe(false);
-    expect(
-      (await metaverseGame.bankTransfer({ action: "deposit", amount: 500 }))
-        .success,
-    ).toBe(false);
-    expect((await metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID)).success).toBe(
-      false,
-    );
-    expect((await metaverseGame.submitQuizAnswer({ quizId: quizA.data.id, answer: "O" })).success).toBe(
-      false,
-    );
-    expect(await metaverseGame.getNextQuiz("ox")).toBeNull();
-
-    const endedReadState = await metaverseGame.getTownState();
-    expect(endedReadState.classStatus).toBe("ended");
-    expect(endedReadState.report.totalAssets).toBe(76_000);
+    // 5. 종료된 수업은 재입장과 모든 학생 요청을 차단하고 강사 리포트는 보존합니다.
+    expect((await classes.updateClassStatus(mvClass.id, "ended")).success).toBe(true);
+    expect((await metaverseQR.createQRGuestSession(mvClass.id, qr.qrToken!, "지각생", "middle")).success).toBe(false);
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "지각생", gradeTrack: "middle", classCode: mvClass.code,
+    })).success).toBe(false);
+    expect(await getSession()).toBeNull();
+    await expect(metaverseGame.bankTransfer({ action: "deposit", amount: 500 })).rejects.toThrow("NEXT_REDIRECT");
+    await expect(metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID)).rejects.toThrow("NEXT_REDIRECT");
+    await expect(metaverseGame.submitQuizAnswer({ quizId: quizA.data.id, answer: "O" })).rejects.toThrow("NEXT_REDIRECT");
+    await expect(metaverseGame.getNextQuiz("ox")).rejects.toThrow("NEXT_REDIRECT");
+    await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
+    const report = await adminMetaverse.getMetaverseClassSummary(mvClass.id);
+    if ("success" in report) throw new Error("Expected an instructor report");
+    expect(report.students[0]!.report.totalAssets).toBe(76_000);
 
     // 6. 수업 삭제 시 메타버스 관련 모든 테이블 Cascade 정리 확인
     const delRes = await classes.deleteClass(mvClass.id);
@@ -990,13 +1099,12 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(locked.error).toBeDefined();
     const join = await metaverseAuth.quickJoinMetaverse({
       classCode: code, nickname: "코드참여", gradeTrack: "elementary",
-      selection: { audience: "elementary", topics: ["save"] },
+      ...{ selection: { audience: "elementary", topics: ["save"] } },
     });
     expect(join.success).toBe(true);
     const expected = { program, programLocked: true, gradeTrack: "high", cash: 2_500_000 };
     expect(await metaverseGame.getTownState()).toMatchObject(expected);
     expect((await metaverseGame.switchGradeTrack("middle")).success).toBe(false);
-    expect((await metaverseGame.switchFinplayTopics(["spend"])).success).toBe(false);
     for (const kind of ["ox", "short"] as const) {
       const next = await metaverseGame.getNextQuiz(kind);
       expect(["credit", "investing"]).toContain(next?.category);
@@ -1027,25 +1135,21 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     await deleteSession();
   });
 
-  it("uses the audience budget and selected topic in all twelve independent free experiences", async () => {
-    expect((await metaverseAuth.quickJoinMetaverse({
-      nickname: "입력검증", gradeTrack: "high", selection: { audience: "adult", topics: [] },
-    })).success).toBe(false);
+  it("applies the instructor's budget and topic across all twelve audience and topic combinations", async () => {
     for (const audience of FINPLAY_AUDIENCES) {
       const { gradeTrack, startingCash: cash } = AUDIENCE_META[audience];
       for (const topic of FINPLAY_TOPICS) {
-        const selection = { audience, topics: [topic] };
+        const program = { ...defaultProgram(audience), topics: [topic] };
+        const { code } = await createActiveMetaverseClass(audience + topic, program);
         const joined = await metaverseAuth.quickJoinMetaverse({
-          nickname: audience + topic, gradeTrack: "elementary", selection,
+          nickname: audience + topic, gradeTrack: "elementary", classCode: code,
         });
         expect(joined.success).toBe(true);
         expect(await metaverseGame.getTownState()).toMatchObject({
-          gradeTrack, cash, program: selection, programLocked: false,
+          gradeTrack, cash, program, programLocked: true,
         });
         expect((await metaverseGame.getNextQuiz("ox"))?.category).toBe(TOPIC_META[topic].category);
       }
-      const changed = await metaverseGame.switchFinplayTopics([...FINPLAY_TOPICS]);
-      expect(changed).toMatchObject({ success: true, state: { cash, gradeTrack, program: defaultProgram(audience) } });
     }
     await deleteSession();
   });

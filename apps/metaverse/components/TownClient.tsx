@@ -15,7 +15,6 @@ import {
   getNextQuiz,
   saveAvatarAndRoom,
   submitQuizAnswer,
-  switchFinplayTopics,
   switchGradeTrack,
   useNewspaperHint as requestNewspaperHint,
   type SubmitQuizResult,
@@ -34,7 +33,6 @@ import {
   type ClassmatePresenceDto,
   type DayAdvanceResult,
   type EquippedCosmetics,
-  type FinplayTopic,
   type GradeTrack,
   type Point2D,
   type TownDiscoverySpot,
@@ -74,8 +72,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [oxPad, setOxPad] = useState<"O" | "X" | null>(null);
   const [pad] = useState(() => new CampusPad());
   const [showTouchPad, setShowTouchPad] = useState(false);
-  // 실제 친구 3명 이상(나 포함 4명 이상) 접속 시 타운 NPC 자동 숨김 + 수동 토글 지원
-  const [npcMode, setNpcMode] = useState<"auto" | "show" | "hide">("auto");
   const [jumpTrigger, setJumpTrigger] = useState(0);
   const [campusFloor, setCampusFloor] = useState<"2F" | "1F">("1F");
   const [sprint, setSprint] = useState<SprintState>("idle");
@@ -200,8 +196,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const [fallbackPlayers, setClassmates] = useState<ClassmatePresenceDto[]>([]);
   const [playerEmote, setPlayerEmote] = useState<TownEmote | null>(null);
   const latestPosRef = useRef<Point2D>({ ...PLAYER_SPAWN });
-  const classroomOx = state.classCode !== "OPEN";
-  const inClass = classroomOx && state.classStatus === "active";
+  const inClass = state.classStatus === "active";
   const room = useClassroom(inClass, state.profileId, JSON.stringify([state.equipped, state.avatarColor]), latestPosRef);
   const classmates = room.connected ? room.players : fallbackPlayers;
   const [chatOpen, setChatOpen] = useState(false);
@@ -396,14 +391,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   // OX 광장 실시간 온맵 라운드 상태
   const [oxQuiz, setOxQuiz] = useState<TownQuiz | null>(null);
   const [oxCountdown, setOxCountdown] = useState<number>(0);
-  const [oxNpcBias, setOxNpcBias] = useState<"O" | "X">("O");
   const [oxHint, setOxHint] = useState<string | null>(null);
   const [oxResult, setOxResult] = useState<SubmitQuizResult | null>(null);
   const [oxBusy, setOxBusy] = useState(false);
   const [oxError, setOxError] = useState<string | null>(null);
   const [quizCollapsed, setQuizCollapsed] = useState(false);
   const [oxReading, setOxReading] = useState(false);
-  const classOxActive = classroomOx && (oxBusy || Boolean(oxQuiz && !oxResult));
+  const classOxActive = oxBusy || Boolean(oxQuiz && !oxResult);
   const classOxExpired = classOxActive && !!oxQuiz && oxCountdown === 0;
   const oxLocked = oxReading || (classOxExpired && (oxBusy || !oxError));
   const showQuiz = !immersive || !quizCollapsed || oxLocked;
@@ -448,7 +442,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOxHint(null);
     try {
       const next = await getNextQuiz("ox", excludeId);
-      if (!next || (classroomOx && !next.classRound)) {
+      if (!next?.classRound) {
         setOxError("출제할 OX 문제가 없습니다.");
         return;
       }
@@ -457,7 +451,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       oxTimerRef.current = timer;
       setOxCountdown(timer.remaining(now));
       setOxQuiz(next);
-      setOxNpcBias(Math.random() < 0.5 ? "O" : "X");
     } catch {
       setOxError("OX 문제를 불러오지 못했습니다.");
     } finally {
@@ -466,21 +459,20 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     }
   };
 
-  const submitOxChoice = async (choice: "O" | "X" | null) => {
+  const submitOxChoice = async () => {
     const timer = oxTimerRef.current;
     if (!oxQuiz || !timer || oxPending.current || oxResult) return;
-    if (classroomOx && (choice || oxCountdown > 0 || !oxQuiz.classRound)) return;
-    if (!classroomOx && !choice) return;
+    if (oxCountdown > 0 || !oxQuiz.classRound) return;
     oxPending.current = true;
     if (oxCountdown === 0) autoSubmittedRef.current = true;
     setQuizCollapsed(false);
     setOxBusy(true);
     setOxError(null);
     try {
-      const common = { quizId: oxQuiz.id, usedHint: Boolean(oxHint) };
-      const res = await submitQuizAnswer(oxQuiz.classRound
-        ? { ...common, classRound: oxQuiz.classRound, position: timer.position }
-        : { ...common, answer: choice! });
+      const res = await submitQuizAnswer({
+        quizId: oxQuiz.id, usedHint: Boolean(oxHint),
+        classRound: oxQuiz.classRound, position: timer.position,
+      });
       if (!res.success) {
         setOxError(res.error);
         return;
@@ -491,12 +483,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         res.isCorrect ? "quiz_correct" : "quiz_wrong",
         sfxEnabled,
       );
-      if (classroomOx) {
-        setState(res.state);
-        setOxReading(true);
-      } else {
-        handleStateUpdated(res.state, res.dayAdvance);
-      }
+      setState(res.state);
+      setOxReading(true);
     } catch {
       setOxError("정답 제출 중 오류가 발생했습니다.");
     } finally {
@@ -540,14 +528,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       !oxResult &&
       oxCountdown === 0 &&
       !oxBusy &&
-      (classroomOx || oxPad) &&
       !autoSubmittedRef.current
     ) {
       // A failed request must not submit again every time the busy flag resets.
       autoSubmittedRef.current = true;
-      void submitOxChoiceRef.current(classroomOx ? null : oxPad);
+      void submitOxChoiceRef.current();
     }
-  }, [oxQuiz, oxResult, oxCountdown, oxBusy, oxPad, classroomOx]);
+  }, [oxQuiz, oxResult, oxCountdown, oxBusy]);
 
   // Give the class time to read the explanation before the day summary opens.
   useEffect(() => {
@@ -622,8 +609,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       if (openModal === "menu") setOpenModal(null);
       if (!oxQuiz) {
         void startOxRound();
-      } else if (!classroomOx && oxPad && !oxResult) {
-        void submitOxChoice(oxPad);
       }
       return;
     }
@@ -639,14 +624,12 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOxHint(null);
   };
 
-  const handleSwitch = async (choice: GradeTrack | FinplayTopic[]) => {
+  const handleSwitch = async (choice: GradeTrack) => {
     if (switching || oxBusy || classOxActive || oxLocked || state.programLocked || state.classStatus !== "active") return;
     setSwitchError(null);
     setSwitching(true);
     try {
-      const res = Array.isArray(choice)
-        ? await switchFinplayTopics(choice)
-        : await switchGradeTrack(choice);
+      const res = await switchGradeTrack(choice);
       if (!res.success) {
         setSwitchError(res.error);
         return;
@@ -658,7 +641,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       setOxResult(null);
       setOxHint(null);
     } catch {
-      setSwitchError("주제를 변경하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
+      setSwitchError("코스를 변경하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
     } finally {
       setSwitching(false);
     }
@@ -671,16 +654,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const activeZoneDef = zones.find((z) => z.id === activeZone) ?? null;
-  const autoHideNpcs = classmates.length >= 3;
-  const showNpcs = !classroomOx && (npcMode === "auto" ? !autoHideNpcs : npcMode === "show");
-
-  const handleToggleNpcs = () => {
-    setNpcMode((prev) => {
-      if (prev === "auto") return autoHideNpcs ? "show" : "hide";
-      return prev === "show" ? "hide" : "show";
-    });
-  };
-
   const hud = (
     <HudBar
       state={state}
@@ -739,31 +712,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <span>🦘</span>
           <span>점프</span>
         </button>
-
-        {!classroomOx && <button
-          type="button"
-          onClick={handleToggleNpcs}
-          aria-pressed={showNpcs}
-          title={
-            npcMode === "auto" && autoHideNpcs
-              ? "다른 참여자 3명 이상 접속으로 타운 NPC 자동 숨김 중 (클릭해 켜기)"
-              : "타운 NPC(봇) 표시 켜기/끄기"
-          }
-          className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-            showNpcs
-              ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-              : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-          }`}
-        >
-          <span>🤖</span>
-          <span>
-            {showNpcs
-              ? "NPC 표시 중"
-              : npcMode === "auto" && autoHideNpcs
-                ? "NPC 자동숨김"
-                : "NPC 숨김"}
-          </span>
-        </button>}
 
         <button
           type="button"
@@ -828,7 +776,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {!immersive && <div className="contents" inert={classOxActive || oxLocked}>{hud}</div>}
 
       <div className={immersive ? "fp-events" : "contents"}
-        data-class-quiz={classroomOx && oxQuiz ? "active" : undefined}>
+        data-class-quiz={oxQuiz ? "active" : undefined}>
         {!oxQuiz && oxBusy && (
           <p
             role="status"
@@ -873,7 +821,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             {!showQuiz && classOxActive && ` · ${oxPad ? oxPad + " 발판" : "발판 밖"}`}
           </button>
         )}
-        {classroomOx && oxQuiz && (
+        {oxQuiz && (
           <section
             id="campus-ox"
             hidden={!showQuiz}
@@ -936,7 +884,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
                     다음 OX 문제 →
                   </button>
                 ) : classOxExpired ? (
-                  <button type="button" disabled={oxBusy} onClick={() => submitOxChoice(null)}
+                  <button type="button" disabled={oxBusy} onClick={() => submitOxChoice()}
                     className="min-h-11 rounded-lg bg-emerald-800 px-4 font-bold text-white">
                     채점 다시 시도
                   </button>
@@ -950,135 +898,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             )}
           </section>
         )}
-        {!classroomOx && oxQuiz && (
-          <section
-            id="campus-ox"
-            hidden={!showQuiz}
-            className="rounded-2xl border-2 border-blue-400 bg-white p-3 shadow-md sm:p-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full bg-blue-600 px-2.5 py-0.5 font-bold text-white max-sm:sr-only">
-                  ⭕ OX 광장 진행중 ❌
-                </span>
-                <span className="font-bold text-emerald-700">
-                  보상 {formatWon(oxQuiz.rewardAmount)}
-                </span>
-                {!oxResult && (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-bold text-amber-800">
-                    ⏱ {oxCountdown}초
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={oxBusy}
-                onClick={endOxRound}
-                className="rounded-lg border px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                OX 광장 종료
-              </button>
-            </div>
-
-            <p className="mt-2 text-sm font-extrabold text-slate-900 sm:text-base">
-              Q. {oxQuiz.prompt}
-            </p>
-
-            {oxHint && (
-              <p className="mt-2 rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900">
-                📰 경제신문 힌트: {oxHint}
-              </p>
-            )}
-            {oxError && (
-              <p className="mt-2 text-xs font-semibold text-rose-600">
-                {oxError}
-              </p>
-            )}
-
-            {!oxResult ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-slate-600">
-                  {oxCountdown === 0 && !oxPad ? (
-                    <strong className="text-rose-600">
-                      ⏰ 시간 종료! O 발판 또는 X 발판으로 이동하거나 버튼으로
-                      답을 확정해 주세요.
-                    </strong>
-                  ) : (
-                    <>
-                      <strong>O·X 발판</strong>을 밟거나 버튼으로 답을 골라요.
-                    </>
-                  )}{" "}
-                  {oxPad && (
-                    <span className="ml-1 rounded bg-blue-100 px-2 py-0.5 font-bold text-blue-800">
-                      현재 위치: {oxPad} 발판
-                    </span>
-                  )}
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={oxBusy || Boolean(oxHint) || newspaperCount < 1}
-                    onClick={handleUseOxHint}
-                    className="rounded-xl border border-teal-300 bg-teal-50 px-2 py-1.5 text-xs font-bold text-teal-800 disabled:opacity-45"
-                  >
-                    📰 힌트 ({newspaperCount})
-                  </button>
-                  <button
-                    type="button"
-                    disabled={oxBusy}
-                    onClick={() => submitOxChoice("O")}
-                    className={`rounded-xl px-3 py-1.5 text-sm font-extrabold text-white sm:px-4 ${
-                      oxPad === "O"
-                        ? "bg-blue-700 ring-2 ring-blue-300"
-                        : "bg-blue-600 hover:bg-blue-700"
-                    }`}
-                  >
-                    O 확정
-                  </button>
-                  <button
-                    type="button"
-                    disabled={oxBusy}
-                    onClick={() => submitOxChoice("X")}
-                    className={`rounded-xl px-3 py-1.5 text-sm font-extrabold text-white sm:px-4 ${
-                      oxPad === "X"
-                        ? "bg-rose-700 ring-2 ring-rose-300"
-                        : "bg-rose-600 hover:bg-rose-700"
-                    }`}
-                  >
-                    X 확정
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div
-                className={`mt-3 rounded-xl p-3 text-sm ${
-                  oxResult.isCorrect
-                    ? "bg-emerald-50 text-emerald-950"
-                    : "bg-rose-50 text-rose-950"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>
-                    {oxResult.isCorrect
-                      ? `🎉 정답! (+${formatWon(oxResult.rewardEarned)})`
-                      : `💡 오답! 정답은 ${oxResult.correctAnswerDisplay}입니다.`}
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => startOxRound(oxQuiz.id)}
-                    className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-                  >
-                    다음 OX 문제 →
-                  </button>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed opacity-90">
-                  {oxResult.explanation}
-                </p>
-              </div>
-            )}
-          </section>
-        )}
-
         {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
         {activeDiscovery && (
           <section
@@ -1147,14 +966,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           messages={inClass && !classOxActive && !oxLocked ? room.messages : undefined}
           muted={room.muted}
           onClassmate={inClass && !classOxActive && !oxLocked ? openChat : undefined}
-          showNpcs={showNpcs}
+          showNpcs={false}
           discoveredSpotIds={discoveredSpotIds}
           playerEmote={playerEmote}
           jumpTrigger={jumpTrigger}
           pad={pad}
           oxRoundActive={Boolean(oxQuiz && !oxResult)}
           deadline={classOxActive && !oxError ? oxTimerRef.current?.deadline : undefined}
-          oxNpcBias={oxNpcBias}
           disabledInput={openModal !== null || oxLocked || chatOpen}
           onActiveZoneChange={setActiveZone}
           onOxPadChange={handleOxPadChange}
@@ -1438,7 +1256,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       )}
       {openModal === "onboarding" && (
         <OnboardingTutorialModal
-          classroom={classroomOx}
+          classroom
           open
           nickname={state.nickname}
           gradeTrack={state.gradeTrack}
