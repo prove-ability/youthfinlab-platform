@@ -1,5 +1,5 @@
 import type { TownStateDto } from "@/actions/game";
-import { formatWon, GRADE_TRACK_META } from "@repo/utils/metaverse";
+import { AUDIENCE_META, formatWon, GRADE_TRACK_META, programTitle } from "@repo/utils/metaverse";
 
 export interface ReportCardPayload {
   filename: string;
@@ -28,7 +28,7 @@ export interface ReportCardPayload {
 }
 
 /**
- * 학생 닉네임과 가상 일자로 안전한 PNG 파일명을 생성합니다.
+ * 참여자 닉네임과 가상 일자로 안전한 PNG 파일명을 생성합니다.
  */
 export function buildReportCardFilename(
   nickname: string,
@@ -77,13 +77,15 @@ export function buildReportCardPayload(
   now: Date = new Date(),
 ): ReportCardPayload {
   const { report } = state;
-  const trackMeta = GRADE_TRACK_META[state.gradeTrack];
+  const course = state.program
+    ? `${AUDIENCE_META[state.program.audience].label} 과정 · ${programTitle(state.program)}`
+    : GRADE_TRACK_META[state.gradeTrack].label;
   const issuedDate = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
 
   return {
     filename: buildReportCardFilename(state.nickname, state.virtualDay),
     headerBadge: `youthfinlab · ${state.className}`,
-    studentLine: [state.nickname, trackMeta.label, `Day ${state.virtualDay}`].filter(Boolean).join(" · "),
+    studentLine: [state.nickname, course, `Day ${state.virtualDay}`].filter(Boolean).join(" · "),
     issuedDate,
     personaBadge: report.personaBadge,
     personaTitle: report.personaTitle,
@@ -143,7 +145,7 @@ function roundRectPath(
 }
 
 /**
- * 학생의 용돈 교육 진단 리포트를 1200×1560 고해상도 PNG Blob으로 렌더링합니다.
+ * 참여자의 금융 교육 리포트를 1200×1560 고해상도 PNG Blob으로 렌더링합니다.
  */
 export async function renderReportCardToBlob(
   state: TownStateDto,
@@ -175,14 +177,15 @@ export async function renderReportCardToBlob(
   ctx.fillStyle = headerGrad;
   ctx.fillRect(0, 0, width, 270);
 
-  // 헤더 배지
+  // 긴 기관·과정명도 발급일을 가리지 않도록 배지 폭을 제한합니다.
+  ctx.font = `700 20px ${fontBase}`;
+  const badgeWidth = Math.min(width - 350, ctx.measureText(payload.headerBadge).width + 44);
   ctx.fillStyle = "rgba(255,255,255,0.16)";
-  roundRectPath(ctx, 64, 48, 380, 42, 21);
+  roundRectPath(ctx, 64, 48, badgeWidth, 42, 21);
   ctx.fill();
   ctx.fillStyle = "#d1fae5";
-  ctx.font = `700 20px ${fontBase}`;
   ctx.textBaseline = "middle";
-  ctx.fillText(payload.headerBadge, 86, 69);
+  ctx.fillText(payload.headerBadge, 86, 69, badgeWidth - 44);
 
   // 발급일
   ctx.fillStyle = "rgba(255,255,255,0.8)";
@@ -191,14 +194,14 @@ export async function renderReportCardToBlob(
   ctx.fillText(`발급일 ${payload.issuedDate}`, width - 64, 69);
   ctx.textAlign = "left";
 
-  // 타이틀 & 학생 정보
+  // 타이틀 & 참여자 정보
   ctx.fillStyle = "#ffffff";
   ctx.font = `800 48px ${fontBase}`;
   ctx.fillText("핀플레이 금융 리포트", 64, 146);
 
   ctx.fillStyle = "#a7f3d0";
   ctx.font = `600 24px ${fontBase}`;
-  ctx.fillText(payload.studentLine, 64, 206);
+  ctx.fillText(payload.studentLine, 64, 206, width - 128);
 
   // 1. 페르소나 & 총자산 배너
   ctx.fillStyle = "#ffffff";
@@ -234,10 +237,10 @@ export async function renderReportCardToBlob(
   ctx.fillText("총 자산 (현금+저축)", width - 116, 376);
   ctx.fillStyle = "#047857";
   ctx.font = `800 38px ${fontBase}`;
-  ctx.fillText(payload.totalAssetsText, width - 116, 426);
+  ctx.fillText(payload.totalAssetsText, width - 116, 426, 236);
   ctx.fillStyle = "#475569";
   ctx.font = `600 18px ${fontBase}`;
-  ctx.fillText(payload.cashAndSavingsText, width - 116, 468);
+  ctx.fillText(payload.cashAndSavingsText, width - 116, 468, 236);
   ctx.textAlign = "left";
 
   // 2. 4대 핵심 지표 카드
@@ -320,7 +323,7 @@ export async function renderReportCardToBlob(
     curY += 8;
   }
 
-  // 4. 최근 용돈기입장 요약
+  // 4. 최근 거래 내역 요약
   const ledgerY = 1094;
   const ledgerH = 340;
   ctx.fillStyle = "#ffffff";

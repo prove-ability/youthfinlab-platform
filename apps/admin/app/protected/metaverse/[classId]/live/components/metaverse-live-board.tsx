@@ -6,7 +6,7 @@ import {
   getMetaverseClassSummary,
   type MetaverseStudentSummaryRow,
 } from "@/actions/metaverseActions";
-import { formatWon, GRADE_TRACK_META } from "@repo/utils/metaverse";
+import { formatWon, AUDIENCE_META, programTitle, type FinplayProgram } from "@repo/utils/metaverse";
 import {
   ArrowLeft,
   Eye,
@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 interface LiveSummary {
-  classData: { id: string; name: string; code: string; status: string };
+  classData: { id: string; name: string; code: string; status: string; metaverseProgram: FinplayProgram | null };
   studentCount: number;
   participantCount: number;
   avgTotalAssets: number;
@@ -150,7 +150,7 @@ export function MetaverseLiveBoard({
                       paused ? "bg-amber-400" : "animate-pulse bg-emerald-400"
                     }`}
                   />
-                  {paused ? "일시정지" : "LIVE 교실 현황판"}
+                  {paused ? "일시정지" : "LIVE 수업 현황판"}
                 </span>
                 <span className="text-xs text-slate-400">
                   최근 갱신 {lastUpdated}
@@ -159,6 +159,13 @@ export function MetaverseLiveBoard({
               <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
                 {summary.classData.name}
               </h1>
+              {summary.classData.metaverseProgram && (
+                <p className="mt-1 text-sm font-medium text-emerald-200">
+                  {AUDIENCE_META[summary.classData.metaverseProgram.audience].label}
+                  {" · "}{programTitle(summary.classData.metaverseProgram)}
+                  {" · "}{summary.classData.metaverseProgram.durationMinutes}분
+                </p>
+              )}
             </div>
           </div>
 
@@ -177,7 +184,7 @@ export function MetaverseLiveBoard({
               type="button"
               onClick={() => setHideAmounts((prev) => !prev)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
-              title="학생별 보유 금액 표시 여부 전환"
+              title="참여자별 보유 금액 표시 여부 전환"
             >
               {hideAmounts ? (
                 <>
@@ -256,7 +263,7 @@ export function MetaverseLiveBoard({
         {/* 초대형 4대 핵심 지표 */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-3xl border border-white/10 bg-slate-900 p-6">
-            <p className="text-sm font-medium text-slate-400">참여 학생 수</p>
+            <p className="text-sm font-medium text-slate-400">참여자 수</p>
             <p className="mt-2 text-4xl font-extrabold text-violet-300 md:text-5xl">
               {summary.participantCount}
               <span className="ml-1 text-xl font-semibold text-slate-400">
@@ -327,7 +334,7 @@ export function MetaverseLiveBoard({
             <h2 className="text-lg font-bold">📊 우리 반 소비 성향 분포</h2>
             {sortedPersonas.length === 0 ? (
               <p className="py-12 text-center text-sm text-slate-400">
-                학생들이 입장해 활동을 시작하면 소비 성향 분포가 실시간으로 표시됩니다.
+                참여자가 입장해 활동을 시작하면 소비 성향 분포가 실시간으로 표시됩니다.
               </p>
             ) : (
               <div className="mt-5 space-y-4">
@@ -374,7 +381,7 @@ export function MetaverseLiveBoard({
 
             {summary.students.length === 0 ? (
               <p className="py-12 text-center text-sm text-slate-400">
-                아직 입장한 학생이 없습니다. 상단 수업 코드({summary.classData.code})로 학생들을 초대해 보세요!
+                아직 입장한 참여자가 없습니다. 상단 수업 코드({summary.classData.code})로 초대해 보세요.
               </p>
             ) : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -387,9 +394,8 @@ export function MetaverseLiveBoard({
                       <span className="truncate text-base font-extrabold text-white">
                         {student.nickname}
                       </span>
-                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
-                        {GRADE_TRACK_META[student.gradeTrack].shortLabel} · D
-                        {student.virtualDay}
+                      <span className="max-w-[60%] shrink-0 break-keep rounded-xl bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
+                        {!summary.classData.metaverseProgram && `${student.programLabel} · `}D{student.virtualDay}
                       </span>
                     </div>
                     <p className="mt-2 text-xs font-semibold text-violet-300">

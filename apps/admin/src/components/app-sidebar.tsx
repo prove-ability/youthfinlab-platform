@@ -70,7 +70,7 @@ const navGroups = [
     ],
   },
   {
-    label: "용돈 메타버스",
+    label: "핀플레이",
     items: [
       {
         title: "메타버스 수업 관리",

@@ -115,7 +115,7 @@ export function DialogModal({
             </div>
           )}
           <div className="min-w-0">
-            <h1 id={titleId} className="truncate text-lg font-bold text-slate-900">
+            <h1 id={titleId} className="break-keep text-lg font-bold text-slate-900 [overflow-wrap:anywhere]">
               {title}
             </h1>
             {subtitle && (

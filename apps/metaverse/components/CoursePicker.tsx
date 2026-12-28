@@ -1,121 +1,89 @@
 import { useId } from "react";
-import { GRADE_TRACK_META, type GradeTrack } from "@repo/utils/metaverse";
+import { BookOpen, BriefcaseBusiness, GraduationCap, Layers3 } from "lucide-react";
+import {
+  AUDIENCE_META,
+  FINPLAY_AUDIENCES,
+  FINPLAY_TOPICS,
+  TOPIC_META,
+  topicSubtitle,
+  type FinplayAudience,
+  type FinplayTopic,
+} from "@repo/utils/metaverse";
 
-const courseIcons = {
-  elementary: "wallet",
-  middle: "coins",
-  high: "shield",
-} satisfies Record<GradeTrack, string>;
-
-type CoursePickerProps = {
-  value: GradeTrack;
-  onChange: (track: GradeTrack) => void;
-  accountLogin: boolean;
-};
+const icons = { spend: "wallet", save: "coins", invest: "growth", protect: "shield" };
+const audienceIcons = { adult: BriefcaseBusiness, teen: GraduationCap, elementary: BookOpen };
+export type TopicChoice = FinplayTopic | "all";
 
 export function CoursePicker({
-  value,
-  onChange,
-  accountLogin,
-}: CoursePickerProps) {
+  audience, topic, onAudience, onTopic,
+}: {
+  audience: FinplayAudience;
+  topic: TopicChoice;
+  onAudience: (audience: FinplayAudience) => void;
+  onTopic: (topic: TopicChoice) => void;
+}) {
   const prefix = useId();
-  const selected = GRADE_TRACK_META[value];
-
+  const meta = AUDIENCE_META[audience];
   return (
-    <fieldset
-      className="@container min-w-0"
-      aria-describedby={`${prefix}-hint`}
-    >
-      <legend className="text-xl font-bold tracking-tight text-[#1A1D23]">
-        어떤 주제로 시작할까요?
-      </legend>
-      <p className="mt-1 text-balance text-sm leading-relaxed text-[#52605B]">
-        관심 있는 금융 주제를 선택하고 직접 경험해 보세요.
-      </p>
-
-      <div className="mt-4 grid gap-2.5">
-        {Object.values(GRADE_TRACK_META).map((course) => {
-          const id = `${prefix}-${course.id}`;
-          const active = value === course.id;
-          return (
-            <div key={course.id} className="relative">
-              <input
-                type="radio"
-                name="gradeTrack"
-                id={id}
-                value={course.id}
-                checked={active}
-                onChange={() => onChange(course.id)}
-                aria-labelledby={`${id}-name`}
-                aria-describedby={`${id}-description`}
-                className="peer absolute top-4 right-3 size-[1.125rem] cursor-pointer accent-[#18754D] @sm:top-[1.375rem] @sm:right-4"
-              />
-              <label
-                htmlFor={id}
-                className={`grid cursor-pointer grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-[14px] border p-3 tracking-[-0.02em] transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#115437] @min-[19rem]:grid-cols-[3rem_minmax(0,1fr)] @min-[19rem]:gap-x-3 @sm:grid-cols-[3.5rem_minmax(0,1fr)] @sm:gap-x-4 @sm:p-4 ${
-                  active
-                    ? "border-[#1C8254] bg-[#F1FAF5] ring-1 ring-inset ring-[#1C8254]"
-                    : "border-[#DCE3E0] bg-white hover:border-[#89BBA4] hover:bg-[#FAFCFB]"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="aspect-square w-full bg-contain bg-center bg-no-repeat @min-[19rem]:row-span-2"
-                  style={{
-                    backgroundImage: `url(/courses/${courseIcons[course.id]}.svg)`,
-                  }}
-                />
-                <span
-                  id={`${id}-name`}
-                  className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pr-6 @sm:gap-x-2.5"
-                >
-                  <strong className="text-base font-bold @sm:text-lg">
-                    {course.shortLabel}
-                  </strong>
-                  <span
-                    className={`text-[0.8125rem] font-semibold @sm:text-sm ${active ? "text-[#166942]" : "text-[#4D5A56]"}`}
-                  >
-                    {course.subtitle}
+    <div className="@container space-y-6 text-[#15263b]">
+      <fieldset className="min-w-0">
+        <legend className="text-[17px] font-bold tracking-tight">교육 대상을 선택해 주세요</legend>
+        <div className="mt-3 grid grid-cols-3 gap-1.5 @sm:gap-2.5">
+          {FINPLAY_AUDIENCES.map((id) => {
+            const Icon = audienceIcons[id];
+            const info = AUDIENCE_META[id];
+            return (
+              <label key={id} className="relative min-w-0 cursor-pointer">
+                <input type="radio" name="audience" className="peer sr-only"
+                  value={id} checked={audience === id} onChange={() => onAudience(id)}
+                  aria-labelledby={prefix + id} />
+                <span className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-[#DCE3E0] py-2 text-[#405266] transition-colors hover:border-[#82b9a0] peer-checked:border-[#126747] peer-checked:bg-[#126747] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#123454] @md:min-h-20">
+                  <span className="inline-flex flex-col items-center gap-1 @sm:flex-row @sm:gap-1.5">
+                    <Icon aria-hidden="true" className="size-[18px]" />
+                    <strong id={prefix + id} className="text-[15px]">{info.label}</strong>
                   </span>
-                </span>
-                <span
-                  id={`${id}-description`}
-                  className="col-span-full text-balance text-[0.8125rem] leading-relaxed text-[#4B5563] @min-[19rem]:col-start-2 @sm:text-sm"
-                >
-                  {course.description}
+                  <span className="hidden text-xs @md:block">{info.description}</span>
                 </span>
               </label>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[13px] text-[#536577] @md:hidden">{meta.description}을 위한 금융 체험</p>
+      </fieldset>
 
-      <output
-        aria-atomic="true"
-        className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-xl bg-[#F4F6F5] px-3 py-3 text-[0.8125rem] text-[#4B5563] tabular-nums @sm:px-5 @sm:text-sm"
-      >
-        <span>
-          시작 자금{" "}
-          <strong className="ml-1 text-[#1A1D23]">
-            {selected.startingCash / 10000}만 원
-          </strong>
-        </span>
-        <span>
-          저축 이자{" "}
-          <strong className="ml-1 text-[#156A45]">
-            {selected.interestType === "simple" ? "단리" : "복리"}{" "}
-            {Math.round(selected.baseInterestRate * 100)}%
-          </strong>
-        </span>
+      <fieldset className="min-w-0">
+        <legend className="text-[17px] font-bold tracking-tight">어떤 금융 주제를 경험할까요?</legend>
+        <div className="mt-3 grid grid-cols-2 gap-2 @sm:gap-2.5">
+          {[...FINPLAY_TOPICS, "all" as const].map((id) => {
+            const integrated = id === "all";
+            return (
+              <label className={`relative min-w-0 cursor-pointer ${integrated ? "col-span-2" : ""}`} key={id}>
+                <input type="radio" name="topic" className="peer absolute top-3 right-3 z-10 size-4 cursor-pointer accent-[#126747]"
+                  value={id} checked={topic === id} onChange={() => onTopic(id)} />
+                <span className={`flex h-full min-w-0 rounded-xl border border-[#DCE3E0] px-2.5 py-3 transition-colors hover:border-[#82b9a0] peer-checked:border-[#16704b] peer-checked:bg-[#F0FAF5] peer-checked:ring-1 peer-checked:ring-inset peer-checked:ring-[#16704b] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#123454] @sm:px-4 ${integrated ? "items-center justify-center gap-2 pr-9" : "flex-col gap-1 @md:flex-row @md:items-center @md:gap-3 @md:py-4"}`}>
+                  {integrated ? (
+                    <><Layers3 className="size-5 text-[#126747]" aria-hidden="true" />
+                      <strong className="text-sm">전체 주제 통합 체험</strong></>
+                  ) : (
+                    <>
+                      <span aria-hidden="true" className="size-10 shrink-0 bg-contain bg-center bg-no-repeat @md:size-12"
+                        style={{ backgroundImage: `url(/courses/${icons[id]}.svg)` }} />
+                      <span className="min-w-0 break-keep">
+                        <strong className="block text-[15px] @sm:text-base">{TOPIC_META[id].label}</strong>
+                        <span className="mt-0.5 block text-[0.8125rem] leading-[1.45] text-[#45576a]">{topicSubtitle(audience, id)}</span>
+                      </span>
+                    </>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <output aria-atomic="true" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#f2f6f9] px-4 py-3 text-sm text-[#405266]">
+        <span>{meta.label} · {topic === "all" ? "통합 체험" : TOPIC_META[topic].label}</span>
+        <span>시작 자금 <strong className="ml-1 text-[#142d47] tabular-nums">{meta.startingCash.toLocaleString("ko-KR")}원</strong></span>
       </output>
-      <p
-        id={`${prefix}-hint`}
-        className="mt-2 text-center text-[0.8125rem] leading-relaxed text-[#58655F]"
-      >
-        {accountLogin
-          ? "처음 입장할 때만 선택한 코스와 시작 자금이 적용됩니다."
-          : "입장 후에도 코스를 바꿀 수 있어요."}
-      </p>
-    </fieldset>
+    </div>
   );
 }

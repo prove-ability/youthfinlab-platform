@@ -5,7 +5,8 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./metaverse": "./src/metaverse/index.ts"
+    "./metaverse": "./src/metaverse/index.ts",
+    "./finplay-quizzes": "./src/metaverse/program-quizzes.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

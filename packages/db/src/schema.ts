@@ -5,6 +5,7 @@
  */
 import type { CrisisScenario, DecisionReason, PortfolioReview } from "./market-scenario";
 import type { EquippedCosmetics } from "../../utils/src/metaverse/types";
+import type { FinplayProgram } from "../../utils/src/metaverse/program";
 import {
   pgTable,
   index,
@@ -86,6 +87,7 @@ export const classes = pgTable("classes", {
   status: classStatusEnum("status").default("setting").notNull(),
   loginMethod: loginMethodEnum("login_method").default("account").notNull(),
   programType: programTypeEnum("program_type").default("stock_game").notNull(),
+  metaverseProgram: jsonb("metaverse_program").$type<FinplayProgram>(),
   difficulty: difficultyEnum("difficulty").default("normal").notNull(),
   selectedStockIds: uuid("selected_stock_ids").array(),
   qrToken: text("qr_token"),
@@ -570,6 +572,7 @@ export const metaverseProfiles = pgTable(
     gradeTrack: metaverseGradeTrackEnum("grade_track")
       .default("elementary")
       .notNull(),
+    metaverseProgram: jsonb("metaverse_program").$type<FinplayProgram>(),
     cash: integer("cash").default(2000).notNull(),
     savings: integer("savings").default(0).notNull(),
     principalDeposited: integer("principal_deposited").default(0).notNull(),

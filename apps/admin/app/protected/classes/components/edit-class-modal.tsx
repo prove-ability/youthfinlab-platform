@@ -6,6 +6,7 @@ import { Button } from "@repo/ui";
 import { updateClass, getClientsAndManagers } from "@/actions/classActions";
 import { Manager, Client, Class } from "@/types";
 import { Modal } from "@/components/common/modal";
+import { FinplayProgramFields } from "./finplay-program-fields";
 
 interface ClassData extends Class {
   client: Client | null;
@@ -157,7 +158,7 @@ export function EditClassModal({
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
       title="수업 수정"
-      size="md"
+      size={classData.programType === "metaverse" ? "xl" : "md"}
     >
       {isLoading ? (
         <div className="text-center py-4">수업 설정 정보를 불러오는 중…</div>
@@ -194,6 +195,10 @@ export function EditClassModal({
             />
           </div>
 
+          {classData.programType === "metaverse" && classData.status === "setting" &&
+            classData.metaverseProgram && (
+              <FinplayProgramFields initial={classData.metaverseProgram} />
+            )}
           {classData.programType === "stock_game" ? (
             <div>
               <label

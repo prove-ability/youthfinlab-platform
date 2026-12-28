@@ -10,6 +10,12 @@ import {
   metaverseProfiles,
 } from "@repo/db";
 import {
+  AUDIENCE_META,
+  defaultProgram,
+  parseFinplayProgram,
+  type FinplayAudience,
+  type FinplayProgram,
+  type FinplayTopic,
   GRADE_TRACK_META,
   sanitizeFreeAvatarEquipped,
   type EquippedCosmetics,
@@ -20,6 +26,7 @@ import { randomUUID } from "crypto";
 import { headers } from "next/headers";
 import { verifyCredentials } from "@/lib/auth";
 import { avatarInputSchema } from "../lib/avatar-input";
+import { initialFinplayProfile } from "../lib/program-entry";
 import { createSession, deleteSession } from "@/lib/session";
 import {
   METAVERSE_JOIN_TURNSTILE_ACTION,
@@ -29,6 +36,30 @@ import { z } from "zod";
 
 const OPEN_CLASS_CODE = "OPEN";
 const SYSTEM_OWNER_ID = "00000000-0000-4000-8000-000000000001";
+
+export type ClassPreview = {
+  name: string;
+  code: string;
+  loginMethod: "account" | "qr";
+  program: FinplayProgram | null;
+};
+
+// Only disclose the participation details. The join action checks the class again.
+export async function previewFinplayClass(code: string): Promise<ClassPreview | null> {
+  if (typeof code !== "string") return null;
+  const normalized = code.trim().toUpperCase();
+  if (!normalized || normalized === OPEN_CLASS_CODE || normalized.length > 20) return null;
+  const course = await db.query.classes.findFirst({
+    columns: { name: true, code: true, loginMethod: true, metaverseProgram: true },
+    where: and(
+      eq(classes.code, normalized),
+      eq(classes.programType, "metaverse"),
+      eq(classes.status, "active"),
+    ),
+  });
+  if (!course) return null;
+  return { name: course.name, code: course.code, loginMethod: course.loginMethod, program: course.metaverseProgram };
+}
 
 const quickJoinSchema = avatarInputSchema.extend({
   nickname: z
@@ -113,11 +144,12 @@ async function getClientIp(): Promise<string | undefined> {
 }
 
 /**
- * 회원가입 없이 닉네임 + 학년 트랙 + 수업 코드(선택, 미입력 시 공용 OPEN)로 즉시 입장.
+ * 자유 체험은 사용자가 고른 대상과 주제, 수업은 강사가 설정한 과정으로 시작합니다.
  */
 export async function quickJoinMetaverse(input: {
   nickname: string;
   gradeTrack: GradeTrack;
+  selection?: { audience: FinplayAudience; topics: FinplayTopic[] };
   classCode?: string;
   avatarColor?: string;
   equipped?: EquippedCosmetics;
@@ -139,17 +171,24 @@ export async function quickJoinMetaverse(input: {
     return { success: false, error: turnstileCheck.error };
   }
 
-  const { nickname, gradeTrack, classCode, avatarColor, equipped } = parsed.data;
+  const { nickname, classCode, avatarColor, equipped } = parsed.data;
   const cleanEquipped = sanitizeFreeAvatarEquipped(equipped);
   const normalizedCode = classCode.toUpperCase();
 
   let targetClass;
+  let program: FinplayProgram | null = null;
   if (!normalizedCode || normalizedCode === OPEN_CLASS_CODE) {
+    if (input.selection !== undefined) {
+      // Clients can select an audience and topics, never their own balance.
+      const selected = parseFinplayProgram({ ...defaultProgram(), audience: input.selection?.audience, topics: input.selection?.topics });
+      if (!selected) return { success: false, error: "교육 대상과 주제를 다시 선택해 주세요." };
+      program = { ...defaultProgram(selected.audience), topics: selected.topics };
+    }
     if (process.env.METAVERSE_OPEN_DEMO_DISABLED === "true") {
       return {
         success: false,
         error:
-          "현재 자유 체험반은 비활성화되어 있습니다. 선생님이 안내한 수업 코드를 입력해 주세요.",
+          "현재 자유 체험을 이용할 수 없습니다. 강사가 안내한 수업 코드를 입력해 주세요.",
       };
     }
     targetClass = await ensureOpenMetaverseClass();
@@ -172,9 +211,13 @@ export async function quickJoinMetaverse(input: {
         error: "현재 진행 중인 수업이 아닙니다. 강사님께 수업 시작을 요청해 주세요.",
       };
     }
+    if (targetClass.loginMethod !== "qr") {
+      return { success: false, error: "참여자 계정으로 로그인해 주세요." };
+    }
+    program = targetClass.metaverseProgram;
   }
 
-  const startCash = GRADE_TRACK_META[gradeTrack].startingCash;
+  const initial = initialFinplayProfile(program, parsed.data.gradeTrack);
   const loginId = `mv_${Date.now()}_${randomUUID().slice(0, 8)}`;
   const password = randomUUID().slice(0, 12);
 
@@ -189,23 +232,18 @@ export async function quickJoinMetaverse(input: {
         classId: targetClass.id,
         mobilePhone: "",
         affiliation: "메타버스 체험",
-        grade: GRADE_TRACK_META[gradeTrack].shortLabel,
+        grade: program ? AUDIENCE_META[program.audience].label : GRADE_TRACK_META[initial.gradeTrack].shortLabel,
       })
       .returning();
 
     if (!createdGuest) {
-      throw new Error("학생 입장 계정을 생성하지 못했습니다.");
+      throw new Error("참여자 계정을 생성하지 못했습니다.");
     }
 
     await tx.insert(metaverseProfiles).values({
       guestId: createdGuest.id,
       classId: targetClass.id,
-      gradeTrack,
-      cash: startCash,
-      savings: 0,
-      principalDeposited: 0,
-      savingsGoalAmount: startCash * 2,
-      savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+      ...initial,
       avatarColor: avatarColor ?? "#2563EB",
       equippedJson: cleanEquipped,
     });
@@ -258,18 +296,19 @@ export async function loginWithAccount(input: {
     if (!avatar.success) {
       return { success: false, error: "아바타 스타일을 확인해 주세요." };
     }
-    const startCash = GRADE_TRACK_META[input.gradeTrack].startingCash;
+    const course = await db.query.classes.findFirst({
+      where: and(eq(classes.id, result.user.classId), eq(classes.programType, "metaverse"), eq(classes.status, "active")),
+      columns: { metaverseProgram: true },
+    });
+    if (!course) return { success: false, error: "현재 진행 중인 수업이 아닙니다." };
+    const grade = quickJoinSchema.shape.gradeTrack.safeParse(input.gradeTrack);
+    if (!grade.success) return { success: false, error: "참여 정보를 확인해 주세요." };
     await db
       .insert(metaverseProfiles)
       .values({
         guestId: result.user.id,
         classId: result.user.classId,
-        gradeTrack: input.gradeTrack,
-        cash: startCash,
-        savings: 0,
-        principalDeposited: 0,
-        savingsGoalAmount: startCash * 2,
-        savingsGoalLabel: "나만의 첫 목표 아이템 모으기",
+        ...initialFinplayProfile(course.metaverseProgram, grade.data),
         avatarColor: avatar.data.avatarColor ?? "#2563EB",
         equippedJson: sanitizeFreeAvatarEquipped(avatar.data.equipped),
       })

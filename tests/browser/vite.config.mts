@@ -17,6 +17,7 @@ export default defineConfig({
       "@repo/ui/brand-intro": resolve("packages/ui/src/brand-intro.tsx"),
       "@repo/ui/async-state": resolve("packages/ui/src/async-state.tsx"),
       "@repo/ui": resolve("tests/browser/ui.ts"),
+      "@repo/utils/metaverse": resolve("packages/utils/src/metaverse/index.ts"),
       "@repo/utils": resolve("packages/utils/src/cn.ts"),
       "@/components/common/modal": resolve(
         "apps/admin/src/components/common/modal.tsx",

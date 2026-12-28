@@ -1,5 +1,5 @@
 import { verifyQRToken } from "@/actions/qr-auth";
-import { QrLoginClient } from "@/components/QrLoginClient";
+import { EntryClient } from "@/components/EntryClient";
 
 export default async function QrLoginPage({
   searchParams,
@@ -44,9 +44,10 @@ export default async function QrLoginPage({
   }
 
   return (
-    <QrLoginClient
-      classId={verification.classId}
-      className={verification.className}
+    <EntryClient
+      initialClassCode=""
+      initialClass={{ name: verification.className, code: "", loginMethod: "qr", program: verification.program }}
+      qr={{ classId: verification.classId, token }}
     />
   );
 }

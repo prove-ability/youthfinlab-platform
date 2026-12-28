@@ -67,7 +67,8 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
       page.getByRole("heading", { name: /함께 플레이하며 익히는/ }),
     ).toBeVisible();
 
-    // 돈 모으기 코스 선택 + 닉네임 즉시 입장
+    // 중·고등 돈 모으기 + 닉네임 즉시 입장
+    await page.getByText("중·고등", { exact: true }).click();
     await page.getByRole("radio", { name: /돈 모으기/ }).check();
     const nickname = `E2E참여자${Date.now().toString().slice(-4)}`;
     await page.getByLabel(/닉네임/).fill(nickname);
@@ -97,19 +98,19 @@ test.describe("유스핀 타운 (apps/metaverse) 릴리스 E2E 점검", () => {
     await page.getByRole("button", { name: "메뉴", exact: true }).click();
     const menu = page.getByRole("dialog", { name: "캠퍼스 메뉴" });
     await expect(menu.getByText(nickname)).toBeVisible();
-    await expect(menu.getByText("300,000원")).toBeVisible();
+    await expect(menu.getByText("300,000원", { exact: true }).first()).toBeVisible();
 
-    // 1. 1F 학교 매점 · 상점: 청소년 경제신문(600원) 구매
+    // 1. 1F 학교 매점 · 상점: 경제신문(600원) 구매
     await menu.getByRole("button", { name: /학교 매점/ }).click();
     await expect(menu).not.toBeVisible();
     const shopDialog = page.locator("dialog[open]");
     await expect(shopDialog).toBeVisible();
     const newspaperCard = shopDialog
       .locator("div.rounded-2xl")
-      .filter({ hasText: "청소년 경제신문" })
+      .filter({ hasText: "경제신문" })
       .first();
     await newspaperCard.getByRole("button", { name: "구매하기" }).click();
-    await expect(shopDialog.getByText(/청소년 경제신문 구매 완료/)).toBeVisible();
+    await expect(shopDialog.getByText(/경제신문 구매 완료/)).toBeVisible();
     await shopDialog.getByRole("button", { name: "창 닫기" }).click();
     await expect(shopDialog).toHaveCount(0);
 

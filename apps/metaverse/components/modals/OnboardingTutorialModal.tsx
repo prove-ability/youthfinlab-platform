@@ -3,8 +3,12 @@
 import { useState } from "react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import {
+  AUDIENCE_META,
   formatWon,
   GRADE_TRACK_META,
+  programTitle,
+  topicSubtitle,
+  type FinplayProgram,
   type GradeTrack,
   type TownZoneId,
 } from "@repo/utils/metaverse";
@@ -13,23 +17,32 @@ interface OnboardingTutorialModalProps {
   open: boolean;
   nickname: string;
   gradeTrack: GradeTrack;
+  program: FinplayProgram | null;
+  programLocked: boolean;
   onClose: () => void;
   onStart?: () => void;
   onQuickStart?: (zone: TownZoneId) => void;
 }
 
-const TOTAL_STEPS = 3;
+const STEPS = ["퀴즈", "저축", "상점"];
 
 export function OnboardingTutorialModal({
   open,
   nickname,
   gradeTrack,
+  program,
+  programLocked,
   onClose,
   onStart,
   onQuickStart,
 }: OnboardingTutorialModalProps) {
   const [step, setStep] = useState(0);
   const trackMeta = GRADE_TRACK_META[gradeTrack];
+  const adult = program?.audience === "adult";
+  const course = program
+    ? `${AUDIENCE_META[program.audience].label} 과정 · ${programTitle(program)}`
+    : trackMeta.label;
+  const funds = formatWon(program?.startingCash ?? trackMeta.startingCash);
 
   const handleFinish = (zone?: TownZoneId) => {
     onClose();
@@ -43,55 +56,70 @@ export function OnboardingTutorialModal({
       open={open}
       onClose={onClose}
       title="핀플레이 3단계 이용 안내"
-      subtitle={`${nickname ? nickname + "님 " : ""}환영해요! (${trackMeta.label} · 시작 자금 ${formatWon(trackMeta.startingCash)})`}
+      subtitle={`${nickname ? nickname + "님, " : ""}환영합니다.`}
       icon="🗺️"
       maxWidthClass="max-w-xl"
     >
-      <div className="space-y-5">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 break-keep">
+          <p className="text-sm font-bold text-emerald-800">{course}</p>
+          <p className="flex flex-wrap gap-x-3 text-xs text-slate-600">
+            <span>시작 자금 {funds}</span>
+            {program && programLocked && <span>교육 시간 {program.durationMinutes}분</span>}
+          </p>
+        </div>
         {/* 진행 단계 바 */}
-        <div className="flex items-center gap-2" aria-label="튜토리얼 진행 단계">
-          {Array.from({ length: TOTAL_STEPS }).map((_, idx) => (
+        <div className="flex items-center gap-2" role="group" aria-label="이용 안내 단계">
+          {STEPS.map((label, idx) => (
             <button
-              key={idx}
+              key={label}
               type="button"
               onClick={() => setStep(idx)}
-              className={`h-2 flex-1 rounded-full transition-colors ${
-                idx <= step ? "bg-emerald-600" : "bg-slate-200"
+              className={`min-h-11 flex-1 rounded-lg text-xs font-semibold transition-colors ${
+                idx === step ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
-              aria-label={`${idx + 1}단계 보기`}
-            />
+              aria-current={idx === step ? "step" : undefined}
+            >
+              {idx + 1}. {label}
+            </button>
           ))}
         </div>
 
-        {/* 1단계: 퀴즈로 용돈 벌기 */}
+        {/* 1단계: 주제별 금융 퀴즈 */}
         {step === 0 && (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-blue-50/80 p-5 ring-1 ring-blue-200">
-              <p className="text-xs font-extrabold text-blue-700">STEP 1 / 3</p>
-              <h2 className="mt-1 text-xl font-extrabold text-slate-900">
-                🏀 2F 체육관 OX 아레나 · 🏫 2F 금융 교실
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-blue-50/80 p-3 ring-1 ring-blue-200 sm:p-5">
+              <h2 className="break-keep text-lg font-extrabold text-slate-900 sm:text-xl">
+                {adult ? "2F OX 아레나 · 금융 퀴즈 센터" : "🏀 2F 체육관 OX 아레나 · 🏫 2F 금융 교실"}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                핀플레이에는 <strong>두 가지 금융 퀴즈</strong>가 준비되어 있어요!
-                정답을 맞히면 보상금을 받고, 연속 정답 보너스도 받을 수 있어요.
+                {program ? (
+                  <>
+                    <strong>{program.topics.map((topic) => topicSubtitle(program.audience, topic)).join(", ")}</strong>
+                    에 관한 퀴즈를 풀어 보세요. 연속 정답에는 추가 보상이 있습니다.
+                  </>
+                ) : (
+                  <>핀플레이에는 <strong>두 가지 금융 퀴즈</strong>가 준비되어 있어요!
+                  정답을 맞히면 보상금을 받고, 연속 정답 보너스도 받을 수 있어요.</>
+                )}
               </p>
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                <div className="rounded-xl bg-white p-3.5 ring-1 ring-blue-100">
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                <div className="rounded-xl bg-white p-3 ring-1 ring-blue-100">
                   <p className="text-sm font-bold text-blue-900">⭕ OX 퀴즈 광장</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    지도 위 O / X 발판으로 아바타를 걸어가거나 버튼으로 정답을 선택해요.
+                    지도 위 O 또는 X 발판으로 이동하거나 버튼으로 답을 선택하세요.
                   </p>
                 </div>
-                <div className="rounded-xl bg-white p-3.5 ring-1 ring-violet-100">
+                <div className="rounded-xl bg-white p-3 ring-1 ring-violet-100">
                   <p className="text-sm font-bold text-violet-900">🎓 단답 퀴즈 센터</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    멘토 NPC의 질문에 단답으로 답해요. 경제신문이 있으면 초성 힌트도 볼 수 있어요!
+                    답을 직접 입력하세요. 경제신문이 있으면 초성 힌트를 볼 수 있습니다.
                   </p>
                 </div>
               </div>
             </div>
             <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              💡 <strong>캠퍼스 이동</strong>은 방향키나 WASD, 화면 아래 방향 패드로 할 수 있어요. 지도에서 갈 곳을 눌러도 돼요. 전체 화면에서는 왼쪽 위 <strong>메뉴</strong>를 열면 원하는 구역에 바로 들어갈 수 있어요.
+              💡 <strong>이동</strong>은 방향키, WASD 또는 화면 아래 방향 패드를 사용하세요. 지도를 누르거나 왼쪽 위 <strong>메뉴</strong>에서 구역을 선택해도 됩니다.
             </p>
           </div>
         )}
@@ -100,9 +128,8 @@ export function OnboardingTutorialModal({
         {step === 1 && (
           <div className="space-y-4">
             <div className="rounded-2xl bg-emerald-50/80 p-5 ring-1 ring-emerald-200">
-              <p className="text-xs font-extrabold text-emerald-700">STEP 2 / 3</p>
-              <h2 className="mt-1 text-xl font-extrabold text-slate-900">
-                🏦 유스핀 은행에 저축하고 이자 불리기
+              <h2 className="text-xl font-extrabold text-slate-900">
+                🏦 중앙은행에 저축하고 이자 받기
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
                 퀴즈를 <strong>3문항</strong> 풀 때마다 타운의 하루(Day)가 지나며
@@ -114,13 +141,12 @@ export function OnboardingTutorialModal({
                   {trackMeta.interestType === "simple" ? "단리" : "복리"})
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  목표 아이템이 있다면 먼저 은행에 <strong>목표 저축</strong>을
-                  세우고, 수익이 생길 때마다 계획적으로 적립해 보세요!
+                  은행에서 <strong>저축 목표</strong>를 정하고, 수입이 생길 때마다 얼마씩 적립할지 계획해 보세요.
                 </p>
               </div>
             </div>
             <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
-              💡 <strong>꿀팁:</strong> 하루가 바뀔 때 비 오는 날 우산 구매 같은 돌발 지출이나 20% 반짝 세일 유혹이 찾아올 수 있어요!
+              💡 하루가 바뀌면 예상치 못한 지출이나 할인 행사가 생길 수 있습니다. 남은 예산을 확인해 보세요.
             </p>
           </div>
         )}
@@ -129,13 +155,12 @@ export function OnboardingTutorialModal({
         {step === 2 && (
           <div className="space-y-4">
             <div className="rounded-2xl bg-amber-50/80 p-5 ring-1 ring-amber-200">
-              <p className="text-xs font-extrabold text-amber-800">STEP 3 / 3</p>
-              <h2 className="mt-1 text-xl font-extrabold text-slate-900">
-                🛍️ 상점(꾸미기 vs 경제 자산) · 🏠 마이룸 · 📊 리포트
+              <h2 className="text-xl font-extrabold text-slate-900">
+                {adult ? "라이프스타일 숍 · 마이룸 · 금융 리포트" : "🛍️ 상점 · 🏠 마이룸 · 📊 리포트"}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                상점에서는 <strong>[자산 · 경제 도구]</strong>와{" "}
-                <strong>[꾸미기 소비]</strong>를 꼭 구분해서 비교해 보세요!
+                예산 안에서 <strong>경제 도구</strong>와{" "}
+                <strong>마이룸 가구</strong> 중 어떤 항목에 얼마를 쓸지 결정해 보세요.
               </p>
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 <div className="rounded-xl bg-white p-3.5 ring-1 ring-violet-200">
@@ -147,7 +172,7 @@ export function OnboardingTutorialModal({
                 <div className="rounded-xl bg-white p-3.5 ring-1 ring-amber-200">
                   <p className="text-sm font-bold text-amber-900">👑 스타일 꾸미기 & 마이룸</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    지도 아래쪽의 캐릭터 버튼을 누르면 무료로 스타일을 바꿀 수 있어요. 수업이 끝나면 금융 리포트를 이미지로 저장할 수 있어요.
+                    지도 아래쪽에서 무료로 스타일을 바꾸고, 메뉴에서 금융 리포트를 이미지로 저장할 수 있어요.
                   </p>
                 </div>
               </div>
@@ -175,13 +200,13 @@ export function OnboardingTutorialModal({
             </button>
           )}
 
-          {step < TOTAL_STEPS - 1 ? (
+          {step < STEPS.length - 1 ? (
             <button
               type="button"
               onClick={() => setStep((prev) => prev + 1)}
               className="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-extrabold text-white hover:bg-emerald-800"
             >
-              다음 단계 ({step + 2}/{TOTAL_STEPS}) →
+              다음 단계 ({step + 2}/{STEPS.length}) →
             </button>
           ) : (
             <div className="flex flex-wrap items-center gap-2">

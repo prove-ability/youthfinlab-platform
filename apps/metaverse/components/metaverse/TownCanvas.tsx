@@ -20,7 +20,6 @@ import {
   SPEED_PAD_MULTIPLIER,
   stepNpcActor,
   TOWN_DISCOVERY_SPOTS,
-  TOWN_ZONES,
   VIEWPORT_HEIGHT,
   VIEWPORT_WIDTH,
   WORLD_HEIGHT,
@@ -42,7 +41,10 @@ import {
   type Character3DRig,
 } from "@/lib/character-3d";
 import {
+  adultGreetings,
+  campusDiscovery,
   campusZoneAt,
+  campusZones,
   drawCampusDetails,
   drawCampusForeground,
   loadCampusDepth,
@@ -54,6 +56,7 @@ import { campusKey, type CampusPad } from "@/lib/campus-pad";
 
 interface TownCanvasProps {
   immersive?: boolean;
+  adult?: boolean;
   initialPosition?: Point2D;
   nickname: string;
   avatarColor: string;
@@ -981,7 +984,7 @@ function shortestAngleLerp(current: number, target: number, alpha: number): numb
  * 1920×1280 2층 학교 캠퍼스 (2F 체육관 OX 아레나·교실동 ↔ 3개 계단 ↔ 1F 학교 운동장·매점·동아리실)
  * 오프스크린 1회 캐싱.
  */
-function buildStaticTownLayer(scale: number): HTMLCanvasElement {
+function buildStaticTownLayer(scale: number, adult: boolean): HTMLCanvasElement {
   const offscreen = document.createElement("canvas");
   offscreen.width = Math.round(WORLD_WIDTH * scale);
   offscreen.height = Math.round(WORLD_HEIGHT * scale);
@@ -1227,7 +1230,7 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
   // =========================================================================
   // 5. 5대 핵심 학교 캠퍼스 구역 / 건물 본체
   // =========================================================================
-  for (const zone of TOWN_ZONES) {
+  for (const zone of campusZones(adult)) {
     const { rect } = zone;
 
     if (zone.id === "ox_plaza") {
@@ -1301,7 +1304,7 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(
-        "🏀 2F 체육관 · OX 퀴즈 아레나",
+        adult ? "2F OX 아레나" : "🏀 2F 체육관 · OX 퀴즈 아레나",
         rect.x + rect.width / 2,
         rect.y + 26,
       );
@@ -1390,7 +1393,7 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
     ctx.font = "700 12px Pretendard, sans-serif";
     ctx.fillText(
       zone.id === "quiz_center"
-        ? "단답형 금융 퀴즈 교실"
+        ? "단답형 금융 퀴즈"
         : zone.id === "bank"
           ? "저축 · 이자 · 목표"
           : zone.id === "shop"
@@ -1409,7 +1412,7 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
   ctx.font = "800 10px Pretendard, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("⬆ 2F 체육관", 960, 525);
+  ctx.fillText(adult ? "⬆ 2F 아레나" : "⬆ 2F 체육관", 960, 525);
 
   // 7. 공원 벤치 & 가로등 & 꽃밭 & 벚꽃/교정 나무 숲
   const benches = [
@@ -1464,6 +1467,7 @@ function buildStaticTownLayer(scale: number): HTMLCanvasElement {
 
 export function TownCanvas({
   immersive = false,
+  adult = false,
   initialPosition = PLAYER_SPAWN,
   nickname,
   avatarColor,
@@ -1524,6 +1528,7 @@ export function TownCanvas({
   const hasBike = ownedItemIds.includes(BICYCLE_ITEM_ID);
 
   const propsRef = useRef({
+    adult,
     nickname,
     avatarColor,
     equipped,
@@ -1548,6 +1553,7 @@ export function TownCanvas({
 
   useEffect(() => {
     propsRef.current = {
+      adult,
       nickname,
       avatarColor,
       equipped,
@@ -1570,6 +1576,7 @@ export function TownCanvas({
       onPositionSample,
     };
   }, [
+    adult,
     nickname,
     avatarColor,
     equipped,
@@ -2170,7 +2177,7 @@ export function TownCanvas({
             scenery.naturalHeight === WORLD_HEIGHT * 2;
           const targetLayerScale = baked ? 2 : Math.min(dpr, 1.5);
           if (!staticLayer || staticLayerScale !== targetLayerScale) {
-            staticLayer = baked ? scenery : buildStaticTownLayer(targetLayerScale);
+            staticLayer = baked ? scenery : buildStaticTownLayer(targetLayerScale, p.adult);
             staticLayerScale = targetLayerScale;
             const mini = overview.getContext("2d");
             if (mini) {
@@ -2211,6 +2218,7 @@ export function TownCanvas({
             currentPad,
             hovered?.kind === "zone" ? hovered.id : null,
             baked,
+            p.adult,
           );
 
           // 숨겨진 6개 금융 보물 포인트 렌더링
@@ -2430,7 +2438,9 @@ export function TownCanvas({
                   equipped: NPC_STYLES[idx % NPC_STYLES.length],
                   bobOffset: animate && npcMoving ? Math.sin(now / 110 + npc.homeX) * 2 : 0,
                   walkPhase: animate && npcMoving ? now / 95 + npc.homeX : 0,
-                  speechText: !p.oxRoundActive && distToPlayer < 110 ? npc.greeting : null,
+                  speechText: !p.oxRoundActive && distToPlayer < 110
+                    ? (p.adult && adultGreetings[npc.id]) || npc.greeting
+                    : null,
                   // When a greeter stands below us, clear both characters' heads.
                   speechLift: Math.max(0, npc.y - playerRef.current.y + jumpHeightRef.current + 15),
                   nowMs: animationTime,
@@ -2718,12 +2728,12 @@ export function TownCanvas({
 
     const spot = detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 24);
     if (spot) {
-      hoverTargetRef.current = { kind: "spot", spot };
+      hoverTargetRef.current = { kind: "spot", spot: campusDiscovery(spot, adult) };
       if (cursorMode !== "pointer") setCursorMode("pointer");
       return;
     }
 
-    const zone = campusZoneAt(coords.wx, coords.wy);
+    const zone = campusZoneAt(coords.wx, coords.wy, adult);
     if (zone) {
       hoverTargetRef.current = {
         kind: "zone",

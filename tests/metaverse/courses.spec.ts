@@ -1,35 +1,36 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("핀플레이 참여 코스", () => {
-  test("수업 링크로 선택한 코스를 유지하고 방향키로 주제와 조건을 함께 바꾼다", async ({
-    page,
-  }) => {
+  test("성인 통합 체험이 기본이며 대상과 주제는 독립적으로 바뀐다", async ({ page }) => {
+    await page.goto("/");
+    const audience = page.getByRole("group", { name: "교육 대상을 선택해 주세요" });
+    const topics = page.getByRole("group", { name: "어떤 금융 주제를 경험할까요?" });
+    const summary = page.locator("output");
+    await expect(audience.getByRole("radio")).toHaveCount(3);
+    await expect(audience.getByRole("radio").first()).toBeChecked();
+    await expect(topics.getByRole("radio")).toHaveCount(5);
+    await expect(topics.getByRole("radio", { name: "전체 주제 통합 체험" })).toBeChecked();
+    await expect(summary).toHaveText(/성인.*3,000,000원/);
+    await topics.getByRole("radio", { name: /돈 모으기.*재무 목표/ }).check();
+    await topics.getByRole("radio", { name: /돈 모으기/ }).press("ArrowRight");
+    await expect(topics.getByRole("radio", { name: /돈 불리기.*포트폴리오/ })).toBeChecked();
+    await audience.getByRole("radio", { name: "성인" }).press("ArrowRight");
+    await expect(topics.getByRole("radio", { name: /돈 불리기.*모의투자/ })).toBeChecked();
+    await expect(summary).toHaveText(/중·고등.*돈 불리기.*300,000원/);
+    await audience.getByText("초등", { exact: true }).click();
+    await expect(topics.getByRole("radio", { name: /돈 불리기.*기업과 투자/ })).toBeChecked();
+    await expect(summary).toHaveText(/초등.*돈 불리기.*100,000원/);
+    await page.getByRole("button", { name: "수업 참여" }).click();
+    await expect(topics).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "수업 확인하기" })).toBeDisabled();
+    await page.getByRole("button", { name: "자유 체험" }).click();
+    await expect(summary).toHaveText(/초등.*돈 불리기.*100,000원/);
+  });
+
+  test("기존 수업 링크의 주제를 복원한다", async ({ page }) => {
     await page.goto("/?grade=middle");
-    const group = page.getByRole("group", { name: "어떤 주제로 시작할까요?" });
-    const radios = group.getByRole("radio");
-    const summary = group.locator("output");
-    await expect(radios).toHaveCount(3);
-    await expect(
-      group.getByRole("radio", { name: /돈 모으기.*저축과 투자/ }),
-    ).toBeChecked();
-    await expect(summary).toHaveText(
-      /시작 자금\s*30만 원\s*저축 이자\s*복리 6%/,
-    );
-    await radios.nth(1).press("ArrowRight");
-    await expect(
-      group.getByRole("radio", { name: /돈 지키기.*신용과 위험 관리/ }),
-    ).toBeChecked();
-    await expect(summary).toHaveText(/50만 원.*복리 8%/);
-    await page.getByRole("button", { name: "참여자 계정 로그인" }).click();
-    await expect(group.getByText(/처음 입장할 때만/)).toBeVisible();
-    await expect(radios.nth(2)).toBeChecked();
-    await page.getByRole("button", { name: "바로 입장하기" }).click();
-    await group.getByText(/한정된 예산 안에서/).click();
-    await expect(
-      group.getByRole("radio", { name: /돈 쓰기.*소비와 예산 관리/ }),
-    ).toBeChecked();
-    await expect(summary).toHaveText(/10만 원.*단리 5%/);
-    await expect(group).not.toContainText(/스타터|스탠다드|마스터|시드/);
+    await expect(page.getByRole("radio", { name: /돈 모으기/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "중·고등" })).toBeChecked();
   });
 
   test.describe("고해상도 모바일", () => {
@@ -52,9 +53,9 @@ test.describe("핀플레이 참여 코스", () => {
       await nickname.fill("  ");
       await expect(script).toHaveCount(0);
       await expect(start).toBeDisabled();
-      await page.getByRole("button", { name: "참여자 계정 로그인" }).click();
+      await page.getByRole("button", { name: "수업 참여" }).click();
       await expect(script).toHaveCount(0);
-      await page.getByRole("button", { name: "바로 입장하기" }).click();
+      await page.getByRole("button", { name: "자유 체험" }).click();
       await nickname.fill("FinTester");
       await expect(script).toHaveCount(1);
       await expect(status).not.toContainText("닉네임을 입력하면");
@@ -78,9 +79,9 @@ test.describe("핀플레이 참여 코스", () => {
           )
           .toBe(true);
       }
-      await page.getByRole("button", { name: "참여자 계정 로그인" }).click();
+      await page.getByRole("button", { name: "수업 참여" }).click();
       await expect(panel).toHaveCount(0);
-      await page.getByRole("button", { name: "바로 입장하기" }).click();
+      await page.getByRole("button", { name: "자유 체험" }).click();
       await expect(panel).toHaveCount(1);
       await expect(nickname).toHaveValue("FinTester");
       await expect(script).toHaveCount(1);
@@ -95,14 +96,17 @@ test.describe("핀플레이 참여 코스", () => {
     }) => {
       await page.goto("/?grade=high");
       const group = page.getByRole("group", {
-        name: "어떤 주제로 시작할까요?",
+        name: "어떤 금융 주제를 경험할까요?",
       });
       await expect(
         group.getByRole("radio", { name: /돈 지키기/ }),
       ).toBeChecked();
       for (const width of [320, 390, 430]) {
         await page.setViewportSize({ width, height: 844 });
-        for (const topic of ["돈 모으기", "돈 지키기", "돈 쓰기"]) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect(page.getByRole("button", { name: "수업 참여" })).toBeInViewport();
+        await expect(page.getByRole("radio", { name: /돈 쓰기/ })).toBeInViewport();
+        for (const topic of ["돈 모으기", "돈 불리기", "돈 지키기", "돈 쓰기"]) {
           await group.getByText(topic, { exact: true }).tap();
           await expect(
             group.getByRole("radio", { name: new RegExp(topic) }),

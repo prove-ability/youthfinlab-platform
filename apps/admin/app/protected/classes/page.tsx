@@ -2,7 +2,12 @@ import { ClassList } from "./components/class-list";
 
 export const metadata = { title: "클래스 관리" };
 
-export default function ClassesPage() {
+export default async function ClassesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ create?: string }>;
+}) {
+  const { create } = await searchParams;
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
       <div className="flex items-center justify-between">
@@ -13,7 +18,7 @@ export default function ClassesPage() {
           </p>
         </div>
       </div>
-      <ClassList />
+      <ClassList startWithFinplay={create === "finplay"} />
     </div>
   );
 }

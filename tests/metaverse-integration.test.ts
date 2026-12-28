@@ -1,7 +1,8 @@
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
 import { admin, deleteSession } from "./identity";
@@ -17,6 +18,12 @@ import * as metaverseGame from "../apps/metaverse/actions/game";
 import * as presence from "../apps/metaverse/app/api/presence/route";
 import { verifyCredentials as verifyMetaverseAccount } from "../apps/metaverse/lib/auth";
 import {
+  AUDIENCE_META,
+  FINPLAY_AUDIENCES,
+  FINPLAY_TOPICS,
+  TOPIC_META,
+  defaultProgram,
+  type FinplayProgram,
   GOLDEN_PIGGYBANK_ITEM_ID,
   INSURANCE_ITEM_ID,
   NEWSPAPER_ITEM_ID,
@@ -46,7 +53,7 @@ function form(values: Record<string, string | number>) {
   return data;
 }
 
-async function createActiveMetaverseClass(name = "유스핀랩 용돈 메타버스반") {
+async function createActiveMetaverseClass(name = "유스핀랩 용돈 메타버스반", program?: FinplayProgram) {
   const client = await clients.createClientAction(
     form({ name: "서울테스트초등학교" }),
   );
@@ -60,6 +67,7 @@ async function createActiveMetaverseClass(name = "유스핀랩 용돈 메타버�
   const created = await classes.createClass(
     form({
       name,
+      ...(program ? { metaverseProgram: JSON.stringify(program) } : {}),
       managerId: manager.data.id,
       clientId: client.data.id,
       programType: "metaverse",
@@ -81,6 +89,27 @@ async function createActiveMetaverseClass(name = "유스핀랩 용돈 메타버�
 }
 
 describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () => {
+  it("upgrades existing classes and balances without rewriting legacy profiles, even on a second run", async () => {
+    const sql = readFileSync("packages/db/migrations/0042_finplay_program.sql", "utf8");
+    await engine.transaction(async (tx) => {
+      // Temporary tables shadow the public schema only inside this transaction.
+      await tx.exec(`
+        CREATE TEMP TABLE classes (code text) ON COMMIT DROP;
+        CREATE TEMP TABLE metaverse_profiles (cash integer) ON COMMIT DROP;
+        INSERT INTO classes VALUES ('OLD123');
+        INSERT INTO metaverse_profiles VALUES (487000);
+      `);
+      await tx.exec(sql);
+      await tx.exec(sql);
+      expect((await tx.query("SELECT * FROM classes")).rows).toEqual([
+        { code: "OLD123", metaverse_program: null },
+      ]);
+      expect((await tx.query("SELECT * FROM metaverse_profiles")).rows).toEqual([
+        { cash: 487000, metaverse_program: null },
+      ]);
+    });
+  });
+
   it("integrates metaverse class creation, QR verification, custom quiz CRUD, anti-cheat game loop, and admin analytics", async () => {
     // 1. 어드민: 메타버스 수업 생성 & QR 토큰 발급
     const mvClass = await createActiveMetaverseClass();
@@ -99,11 +128,12 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       false,
     );
 
-    // 2. 어드민: 기본 45문항 시드 및 커스텀 퀴즈 CRUD
+    // 2. 새 과정과 기존 수업의 문항을 각각 확인하고 직접 만든 퀴즈를 관리합니다.
     const initialQuizzes = await adminMetaverse.getMetaverseQuizzes();
     expect(Array.isArray(initialQuizzes)).toBe(true);
     if (!Array.isArray(initialQuizzes)) throw new Error("Expected quiz array");
-    expect(initialQuizzes).toHaveLength(45);
+    expect(initialQuizzes.filter((q) => q.legacySeed)).toHaveLength(45);
+    expect(initialQuizzes.filter((q) => !q.legacySeed && !q.isCustom)).toHaveLength(48);
 
     // 잘못된 OX 정답 거부
     const invalidOx = await adminMetaverse.createMetaverseQuiz({
@@ -158,6 +188,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     // 3. 학생 QR 입장 + 중복 닉네임 방어
     const joinRes = await metaverseQR.createQRGuestSession(
       mvClass.id,
+      qrRes.qrToken!,
       "초등민수",
       "elementary",
       "#10b981",
@@ -166,6 +197,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
     const dupJoin = await metaverseQR.createQRGuestSession(
       mvClass.id,
+      qrRes.qrToken!,
       "초등민수",
       "elementary",
     );
@@ -483,6 +515,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
   it("blocks cross-track quiz farming, cross-instructor tampering, ended-class writes, and validates room/flash-sale/account/cascade flows", async () => {
     const originalAdminId = admin.id;
     const mvClass = await createActiveMetaverseClass("보안검증 메타버스반");
+    const qr = await classes.generateQRToken(mvClass.id);
 
     // 1. 강사 A 커스텀 문제 생성
     const quizA = await adminMetaverse.createMetaverseQuiz({
@@ -559,6 +592,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     // 3. 초등 학생 입장 후 타 학년(고등 트랙 2,800원) 퀴즈 직접 제출/힌트 차단!
     const joinRes = await metaverseQR.createQRGuestSession(
       mvClass.id,
+      qr.qrToken!,
       "보안테스터",
       "elementary",
     );
@@ -653,7 +687,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       true,
     );
     expect(
-      (await metaverseQR.createQRGuestSession(mvClass.id, "지각생", "middle"))
+      (await metaverseQR.createQRGuestSession(mvClass.id, qr.qrToken!, "지각생", "middle"))
         .success,
     ).toBe(false);
     expect(
@@ -689,6 +723,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const acctClass = await classes.createClass(
       form({
         name: "계정형 메타버스반",
+        metaverseProgram: JSON.stringify({ ...defaultProgram(), topics: ["invest"], startingCash: 2_000_000 }),
         managerId: manager.data.id,
         clientId: client.data.id,
         programType: "metaverse",
@@ -702,8 +737,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       form({
         name: "김계정",
         phone: "010-0000-0000",
-        school_name: "테스트중",
-        grade: "2학년",
+        school_name: "테스트기업",
+        grade: "성인",
         class_id: acctClass.data!.id,
       }),
     );
@@ -712,12 +747,17 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       where: eq(schema.guests.classId, acctClass.data!.id),
     });
     expect(guestRow).toBeDefined();
+    expect(guestRow!.grade).toBe("성인");
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "코드만입력", gradeTrack: "middle", classCode: acctClass.data!.code,
+    })).success).toBe(false);
 
     // QR 가입은 account 방식 수업에서 차단
     expect(
       (
         await metaverseQR.createQRGuestSession(
           acctClass.data!.id,
+          "invalid",
           "QR침입자",
           "middle",
         )
@@ -754,6 +794,11 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       equipped,
     });
     expect(loginOk.success).toBe(true);
+    expect(await metaverseGame.getTownState()).toMatchObject({
+      gradeTrack: "high", cash: 2_000_000, programLocked: true,
+      program: { audience: "adult", topics: ["invest"] },
+    });
+    expect((await metaverseGame.bankTransfer({ action: "deposit", amount: 50_000 })).success).toBe(true);
     await db.update(schema.guests).set({ nickname: null }).where(eq(schema.guests.id, guestRow!.id));
     expect(await metaverseGame.getTownState()).toMatchObject({ equipped, nickname: "" });
     expect(await metaverseGame.saveAvatarAndRoom({ equipped })).toMatchObject({
@@ -765,7 +810,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       equipped: { character: "char-robot" },
     });
     expect(returning.success).toBe(true);
-    expect((await metaverseGame.getTownState()).equipped).toEqual(equipped);
+    expect(await metaverseGame.getTownState()).toMatchObject({ equipped, cash: 1_950_000, savings: 50_000 });
 
     // 8. 강사 행정 편의성: 학년별 프리셋 팩 멱등 불러오기 + CSV 일괄 등록 + 상세 리포트 CSV 검증
     const preset1 = await adminMetaverse.importMetaverseQuizPresetPack({
@@ -831,6 +876,90 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       expect(summaryWithDetailed.detailedCsvContent).toContain("충동방어율(%)");
     }
 
+    await deleteSession();
+  });
+
+  it("keeps instructor settings across class code and QR entry, quizzes and profile updates", async () => {
+    const program: FinplayProgram = {
+      ...defaultProgram(), topics: ["invest", "protect"], startingCash: 2_500_000, durationMinutes: 90,
+    };
+    const name = "기업 금융 워크숍";
+    const { id, code } = await createActiveMetaverseClass(name, program);
+    expect(await metaverseAuth.previewFinplayClass(code.toLowerCase())).toEqual({
+      code, name, loginMethod: "qr", program,
+    });
+    const course = await db.query.classes.findFirst({ where: eq(schema.classes.id, id) });
+    const fields = {
+      name, managerId: course!.managerId, clientId: course!.clientId, programType: "metaverse",
+      loginMethod: "qr", totalDays: 1,
+    };
+    const invalid = await classes.createClass(form({
+      ...fields, metaverseProgram: JSON.stringify({ ...program, topics: ["save", "save"] }),
+    }));
+    expect(invalid.error?.metaverseProgram).toBeDefined();
+    const locked = await classes.updateClass(id, form({
+      ...fields, metaverseProgram: JSON.stringify(defaultProgram("teen")),
+    }));
+    expect(locked.error).toBeDefined();
+    const join = await metaverseAuth.quickJoinMetaverse({
+      classCode: code, nickname: "코드참여", gradeTrack: "elementary",
+      selection: { audience: "elementary", topics: ["save"] },
+    });
+    expect(join.success).toBe(true);
+    const expected = { program, programLocked: true, gradeTrack: "high", cash: 2_500_000 };
+    expect(await metaverseGame.getTownState()).toMatchObject(expected);
+    expect((await metaverseGame.switchGradeTrack("middle")).success).toBe(false);
+    expect((await metaverseGame.switchFinplayTopics(["spend"])).success).toBe(false);
+    for (const kind of ["ox", "short"] as const) {
+      const next = await metaverseGame.getNextQuiz(kind);
+      expect(["credit", "investing"]).toContain(next?.category);
+    }
+    const quiz = schema.metaverseQuizzes;
+    const other = await db.query.metaverseQuizzes.findFirst({
+      where: and(eq(quiz.gradeTrack, "high"), eq(quiz.category, "saving"), like(quiz.slug, "fp2-%")),
+    });
+    expect((await metaverseGame.submitQuizAnswer({
+      quizId: other!.id, answer: other!.acceptedAnswersJson[0]!,
+    })).success).toBe(false);
+    expect((await metaverseGame.buyShopItem(NEWSPAPER_ITEM_ID)).success).toBe(true);
+    expect((await metaverseGame.useNewspaperHint(other!.id)).success).toBe(false);
+    const qr = await classes.generateQRToken(id);
+    expect(await metaverseQR.verifyQRToken(qr.qrToken!, id)).toMatchObject({ success: true, program });
+    expect((await metaverseQR.createQRGuestSession(id, "invalid", "QR참여")).success).toBe(false);
+    const equipped = { character: "char-female-f" } as const;
+    const joined = await metaverseQR.createQRGuestSession(id, qr.qrToken!, "QR참여", "middle", "#1C8254", equipped);
+    expect(joined.success).toBe(true);
+    expect(await metaverseGame.getTownState()).toMatchObject({ ...expected, equipped, nickname: "QR참여" });
+    const summary = await adminMetaverse.getMetaverseClassSummary(id);
+    if ("success" in summary) throw new Error("Expected an instructor report");
+    expect(summary.participantCount).toBe(2);
+    expect(summary.csvContent).toContain("성인 · 돈 불리기 · 돈 지키기");
+    expect(summary.detailedCsvContent).toContain("성인 · 돈 불리기 · 돈 지키기");
+    await classes.updateClassStatus(id, "ended");
+    expect(await metaverseAuth.previewFinplayClass(code)).toBeNull();
+    await deleteSession();
+  });
+
+  it("uses the audience budget and selected topic in all twelve independent free experiences", async () => {
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "입력검증", gradeTrack: "high", selection: { audience: "adult", topics: [] },
+    })).success).toBe(false);
+    for (const audience of FINPLAY_AUDIENCES) {
+      const { gradeTrack, startingCash: cash } = AUDIENCE_META[audience];
+      for (const topic of FINPLAY_TOPICS) {
+        const selection = { audience, topics: [topic] };
+        const joined = await metaverseAuth.quickJoinMetaverse({
+          nickname: audience + topic, gradeTrack: "elementary", selection,
+        });
+        expect(joined.success).toBe(true);
+        expect(await metaverseGame.getTownState()).toMatchObject({
+          gradeTrack, cash, program: selection, programLocked: false,
+        });
+        expect((await metaverseGame.getNextQuiz("ox"))?.category).toBe(TOPIC_META[topic].category);
+      }
+      const changed = await metaverseGame.switchFinplayTopics([...FINPLAY_TOPICS]);
+      expect(changed).toMatchObject({ success: true, state: { cash, gradeTrack, program: defaultProgram(audience) } });
+    }
     await deleteSession();
   });
 });

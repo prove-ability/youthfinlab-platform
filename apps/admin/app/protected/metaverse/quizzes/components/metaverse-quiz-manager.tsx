@@ -13,7 +13,14 @@ import {
   buildQuizTemplateCsv,
   formatWon,
   generateInitialHint,
+  AUDIENCE_META,
+  FINPLAY_AUDIENCES,
+  FINPLAY_TOPICS,
   GRADE_TRACK_META,
+  TOPIC_META,
+  programCategories,
+  programTitle,
+  type FinplayProgram,
   parseAcceptedAnswersInput,
   parseQuizzesCsv,
   QUIZ_PRESET_PACKS,
@@ -37,21 +44,29 @@ export interface AdminQuizRow {
   explanation: string;
   rewardAmount: number;
   isCustom: boolean;
+  legacySeed?: boolean;
   createdAt: string;
 }
 
+const audiences = FINPLAY_AUDIENCES.map((id) => AUDIENCE_META[id]);
+const presetPacks = audiences.flatMap(({ gradeTrack }) =>
+  QUIZ_PRESET_PACKS.filter((pack) => pack.gradeTrack === gradeTrack),
+);
+const audienceLabel = (track: GradeTrack) =>
+  audiences.find((audience) => audience.gradeTrack === track)?.label;
+
 const CATEGORY_LABELS: Record<QuizCategory, string> = {
-  allowance: "용돈·예산",
-  saving: "저축·이자",
-  spending: "합리적 소비",
-  credit: "신용 관리",
-  investing: "투자 기초",
+  spending: "돈 쓰기 · 소비",
+  allowance: "돈 쓰기 · 예산",
+  saving: "돈 모으기",
+  investing: "돈 불리기",
+  credit: "돈 지키기",
 };
 
 const EMPTY_FORM: MetaverseQuizInput = {
-  gradeTrack: "elementary",
+  gradeTrack: AUDIENCE_META.adult.gradeTrack,
   quizType: "ox",
-  category: "allowance",
+  category: "spending",
   prompt: "",
   acceptedAnswersRaw: "O",
   hintText: "",
@@ -65,15 +80,18 @@ export function MetaverseQuizManager({
   classes,
 }: {
   initialQuizzes: AdminQuizRow[];
-  classes: Array<{ id: string; name: string; code: string }>;
+  classes: Array<{ id: string; name: string; code: string; metaverseProgram: FinplayProgram | null }>;
 }) {
   const [quizzes, setQuizzes] = useState<AdminQuizRow[]>(initialQuizzes);
-  const [trackFilter, setTrackFilter] = useState<"all" | GradeTrack>("all");
+  const [trackFilter, setTrackFilter] = useState<"all" | "legacy" | GradeTrack>("all");
+  const [topicFilter, setTopicFilter] = useState<"all" | QuizCategory>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | QuizType>("all");
   const [onlyCustom, setOnlyCustom] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<MetaverseQuizInput>(EMPTY_FORM);
+  const selected = classes.find((cls) => cls.id === form.classId)?.metaverseProgram;
+  const allowedCategories = selected ? programCategories(selected) : null;
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
@@ -95,12 +113,16 @@ export function MetaverseQuizManager({
 
   const filtered = useMemo(() => {
     return quizzes.filter((q) => {
-      if (trackFilter !== "all" && q.gradeTrack !== trackFilter) return false;
+      if (trackFilter === "legacy" && !q.legacySeed) return false;
+      if (trackFilter !== "all" && trackFilter !== "legacy" &&
+        (q.legacySeed || q.gradeTrack !== trackFilter)) return false;
       if (typeFilter !== "all" && q.quizType !== typeFilter) return false;
+      const topic = q.category === "allowance" ? "spending" : q.category;
+      if (topicFilter !== "all" && topic !== topicFilter) return false;
       if (onlyCustom && !q.isCustom) return false;
       return true;
     });
-  }, [quizzes, trackFilter, typeFilter, onlyCustom]);
+  }, [quizzes, trackFilter, topicFilter, typeFilter, onlyCustom]);
 
   const previewHint = useMemo(() => {
     if (form.quizType !== "short") return "";
@@ -110,7 +132,13 @@ export function MetaverseQuizManager({
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      gradeTrack: trackFilter === "all" || trackFilter === "legacy" ? EMPTY_FORM.gradeTrack : trackFilter,
+      category: topicFilter === "all" ? EMPTY_FORM.category : topicFilter,
+      quizType: typeFilter === "all" ? EMPTY_FORM.quizType : typeFilter,
+      acceptedAnswersRaw: typeFilter === "short" ? "" : EMPTY_FORM.acceptedAnswersRaw,
+    });
     setErrorMsg(null);
     setIsModalOpen(true);
   };
@@ -339,21 +367,35 @@ export function MetaverseQuizManager({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="교육 대상 필터"
             value={trackFilter}
             onChange={(e) =>
-              setTrackFilter(e.target.value as "all" | GradeTrack)
+              setTrackFilter(e.target.value as typeof trackFilter)
             }
-            className="rounded-lg border px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-lg border px-3 py-1.5 text-sm"
           >
-            <option value="all">전체 참여 코스</option>
-            {Object.values(GRADE_TRACK_META).map(({ id, label }) => (
-              <option key={id} value={id}>{label}</option>
+            <option value="all">전체 교육 대상</option>
+            {audiences.map(({ gradeTrack, label }) => (
+              <option key={gradeTrack} value={gradeTrack}>{label}</option>
+            ))}
+            <option value="legacy">이전 코스용 기본 문제</option>
+          </select>
+          <select
+            aria-label="금융 주제 필터"
+            value={topicFilter}
+            onChange={(e) => setTopicFilter(e.target.value as typeof topicFilter)}
+            className="min-h-11 rounded-lg border px-3 py-1.5 text-sm"
+          >
+            <option value="all">전체 금융 주제</option>
+            {FINPLAY_TOPICS.map((id) => (
+              <option key={id} value={TOPIC_META[id].category}>{TOPIC_META[id].label}</option>
             ))}
           </select>
           <select
+            aria-label="문제 유형 필터"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as "all" | QuizType)}
-            className="rounded-lg border px-3 py-1.5 text-sm"
+            className="min-h-11 rounded-lg border px-3 py-1.5 text-sm"
           >
             <option value="all">전체 유형 (OX + 단답)</option>
             <option value="ox">OX 퀴즈</option>
@@ -381,7 +423,7 @@ export function MetaverseQuizManager({
             }}
             className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100"
           >
-            📦 학년별 프리셋 팩
+            대상별 문제 모음
           </button>
           <button
             type="button"
@@ -409,7 +451,9 @@ export function MetaverseQuizManager({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span className="rounded-full bg-violet-100 px-2.5 py-0.5 font-medium text-violet-700">
-                  {GRADE_TRACK_META[q.gradeTrack].shortLabel}
+                  {q.legacySeed
+                    ? `이전 코스 · ${GRADE_TRACK_META[q.gradeTrack].shortLabel}`
+                    : audienceLabel(q.gradeTrack)}
                 </span>
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 font-medium text-blue-700">
                   {q.quizType === "ox" ? "OX" : "단답형"}
@@ -485,8 +529,9 @@ export function MetaverseQuizManager({
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">참여 코스</label>
+              <label htmlFor="quiz-audience" className="mb-1 block text-xs font-medium">교육 대상</label>
               <select
+                id="quiz-audience"
                 value={form.gradeTrack}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -496,8 +541,10 @@ export function MetaverseQuizManager({
                 }
                 className="w-full rounded-lg border px-2.5 py-2 text-sm"
               >
-                {Object.values(GRADE_TRACK_META).map(({ id, label }) => (
-                  <option key={id} value={id}>{label}</option>
+                {audiences.map(({ gradeTrack, label }) => (
+                  <option key={gradeTrack} value={gradeTrack} disabled={!!selected && AUDIENCE_META[selected.audience].gradeTrack !== gradeTrack}>
+                    {label}
+                  </option>
                 ))}
               </select>
             </div>
@@ -520,8 +567,9 @@ export function MetaverseQuizManager({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">카테고리</label>
+              <label htmlFor="quiz-topic" className="mb-1 block text-xs font-medium">금융 주제</label>
               <select
+                id="quiz-topic"
                 value={form.category}
                 onChange={(e) =>
                   setForm((f) => ({
@@ -532,7 +580,7 @@ export function MetaverseQuizManager({
                 className="w-full rounded-lg border px-2.5 py-2 text-sm"
               >
                 {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
-                  <option key={val} value={val}>
+                  <option key={val} value={val} disabled={!!allowedCategories && !allowedCategories.includes(val as QuizCategory)}>
                     {label}
                   </option>
                 ))}
@@ -542,23 +590,40 @@ export function MetaverseQuizManager({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">
+              <label htmlFor="quiz-class" className="mb-1 block text-xs font-medium">
                 적용 수업 (선택)
               </label>
               <select
+                id="quiz-class"
                 value={form.classId ?? ""}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, classId: e.target.value || null }))
-                }
+                onChange={(e) => {
+                  const classId = e.target.value || null;
+                  const program = classes.find((cls) => cls.id === classId)?.metaverseProgram;
+                  setForm((f) => {
+                    if (!program) return { ...f, classId };
+                    const categories = programCategories(program);
+                    return {
+                      ...f,
+                      classId,
+                      gradeTrack: AUDIENCE_META[program.audience].gradeTrack,
+                      category: categories.includes(f.category) ? f.category : categories[0]!,
+                    };
+                  });
+                }}
                 className="w-full rounded-lg border px-2.5 py-2 text-sm"
               >
-                <option value="">내 모든 메타버스 수업</option>
+                <option value="">내 모든 핀플레이 수업</option>
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.code})
                   </option>
                 ))}
               </select>
+              {selected && (
+                <p role="status" className="mt-1 text-xs leading-5 text-slate-600">
+                  {AUDIENCE_META[selected.audience].label} · {programTitle(selected)}
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium">보상 금액(원)</label>
@@ -584,7 +649,7 @@ export function MetaverseQuizManager({
               required
               value={form.prompt}
               onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
-              placeholder="학생에게 출제할 금융·용돈 문제를 입력하세요."
+              placeholder="참여자에게 출제할 금융 문제를 입력하세요."
               className="w-full rounded-lg border px-3 py-2 text-sm"
             />
           </div>
@@ -654,7 +719,7 @@ export function MetaverseQuizManager({
               onChange={(e) =>
                 setForm((f) => ({ ...f, hintText: e.target.value }))
               }
-              placeholder="학생이 경제신문 아이템을 썼을 때 보여줄 힌트"
+              placeholder="참여자가 경제신문 아이템을 썼을 때 보여줄 힌트"
               className="w-full rounded-lg border px-3 py-2 text-sm"
             />
           </div>
@@ -668,7 +733,7 @@ export function MetaverseQuizManager({
               onChange={(e) =>
                 setForm((f) => ({ ...f, explanation: e.target.value }))
               }
-              placeholder="문제 풀이 후 학생에게 보여줄 금융 교육 해설"
+              placeholder="문제 풀이 후 참여자에게 보여줄 해설"
               className="w-full rounded-lg border px-3 py-2 text-sm"
             />
           </div>
@@ -692,16 +757,16 @@ export function MetaverseQuizManager({
         </form>
       </Modal>
 
-      {/* 학년별 퀴즈 프리셋 팩 불러오기 모달 */}
+      {/* 대상별 문제 모음 불러오기 */}
       <Modal
         isOpen={isPresetOpen}
         onClose={() => setIsPresetOpen(false)}
-        title="📦 학년별 퀴즈 프리셋 팩 불러오기"
+        title="대상별 문제 모음 불러오기"
         size="lg"
       >
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            기본 45문항 외에 수업 심화용으로 검증된 OX·단답형 문제 세트를 클릭 한 번으로 추가합니다. 이미 등록된 문항은 자동으로 중복 제외됩니다.
+            수업용 OX·단답형 문제 세트를 추가합니다. 교육 대상과 주제가 수업 설정에 맞는 문항만 출제되며, 이미 등록된 문항은 자동으로 제외됩니다.
           </p>
 
           {presetError && (
@@ -711,15 +776,16 @@ export function MetaverseQuizManager({
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium">
-              프리셋 적용 대상 수업
+            <label htmlFor="preset-course" className="mb-1 block text-xs font-medium">
+              적용할 수업
             </label>
             <select
+              id="preset-course"
               value={presetClassId ?? ""}
               onChange={(e) => setPresetClassId(e.target.value || null)}
               className="w-full rounded-lg border px-3 py-2 text-sm"
             >
-              <option value="">내 모든 메타버스 수업</option>
+              <option value="">내 모든 핀플레이 수업</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.code})
@@ -729,7 +795,7 @@ export function MetaverseQuizManager({
           </div>
 
           <div className="space-y-3">
-            {QUIZ_PRESET_PACKS.map((pack) => (
+            {presetPacks.map((pack) => (
               <div
                 key={pack.id}
                 className="rounded-xl border bg-muted/20 p-4"
@@ -810,7 +876,7 @@ export function MetaverseQuizManager({
                 onChange={(e) => setCsvClassId(e.target.value || null)}
                 className="w-full rounded-lg border px-2.5 py-2 text-sm"
               >
-                <option value="">내 모든 메타버스 수업</option>
+                <option value="">내 모든 핀플레이 수업</option>
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.code})
@@ -839,7 +905,7 @@ export function MetaverseQuizManager({
               rows={4}
               value={csvRawText}
               onChange={(e) => handleCsvTextUpdate(e.target.value)}
-              placeholder={"학년트랙,유형,카테고리,문제,정답,힌트,해설,보상금액(원)\n초등,OX,저축,용돈을 받으면 먼저 저축하는 습관이 좋다.,O,선저축,계획적 저축이 좋아요.,1000"}
+              placeholder={"교육 대상,유형,금융 주제,문제,정답,힌트,해설,보상금액(원)\n성인,OX,돈 불리기,100만 원이 10% 오르면 110만 원이다.,O,,100만 원의 10%는 10만 원입니다.,2000"}
               className="w-full rounded-lg border px-3 py-2 font-mono text-xs"
             />
           </div>
@@ -872,7 +938,7 @@ export function MetaverseQuizManager({
                   <table className="w-full text-left text-xs">
                     <thead className="sticky top-0 bg-muted">
                       <tr>
-                        <th className="p-2">트랙</th>
+                        <th className="p-2">교육 대상</th>
                         <th className="p-2">유형</th>
                         <th className="p-2">문제</th>
                         <th className="p-2">정답</th>
@@ -883,7 +949,7 @@ export function MetaverseQuizManager({
                       {csvParseResult.valid.map((row) => (
                         <tr key={row.rowNumber}>
                           <td className="p-2">
-                            {GRADE_TRACK_META[row.gradeTrack].shortLabel}
+                            {audienceLabel(row.gradeTrack)}
                           </td>
                           <td className="p-2">
                             {row.quizType === "ox" ? "OX" : "단답"}

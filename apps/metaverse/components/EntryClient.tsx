@@ -5,8 +5,15 @@ import { useRouter } from "next/navigation";
 import { requestCampusFullscreen } from "@/lib/campus-screen";
 import Script from "next/script";
 import { COMPANY } from "@repo/brand";
-import { loginWithAccount, quickJoinMetaverse } from "@/actions/auth";
+import { loginWithAccount, quickJoinMetaverse, previewFinplayClass, type ClassPreview } from "@/actions/auth";
+import { createQRGuestSession } from "@/actions/qr-auth";
 import {
+  AUDIENCE_META,
+  FINPLAY_TOPICS,
+  GRADE_TRACK_META,
+  programTitle,
+  topicSubtitle,
+  type FinplayAudience,
   createRandomFreeAvatarStyle,
   DEFAULT_AVATAR_CHARACTER_ID,
   type EquippedCosmetics,
@@ -24,7 +31,7 @@ import {
 import { Avatar3DViewer } from "@/components/metaverse/Avatar3DViewer";
 import { CampusBlobCanvas } from "@/components/metaverse/CampusBlobCanvas";
 import { AvatarWardrobeModal } from "@/components/modals/AvatarWardrobeModal";
-import { CoursePicker } from "@/components/CoursePicker";
+import { CoursePicker, type TopicChoice } from "@/components/CoursePicker";
 
 type TurnstileWidgetId = string;
 type TurnstileApi = {
@@ -58,26 +65,43 @@ const TURNSTILE_ACTION = "metaverse_join";
 export function EntryClient({
   initialClassCode,
   initialGrade,
+  initialClass = null,
+  qr,
 }: {
   initialClassCode: string;
-  initialGrade: GradeTrack;
+  initialGrade?: GradeTrack;
+  initialClass?: ClassPreview | null;
+  qr?: { classId: string; token: string };
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"quick" | "account">("quick");
+  const [inClass, setInClass] = useState(Boolean(qr || initialClassCode));
+  const [preview, setPreview] = useState(initialClass);
+  const course = inClass ? preview : null;
+  const checkingCode = inClass && !course;
+  const mode = course?.loginMethod === "account" ? "account" : "quick";
+  const [audience, setAudience] = useState<FinplayAudience>(
+    initialGrade === "elementary" ? "elementary" : initialGrade ? "teen" : "adult",
+  );
+  const [topic, setTopic] = useState<TopicChoice>(
+    initialGrade === "elementary" ? "spend" : initialGrade === "middle" ? "save" : initialGrade === "high" ? "protect" : "all",
+  );
   const [nickname, setNickname] = useState("");
   const [classCode, setClassCode] = useState(initialClassCode);
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
-  const [gradeTrack, setGradeTrack] = useState<GradeTrack>(initialGrade);
+  const [legacyGrade, setLegacyGrade] = useState<GradeTrack>(initialGrade ?? "elementary");
+  const program = course?.program;
+  const adult = course ? program?.audience === "adult" : audience === "adult";
+  const gradeTrack = course && !program ? legacyGrade : AUDIENCE_META[program?.audience ?? audience].gradeTrack;
   const [avatarColor, setAvatarColor] = useState("#1C8254");
-  const [equipped, setEquipped] = useState<EquippedCosmetics>({
-    character: DEFAULT_AVATAR_CHARACTER_ID,
-    pet: "pet-sprout",
-  });
-  const displayNickname = mode === "quick" ? nickname.trim() : "";
+  const [customStyle, setEquipped] = useState<EquippedCosmetics | null>(null);
+  const equipped: EquippedCosmetics = customStyle ?? (adult
+    ? { character: "char-female-f" }
+    : { character: DEFAULT_AVATAR_CHARACTER_ID, pet: "pet-sprout" });
+  const displayNickname = !checkingCode && mode === "quick" ? nickname.trim() : "";
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialClassCode && !initialClass ? "진행 중인 수업을 찾을 수 없습니다. 코드를 확인해 주세요." : null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileScriptReady, setTurnstileScriptReady] = useState(false);
   const [entering, startEntering] = useTransition();
@@ -86,7 +110,7 @@ export function EntryClient({
   const turnstileContainerRef = useRef<HTMLDivElement>(null);
   const turnstileWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
 
-  const needsTurnstile = Boolean(TURNSTILE_SITE_KEY) && mode === "quick";
+  const needsTurnstile = Boolean(TURNSTILE_SITE_KEY) && !qr && !checkingCode && mode === "quick";
   // Only load the cross-origin challenge for a guest preparing to join.
   // Editing a non-empty nickname must not reset a pending or completed check.
   const verifyGuest = needsTurnstile && displayNickname.length > 0;
@@ -185,6 +209,21 @@ export function EntryClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || entering) return;
+    if (checkingCode) {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await previewFinplayClass(classCode);
+        if (result) setPreview(result);
+        else setError("진행 중인 수업을 찾을 수 없습니다. 강사가 안내한 코드를 확인해 주세요.");
+      } catch {
+        setError("수업 정보를 불러오지 못했습니다. 다시 확인해 주세요.");
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     if (mode === "quick" && !displayNickname) {
       setError("닉네임을 입력해 주세요.");
       return;
@@ -196,12 +235,14 @@ export function EntryClient({
     setLoading(true);
     setError(null);
     try {
-      const res =
-        mode === "quick"
+      const res = qr
+        ? await createQRGuestSession(qr.classId, qr.token, nickname, gradeTrack, avatarColor, equipped)
+        : mode === "quick"
           ? await quickJoinMetaverse({
               nickname,
               gradeTrack,
-              classCode,
+              classCode: course?.code ?? "",
+              selection: course ? undefined : { audience, topics: topic === "all" ? [...FINPLAY_TOPICS] : [topic] },
               avatarColor,
               equipped,
               turnstileToken: needsTurnstile ? turnstileToken : undefined,
@@ -209,14 +250,14 @@ export function EntryClient({
           : await loginWithAccount({
               loginId,
               password,
-              classCode,
+              classCode: course!.code,
               gradeTrack,
               avatarColor,
               equipped,
             });
 
       if (!res.success) {
-        setError(res.error);
+        setError(res.error ?? "입장 정보를 확인해 주세요.");
         return;
       }
 
@@ -292,7 +333,7 @@ export function EntryClient({
       </header>
 
       {/* www.youthfinlab.com 히어로 DNA: surface-sunken(#EAECF0) + 3D 민트 블롭 + 대담한 여백 */}
-      <section className="relative isolate overflow-hidden bg-[#EAECF0] py-6 sm:py-10 lg:py-24">
+      <section className="relative isolate overflow-hidden bg-[#EAECF0] py-6 sm:py-10 lg:py-14">
         <CampusBlobCanvas className="pointer-events-none absolute inset-0 -z-10 opacity-90" />
 
         <div className="mx-auto max-w-[1140px] px-6 text-center">
@@ -305,30 +346,117 @@ export function EntryClient({
             가장 생생한 금융의 시작
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-[14px]/[1.6] break-keep text-[#4B5563] sm:mt-5 sm:text-[18px]/[1.8]">
-            <span className="hidden sm:inline">학교 금융 수업부터 기업 임직원 연수·워크숍까지,</span>
-            <br className="hidden sm:inline" />
-            3D 캐릭터와 함께 퀴즈와 자산 운용을 직접 결정해 보세요.
+            기업 임직원 연수부터 학교 금융교육까지,
+            <br />
+            가상 경제활동을 통해 금융 의사결정의 결과를 직접 경험하세요.
           </p>
         </div>
       </section>
 
       {/* 메인 입장 섹션: www.youthfinlab.com의 깨끗한 화이트 에디토리얼 톤 */}
-      <section className="mx-auto max-w-[1140px] px-3 py-5 sm:px-6 sm:py-10 lg:py-16">
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-10">
+      <section className="mx-auto max-w-[1140px] px-3 py-5 sm:px-6 sm:py-9 lg:py-10">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0">
+          <div className={`min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-3 min-[440px]:p-6 sm:p-8 lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:rounded-b-none lg:border-b-0 lg:pb-0 ${checkingCode ? "max-lg:rounded-b-none max-lg:border-b-0 max-lg:pb-0" : ""}`}>
+            {!qr && (
+              <div role="group" aria-label="참여 방식" className="grid grid-cols-2 rounded-xl bg-[#EFF3F6] p-1">
+                {[true, false].map((joinClass) => (
+                  <button
+                    key={String(joinClass)}
+                    type="button"
+                    disabled={loading || entering}
+                    aria-pressed={inClass === joinClass}
+                    onClick={() => {
+                      setInClass(joinClass);
+                      setError(null);
+                      setPassword("");
+                    }}
+                    className={`min-h-11 rounded-lg text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-[#115437] ${inClass === joinClass ? "bg-white text-[#122F46] shadow-sm" : "text-[#526272] hover:text-[#1a3044]"}`}
+                  >
+                    {joinClass ? "수업 참여" : "자유 체험"}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className={`space-y-5 sm:space-y-6 ${qr ? "" : "mt-6"}`}>
+              {!inClass && (
+                <CoursePicker audience={audience} topic={topic} onAudience={setAudience} onTopic={setTopic} />
+              )}
+              {checkingCode && (
+                <div>
+                  <label htmlFor="mv-class-code" className="block text-[18px] font-bold text-[#152b40]">수업 코드</label>
+                  <p id="fp-code-hint" className="mt-1.5 text-sm leading-relaxed text-[#536577]">
+                    강사가 안내한 코드를 입력하면 교육 대상과 주제가 자동으로 적용됩니다. QR을 받은 경우 카메라로 바로 스캔하세요.
+                  </p>
+                  <input
+                    id="mv-class-code"
+                    type="text"
+                    required
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={20}
+                    disabled={loading}
+                    aria-describedby="fp-code-hint"
+                    value={classCode}
+                    onChange={(e) => { setClassCode(e.target.value.toUpperCase()); setError(null); }}
+                    placeholder="수업 코드 입력"
+                    className="mt-4 h-12 w-full rounded-xl border border-[#c9d3dd] bg-[#F9FAFB] px-4 font-mono text-base tracking-wider placeholder:font-sans placeholder:tracking-normal focus:border-[#1C8254] focus:bg-white"
+                  />
+                </div>
+              )}
+              {course && (
+                <section aria-label="수업 정보" className="rounded-2xl border border-[#D1E7DC] bg-[#f2faf6] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#116443]">{qr ? "QR 수업 참여" : "수업 참여 · " + course.code}</span>
+                    {!qr && (
+                      <button type="button" className="min-h-11 px-1 text-sm font-semibold text-[#385866] underline underline-offset-4"
+                        disabled={loading || entering} onClick={() => { setPreview(null); setError(null); setPassword(""); }}>
+                        코드 변경
+                      </button>
+                    )}
+                  </div>
+                  <h2 className="mt-1.5 break-words text-xl font-bold text-[#182e43]">{course.name}</h2>
+                  {program ? (
+                    <>
+                      <p className="mt-2 break-keep text-sm font-semibold leading-relaxed text-[#19513c]">
+                        {AUDIENCE_META[program.audience].label} 과정 · {programTitle(program)}
+                        {program.topics.length === 1 && " · " + topicSubtitle(program.audience, program.topics[0]!)}
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-[#d4e4da] pt-3 text-sm text-[#385462]">
+                        <span>시작 자금 <strong>{program.startingCash.toLocaleString("ko-KR")}원</strong></span>
+                        <span>수업 시간 <strong>{program.durationMinutes}분</strong></span>
+                      </div>
+                    </>
+                  ) : (
+                    <label className="mt-4 block text-sm text-[#30485a]">
+                      기존 수업의 참여 코스
+                      <select value={legacyGrade} onChange={(e) => setLegacyGrade(e.target.value as GradeTrack)}
+                        className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base">
+                        {Object.values(GRADE_TRACK_META).map((track) => (
+                          <option key={track.id} value={track.id}>{track.shortLabel} · {track.startingCash.toLocaleString("ko-KR")}원</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </section>
+              )}
+            </div>
+          </div>
+
           {/* 좌측 (5컬럼): 실시간 3D 매트 클레이 캐릭터 스테이지 */}
-          <div className="contents lg:col-span-5 lg:block lg:space-y-6">
-            <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:p-6">
+          <div className="contents lg:col-span-5 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6">
+            <div className={`min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:p-6 ${checkingCode ? "hidden lg:block" : ""}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#1A1D23]">
                     내 3D 캐릭터
                   </h2>
                   <p className="mt-1 text-[13px] text-[#6B7280]">
-                    얼굴형과 눈 모양부터 머리와 의상까지 직접 꾸며 보세요.
+                    얼굴과 헤어스타일, 의상을 선택하세요.
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-[#F3FBF7] px-2.5 py-1 text-[12px] font-semibold text-[#156A45]">
-                  전부 무료
+                  꾸미기 무료
                 </span>
               </div>
 
@@ -378,228 +506,133 @@ export function EntryClient({
               <p className="text-[13px] font-semibold text-[#1C8254]">
                 {COMPANY.wordmark} 핀플레이 프로그램
               </p>
-              <ul className="mt-4 divide-y divide-[#E5E7EB] text-[14px]">
-                <li className="flex items-baseline justify-between gap-4 py-3.5">
-                  <span className="font-semibold text-[#1A1D23]">
-                    기업 임직원 · 신입사원 연수
-                  </span>
-                  <span className="shrink-0 text-[13px] text-[#6B7280]">
-                    팀 빌딩 · 재무 의사결정
-                  </span>
-                </li>
-                <li className="flex items-baseline justify-between gap-4 py-3.5">
-                  <span className="font-semibold text-[#1A1D23]">
-                    초·중·고 · 대학 금융 교육
-                  </span>
-                  <span className="shrink-0 text-[13px] text-[#6B7280]">
-                    OX 퀴즈 · 저축 · 소비 진단
-                  </span>
-                </li>
-                <li className="flex items-baseline justify-between gap-4 py-3.5">
-                  <span className="font-semibold text-[#1A1D23]">
-                    실시간 현황판 · 분석 리포트
-                  </span>
-                  <span className="shrink-0 text-[13px] text-[#6B7280]">
-                    결과 카드 · 엑셀 CSV 연동
-                  </span>
-                </li>
+              <ul className="mt-2 divide-y divide-[#E5E7EB] text-[14px]">
+                {[
+                  ["기업·기관 임직원 연수", "자산관리, 투자 의사결정, 금융 이해력"],
+                  ["대학생·사회초년생 교육", "월급 관리, 신용관리, 재무설계"],
+                  ["초·중·고 금융교육", "경제 개념, 소비 습관, 모의투자"],
+                ].map(([title, description]) => (
+                  <li key={title} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3.5">
+                    <strong className="font-semibold text-[#182c41]">{title}</strong>
+                    <span className="text-[13px] text-[#536577]">{description}</span>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
 
-          {/* 우측 (7컬럼): 입장 콘솔 */}
-          <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-3 min-[440px]:p-6 sm:p-8 lg:col-span-7">
-            {/* 세그먼트 탭 */}
-            <div className="grid grid-cols-2 rounded-xl bg-[#F3F4F6] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("quick");
-                  setError(null);
-                }}
-                className={`h-11 rounded-lg text-[14px] font-semibold transition-all ${
-                  mode === "quick"
-                    ? "bg-white text-[#1A1D23] shadow-xs"
-                    : "text-[#6B7280] hover:text-[#1A1D23]"
-                }`}
-              >
-                바로 입장하기
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("account");
-                  setError(null);
-                }}
-                className={`h-11 rounded-lg text-[14px] font-semibold transition-all ${
-                  mode === "account"
-                    ? "bg-white text-[#1A1D23] shadow-xs"
-                    : "text-[#6B7280] hover:text-[#1A1D23]"
-                }`}
-              >
-                참여자 계정 로그인
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-5 space-y-5 sm:mt-7 sm:space-y-6">
-              <CoursePicker
-                value={gradeTrack}
-                onChange={setGradeTrack}
-                accountLogin={mode === "account"}
-              />
-
-              {/* 2. 참여자 정보 입력 */}
-              {mode === "quick" ? (
+          <div className={`min-w-0 space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-3 min-[440px]:p-6 sm:space-y-6 sm:p-8 lg:col-span-7 lg:col-start-6 lg:row-start-2 lg:rounded-t-none lg:border-t-0 lg:pt-6 ${checkingCode ? "max-lg:-mt-5 max-lg:rounded-t-none max-lg:border-t-0" : ""}`}>
+            {!checkingCode && (mode === "quick" ? (
+                <div>
+                  <label
+                    htmlFor="mv-nickname"
+                    className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
+                  >
+                    닉네임 <span className="text-[#1C8254]">*</span>
+                  </label>
+                  <input
+                    id="mv-nickname"
+                    type="text"
+                    autoComplete="nickname"
+                    required
+                    maxLength={20}
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="이름 또는 닉네임 입력"
+                    className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] font-medium text-[#1A1D23] placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
+                  />
+                </div>
+            ) : (
+              <div className="space-y-4">
+                <h3 className="text-base font-bold">참여자 계정 로그인</h3>
+                <p className="text-[13px] leading-relaxed text-[#4B5563]">
+                  기존 캐릭터가 있으면 저장된 모습으로 입장해요. 입장 후 옷장에서 바꿀 수 있어요.
+                </p>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label
-                      htmlFor="mv-nickname"
+                      htmlFor="mv-login-id"
                       className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                     >
-                      닉네임 <span className="text-[#1C8254]">*</span>
+                      아이디 <span className="text-[#1C8254]">*</span>
                     </label>
                     <input
-                      id="mv-nickname"
+                      id="mv-login-id"
                       type="text"
-                      autoComplete="nickname"
+                      autoComplete="username"
                       required
-                      maxLength={20}
-                      value={nickname}
-                      onChange={(e) => setNickname(e.target.value)}
-                      placeholder="이름 또는 닉네임 입력"
-                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] font-medium text-[#1A1D23] placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
+                      value={loginId}
+                      onChange={(e) => setLoginId(e.target.value)}
+                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
                     <label
-                      htmlFor="mv-class-code"
+                      htmlFor="mv-password"
                       className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
                     >
-                      세션 코드{" "}
-                      <span className="font-normal text-[#6B7280]">(선택)</span>
+                      비밀번호 <span className="text-[#1C8254]">*</span>
                     </label>
                     <input
-                      id="mv-class-code"
-                      type="text"
-                      value={classCode}
-                      onChange={(e) =>
-                        setClassCode(e.target.value.toUpperCase())
-                      }
-                      placeholder="미입력 시 자유 체험 입장"
-                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 font-mono text-base sm:text-[15px] uppercase tracking-wider text-[#1A1D23] placeholder:font-sans placeholder:tracking-normal placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <p className="text-[13px] leading-relaxed text-[#4B5563]">
-                    기존 캐릭터가 있으면 저장된 모습으로 입장해요. 입장 후 옷장에서 바꿀 수 있어요.
-                  </p>
-                  <div>
-                    <label
-                      htmlFor="mv-account-class-code"
-                      className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
-                    >
-                      세션 코드 <span className="text-[#1C8254]">*</span>
-                    </label>
-                    <input
-                      id="mv-account-class-code"
-                      type="text"
+                      id="mv-password"
+                      type="password"
+                      autoComplete="current-password"
                       required
-                      value={classCode}
-                      onChange={(e) =>
-                        setClassCode(e.target.value.toUpperCase())
-                      }
-                      placeholder="안내받은 6자리 코드 입력"
-                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 font-mono text-base sm:text-[15px] uppercase text-[#1A1D23] placeholder:font-sans placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="mv-login-id"
-                        className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
-                      >
-                        아이디 <span className="text-[#1C8254]">*</span>
-                      </label>
-                      <input
-                        id="mv-login-id"
-                        type="text"
-                        autoComplete="username"
-                        required
-                        value={loginId}
-                        onChange={(e) => setLoginId(e.target.value)}
-                        className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="mv-password"
-                        className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
-                      >
-                        비밀번호 <span className="text-[#1C8254]">*</span>
-                      </label>
-                      <input
-                        id="mv-password"
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
                 </div>
-              )}
+              </div>
+            ))}
 
-              {needsTurnstile && (
-                <div className="fp-verification flex w-full min-w-0 flex-col items-center rounded-xl bg-[#F9FAFB] py-3 ring-1 ring-inset ring-[#E5E7EB]">
-                  <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
-                  <p role="status" className="flex items-center gap-1.5 px-3 text-center text-[13px] leading-5 text-[#4B5563]">
-                    {!verifyGuest ? (
-                      <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />닉네임을 입력하면 보안 확인이 시작됩니다.</>
-                    ) : turnstileToken ? (
-                      <><CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />보안 확인 완료</>
-                    ) : verification === "error" ? (
-                      "보안 확인에 연결하지 못했습니다."
-                    ) : verification === "interactive" ? (
-                      <span className="mt-2">위의 보안 확인을 완료해 주세요.</span>
-                    ) : (
-                      <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />보안 확인 중입니다.</>
-                    )}
-                  </p>
-                  {verifyGuest && !turnstileToken && verification === "error" && (
-                    <button
-                      type="button"
-                      className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
-                      onClick={() => turnstileScriptReady ? setChallengeRevision((n) => n + 1) : window.location.reload()}
-                    >
-                      {turnstileScriptReady ? "다시 확인하기" : "페이지 새로고침"}
-                    </button>
+            {needsTurnstile && (
+              <div className="fp-verification flex w-full min-w-0 flex-col items-center rounded-xl bg-[#F9FAFB] py-3 ring-1 ring-inset ring-[#E5E7EB]">
+                <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
+                <p role="status" className="flex items-center gap-1.5 px-3 text-center text-[13px] leading-5 text-[#4B5563]">
+                  {!verifyGuest ? (
+                    <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />닉네임을 입력하면 보안 확인이 시작됩니다.</>
+                  ) : turnstileToken ? (
+                    <><CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />보안 확인 완료</>
+                  ) : verification === "error" ? (
+                    "보안 확인에 연결하지 못했습니다."
+                  ) : verification === "interactive" ? (
+                    <span className="mt-2">위의 보안 확인을 완료해 주세요.</span>
+                  ) : (
+                    <><ShieldCheck aria-hidden="true" className="size-4 shrink-0" />보안 확인 중입니다.</>
                   )}
-                </div>
-              )}
+                </p>
+                {verifyGuest && !turnstileToken && verification === "error" && (
+                  <button
+                    type="button"
+                    className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
+                    onClick={() => turnstileScriptReady ? setChallengeRevision((n) => n + 1) : window.location.reload()}
+                  >
+                    {turnstileScriptReady ? "다시 확인하기" : "페이지 새로고침"}
+                  </button>
+                )}
+              </div>
+            )}
 
-              {error && (
-                <div role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-[13px] font-medium text-[#DC2626]">
-                  {error}
-                </div>
-              )}
+            {error && (
+              <div role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-[13px] font-medium text-[#DC2626]">
+                {error}
+              </div>
+            )}
 
-              <button
-                type="submit"
-                disabled={loading || entering || (needsTurnstile && (!verifyGuest || !turnstileToken))}
-                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
-              >
-                <span>
-                  {loading || entering ? "입장하고 있어요..." : "핀플레이 시작하기"}
-                </span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
+            <button
+              type="submit"
+              disabled={loading || entering || (checkingCode && !classCode.trim()) || (needsTurnstile && (!verifyGuest || !turnstileToken))}
+              className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
+            >
+              <span>
+                {checkingCode ? (loading ? "수업 확인 중..." : "수업 확인하기") : loading || entering ? "입장하고 있어요..." : "핀플레이 시작하기"}
+              </span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
-        </div>
+        </form>
       </section>
 
       {/* 무료 3D 아바타 스타일 스튜디오 (스크롤 무관 상시 3D 미리보기) */}

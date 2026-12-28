@@ -25,6 +25,7 @@ export default defineConfig({
       "@/components/game/GameDayManagement": resolve("tests/events/unused.tsx"),
       "@/components/game/PriceManagement": resolve("tests/events/unused.tsx"),
       "@repo/ui/async-state": resolve("packages/ui/src/async-state.tsx"),
+      "@repo/utils/metaverse": resolve("packages/utils/src/metaverse/index.ts"),
       "@repo/utils": resolve("packages/utils/src/cn.ts"),
       "@/components": resolve("apps/admin/src/components"),
       "@/lib": resolve("apps/admin/src/lib"),

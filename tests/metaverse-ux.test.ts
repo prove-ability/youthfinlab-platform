@@ -30,6 +30,8 @@ function makeSampleState(overrides?: Partial<TownStateDto>): TownStateDto {
     classCode: "ABC123",
     classStatus: "active",
     gradeTrack: "elementary",
+    program: null,
+    programLocked: false,
     cash: 1500,
     savings: 3500,
     principalDeposited: 3300,

@@ -94,7 +94,7 @@ export const METAVERSE_ITEMS: readonly ItemDef[] = [
   },
   {
     id: NEWSPAPER_ITEM_ID,
-    name: "청소년 경제신문",
+    name: "경제신문",
     description: "퀴즈 풀이 시 초성 힌트(단답형) 또는 핵심 힌트(OX)를 1회 확인합니다.",
     kind: "asset_tool",
     price: 10_000,

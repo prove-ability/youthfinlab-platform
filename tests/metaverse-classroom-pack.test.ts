@@ -46,11 +46,18 @@ describe("Quiz Preset Packs & CSV Bulk Upload Parser", () => {
 
     const parsed = parseQuizzesCsv(template);
     expect(parsed.errors).toEqual([]);
-    expect(parsed.valid).toHaveLength(2);
+    expect(parsed.valid).toHaveLength(3);
+    expect(parsed.valid[2]).toMatchObject({ gradeTrack: "high", category: "investing", acceptedAnswers: ["자산배분"] });
     expect(parsed.valid[0]?.quizType).toBe("ox");
     expect(parsed.valid[0]?.acceptedAnswers).toEqual(["O"]);
     expect(parsed.valid[1]?.quizType).toBe("short");
     expect(parsed.valid[1]?.acceptedAnswers).toEqual(["기회비용"]);
+  });
+
+  it("distinguishes the combined teen audience from the old high-school track", () => {
+    const csv = buildQuizTemplateCsv().replace("중·고등", "고등학생");
+    expect(parseQuizzesCsv(csv).valid[1]?.gradeTrack).toBe("middle");
+    expect(parseQuizzesCsv(csv.replace("교육 대상", "학년트랙")).valid[1]?.gradeTrack).toBe("high");
   });
 
   it("parses RFC 4180 quoted commas, escaped quotes, and flags invalid rows accurately", () => {

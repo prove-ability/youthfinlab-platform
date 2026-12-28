@@ -1,6 +1,7 @@
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { EntryClient } from "@/components/EntryClient";
+import { previewFinplayClass } from "@/actions/auth";
 
 export default async function HomePage({
   searchParams,
@@ -13,16 +14,19 @@ export default async function HomePage({
   }
 
   const params = await searchParams;
-  const initialClassCode = (params.class || params.code || "").toUpperCase();
+  const code = (params.class || params.code || "").trim().toUpperCase();
+  const initialClassCode = code === "OPEN" ? "" : code;
   const initialGrade =
-    params.grade === "middle" || params.grade === "high"
+    params.grade === "elementary" || params.grade === "middle" || params.grade === "high"
       ? params.grade
-      : "elementary";
+      : undefined;
+  const initialClass = initialClassCode ? await previewFinplayClass(initialClassCode).catch(() => null) : null;
 
   return (
     <EntryClient
       initialClassCode={initialClassCode}
       initialGrade={initialGrade}
+      initialClass={initialClass}
     />
   );
 }

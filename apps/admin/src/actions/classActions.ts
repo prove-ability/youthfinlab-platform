@@ -23,6 +23,7 @@ import { z } from "zod";
 import { withAuth } from "@/lib/safe-action";
 import { randomUUID } from "crypto";
 import { Class, Manager, Client } from "@/types";
+import { parseFinplayProgram } from "@repo/utils/metaverse";
 
 export interface ClassWithRelations extends Class {
   client: Client | null;
@@ -43,12 +44,34 @@ const classSchema = z.object({
   programType: z
     .enum(["stock_game", "finance_sim", "metaverse"])
     .default("stock_game"),
+  // Older clients omit this field. Malformed input must not silently create
+  // a session with no instructor settings.
+  metaverseProgram: z.string().transform((raw, ctx) => {
+    let program;
+    try {
+      program = parseFinplayProgram(JSON.parse(raw));
+    } catch {
+      program = null;
+    }
+    if (program) return program;
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "교육 대상, 금융 주제, 시작 자금과 수업 시간을 확인해 주세요.",
+    });
+    return z.NEVER;
+  }).optional(),
   difficulty: z.enum(["normal", "easy"]).default("normal"),
   currentDay: z.coerce
     .number()
     .min(1, "현재 Day는 1 이상이어야 합니다.")
     .optional(),
-});
+}).refine(
+  (data) => !data.metaverseProgram || data.programType === "metaverse",
+  {
+    message: "교육 과정 설정은 핀플레이 수업에만 적용할 수 있습니다.",
+    path: ["metaverseProgram"],
+  }
+);
 
 /**
  * 고유한 6자리 클래스 코드 생성
@@ -126,6 +149,7 @@ export const createClass = withAuth(async (user, formData: FormData) => {
           clientId: validation.data.clientId,
           loginMethod: validation.data.loginMethod,
           programType: validation.data.programType,
+          metaverseProgram: validation.data.metaverseProgram,
           selectedStockIds: eventMode === "basic" && validation.data.programType === "stock_game" && selection.data.length
             ? [...new Set(selection.data)]
             : null,
@@ -156,6 +180,7 @@ export const createClass = withAuth(async (user, formData: FormData) => {
     });
 
     revalidatePath("/admin/classes");
+    if (validation.data.metaverseProgram) revalidatePath("/protected/metaverse");
     return {
       message: `수업이 생성되었습니다.\n수업 코드: ${classCode}`,
       data: { ...data, code: classCode },
@@ -185,6 +210,13 @@ export const updateClass = withAuth(
           .where(and(eq(classes.id, classId), eq(classes.createdBy, user.id)))
           .for("update");
         if (!course) throw new Error("수업 접근 권한이 없습니다.");
+        if (validation.data.metaverseProgram &&
+            (course.programType !== "metaverse" || course.status !== "setting")) {
+          throw new Error("핀플레이 과정은 수업 시작 전에만 변경할 수 있습니다.");
+        }
+        if (course.programType === "metaverse" && validation.data.programType !== "metaverse") {
+          throw new Error("핀플레이 수업의 프로그램 유형은 변경할 수 없습니다.");
+        }
         const event = await tx.query.classMarketScenarios.findFirst({
           where: eq(classMarketScenarios.classId, classId),
         });
@@ -212,6 +244,7 @@ export const updateClass = withAuth(
       });
 
       revalidatePath("/admin/classes");
+      if (validation.data.metaverseProgram) revalidatePath("/protected/metaverse");
       return { message: "수업 정보가 수정되었습니다.", data };
     } catch (e) {
       const error =
