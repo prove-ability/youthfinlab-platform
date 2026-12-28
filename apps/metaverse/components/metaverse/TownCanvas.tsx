@@ -55,6 +55,7 @@ import { getAvatarIllustration } from "./AvatarPreview";
 import { campusCoordinates, campusViewport } from "@/lib/campus-viewport";
 import { planCampusWalk, stepCampusWalk, type CampusWalk } from "@/lib/campus-walk";
 import { campusKey, CampusPad } from "@/lib/campus-pad";
+import { CampusBoost, type SprintState } from "@/lib/campus-boost";
 
 interface TownCanvasProps {
   immersive?: boolean;
@@ -79,7 +80,7 @@ interface TownCanvasProps {
   onFloorChange?: (floor: "2F" | "1F") => void;
   onZoneActivate: (zone: TownZoneId) => void;
   onDiscoverySpot?: (spot: TownDiscoverySpot) => void;
-  onSpeedBoost?: () => void;
+  onSpeedBoost?: (state: SprintState) => void;
   onJump?: () => void;
   onPositionSample?: (pos: Point2D) => void;
 }
@@ -1560,8 +1561,6 @@ export function TownCanvas({
   const lastZoneRef = useRef<TownZoneId | null>(null);
   const lastOxPadRef = useRef<"O" | "X" | null>(null);
   const lastFloorRef = useRef<"2F" | "1F">(getCampusFloor(initialPosition.y));
-  const speedBoostUntilRef = useRef<number>(0);
-  const lastBoostPadIdRef = useRef<string | null>(null);
   const lastTriggeredSpotIdRef = useRef<string | null>(null);
   const jumpVelRef = useRef<number>(0);
   const jumpHeightRef = useRef<number>(0);
@@ -1759,6 +1758,7 @@ export function TownCanvas({
     // or a resource arrives. The simulation and O/X rounds keep their timing.
     let coveredView: typeof viewRef.current | null = null;
     const invalidateView = () => { coveredView = null; };
+    const boost = new CampusBoost();
     let walkPhase = 0;
     let finishStepAt = 0;
     let playerFacing = 0;
@@ -1966,7 +1966,7 @@ export function TownCanvas({
       lastTime = now;
 
       const p = propsRef.current;
-      const isBoosted = now < speedBoostUntilRef.current;
+      const isBoosted = boost.active(now);
       const speed =
         BASE_PLAYER_SPEED *
         (p.hasBike ? BICYCLE_SPEED_MULTIPLIER : 1) *
@@ -2100,24 +2100,15 @@ export function TownCanvas({
       });
 
       // 스피드 부스트 패드 감지
-      const boostPad = detectSpeedPad(playerRef.current);
-      if (boostPad) {
-        if (
-          lastBoostPadIdRef.current !== boostPad.id ||
-          now >= speedBoostUntilRef.current - 500
-        ) {
-          lastBoostPadIdRef.current = boostPad.id;
-          speedBoostUntilRef.current = now + 2600;
-          spawnBurst(playerRef.current.x, playerRef.current.y + 10, 10, [
-            "#facc15",
-            "#38bdf8",
-            "#34d399",
-          ]);
-          p.onSpeedBoost?.();
-        }
-      } else {
-        lastBoostPadIdRef.current = null;
+      const boostChange = boost.update(now, !!detectSpeedPad(playerRef.current), p.disabledInput);
+      if (boostChange === "ready" && !reducedMotion.matches) {
+        spawnBurst(playerRef.current.x, playerRef.current.y + 10, 10, [
+          "#facc15",
+          "#38bdf8",
+          "#34d399",
+        ]);
       }
+      if (boostChange) p.onSpeedBoost?.(boostChange);
 
       // 숨겨진 탐험 포인트 자동 발견 감지
       const touchedSpot = detectDiscoverySpot(playerRef.current, 32);
@@ -2681,26 +2672,6 @@ export function TownCanvas({
           overlayCtx.fillText("캠퍼스 미니맵", 8, MINIMAP_H - 6);
 
           overlayCtx.restore();
-
-          // 부스트 활성 배지 (좌상단 HUD 배지 아래 배치해 좌하단 아바타 버튼과 겹치지 않음)
-          if (isBoosted) {
-            const remain = Math.max(
-              0.1,
-              (speedBoostUntilRef.current - now) / 1000,
-            );
-            overlayCtx.fillStyle = "rgba(245, 158, 11, 0.94)";
-            drawRoundedRect(overlayCtx, 14, 46, 132, 24, 12);
-            overlayCtx.fill();
-            overlayCtx.fillStyle = "#ffffff";
-            overlayCtx.font = "800 11px Pretendard, sans-serif";
-            overlayCtx.textAlign = "center";
-            overlayCtx.textBaseline = "middle";
-            overlayCtx.fillText(
-              `⚡ 스피드 부스트 ${remain.toFixed(1)}s`,
-              80,
-              58,
-            );
-          }
 
           if (hudCtx) hudCtx.restore();
           ctx.restore();
