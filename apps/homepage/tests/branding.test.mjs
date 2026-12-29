@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import sharp from "sharp";
 import ts from "typescript";
 
 const read = (p) => fs.readFile(new URL("../" + p, import.meta.url), "utf8");
@@ -20,6 +21,27 @@ async function loadTs(file, rewrite = (s) => s) {
   );
 }
 const { BRAND, organization } = await loadTs("lib/brand.ts");
+test("partner logos resolve and cover their displayed size at 3x density", async () => {
+  const { LECTURE_LOCATION, PARTNER_LOGOS } = await loadTs(
+    "app/constants/partners.ts"
+  );
+  for (const name of LECTURE_LOCATION) {
+    const path = PARTNER_LOGOS[name];
+    const file = await fs.readFile(
+      new URL("../public" + path, import.meta.url)
+    );
+    const { format, width, height } = await sharp(file).metadata();
+    if (format === "svg") {
+      assert.doesNotMatch(file.toString(), /<image\b/i, name);
+      continue;
+    }
+    const maxWidth = ["하나은행", "하나증권"].includes(name) ? 116 : 128;
+    // Stats fits logos inside a 40px row, except for the square Yongin source.
+    const scale = name === "용인청년LAB" ? Math.min : Math.max;
+    assert.ok(scale(width / maxWidth, height / 40) >= 3, name);
+  }
+});
+
 test("sameAs identifies both official social profiles and crawlable brand logo", () => {
   assert.equal(BRAND.instagram, "https://www.instagram.com/youthfinlab/");
   assert.equal(BRAND.naverBlog, "https://blog.naver.com/youthfinlab");
