@@ -1,13 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  type DialogHTMLAttributes,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, type DialogHTMLAttributes, type ReactNode } from "react";
 import { X } from "lucide-react";
+import styles from "./DialogModal.module.css";
 
 type DialogPropsWithClosedBy = DialogHTMLAttributes<HTMLDialogElement> & {
   closedby?: "any" | "closerequest" | "none";
@@ -22,6 +17,8 @@ interface DialogModalProps {
   maxWidthClass?: string;
   allowLightDismiss?: boolean;
   children: ReactNode;
+  footer?: ReactNode;
+  flush?: boolean;
 }
 
 /**
@@ -37,6 +34,8 @@ export function DialogModal({
   maxWidthClass = "max-w-2xl",
   allowLightDismiss = true,
   children,
+  footer,
+  flush = false,
 }: DialogModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -60,12 +59,7 @@ export function DialogModal({
 
     const isOutside = (e: PointerEvent) => {
       const r = dialog.getBoundingClientRect();
-      return (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      );
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
 
     let pressedOutside = false;
@@ -105,35 +99,32 @@ export function DialogModal({
       aria-labelledby={titleId}
       onClose={handleNativeClose}
       {...closedByProps}
-      className={`m-auto w-[calc(100%-1.5rem)] ${maxWidthClass} max-h-[88dvh] overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl open:flex open:flex-col`}
+      className={`${styles.dialog} ${maxWidthClass}`}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4">
-        <div className="flex items-center gap-3 min-w-0">
-          {icon && (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl shadow-sm ring-1 ring-slate-200/70">
-              {icon}
-            </div>
-          )}
-          <div className="min-w-0">
-            <h1 id={titleId} className="break-keep text-lg font-bold text-slate-900 [overflow-wrap:anywhere]">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
-            )}
+      <div className={styles.heading}>
+        {icon && (
+          <div className={styles.icon} aria-hidden="true">
+            {icon}
           </div>
+        )}
+        <div className={styles.title}>
+          <h1 id={titleId}>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
         </div>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="창 닫기"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-900 active:scale-95"
+          className={styles.close}
         >
-          <X className="h-4 w-4" />
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="overflow-y-auto px-5 py-4">{children}</div>
+      <div className={styles.body} data-flush={flush || undefined}>
+        {children}
+      </div>
+      {footer && <div className={styles.footer}>{footer}</div>}
     </dialog>
   );
 }

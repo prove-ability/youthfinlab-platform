@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, Maximize, Menu, MessagesSquare, Minimize, Zap } from "lucide-react";
+import { ArrowUp, ChevronRight, CircleHelp, Gamepad2, Gem, House, Landmark, MapPin, Maximize, Menu, MessagesSquare, Minimize, ShoppingBag, Trophy, Users, Wallet, Zap } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { useCampusScreen } from "@/lib/campus-screen";
 import { clearEntryDraft } from "@/lib/entry-recovery";
@@ -58,6 +58,8 @@ import { MyRoomModal } from "@/components/modals/MyRoomModal";
 import { ReportModal } from "@/components/modals/ReportModal";
 import { DayAdvanceModal } from "@/components/modals/DayAdvanceModal";
 import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialModal";
+
+const zoneIcons = { bank: Landmark, quiz_center: CircleHelp, shop: ShoppingBag, ox_plaza: Trophy, my_room: House };
 
 export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const router = useRouter();
@@ -678,88 +680,59 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   );
 
   const reactions = (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 py-2 shadow-sm">
-      <div
-        className="flex flex-wrap items-center gap-1.5"
-        role="group"
-        aria-label="참여자에게 이모티콘 보내기"
-      >
-        <span className="mr-1 text-xs font-bold text-slate-600">이모티콘</span>
+    <div className="fp-reactions">
+      <div role="group" aria-label="참여자에게 이모티콘 보내기">
         {TOWN_EMOTES.map((emote) => (
           <button
             key={emote}
             type="button"
             onClick={() => handleSendEmote(emote)}
             aria-label={`이모티콘 ${emote} 보내기`}
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border text-base transition-transform active:scale-90 ${
-              playerEmote === emote
-                ? "border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200"
-                : "border-slate-200 bg-white hover:bg-slate-50"
-            }`}
+            data-active={playerEmote === emote || undefined}
           >
             {emote}
           </button>
         ))}
       </div>
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={handleTriggerJump}
-          title="아바타 점프 (Shift 키)"
-          className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-        >
-          <span>🦘</span>
-          <span>점프</span>
+      <div>
+        <button type="button" onClick={handleTriggerJump} title="아바타 점프 (Shift 키)">
+          <ArrowUp size={16} aria-hidden="true"/>점프
         </button>
-
-        <button
-          type="button"
-          onClick={() => {
+        <button type="button" onClick={() => {
             setOpenModal(null);
             setShowTouchPad((prev) => !prev);
           }}
           aria-pressed={showTouchPad}
-          className={`hidden items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold sm:inline-flex [@media(pointer:coarse)]:hidden ${
-            showTouchPad
-              ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
+          className="fp-pad-choice"
         >
-          🕹️ 터치패드 {showTouchPad ? "숨기기" : "열기"}
+          <Gamepad2 size={17} aria-hidden="true"/>터치패드 {showTouchPad ? "숨기기" : "열기"}
         </button>
       </div>
     </div>
   );
 
   const shortcuts = (
-    <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-3 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
-          {zones.map((z) => (
-            <button
-              key={z.id}
-              type="button"
-              onClick={() => handleZoneActivate(z.id)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
-                activeZone === z.id
-                  ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
+    <section className="fp-places" aria-label="캠퍼스 바로가기">
+      <h3>장소 바로가기</h3>
+      <div className="fp-places-list">
+        {zones.map((z) => {
+          const Icon = zoneIcons[z.id];
+          return (
+            <button key={z.id} type="button" onClick={() => handleZoneActivate(z.id)}
+              aria-label={z.label} data-active={activeZone === z.id || undefined}
             >
-              <span>{z.emoji}</span>
-              <span>{z.label}</span>
+              <Icon size={18} aria-hidden="true"/>
+              {z.label}
+              <ChevronRight aria-hidden="true" size={16} />
             </button>
-          ))}
-        </div>
-        <p className="text-[11px] text-slate-500">
-          방향키·WASD·방향 패드로 걷거나 지도를 눌러 이동하세요.
-          <strong className="block text-sky-800">
-            파란 화살표 발판을 지나면 {SPRINT_MS / 1000}초 동안 자동으로 달립니다.
-          </strong>
-          Shift 점프 · 1~5 이모티콘 · Space 입장
-        </p>
+          );
+        })}
       </div>
+      <p>
+        방향키나 방향 패드로 걷고, 지도를 눌러 이동하세요.
+        파란 발판을 지나면 {SPRINT_MS / 1000}초 동안 달립니다.
+        <span className="fp-keys">WASD 이동 · Shift 점프 · 1~5 이모티콘 · Space 입장</span>
+      </p>
     </section>
   );
 
@@ -770,7 +743,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       className={
         immersive
           ? "fp-immersive"
-          : "mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4"
+          : "fp-window mx-auto flex min-h-dvh max-w-5xl flex-col gap-3 px-3 py-3 sm:px-4"
       }
     >
       {!immersive && <div className="contents" inert={classOxActive || oxLocked}>{hud}</div>}
@@ -801,7 +774,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </div>
         )}
         {state.classStatus !== "active" && (
-          <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-[var(--hint)] ring-1 ring-amber-200">
             ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래
             내역서는 자유롭게 확인할 수 있어요.
           </div>
@@ -814,7 +787,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             aria-expanded={showQuiz}
             aria-controls="campus-ox"
             onClick={() => setQuizCollapsed((prev) => !prev)}
-            className="mx-auto min-h-10 rounded-full bg-slate-900/95 px-4 text-sm font-bold text-white"
+            className="fp-quiz-toggle"
           >
             {showQuiz ? "OX 문제 접기" : "OX 문제 펼치기"}
             {!showQuiz && !oxResult && ` · ${oxCountdown}초`}
@@ -825,7 +798,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <section
             id="campus-ox"
             hidden={!showQuiz}
-            className="fp-round text-sm text-slate-900"
+            className="fp-round text-sm"
           >
             {oxResult ? (
               <>
@@ -867,7 +840,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
                     : "왼쪽 O 또는 오른쪽 X로 이동하세요. 0초에 선 칸이 답입니다."}
                 </p>
                 {!classOxExpired && oxHint && (
-                  <p className="mt-2 rounded-lg bg-teal-50 p-2 text-teal-900">힌트 · {oxHint}</p>
+                  <p className="mt-2 rounded-md bg-[var(--accent)] p-2">힌트 · {oxHint}</p>
                 )}
                 {oxError && <p role="alert" className="mt-1 text-sm text-rose-800">{oxError}</p>}
               </>
@@ -880,17 +853,17 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
                 </button>
                 {oxResult ? (
                   <button type="button" onClick={() => startOxRound(oxQuiz.id)}
-                    className="min-h-11 rounded-lg bg-emerald-800 px-4 font-bold text-white">
+                    className="min-h-11 rounded-lg bg-[var(--primary)] px-4 font-semibold text-white hover:bg-[var(--primary-hover)]">
                     다음 OX 문제 →
                   </button>
                 ) : classOxExpired ? (
                   <button type="button" disabled={oxBusy} onClick={() => submitOxChoice()}
-                    className="min-h-11 rounded-lg bg-emerald-800 px-4 font-bold text-white">
+                    className="min-h-11 rounded-lg bg-[var(--primary)] px-4 font-semibold text-white hover:bg-[var(--primary-hover)]">
                     채점 다시 시도
                   </button>
                 ) : newspaperCount > 0 && !oxHint && (
                   <button type="button" disabled={oxBusy} onClick={handleUseOxHint}
-                    className="min-h-11 rounded-lg border border-teal-300 bg-teal-50 px-3 text-xs font-bold text-teal-800">
+                    className="min-h-11 rounded-lg border border-[var(--edge)] bg-white px-3 text-xs font-bold text-[color:var(--primary)]">
                     📰 힌트 ({newspaperCount})
                   </button>
                 )}
@@ -903,23 +876,23 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <section
             role="status"
             data-expanded={tipExpanded}
-            className="fp-discovery flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 px-4 py-3 shadow-md"
+            className="fp-discovery flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3"
           >
             <button
               type="button"
-              className="fp-tip-open hidden min-h-11 w-full items-center justify-center gap-1 text-xs font-bold text-amber-950"
+              className="fp-tip-open hidden min-h-11 w-full items-center justify-center gap-1 text-sm font-semibold"
               onClick={() => setTipExpanded(true)}
             >
               {activeDiscovery.emoji} 보물 발견 · 팁 보기
             </button>
             <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-2xl shadow-sm ring-1 ring-amber-200">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-xl">
                 {activeDiscovery.emoji}
               </span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    ✨ 보물 꿀팁 발견 ({discoveredSpotIds.length}/
+                  <span className="text-xs font-bold text-[color:var(--primary)]">
+                    보물 발견 ({discoveredSpotIds.length}/
                     {TOWN_DISCOVERY_SPOTS.length})
                   </span>
                   <span className="text-xs font-semibold text-amber-900">
@@ -937,7 +910,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             <button
               type="button"
               onClick={() => setActiveDiscovery(null)}
-              className="min-h-11 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+              className="min-h-11 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
             >
               확인했어요
             </button>
@@ -993,7 +966,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
               type="button"
               aria-haspopup="dialog"
               disabled={classOxActive || oxLocked}
-              onClick={() => setOpenModal("menu")}
+              onClick={(event) => { event.currentTarget.focus({ preventScroll: true }); setOpenModal("menu"); }}
             >
               <Menu size={19} aria-hidden="true" /> 메뉴
             </button>
@@ -1001,6 +974,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           <button
             type="button"
             onClick={immersive ? exit : enter}
+            className="fp-fullscreen"
             title={immersive ? "전체 화면 종료 (Esc)" : "전체 화면 열기"}
             aria-label={immersive ? "전체 화면 종료" : "전체 화면 열기"}
           >
@@ -1022,7 +996,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           {immersive && (
             <div className="fp-wallet">
               <span>Day {state.virtualDay}</span>
-              현금 {formatWon(state.cash)}
+              <Wallet size={16} aria-hidden="true"/>현금 {formatWon(state.cash)}
             </div>
           )}
         </div>
@@ -1039,32 +1013,20 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         )}
 
         {/* Keep sprint status in the same CSS coordinate space as the other badges. */}
-        <div className="fp-badges pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1 rounded-full bg-[#1C8254]/95 px-2.5 py-1 text-[11px] font-extrabold text-white shadow backdrop-blur">
+        <div className="fp-badges">
+          <div>
+            <MapPin aria-hidden="true" size={14}/>
             <span>{campusFloor}</span>
-            <span className="font-semibold text-emerald-100">
-              {campusFloor === "2F" ? (adult ? "아레나 · 금융 센터" : "체육관 · 교실동") : "운동장 · 캠퍼스"}
-            </span>
+            <span>{campusFloor === "2F" ? (adult ? "아레나 · 금융 센터" : "체육관 · 교실동") : "운동장 · 캠퍼스"}</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white shadow backdrop-blur">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <div>
+            <Users aria-hidden="true" size={14}/>
             <span>{adult ? "참여자" : "우리 반"} {classmates.length + 1}명{!adult && " 참여 중"}</span>
           </div>
-          <div
-            className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold shadow backdrop-blur ${
-              discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length
-                ? "bg-amber-500/95 text-white"
-                : "bg-slate-900/80 text-amber-200"
-            }`}
-          >
-            <span>
-              {discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length
-                ? "🏆 캠퍼스 탐험가!"
-                : "✨ 보물"}
-            </span>
-            <span>
-              {discoveredSpotIds.length}/{TOWN_DISCOVERY_SPOTS.length}
-            </span>
+          <div>
+            <Gem aria-hidden="true" size={14}/>
+            <span>{discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length ? "캠퍼스 탐험가!" : "보물"}</span>
+            <span>{discoveredSpotIds.length}/{TOWN_DISCOVERY_SPOTS.length}</span>
           </div>
           <span className="fp-sprint" role="status" aria-atomic="true" data-state={sprint}>
             {sprint === "idle" ? <span className="sr-only">걷기</span> : (
@@ -1079,7 +1041,6 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </span>
         </div>
 
-        {/* ZEP 스타일 좌측 하단 무료 아바타 꾸미기 버튼 */}
         <button
           type="button"
           onClick={() => {
@@ -1088,26 +1049,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           }}
           aria-label="무료 아바타 스타일 꾸미기 열기"
           disabled={classOxActive || oxLocked}
-          className="fp-closet group absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-white/95 py-1.5 pr-3.5 pl-1.5 text-left text-[#1A1D23] shadow-lg backdrop-blur-md transition-all hover:border-[#1C8254] hover:bg-[#F3FBF7]"
+          className="fp-closet"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F5F4] ring-1 ring-[#E5E7EB]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-md bg-[var(--subtle)]">
             <Avatar3DSnapshot
               color={state.avatarColor}
               equipped={state.equipped}
               size={38}
             />
           </span>
-          <span className="leading-tight">
-            <span className="flex items-center gap-1 text-xs font-extrabold text-[#1A1D23]">
-              3D 캐릭터 꾸미기
-              <span className="rounded bg-[#F3FBF7] px-1.5 py-0.5 text-[9px] font-bold text-[#156A45]">
-                무료
-              </span>
-            </span>
-            <span className="block text-[10px] text-[#6B7280]">
-              캐릭터 · 액세서리 · 펫 변경
-            </span>
-          </span>
+          <span>캐릭터 꾸미기</span>
         </button>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
@@ -1116,9 +1067,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             <button
               type="button"
               onClick={() => handleZoneActivate(activeZoneDef.id)}
-              className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-slate-900/95 px-5 py-2.5 text-sm font-extrabold text-white shadow-xl ring-2 ring-white/40 transition-transform hover:scale-105"
+              className="fp-enter-zone"
             >
-              <span>{activeZoneDef.emoji}</span>
+              <MapPin size={17} aria-hidden="true" />
               <span>
                 {activeZoneDef.label}{" "}
                 {activeZoneDef.id === "ox_plaza" ? "퀴즈 시작" : "들어가기"}
@@ -1169,10 +1120,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         <DialogModal
           open
           title="캠퍼스 메뉴"
-          maxWidthClass="max-w-4xl"
+          maxWidthClass="max-w-2xl"
           onClose={() => setOpenModal(null)}
         >
-          <div className="grid gap-3">
+          <div className="fp-menu">
             {hud}
             {shortcuts}
             {reactions}

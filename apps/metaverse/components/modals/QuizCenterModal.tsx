@@ -4,15 +4,13 @@ import { useEffect, useState } from "react";
 import {
   getNextQuiz,
   submitQuizAnswer,
-  useNewspaperHint,
+  useNewspaperHint as requestNewspaperHint,
   type SubmitQuizResult,
   type TownStateDto,
 } from "@/actions/game";
-import {
-  formatWon,
-  NEWSPAPER_ITEM_ID,
-  type PublicQuizDto,
-} from "@repo/utils/metaverse";
+import { formatWon, NEWSPAPER_ITEM_ID, type PublicQuizDto } from "@repo/utils/metaverse";
+import { GraduationCap, Newspaper, ArrowRight } from "lucide-react";
+import styles from "./Activity.module.css";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { playSoundEffect } from "@/lib/sound-fx";
 
@@ -41,8 +39,7 @@ export function QuizCenterModal({
   const [result, setResult] = useState<SubmitQuizResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const newspaperCount =
-    state.ownedItems.find((i) => i.itemId === NEWSPAPER_ITEM_ID)?.quantity ?? 0;
+  const newspaperCount = state.ownedItems.find((i) => i.itemId === NEWSPAPER_ITEM_ID)?.quantity ?? 0;
 
   const loadQuiz = async (excludeId?: string) => {
     setLoading(true);
@@ -69,7 +66,7 @@ export function QuizCenterModal({
   const handleUseHint = async () => {
     if (!quiz) return;
     setError(null);
-    const res = await useNewspaperHint(quiz.id);
+    const res = await requestNewspaperHint(quiz.id);
     if (!res.success) {
       setError(res.error);
       return;
@@ -107,140 +104,95 @@ export function QuizCenterModal({
       onClose={onClose}
       title="단답 퀴즈 센터"
       subtitle="금융 질문에 단답으로 답하고 퀴즈 보상을 받으세요."
-      icon="🎓"
+      icon={<GraduationCap size={20} />}
       maxWidthClass="max-w-xl"
     >
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">
+        <div role="status" className="py-12 text-center text-sm text-[var(--hint)]">
           문제를 준비하고 있습니다…
         </div>
       ) : !quiz ? (
-        <div className="py-10 text-center text-sm text-slate-500">
-          출제할 단답형 퀴즈가 없습니다.
-        </div>
+        <div className="py-10 text-center text-sm text-[var(--hint)]">출제할 단답형 퀴즈가 없습니다.</div>
       ) : (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-violet-100 px-2.5 py-0.5 font-semibold text-violet-700">
-                단답형 퀴즈
-              </span>
-              {quiz.isCustom && (
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800">
-                  강사 출제 문제
-                </span>
-              )}
-              {quiz.alreadySolved && (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
-                  복습 문제 (20% 보상)
-                </span>
-              )}
-            </div>
-            <span className="font-bold text-emerald-700">
-              보상 {formatWon(quiz.rewardAmount)}
-            </span>
+        <div className={styles.stack}>
+          <div className={styles.row}>
+            <p className={styles.hint}>
+              단답형 퀴즈
+              {quiz.isCustom && " · 강사 출제 문제"}
+              {quiz.alreadySolved && " · 복습 문제 (20% 보상)"}
+            </p>
+            <strong className={styles.gain}>보상 {formatWon(quiz.rewardAmount)}</strong>
           </div>
 
-          <div className="rounded-2xl bg-violet-50/80 p-4 text-base font-bold leading-relaxed text-slate-900 ring-1 ring-violet-200/80">
-            Q. {quiz.prompt}
-          </div>
-
+          <h2 className="text-xl font-bold leading-relaxed tracking-tight">
+            <span className={styles.gain}>Q.</span> {quiz.prompt}
+          </h2>
           {hint && (
-            <div className="rounded-xl bg-teal-50 px-4 py-2.5 text-sm text-teal-900 ring-1 ring-teal-200">
-              📰 <strong>경제신문 힌트:</strong>{" "}
-              <span className="font-mono font-bold">{hint}</span>
+            <div role="status" className={styles.notice}>
+              경제신문 힌트 <strong className="ml-2 tracking-widest">{hint}</strong>
             </div>
           )}
-
           {error && (
-            <div className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+            <div role="alert" className={styles.error}>
               {error}
             </div>
           )}
 
           {!result ? (
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label
-                  htmlFor="short-quiz-answer"
-                  className="mb-1 block text-xs font-semibold text-slate-600"
-                >
-                  정답 입력 (띄어쓰기·대소문자 상관없이 채점돼요)
-                </label>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <label className={styles.field} htmlFor="short-quiz-answer">
+                정답 입력 (띄어쓰기·대소문자 상관없이 채점돼요)
                 <input
                   id="short-quiz-answer"
                   type="text"
                   autoFocus
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value)}
-                  placeholder="정답을 입력하세요..."
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base font-medium focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200"
+                  placeholder="정답을 입력하세요"
                 />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              </label>
+              <div className={styles.actions}>
                 <button
                   type="button"
                   disabled={Boolean(hint) || newspaperCount < 1}
                   onClick={handleUseHint}
-                  className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-45"
+                  className={styles.secondary}
                 >
-                  📰 경제신문 초성 힌트 ({newspaperCount}장 보유)
+                  <Newspaper size={16} aria-hidden="true" />
+                  경제신문 초성 힌트 ({newspaperCount}장 보유)
                 </button>
-                <button
-                  type="submit"
-                  disabled={submitting || !answer.trim()}
-                  className="rounded-xl bg-violet-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-violet-700 disabled:opacity-50"
-                >
+                <button type="submit" disabled={submitting || !answer.trim()} className={styles.primary}>
                   {submitting ? "채점 중..." : "정답 제출"}
                 </button>
               </div>
             </form>
           ) : (
-            <div className="space-y-3">
-              <div
-                className={`rounded-2xl p-4 ring-1 ${
-                  result.isCorrect
-                    ? "bg-emerald-50 text-emerald-950 ring-emerald-200"
-                    : "bg-rose-50 text-rose-950 ring-rose-200"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-base font-extrabold">
-                    {result.isCorrect ? "🎉 정답입니다!" : "💡 아쉽지만 오답이에요!"}
-                  </p>
+            <>
+              <div role="status" className={result.isCorrect ? styles.notice : styles.error}>
+                <div className={styles.row}>
+                  <strong className="text-lg">
+                    {result.isCorrect ? "정답입니다!" : "아쉽지만 오답이에요!"}
+                  </strong>
                   {result.rewardEarned > 0 && (
-                    <span className="rounded-full bg-emerald-600 px-3 py-0.5 text-xs font-bold text-white">
+                    <strong className={styles.gain}>
                       +{formatWon(result.rewardEarned)}
                       {result.streakBonus > 0 ? " (연속 보너스!)" : ""}
-                    </span>
+                    </strong>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs font-semibold">
-                  정답: {result.correctAnswerDisplay}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed opacity-90">
-                  {result.explanation}
-                </p>
+                <p className="mt-1 font-semibold">정답은 {result.correctAnswerDisplay}</p>
+                <p className="mt-2 leading-relaxed">{result.explanation}</p>
               </div>
 
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-xl border px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
-                >
+              <div className={styles.actions}>
+                <button type="button" onClick={onClose} className={styles.secondary}>
                   타운으로 돌아가기
                 </button>
-                <button
-                  type="button"
-                  onClick={() => loadQuiz(quiz.id)}
-                  className="rounded-xl bg-violet-600 px-5 py-2 text-sm font-bold text-white hover:bg-violet-700"
-                >
-                  다음 문제 도전 →
+                <button type="button" onClick={() => loadQuiz(quiz.id)} className={styles.primary}>
+                  다음 문제 도전 <ArrowRight size={17} aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}

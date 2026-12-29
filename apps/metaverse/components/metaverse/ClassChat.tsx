@@ -91,7 +91,6 @@ function ChatDialog({
       onClose={() => onOpenChange(false)} onKeyDown={(event) => event.stopPropagation()}
       {...{ closedby: "any" }}>
       <header className={styles.header}>
-        <span className={styles.mark}><MessagesSquare size={21} aria-hidden /></span>
         <h1 id={id}>수업 대화</h1>
         <span role="status" className={styles.status} data-online={connected}>
           {connected ? "연결됨" : "연결 중"}
@@ -121,7 +120,9 @@ function ChatDialog({
       <div role="status" className={styles.toast}>{toast}</div>
       {people ? (
         <section role="tabpanel" aria-labelledby={id + "-people"} className={styles.people} tabIndex={0}>
-          <p className={styles.note}>나를 포함해 {classmates.length + 1}명이 접속해 있어요.</p>
+          {classmates.length > 0 && (
+            <p className={styles.note}>나를 포함해 {classmates.length + 1}명이 접속해 있어요.</p>
+          )}
           {classmates.length === 0 && (
             <div className={styles.empty}>
               <UsersRound size={29} aria-hidden />

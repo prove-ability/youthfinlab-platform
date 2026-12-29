@@ -1,6 +1,6 @@
 .fp-wardrobe {
   container: fp-wardrobe / size;
-  /* The campus can open the same dialog outside the program's theme. */
+  --wardrobe-sample: transparent;
   --wardrobe-green: var(--primary, var(--yfl-primary));
   --wardrobe-strong: var(--primary-hover, var(--yfl-primary-hover));
   --wardrobe-mint: var(--accent, hsl(var(--brand-100)));
@@ -8,12 +8,6 @@
   background: var(--paper, white);
   font-family: FinplayPretendard, Pretendard, system-ui, sans-serif;
   letter-spacing: -0.02em;
-}
-/* Dark hair, eyes and clothes are drawn in their actual colors in both themes. */
-@supports (color: light-dark(black, white)) {
-  .fp-wardrobe {
-    --wardrobe-sample: light-dark(transparent, #d1d5db);
-  }
 }
 .fp-wardrobe-heading,
 .fp-wardrobe-body > aside {

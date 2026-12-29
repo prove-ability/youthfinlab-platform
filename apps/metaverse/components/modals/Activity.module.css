@@ -1,0 +1,374 @@
+.stack,
+.product {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.label svg,
+.primary svg,
+.secondary svg,
+.textButton svg {
+  flex: none;
+}
+.hint {
+  color: var(--hint);
+  font-size: 0.875rem;
+}
+.notice,
+.error,
+.panel,
+.product,
+.balance,
+.goal {
+  padding: 1rem;
+  border-radius: 0.625rem;
+}
+.panel,
+.goal,
+.balance {
+  background: var(--subtle);
+}
+.notice {
+  background: var(--accent);
+  color: var(--ink);
+}
+.gain,
+.label svg {
+  color: var(--primary-hover);
+}
+.error {
+  background: var(--error-bg);
+}
+.error,
+.loss {
+  color: var(--error-text);
+}
+.primary,
+.secondary,
+.textButton,
+.switches button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  touch-action: manipulation;
+}
+.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.primary:enabled:hover {
+  background: var(--primary-hover);
+}
+.secondary {
+  border: 1px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+}
+.secondary[aria-pressed="true"],
+.secondary:enabled:hover {
+  background: var(--accent);
+  color: var(--primary-hover);
+  border-color: var(--primary);
+}
+.textButton {
+  padding-inline: 0;
+  color: var(--primary-hover);
+}
+.textButton:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+.stack button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.switches {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.switches button {
+  flex: 1 1 0;
+  padding-inline: 0.25rem;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--hint);
+}
+.switches button:hover {
+  background: var(--subtle);
+}
+.switches button[aria-pressed="true"] {
+  color: var(--primary-hover);
+  border-color: var(--primary);
+  font-weight: 700;
+}
+.field {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-width: 0;
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 0.375rem;
+}
+.field input::placeholder {
+  color: var(--hint);
+}
+.balance {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+.balance dt,
+.metrics dt {
+  color: var(--hint);
+  font-size: 0.875rem;
+}
+.balance dd,
+.metrics dd {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.amounts,
+.goalForm {
+  display: grid;
+  gap: 0.5rem;
+  align-items: end;
+}
+.amounts {
+  grid-template-columns: repeat(4, 1fr) minmax(22%, auto);
+}
+.amounts button {
+  padding-inline: 0.25rem;
+  font-size: 0.875rem;
+}
+.goalForm {
+  margin-top: 0.75rem;
+  grid-template-columns: 1fr 1fr auto;
+}
+.track {
+  margin-block: 0.625rem 0.375rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+.track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.product {
+  gap: 0.875rem;
+  border: 1px solid var(--line);
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: 2.625rem;
+  height: 2.625rem;
+  background: var(--subtle);
+  border-radius: 0.5rem;
+  font-size: 1.5rem;
+}
+.profile {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 1rem;
+}
+.preview {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border-radius: 0.625rem;
+}
+.colors {
+  display: flex;
+  justify-content: start;
+  margin-block: 0.25rem 0.5rem;
+  max-width: 16.5rem;
+}
+.colors button {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 44px;
+  border-radius: 0.5rem;
+}
+.colors span {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+}
+.colors [aria-pressed="true"] span {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.room {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+.room button {
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  font-size: 1.25rem;
+  border: 1px solid var(--primary);
+  border-radius: 0.375rem;
+}
+.room button:empty {
+  border: 1px dashed var(--edge);
+  background: var(--subtle);
+}
+.room button:hover {
+  background: var(--accent);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+.metrics dd {
+  font-size: 1.375rem;
+}
+.metrics dt ~ dd + dd {
+  color: var(--hint);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.ledger {
+  margin-top: 0.75rem;
+  max-height: 16rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.ledger table {
+  width: 100%;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.ledger thead {
+  position: sticky;
+  top: 0;
+  color: var(--hint);
+  background: var(--subtle);
+}
+.ledger td,
+.ledger th {
+  padding: 0.625rem;
+}
+.ledger td {
+  border-top: 1px solid var(--line);
+}
+.ledger tr > :last-child {
+  text-align: right;
+  font-weight: 600;
+}
+@media (max-width: 40rem) {
+  .stack {
+    gap: 1rem;
+  }
+  .label {
+    font-size: 0.9375rem;
+  }
+  .notice,
+  .error,
+  .panel,
+  .balance,
+  .goal,
+  .product {
+    padding: 0.875rem;
+  }
+  .balance,
+  .goalForm,
+  .profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .balance > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+  .balance dd {
+    font-size: 1rem;
+  }
+  .actions button {
+    flex: 1 1 auto;
+  }
+  .amounts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .amounts .secondary {
+    font-size: 0.8125rem;
+    padding-inline: 0;
+    letter-spacing: -0.03em;
+  }
+  .amounts .primary {
+    grid-column: 1 / -1;
+    margin-top: 0.25rem;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ledger td,
+  .ledger th {
+    padding: 0.5rem 0.25rem;
+    font-size: 0.8125rem;
+  }
+}
+@media (max-width: 23rem) {
+  .switches button {
+    font-size: 0.8125rem;
+  }
+  .amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room {
+    gap: 0.25rem;
+  }
+}
+@media print {
+  .ledger {
+    max-height: none;
+    overflow: visible;
+  }
+}

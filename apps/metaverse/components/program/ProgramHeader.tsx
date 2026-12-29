@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { COMPANY } from "@repo/brand";
-import { ArrowLeft, Moon, Sun } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import styles from "./ProgramHeader.module.css";
 
 type HeaderProps = {
@@ -8,42 +8,16 @@ type HeaderProps = {
   onEnter?: () => void;
 };
 
-const preference = "finplay:program-theme";
-
-// Keep the palette through class preparation without affecting the campus.
 export function ProgramLanding({ children, ...actions }: HeaderProps & { children: ReactNode }) {
-  const [theme, setTheme] = useState<"light" | "dark" | undefined>();
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(preference);
-      if (saved === "light" || saved === "dark") setTheme(saved);
-    } catch {
-      // Private browsing still allows a temporary override.
-    }
-  }, []);
-
-  function toggleTheme() {
-    const system = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    const next = (theme ?? system) === "dark" ? "light" : "dark";
-    setTheme(next === system ? undefined : next);
-    try {
-      if (next === system) window.localStorage.removeItem(preference);
-      else window.localStorage.setItem(preference, next);
-    } catch {
-      // The selection remains in effect while this screen is mounted.
-    }
-  }
-
   return (
-    <div className={styles.landing} data-theme={theme}>
-      <ProgramHeader {...actions} onToggle={toggleTheme} />
+    <div className={styles.landing}>
+      <ProgramHeader {...actions} />
       {children}
     </div>
   );
 }
 
-function ProgramHeader({ onEnter, ready, onToggle }: HeaderProps & { onToggle: () => void }) {
+function ProgramHeader({ onEnter, ready }: HeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.row}>
@@ -80,10 +54,6 @@ function ProgramHeader({ onEnter, ready, onToggle }: HeaderProps & { onToggle: (
             프로그램 안내
           </a>
         )}
-        <button type="button" onClick={onToggle} className={styles.toggle} aria-label="테마 변경">
-          <Sun size={17} className={styles.sun} aria-hidden="true" />
-          <Moon size={17} className={styles.moon} aria-hidden="true" />
-        </button>
       </div>
     </header>
   );

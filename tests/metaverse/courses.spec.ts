@@ -1,59 +1,35 @@
 import { codeButton, codeDialog, expect, submitCode, test } from "./entry-fixture";
 
 test.describe("핀플레이 프로그램 안내", () => {
-  test("홈페이지 테마를 전환해도 선택한 수업 예시를 유지한다", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  test("다크 모드를 사용했던 기기에서도 흰색 화면으로 수업을 준비한다", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.addInitScript(() => localStorage.setItem("finplay:program-theme", "dark"));
     await page.goto("/");
-    const title = page.locator("#intro h1");
-    const toggle = page.getByRole("button", { name: "테마 변경" });
-    const themeColor = () => title.evaluate((el) => getComputedStyle(el).color);
-    const supported = await page.evaluate(() => CSS.supports("color", "light-dark(black, white)"));
-    if (!supported) {
-      await expect(toggle).toBeHidden();
-      await expect(title).toBeVisible();
-      return;
-    }
-    const light = await themeColor();
+    await expect(codeButton(page)).toBeEnabled();
+    await expect(page.getByRole("button", { name: "테마 변경" })).toHaveCount(0);
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(page.locator("header")).toHaveCSS("color", "rgb(26, 29, 35)");
     await page.getByRole("button", { name: /초등학교/ }).click();
-    await toggle.click();
-    await expect.poll(themeColor).not.toEqual(light);
     await expect(page.getByRole("button", { name: /초등학교/ })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#preview")).toContainText("10,000원");
-    await page.reload();
-    await expect.poll(themeColor).not.toEqual(light);
-    await toggle.click();
-    await expect.poll(themeColor).toEqual(light);
     await expect(page.locator("#intro canvas, .fp-verification")).toHaveCount(0);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("header")).toHaveCSS("color", "rgb(26, 29, 35)");
   });
 
-  test("코드 확인과 옷장 사용 후에도 첫 화면의 테마와 초점을 유지한다", async ({ page, localEntry }) => {
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/");
-    test.skip(!(await page.evaluate(() => CSS.supports("color", "light-dark(black, white)"))));
-    const toggle = page.getByRole("button", { name: "테마 변경" });
-    const palette = (target: string) =>
-      page.locator(target).evaluate((el) => {
-        const { color, backgroundColor, colorScheme } = getComputedStyle(el);
-        return [color, backgroundColor, colorScheme];
-      });
-    const root = "header >> ..";
-    const light = await palette(root);
-    await toggle.click();
-    await expect.poll(() => palette(root)).not.toEqual(light);
-    const dark = await palette(root);
-    await codeButton(page).click();
-    await submitCode(page, "COURSE42");
+  test("코드 확인과 옷장 사용 후에도 흰색 테마와 초점을 유지한다", async ({ page, localEntry }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await localEntry.open();
     await expect(page.locator("h1")).toBeFocused();
-    await expect(toggle).toBeVisible();
-    expect(await palette(root)).toEqual(dark);
+    await expect(page.getByRole("button", { name: "테마 변경" })).toHaveCount(0);
+    await expect(page.locator("#mv-nickname")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     const customize = page.getByRole("button", { name: "스타일 꾸미기", exact: true });
     await customize.press("Enter");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    expect(await palette("dialog")).toEqual(dark);
+    const wardrobe = page.getByRole("dialog");
+    await expect(wardrobe).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(wardrobe).toHaveCSS("color", "rgb(26, 29, 35)");
     await page.keyboard.press("Escape");
     await expect(customize).toBeFocused();
-    await toggle.click();
-    await expect.poll(() => palette(root)).toEqual(light);
     await expect(page.getByLabel(/닉네임/)).toBeVisible();
     expect(localEntry.joins).toHaveLength(0);
   });
