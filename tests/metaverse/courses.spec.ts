@@ -49,17 +49,23 @@ test.describe("핀플레이 프로그램 안내", () => {
     await expect(preview).toBeInViewport();
     await expect(steps.getByRole("button", { name: "OX 퀴즈" })).toHaveAttribute("aria-pressed", "true");
     await expect(audience.getByRole("button")).toHaveCount(4);
-    for (const name of ["기업·공공기관", "중·고등학교", "초등학교", "청년센터·대학"]) {
+    const groups = ["청년센터·대학", "기업·공공기관", "중·고등학교", "초등학교"] as const;
+    for (const group of [1, 2, 3, 0] as const) {
+      const name = groups[group];
       const option = audience.getByRole("button", { name: new RegExp(name) });
       await option.click();
       await expect(option).toHaveAttribute("aria-pressed", "true");
       await expect(preview).toContainText(name + " 수업 예시");
       await expect(steps.getByRole("button", { name: "캐릭터" })).toHaveAttribute("aria-pressed", "true");
+      const files = ["avatar", group < 2 ? "yeouido" : "campus", `bank-${group}`, `report-${group}`];
       for (const [index, title] of ["캐릭터", "OX 퀴즈", "은행", "리포트"].entries()) {
         const step = steps.getByRole("button", { name: title, exact: true });
         await step.click();
         await expect(step).toHaveAttribute("aria-pressed", "true");
         await expect(preview.locator("[data-step]")).toHaveAttribute("data-step", String(index));
+        const clip = preview.locator("video");
+        await expect(clip).toHaveAttribute("src", `/program/preview/${files[index]}.mp4`);
+        await expect(clip).toHaveAttribute("poster", `/program/preview/${files[index]}.webp`);
       }
     }
     await page.getByRole("button", { name: "이전 장면" }).click();
@@ -103,6 +109,57 @@ test.describe("핀플레이 프로그램 안내", () => {
     await expect.poll(paused).toBe(true);
     await preview.scrollIntoViewIfNeeded();
     await expect.poll(paused).toBe(false);
+  });
+
+  test("은행과 리포트는 선택한 영상만 재생하고 탭 전환 후에도 일시정지를 유지한다", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const requests = new Set<string>();
+    page.on("request", (request) => {
+      const name = new URL(request.url()).pathname.split("/").pop() ?? "";
+      if (/^(bank|report)-\d+\./.test(name)) requests.add(name);
+    });
+    await page.goto("/#preview");
+    const preview = page.locator("#preview");
+    const clip = preview.locator("video");
+    const playing = () => clip.evaluate((v) => !v.paused && v.currentTime > 0 && v.loop && v.muted && v.playsInline);
+    await expect.poll(() => [...requests].sort()).toEqual(["bank-0.webp", "report-0.webp"]);
+    await preview.getByRole("button", { name: "은행", exact: true }).click();
+    await expect.poll(playing).toBe(true);
+    // Native WebKit media requests can bypass Playwright's request events.
+    expect(await clip.evaluate((v) => v.currentSrc)).toMatch(/\/bank-0\.mp4$/);
+    expect(requests.has("report-0.mp4")).toBe(false);
+    await preview.getByRole("button", { name: "영상 일시정지" }).click();
+    await preview.getByRole("button", { name: "리포트", exact: true }).click();
+    await expect(clip).toHaveAttribute("poster", /report-0\.webp$/);
+    await expect(clip).toHaveJSProperty("paused", true);
+    await preview.getByRole("button", { name: "영상 재생" }).click();
+    await expect.poll(playing).toBe(true);
+    expect(await clip.evaluate((v) => v.currentSrc)).toMatch(/\/report-0\.mp4$/);
+  });
+
+  test("데이터 절약 시 다른 탭의 포스터를 미리 받지 않고 재생 실패 시 해당 장면을 보여 준다", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true } }));
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const posters: string[] = [];
+    page.on("request", (request) => {
+      if (/\/(bank|report)-\d+\.webp$/.test(request.url())) posters.push(request.url());
+    });
+    await page.goto("/#preview");
+    const preview = page.locator("#preview");
+    await expect(preview.getByRole("button", { name: "영상 일시정지" })).toBeVisible();
+    expect(posters).toHaveLength(0);
+    await preview.getByRole("button", { name: "리포트", exact: true }).click();
+    const clip = preview.locator("video");
+    await expect(clip).toHaveAttribute("src", /report-0\.mp4$/);
+    await clip.evaluate((video) => {
+      // Feed invalid video bytes to the browser's own media decoder.
+      video.src = "data:video/mp4;base64,AAAA";
+      video.load();
+    });
+    const still = preview.locator("[data-step] > img");
+    await expect(still).toHaveAttribute("src", /report-0\.webp$/);
+    await expect.poll(() => still.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(preview.getByRole("button", { name: "영상 재생" })).toHaveCount(0);
   });
 
   test("동작 줄이기 설정에서는 직접 재생하기 전까지 포스터를 보여 준다", async ({ page }) => {
@@ -166,6 +223,8 @@ test.describe("핀플레이 프로그램 안내", () => {
         await expect(page.locator("#preview video")).toBeInViewport({ ratio: 0.8 });
         await steps.getByRole("button", { name: "은행" }).tap();
         await expect(steps.getByRole("button", { name: "은행" })).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator("#preview video")).toBeInViewport({ ratio: 0.99 });
+        await expect(page.locator("#preview button[aria-label^='영상']")).toBeInViewport({ ratio: 0.99 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await codeButton(page).tap();
         const dialog = codeDialog(page);

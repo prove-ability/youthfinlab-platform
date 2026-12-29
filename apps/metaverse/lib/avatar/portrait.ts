@@ -193,8 +193,12 @@ function sculptEye(m: Model, eyes: Group, side: number, look: Look) {
     m.detail ? 12 : 5,
     (a, r, c) => {
       const u = Math.sin(a) * r, v = Math.cos(a) * r;
-      const tint = clamp(0.24 - 0.37 * v);
+      // A narrow crescent of reflected light along the lower iris keeps the
+      // pupil soft and dark without adding a second white catchlight.
+      const crescent = Math.max(0, 1 - Math.abs(r - 0.69) * 4) * Math.max(0, -v);
+      const tint = clamp(0.23 - 0.43 * v + 0.53 * crescent);
       c.copy(shadow).lerp(iris, tint);
+      if (!sleepy && !cool) c.multiplyScalar(1 + 0.62 * crescent);
       if (cat) c.lerp(pupil, clamp((0.4 - Math.abs(u)) * 5));
       c.lerp(shadow, clamp((r - 0.82) * 4.5));
       return point(u, v);
