@@ -4,7 +4,8 @@ import Image from "next/image";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { COMPANY } from "@repo/brand";
-import { PreviewClip } from "./PreviewClip";
+import { PreviewClip, previewUrl } from "./PreviewClip";
+import { PreviewViewer } from "./PreviewViewer";
 import styles from "./ProgramShowcase.module.css";
 
 const inquiryUrl = `${COMPANY.url}/education-inquiry`;
@@ -187,7 +188,7 @@ export function ProgramShowcase() {
         observer.disconnect();
         const active = frame.querySelector("video")?.getAttribute("poster");
         for (const file of ["avatar", ...places.map((item) => item.id), `bank-${group}`, `report-${group}`]) {
-          const src = `/program/preview/${file}.webp`;
+          const src = previewUrl(file, "webp");
           if (src === active) continue;
           const image = new window.Image();
           image.fetchPriority = "low";
@@ -285,14 +286,16 @@ export function ProgramShowcase() {
           </div>
           <div className={styles.player}>
             <div className={styles.game} ref={screen} data-step={step}>
-              <PreviewClip
-                key={caption.file}
-                file={caption.file}
-                label={caption.label}
-                quiz={step === 1 ? example : undefined}
-                playback={playback}
-                onPlayback={setPlayback}
-              />
+              <PreviewViewer>
+                <PreviewClip
+                  key={caption.file}
+                  file={caption.file}
+                  label={caption.label}
+                  quiz={step === 1 ? example : undefined}
+                  playback={playback}
+                  onPlayback={setPlayback}
+                />
+              </PreviewViewer>
             </div>
             <div className={styles.script}>
               <div className={styles.steps} role="group" aria-label="미리보기 단계">

@@ -76,6 +76,9 @@ function cheekStar(m: Model, head: Group, s: number, look: Look) {
 function face(m: Model, head: Group, look: Look, stars: boolean) {
   const skin = { color: look.skin, finish: "skin" } as const;
   const rose = new Color(look.skin).multiply(new Color("#ff5157"));
+  // Match the soft contact shadow to the lower edge of the bangs.
+  const bangs = look.hair === "bob" || look.hair === "sleek" || look.hair === "curls";
+  const fringeHeight = bangs ? 0.22 : look.hair === "crop" ? 0.241 : 0.248;
   // Concentrate vertices around the cheeks and smile on the visible half.
   m.shell(head, skin, m.detail ? 96 : 32, m.detail ? 54 : 20, (a, t, c) => {
     const theta = a - 0.48 * Math.sin(a);
@@ -95,9 +98,7 @@ function face(m: Model, head: Group, look: Look, stars: boolean) {
       const cheeks = smooth((ax - 0.129) / 0.049) * smooth((y - 0.092) / 0.042);
       const blush = look.gender === "male" ? 0.46 : 0.55;
       c.lerp(rose, blush * cheeks);
-      const bangs =
-        look.hair === "bob" || look.hair === "sleek" || look.hair === "curls";
-      const fringe = (bangs ? 0.248 : 0.289) - 0.044 * (ax / 0.168) ** 2;
+      const fringe = fringeHeight - (bangs ? 0.012 : 0.024) * (ax / 0.168) ** 2;
       const shade =
         0.31 * clamp((y - fringe + 0.034) * 18) +
         0.13 * clamp((ax - 0.149) * 14);

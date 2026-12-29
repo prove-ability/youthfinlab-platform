@@ -17,13 +17,18 @@ type ClipProps = {
 const questionAt = 1.5;
 const revealAt = questionAt + 7;
 
+// Media is cached for an hour. Change the revision whenever the captures change.
+export function previewUrl(file: string, format: "webp" | "mp4") {
+  return `/program/preview/${file}.${format}?v=2`;
+}
+
 export function PreviewClip({ file, label, quiz, playback, onPlayback }: ClipProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
   const intent = useRef(playback);
-  const poster = `/program/preview/${file}.webp`;
+  const poster = previewUrl(file, "webp");
 
   useEffect(() => {
     const el = video.current;
@@ -56,11 +61,19 @@ export function PreviewClip({ file, label, quiz, playback, onPlayback }: ClipPro
     const onSeeked = () => {
       if (el.loop && el.paused && el.currentTime < 0.1) sync();
     };
+    // Closing the dialog can pause a decoder without changing its intersection ratio.
+    // Recheck the new surface, including manual pause and reduced motion preferences.
+    const reframe = () => {
+      observer.unobserve(el);
+      observer.observe(el);
+    };
+    el.addEventListener("finplay:reframe", reframe);
     el.addEventListener("seeked", onSeeked);
     observer.observe(el);
     motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      el.removeEventListener("finplay:reframe", reframe);
       el.removeEventListener("seeked", onSeeked);
       observer.disconnect();
       motion.removeEventListener("change", sync);
@@ -100,7 +113,7 @@ export function PreviewClip({ file, label, quiz, playback, onPlayback }: ClipPro
           loop
           preload="none"
           poster={poster}
-          src={`/program/preview/${file}.mp4`}
+          src={previewUrl(file, "mp4")}
           onPlaying={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onError={() => setFailed(true)}

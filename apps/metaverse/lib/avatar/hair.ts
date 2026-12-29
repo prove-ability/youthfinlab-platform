@@ -73,11 +73,17 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       c.lerp(tips, 0.055 + 0.37 * t * t)
         .lerp(sheen, bell(crest) * (0.047 + 0.18 * rim))
         .multiplyScalar(0.77 + 0.23 * Math.sin(t * pi) - 0.31 * groove);
-      return [
-        center.x + tangent.y * x,
-        center.y - tangent.x * x,
-        center.z + z * turn + across * slope,
-      ];
+      const px = center.x + tangent.y * x;
+      const y = center.y - tangent.x * x;
+      // Compress the roots under a brim without pushing the loose ends
+      // through the skin. The hat's lower edge is at y ≈ 0.3 in wig space.
+      let front = center.z + z * turn + across * slope;
+      if (underHat && parent === wig && front > 0) {
+        const limit = 0.266 - 0.49 * Math.max(0, y - 0.24) - 1.8 * px * px;
+        front *= 1.105;
+        if (front > limit) front = limit + 0.07 * (front - limit);
+      }
+      return [px, y, front];
     });
   }
 
@@ -88,7 +94,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     const sn = Math.sin(flow),
       cs = Math.cos(flow);
     const fringe = smoothstep((cs + 0.07) / 0.85);
-    const start = -0.22 - 0.59 * smoothstep(-cs * 1.28) + 0.014 * Math.sin(10 * a) + 0.61 * fringe;
+    // Keep the roots continuous behind the two curtains in three-quarter view.
+    const temple = cut === "part" ? 0.31 * bell((Math.abs(sn) - 0.61) / 0.25) : 0;
+    const start = -0.22 - 0.59 * smoothstep(-cs * 1.28) + 0.014 * Math.sin(10 * a) + (0.61 - temple) * fringe;
     const latitude = start + (pi / 2 - start) * Math.max(0, (t - 0.057) / 0.943);
     const p = Math.max(0, Math.cos(latitude)),
       q = Math.sin(latitude);
@@ -210,9 +218,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       wig,
       [
         [s * 0.125, 0.359, 0.052],
-        [s * 0.202, 0.302, 0.141],
-        [s * 0.214, 0.218, 0.109],
-        [s * (male ? 0.184 : 0.17), lo, male ? 0.105 : 0.14],
+        [s * 0.187, 0.3, 0.151],
+        [s * 0.198, 0.207, 0.132],
+        [s * (male ? 0.177 : 0.164), lo, male ? 0.116 : 0.145],
       ],
       0.032,
       0.036,
@@ -362,9 +370,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         [s * 0.125, 0.013, 0.127], [s * 0.17, -0.047, 0.119],
       ], 0.014, 0.016);
       if (m.detail && !underHat) strand(wig, [
-        [s * 0.002, 0.357, 0.135], [s * 0.017, 0.302, 0.216],
-        [s * 0.019, 0.224, 0.215], [s * 0.069, 0.197, 0.191],
-      ], 0.005, 0.007);
+        [s * 0.002, 0.34, 0.165], [s * 0.009, 0.245, 0.225],
+        [s * 0.013, 0.198, 0.217], [s * 0.063, 0.181, 0.198],
+      ], 0.006, 0.008);
     }
   }
   if (cut === "curls") {
@@ -388,9 +396,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     };
     for (let i = -3; i <= 3; i++) {
       const x = i * 0.054;
-      const y = 0.307 + 0.013 * Math.cos(3.19 * i + 0.7);
-      const z = 0.166 - x * x * 2.36;
-      curl([x, y, z], i * 0.19, 0.068 + 0.004 * Math.sin(3 * i), i);
+      const y = 0.287 + 0.012 * Math.cos(2.66 * i + 0.7) - x * x * 0.46;
+      const z = 0.183 - x * x * 2.36;
+      curl([x, y, z], i * 0.19, 0.071 + 0.005 * Math.sin(2.38 * i), i);
     }
     if (!underHat && hat !== "hat-crown")
       for (let i = 0; i < 6; i++) {
@@ -407,19 +415,19 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     // Stagger the bangs. A softer middle lock and longer edges follow the brow.
     for (let i = -3; i <= 3; i++) {
       const x = i * 0.052,
-        z = 0.188 - x * x * 2.04;
-      const y = (crop ? (male ? 0.308 : 0.263) : 0.255) +
-        (male ? 0.013 : 0.005) * Math.sin(3.7 * i) - 0.011 * Math.abs(i / 3) ** 3;
-      const shift = crop ? 0.032 * Math.sin(1.3 * i + 0.4) : 0.008 * Math.cos(i);
+        z = 0.202 - x * x * 2.04;
+      const y = (crop ? (male ? 0.243 : 0.222) : 0.232) +
+        (crop ? 0.016 : 0.005) * Math.sin(2.1 * i) - 0.012 * Math.abs(i / 3) ** 3;
+      const shift = crop ? 0.024 * Math.cos(1.32 * i) - 0.01 : 0.008 * Math.cos(i);
       strand(
         wig,
         [
           [x * 0.36, 0.401, -0.04],
           [x * 0.68, crop ? 0.444 : 0.461, z - 0.014],
-          [x - shift, 0.312, z + 0.034],
-          [x + shift, y, z - (male && crop ? 0 : 0.01)],
+          [x - shift + (crop ? 0.018 : 0), 0.274, z + (crop ? 0.046 : 0.027)],
+          [x + shift, y, z - (crop ? 0 : 0.01)],
         ],
-        crop ? 0.047 : 0.042,
+        crop ? 0.05 : 0.042,
         0.041,
         !crop,
         0.23 * i,
@@ -447,6 +455,9 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     // from the crown to the temple; the innermost tips hug the forehead.
     for (const s of sides) {
       const gap = part * s;
+      // Both halves turn down near the part, then open out along the brow.
+      // Keep a small offset so the tips overlap instead of forming a ruler line.
+      const bias = (cut === "side" ? 0.051 : 0.016) + (male ? 0.01 : 0) + s * 0.005;
       if (m.detail) {
         strand(
           wig,
@@ -454,7 +465,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
             [part + 0.008 * s, 0.392, 0.077],
             [part + 0.017 * s, 0.412, 0.165],
             [part + 0.033 * s, 0.295, 0.21],
-            [part + 0.092 * s, male ? 0.292 : 0.254, 0.161],
+            [part + 0.092 * s, 0.238 + bias, 0.161],
           ],
           0.032,
           0.023,
@@ -487,32 +498,31 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         wig,
         [
           [part - s * 0.002, 0.408, 0.076],
-          [part + s * 0.026, 0.36, 0.19],
-          [s * 0.119, 0.313, 0.205],
-          [s * 0.182, 0.241, 0.124],
+          [part + s * 0.018, 0.36, 0.204],
+          [s * 0.113, 0.251 + bias, 0.211],
+          [s * 0.186, 0.206, 0.142],
         ],
         0.048 - gap * 0.087,
         0.036,
       );
       if (gap < 0.032) {
-        const bias = (cut === "part" ? 0.009 : 0) + (male ? 0.033 : 0);
         if (m.detail && !underHat && cut !== "side" && cut !== "bun") {
           // A loose strand breaks the hard edge where the bangs meet the brow.
           strand(wig, [
-            [part, 0.364, 0.128], [part + s * 0.01, 0.3, 0.216],
-            [s * 0.046, 0.242 + bias, 0.215], [s * 0.129, 0.221 + bias, 0.174],
-          ], 0.009, 0.01);
+            [part, 0.35, 0.167], [part + s * 0.009, 0.246, 0.226],
+            [s * 0.049, 0.183 + bias, 0.215], [s * 0.122, 0.187 + bias, 0.174],
+          ], 0.007, 0.009);
         }
         strand(
           wig,
           [
             [part, 0.388, 0.103],
-            [part + s * 0.018, 0.305, 0.218],
-            [s * 0.097, 0.296 + bias, 0.224],
-            [s * 0.17, 0.237 + bias, 0.137],
+            [part + s * 0.013, 0.294, 0.231],
+            [s * 0.069, 0.22 + bias, 0.227],
+            [s * 0.169, 0.195 + bias, 0.145],
           ],
-          0.033,
-          0.024,
+          0.039,
+          0.029,
         );
       }
     }
