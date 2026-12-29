@@ -315,7 +315,7 @@ export function Avatar3DViewer({
       {!ready && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
           <div className="h-14 w-14 motion-safe:animate-pulse rounded-full bg-[#1C8254]/12" />
-          <span className="text-[11px] font-medium text-[#6B7280]">3D 모델 불러오는 중...</span>
+          <span className="text-xs font-medium text-[color:var(--hint,#4b5563)]">3D 모델 불러오는 중...</span>
         </div>
       )}
     </div>

@@ -4,14 +4,13 @@ import { ArrowLeft, Moon, Sun } from "lucide-react";
 import styles from "./ProgramHeader.module.css";
 
 type HeaderProps = {
-  ready: boolean;
-  onEnter: () => void;
+  ready?: boolean;
+  onEnter?: () => void;
 };
 
 const preference = "finplay:program-theme";
 
-// Scope the homepage palette to the public page. The wardrobe and the campus
-// manage their own colors, including controls over the rendered game.
+// Keep the palette through class preparation without affecting the campus.
 export function ProgramLanding({ children, ...actions }: HeaderProps & { children: ReactNode }) {
   const [theme, setTheme] = useState<"light" | "dark" | undefined>();
 
@@ -44,7 +43,7 @@ export function ProgramLanding({ children, ...actions }: HeaderProps & { childre
   );
 }
 
-export function ProgramHeader({ onEnter, ready, onToggle }: Partial<HeaderProps> & { onToggle?: () => void }) {
+function ProgramHeader({ onEnter, ready, onToggle }: HeaderProps & { onToggle: () => void }) {
   return (
     <header className={styles.header}>
       <div className={styles.row}>
@@ -74,10 +73,6 @@ export function ProgramHeader({ onEnter, ready, onToggle }: Partial<HeaderProps>
             >
               수업 코드로 입장
             </button>
-            <button type="button" onClick={onToggle} className={styles.toggle} aria-label="테마 변경">
-              <Sun size={17} className={styles.sun} aria-hidden="true" />
-              <Moon size={17} className={styles.moon} aria-hidden="true" />
-            </button>
           </>
         ) : (
           <a className={styles.back} href="/">
@@ -85,6 +80,10 @@ export function ProgramHeader({ onEnter, ready, onToggle }: Partial<HeaderProps>
             프로그램 안내
           </a>
         )}
+        <button type="button" onClick={onToggle} className={styles.toggle} aria-label="테마 변경">
+          <Sun size={17} className={styles.sun} aria-hidden="true" />
+          <Moon size={17} className={styles.moon} aria-hidden="true" />
+        </button>
       </div>
     </header>
   );

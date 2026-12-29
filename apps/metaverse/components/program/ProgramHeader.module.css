@@ -11,6 +11,8 @@
   --on-primary: white;
   --art-opacity: 1;
   --accent: hsl(var(--brand-100));
+  --error-bg: #fef2f2;
+  --error-text: #a12121;
   color: var(--ink);
   background: var(--paper);
   font-family: FinplayPretendard, Pretendard, system-ui, sans-serif;
@@ -30,6 +32,8 @@
     --primary-hover: light-dark(hsl(var(--brand-700)), hsl(var(--brand-300)));
     --on-primary: light-dark(white, #0a291c);
     --accent: light-dark(hsl(var(--brand-100)), #233e36);
+    --error-bg: light-dark(#fef2f2, #44242b);
+    --error-text: light-dark(#a12121, #ffcece);
   }
   .landing[data-theme="dark"] {
     color-scheme: dark;
@@ -91,7 +95,7 @@
   min-height: 44px;
   touch-action: manipulation;
 }
-.landing :where(a, button, input):focus-visible {
+.landing :where(a, button, input, select):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
 }

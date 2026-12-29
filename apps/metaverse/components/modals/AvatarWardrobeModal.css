@@ -1,5 +1,110 @@
 .fp-wardrobe {
   container: fp-wardrobe / size;
+  /* The campus can open the same dialog outside the program's theme. */
+  --wardrobe-green: var(--primary, var(--yfl-primary));
+  --wardrobe-strong: var(--primary-hover, var(--yfl-primary-hover));
+  --wardrobe-mint: var(--accent, hsl(var(--brand-100)));
+  color: var(--ink, var(--yfl-ink));
+  background: var(--paper, white);
+  font-family: FinplayPretendard, Pretendard, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+/* Dark hair, eyes and clothes are drawn in their actual colors in both themes. */
+@supports (color: light-dark(black, white)) {
+  .fp-wardrobe {
+    --wardrobe-sample: light-dark(transparent, #d1d5db);
+  }
+}
+.fp-wardrobe-heading,
+.fp-wardrobe-body > aside {
+  border-color: var(--line, #e5e7eb);
+}
+.fp-wardrobe-heading :is(p, button),
+.fp-wardrobe-caption p:last-child {
+  color: var(--hint, #4b5563);
+}
+.fp-wardrobe-body > aside {
+  background: var(--subtle, #f9fafb);
+}
+.fp-wardrobe-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface, var(--yfl-surface-sunken));
+}
+.fp-wardrobe-preview::before,
+.fp-wardrobe-preview::after {
+  content: "";
+  position: absolute;
+  width: 48%;
+  height: 58%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--art-opacity, 1);
+}
+.fp-wardrobe-preview::before {
+  top: -21%;
+  left: -20%;
+  border-radius: 30% 36% 68% 40%;
+  background: linear-gradient(160deg, #6adab0, #a5f5ce);
+}
+.fp-wardrobe-preview::after {
+  bottom: -22%;
+  right: -21%;
+  border-radius: 68% 30% 40% 35%;
+  background: linear-gradient(150deg, #76c7a1, #79e2b8);
+}
+.fp-wardrobe-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.fp-wardrobe-zoom {
+  color: var(--wardrobe-strong);
+}
+.fp-wardrobe-random {
+  border: 1px solid var(--edge, #d1d5db);
+  background: var(--paper, white);
+}
+.fp-wardrobe-apply {
+  background: var(--wardrobe-green);
+  color: var(--on-primary, white);
+}
+.fp-wardrobe-actions [role="alert"] {
+  background: var(--error-bg, #fef2f2);
+  color: var(--error-text, #a12121);
+}
+.fp-wardrobe button:disabled {
+  opacity: 0.55;
+}
+.fp-wardrobe :is(button, [role="button"]):focus-visible {
+  outline: 2px solid var(--wardrobe-green);
+  outline-offset: 2px;
+}
+.fp-wardrobe-preview [role="button"]:focus-visible {
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .fp-wardrobe-heading button:enabled:hover,
+  .fp-wardrobe-zoom:enabled:hover,
+  .fp-wardrobe-random:enabled:hover {
+    background: var(--wardrobe-mint);
+  }
+  .fp-wardrobe-apply:enabled:hover {
+    background: var(--wardrobe-strong);
+  }
+}
+@container fp-wardrobe (min-width: 700px) and (min-height: 481px) {
+  .fp-wardrobe-actions button {
+    font-size: 14px;
+  }
 }
 .fp-wardrobe [role="tabpanel"] {
   /* On rotation, the two appearance groups can reflow into one row. */
@@ -33,7 +138,7 @@
     gap: 6px;
     padding: 6px;
     border-block-end: 0;
-    border-inline-end: 1px solid #e5e7eb;
+    border-inline-end: 1px solid var(--line, #e5e7eb);
   }
   /* Size the square canvas from the space left after the controls. */
   .fp-wardrobe-stage {
