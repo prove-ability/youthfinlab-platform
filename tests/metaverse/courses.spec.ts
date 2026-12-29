@@ -72,6 +72,42 @@ test.describe("핀플레이 프로그램 안내", () => {
     expect(errors).toEqual([]);
   });
 
+  test("OX 미리보기에서 두 맵을 전환하고 보상 표시, 일시 정지, 화면 밖 정지를 확인한다", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/#preview");
+    const preview = page.locator("#preview");
+    const clip = preview.locator("video");
+    const paused = () => clip.evaluate((el) => el.paused);
+    await expect(clip).toHaveAttribute("src", /yeouido\.mp4$/);
+    await expect.poll(() => clip.evaluate((el) => el.currentTime > 0 && el.loop && el.muted && el.playsInline)).toBe(true);
+    await clip.evaluate((el) => { el.currentTime = 8.6; });
+    await expect(preview.getByText("보상 획득")).toBeVisible();
+    await preview.getByRole("button", { name: "영상 일시정지" }).click();
+    await expect.poll(paused).toBe(true);
+    await preview.getByRole("button", { name: "핀플레이 캠퍼스" }).click();
+    await expect(clip).toHaveAttribute("src", /campus\.mp4$/);
+    await expect.poll(paused).toBe(true);
+    await preview.getByRole("button", { name: "영상 재생" }).click();
+    await expect.poll(() => clip.evaluate((el) => el.currentTime > 0)).toBe(true);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect.poll(paused).toBe(true);
+    await preview.scrollIntoViewIfNeeded();
+    await expect.poll(paused).toBe(false);
+  });
+
+  test("동작 줄이기 설정에서는 직접 재생하기 전까지 포스터를 보여 준다", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/#preview");
+    const preview = page.locator("#preview");
+    await preview.getByRole("button", { name: "캐릭터", exact: true }).click();
+    const clip = preview.locator("video");
+    await expect(clip).toHaveAttribute("poster", /avatar\.webp$/);
+    await expect(clip).toHaveJSProperty("paused", true);
+    await preview.getByRole("button", { name: "영상 재생" }).click();
+    await expect.poll(() => clip.evaluate((el) => el.currentTime > 0)).toBe(true);
+    await expect(page.locator(".fp-verification, #mv-nickname")).toHaveCount(0);
+  });
+
   test("옛 체험 링크로 접근해도 수업 코드를 확인하기 전에는 입장할 수 없다", async ({ page }) => {
     await page.goto("/?grade=middle&class=OPEN");
     await expect(page.getByText(/자유 체험/)).toHaveCount(0);
@@ -115,6 +151,9 @@ test.describe("핀플레이 프로그램 안내", () => {
       for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
         await page.setViewportSize({ width, height });
         const steps = page.getByRole("group", { name: "미리보기 단계" });
+        await steps.getByRole("button", { name: "OX 퀴즈" }).tap();
+        await page.getByRole("button", { name: "핀플레이 캠퍼스" }).tap();
+        await expect(page.locator("#preview video")).toBeInViewport({ ratio: 0.8 });
         await steps.getByRole("button", { name: "은행" }).tap();
         await expect(steps.getByRole("button", { name: "은행" })).toHaveAttribute("aria-pressed", "true");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

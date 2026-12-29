@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COMPANY } from "@repo/brand";
+import { PreviewClip } from "./PreviewClip";
 import styles from "./ProgramShowcase.module.css";
 
 const inquiryUrl = `${COMPANY.url}/education-inquiry`;
@@ -15,7 +16,8 @@ const examples = [
     topic: "첫 월급 관리와 자립 준비",
     initial: "2,500,000원",
     title: "첫 월급 250만 원을 어떻게 나눌까요?",
-    question: "월급 250만 원에서 고정비 90만 원과 저축 40만 원을 빼면 120만 원이 남을까요?",
+    question: "250만 원 중 90만 원을 쓰고 40만 원을 저축하면 120만 원이 남을까요?",
+    solution: "250만 원에서 130만 원을 빼면 120만 원이에요.",
     deposit: "비상금 40만 원",
     total: "100만 원",
     breakdown: "현금 60만 원 · 저축 40만 원",
@@ -31,6 +33,7 @@ const examples = [
     initial: "2,000,000원",
     title: "투자 전, 쓸 돈부터 구분해요",
     question: "100만 원이 20% 하락한 뒤 20% 오르면 96만 원일까요?",
+    solution: "80만 원에 16만 원을 더하면 96만 원이에요.",
     deposit: "생활 예비비 80만 원",
     total: "200만 원",
     breakdown: "현금 120만 원 · 저축 80만 원",
@@ -45,6 +48,7 @@ const examples = [
     initial: "50,000원",
     title: "구독료와 일회성 지출을 구분해요",
     question: "월 5천 원짜리 구독 두 개를 1년 유지하면 12만 원일까요?",
+    solution: "한 달에 1만 원씩 12개월이면 12만 원이에요.",
     deposit: "취미 활동비 2만 원",
     total: "5만 원",
     breakdown: "현금 3만 원 · 저축 2만 원",
@@ -60,6 +64,7 @@ const examples = [
     initial: "10,000원",
     title: "사고 싶은 것과 필요한 것을 나눠요",
     question: "용돈 1만 원에서 4천 원을 저축하면 6천 원을 쓸 수 있을까요?",
+    solution: "1만 원에서 4천 원을 빼면 6천 원이에요.",
     deposit: "책 구입비 4천 원",
     total: "1만 원",
     breakdown: "현금 6천 원 · 저축 4천 원",
@@ -70,23 +75,10 @@ const examples = [
   },
 ] as const;
 
-function Character({ index, className }: { index: number; className?: string }) {
-  return (
-    <Image
-      src={`/program/char${index + 1}.webp`}
-      alt=""
-      unoptimized
-      width={540}
-      height={850}
-      loading="lazy"
-      className={className}
-    />
-  );
-}
-
-function CourseArt({ name }: { name: string }) {
-  return <Image alt="" src={`/courses/${name}.svg`} width={80} height={80} unoptimized />;
-}
+const places = [
+  { id: "yeouido", label: "여의도 금융가" },
+  { id: "campus", label: "핀플레이 캠퍼스" },
+] as const;
 
 function InquiryLink() {
   return (
@@ -130,68 +122,23 @@ export function HomeBackdrop() {
   );
 }
 
-function ExampleScene({ group, step }: { group: number; step: number }) {
-  const example = examples[group] ?? examples[0];
-  return (
-    <div className={styles.game} aria-hidden="true" data-step={step}>
-      <div className={styles.campus} />
-      {step === 0 && (
-        <div className={styles.inventory}>
-          <span>나의 캐릭터</span>
-          {examples.map(({ audience }, i) => (
-            <Character key={audience} index={i} className={group === i ? styles.chosen : undefined} />
-          ))}
-        </div>
-      )}
-      {step === 1 && (
-        <>
-          <div className={styles.quiz}>
-            <strong>OX 퀴즈</strong>
-            <span>{example.question}</span>
-          </div>
-          <Character className={styles.friend} index={(group + 2) % examples.length} />
-        </>
-      )}
-      {step !== 3 && <Character index={group} className={styles.learn} />}
-      {step === 2 && (
-        <div className={styles.bank}>
-          <CourseArt name="coins" />
-          <small>저축 목표</small>
-          <b>{example.deposit}</b>
-        </div>
-      )}
-      {step === 3 && (
-        <div className={styles.report}>
-          <div>
-            <small>나의 금융 리포트</small>
-            <strong>{example.total}</strong>
-            <div className={styles.breakdown}>{example.breakdown}</div>
-          </div>
-          <div className={styles.pie}>
-            <b>
-              나의
-              <br />
-              자산
-            </b>
-          </div>
-        </div>
-      )}
-      <div className={styles.sample}>예시 화면</div>
-    </div>
-  );
-}
-
 export function ProgramShowcase() {
   const [group, setGroup] = useState(0);
   const [step, setStep] = useState(1);
+  const [place, setPlace] = useState<(typeof places)[number]>(places[0]);
+  const [playback, setPlayback] = useState<"auto" | "play" | "pause">("auto");
   const preview = useRef<HTMLElement>(null);
   const example = examples[group] ?? examples[0];
   const captions = [
-    { title: example.title, detail: example.intro, summary: "나의 캐릭터" },
     {
-      title: "캠퍼스에서 정답 칸으로 걸어가요",
-      detail: example.answer,
-      summary: example.question,
+      title: example.title,
+      detail: example.intro,
+      summary: "원하는 머리 모양과 옷을 고르고 내 캐릭터로 수업에 참여합니다.",
+    },
+    {
+      title: "정답이라고 생각하는 칸으로 걸어가요",
+      detail: "시간이 끝날 때 서 있는 칸이 내 답이 돼요. 정답과 해설을 확인하고 맞히면 보상도 받아요.",
+      summary: `${place.label}. ${example.question} 정답은 O입니다. ${example.answer}`,
     },
     {
       title: "은행에서 저축 목표를 정해요",
@@ -205,9 +152,31 @@ export function ProgramShowcase() {
     },
   ] as const;
   const caption = captions[step] ?? captions[0];
+  const screen = useRef<HTMLDivElement>(null);
+
+  // On a streamed entry page the browser can resolve the fragment before the preview is laid out.
+  useEffect(() => {
+    if (window.location.hash !== "#preview") return;
+    const frame = requestAnimationFrame(() => {
+      if (window.location.hash === "#preview" && !window.scrollY) {
+        preview.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  function showScreen() {
+    const frame = screen.current;
+    if (!frame) return;
+    const { top, bottom } = frame.getBoundingClientRect();
+    if (top < 64 || bottom > window.innerHeight) {
+      frame.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }
 
   function selectAudience(index: number) {
     setGroup(index);
+    setPlace(index < 2 ? places[0] : places[1]);
     setStep(0);
     if (preview.current && preview.current.getBoundingClientRect().bottom > window.innerHeight) {
       preview.current?.focus({ preventScroll: true });
@@ -262,13 +231,7 @@ export function ProgramShowcase() {
           </div>
         </div>
 
-        <article
-          id="preview"
-          ref={preview}
-          className={styles.preview}
-          tabIndex={-1}
-          aria-label="플레이 미리보기"
-        >
+        <article id="preview" ref={preview} className={styles.preview} tabIndex={-1} aria-label="플레이 미리보기">
           <div className={styles.cap}>
             <div>
               <span>{example.audience} 수업 예시</span>
@@ -285,11 +248,45 @@ export function ProgramShowcase() {
             </div>
           </div>
           <div className={styles.player}>
-            <ExampleScene group={group} step={step} />
+            <div className={styles.game} ref={screen} data-step={step}>
+              {step < 2 ? (
+                <PreviewClip
+                  key={step === 0 ? "avatar" : place.id}
+                  file={step === 0 ? "avatar" : place.id}
+                  label={
+                    step === 0
+                      ? "옷과 헤어스타일이 바뀌는 두 캐릭터"
+                      : `${place.label}에서 O와 X로 나뉘어 이동하는 참가자들`
+                  }
+                  quiz={step === 1 ? example : undefined}
+                  playback={playback}
+                  onPlayback={setPlayback}
+                />
+              ) : (
+                <Image
+                  src={`/program/preview/${step === 2 ? "bank" : "report"}-${group}.webp`}
+                  alt={
+                    step === 2 ? `은행 저축 목표 달성, ${example.deposit}` : `금융 리포트, ${example.breakdown}`
+                  }
+                  width={1216}
+                  height={684}
+                  loading="lazy"
+                  unoptimized
+                />
+              )}
+            </div>
             <div className={styles.script}>
               <div className={styles.steps} role="group" aria-label="미리보기 단계">
                 {steps.map((name, index) => (
-                  <button type="button" key={name} aria-pressed={index === step} onClick={() => setStep(index)}>
+                  <button
+                    type="button"
+                    key={name}
+                    aria-pressed={index === step}
+                    onClick={() => {
+                      setStep(index);
+                      showScreen();
+                    }}
+                  >
                     {name}
                   </button>
                 ))}
@@ -302,18 +299,49 @@ export function ProgramShowcase() {
                   <b>{caption.title}</b>
                   <p>{caption.detail}</p>
                 </div>
+                {step === 1 && (
+                  <div className={styles.maps} role="group" aria-label="OX 퀴즈 수업 공간">
+                    {places.map((option) => (
+                      <button
+                        type="button"
+                        key={option.id}
+                        aria-pressed={place.id === option.id}
+                        onClick={() => {
+                          setPlace(option);
+                          showScreen();
+                        }}
+                      >
+                        <Image
+                          src={`/program/preview/${option.id}-map.webp`}
+                          alt=""
+                          width={64}
+                          height={40}
+                          loading="lazy"
+                          unoptimized
+                        />
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className={styles.controls}>
                   <button
                     type="button"
                     aria-label="이전 장면"
-                    onClick={() => setStep((current) => (current + steps.length - 1) % steps.length)}
+                    onClick={() => {
+                      setStep((current) => (current + steps.length - 1) % steps.length);
+                      showScreen();
+                    }}
                   >
                     <ChevronLeft aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     aria-label="다음 장면"
-                    onClick={() => setStep((current) => (current + 1) % steps.length)}
+                    onClick={() => {
+                      setStep((current) => (current + 1) % steps.length);
+                      showScreen();
+                    }}
                   >
                     <ChevronRight aria-hidden="true" />
                   </button>
