@@ -25,6 +25,8 @@ import {
   FINPLAY_TOPICS,
   TOPIC_META,
   defaultProgram,
+  finplayMapTheme,
+  parseFinplayProgram,
   type FinplayProgram,
   GOLDEN_PIGGYBANK_ITEM_ID,
   INSURANCE_ITEM_ID,
@@ -536,6 +538,25 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     );
   });
 
+  it("grades Yeouido answers at the district plaza, ignoring campus coordinates", async () => {
+    const course = await createActiveMetaverseClass("여의도", { ...defaultProgram(), mapTheme: "yeouido" });
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "광장테스트", gradeTrack: "middle", classCode: course.code,
+    })).success).toBe(true);
+    const state = await metaverseGame.getTownState();
+    const profile = await db.query.metaverseProfiles.findFirst({
+      where: eq(schema.metaverseProfiles.id, state.profileId),
+    });
+    expect(profile).toMatchObject({posX:960,posY:929});
+    for (const [position,classPad] of [[OX_PAD_O,null],[{x:791,y:668},"O"],[{x:1127,y:672},"X"]] as const) {
+      const quiz = await metaverseGame.getNextQuiz("ox");
+      if (!quiz?.classRound) throw new Error("Expected a signed round");
+      expect(await atOxDeadline(quiz,position)).toMatchObject({success:true, classPad});
+    }
+    await classes.updateClassStatus(course.id,"ended");
+    await deleteSession();
+  });
+
   it("grades classroom OX at the deadline, explains missed pads and records a round only once", async () => {
     const course = await createActiveMetaverseClass("발판으로 푸는 OX", defaultProgram("teen"));
     expect((await metaverseAuth.quickJoinMetaverse({
@@ -919,7 +940,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const acctClass = await classes.createClass(
       form({
         name: "계정형 메타버스반",
-        metaverseProgram: JSON.stringify({ ...defaultProgram(), topics: ["invest"], startingCash: 2_000_000 }),
+        metaverseProgram: JSON.stringify({ ...defaultProgram(), mapTheme: "yeouido", topics: ["invest"], startingCash: 2_000_000 }),
         managerId: manager.data.id,
         clientId: client.data.id,
         programType: "metaverse",
@@ -992,7 +1013,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(loginOk.success).toBe(true);
     expect(await metaverseGame.getTownState()).toMatchObject({
       gradeTrack: "high", cash: 2_000_000, programLocked: true,
-      program: { audience: "adult", topics: ["invest"] },
+      program: { audience: "adult", topics: ["invest"], mapTheme: "yeouido" },
     });
     expect((await metaverseGame.bankTransfer({ action: "deposit", amount: 50_000 })).success).toBe(true);
     await db.update(schema.guests).set({ nickname: null }).where(eq(schema.guests.id, guestRow!.id));
@@ -1006,7 +1027,9 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       equipped: { character: "char-robot" },
     });
     expect(returning.success).toBe(true);
-    expect(await metaverseGame.getTownState()).toMatchObject({ equipped, cash: 1_950_000, savings: 50_000 });
+    expect(await metaverseGame.getTownState()).toMatchObject({
+      equipped, cash: 1_950_000, savings: 50_000, program: { mapTheme: "yeouido" },
+    });
 
     // 8. 강사 행정 편의성: 학년별 프리셋 팩 멱등 불러오기 + CSV 일괄 등록 + 상세 리포트 CSV 검증
     const preset1 = await adminMetaverse.importMetaverseQuizPresetPack({
@@ -1075,9 +1098,40 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     await deleteSession();
   });
 
+  it("defaults older classes to campus and only accepts valid map changes before the lesson", async () => {
+    const legacy = { audience: "teen", topics: ["save"], startingCash: 80_000, durationMinutes: 50 };
+    expect(finplayMapTheme(null)).toBe("campus");
+    expect(parseFinplayProgram(legacy)).toEqual(legacy);
+    expect(finplayMapTheme(parseFinplayProgram(legacy))).toBe("campus");
+    for (const mapTheme of [null, "", "other", ["campus"], 3]) {
+      expect(parseFinplayProgram({ ...legacy, mapTheme })).toBeNull();
+    }
+    const client = await clients.createClientAction(form({ name: "금융교육센터" }));
+    const manager = await managers.createManager(client.data.id, form({ name: "김강사", mobile_phone: "", email: "" }));
+    const fields = {
+      name: "수업 공간 선택", clientId: client.data.id, managerId: manager.data.id,
+      programType: "metaverse", loginMethod: "qr", totalDays: 1,
+    };
+    const created = await classes.createClass(form({ ...fields, metaverseProgram: JSON.stringify(legacy) }));
+    const id = created.data!.id;
+    expect(created.data!.metaverseProgram).toEqual(legacy);
+    const edit = (program: unknown) => classes.updateClass(id, form({ ...fields, metaverseProgram: JSON.stringify(program) }));
+    const yeouido = { ...legacy, mapTheme: "yeouido" };
+    expect((await edit(yeouido)).data?.metaverseProgram).toEqual(yeouido);
+    expect((await edit({ ...legacy, mapTheme: "unknown" })).error?.metaverseProgram).toBeDefined();
+    // An older form that omits the map must leave the selected space alone.
+    expect((await edit(legacy)).data?.metaverseProgram).toEqual(yeouido);
+    const campus = { ...legacy, mapTheme: "campus" };
+    expect((await edit(campus)).data?.metaverseProgram).toEqual(campus);
+    await classes.updateClassStatus(id, "active");
+    expect((await edit(yeouido)).error).toBeDefined();
+    expect((await metaverseAuth.previewFinplayClass(created.data!.code))?.program).toEqual(campus);
+    await classes.updateClassStatus(id, "ended");
+  });
+
   it("keeps instructor settings across class code and QR entry, quizzes and profile updates", async () => {
     const program: FinplayProgram = {
-      ...defaultProgram(), topics: ["invest", "protect"], startingCash: 2_500_000, durationMinutes: 90,
+      ...defaultProgram(), topics: ["invest", "protect"], startingCash: 2_500_000, durationMinutes: 90, mapTheme: "yeouido",
     };
     const name = "기업 금융 워크숍";
     const { id, code } = await createActiveMetaverseClass(name, program);
@@ -1099,7 +1153,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(locked.error).toBeDefined();
     const join = await metaverseAuth.quickJoinMetaverse({
       classCode: code, nickname: "코드참여", gradeTrack: "elementary",
-      ...{ selection: { audience: "elementary", topics: ["save"] } },
+      ...{ mapTheme: "campus", selection: { audience: "elementary", topics: ["save"] } },
     });
     expect(join.success).toBe(true);
     const expected = { program, programLocked: true, gradeTrack: "high", cash: 2_500_000 };
@@ -1127,6 +1181,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(await metaverseGame.getTownState()).toMatchObject({ ...expected, equipped, nickname: "QR참여" });
     const summary = await adminMetaverse.getMetaverseClassSummary(id);
     if ("success" in summary) throw new Error("Expected an instructor report");
+    expect(summary.classData.metaverseProgram).toEqual(program);
     expect(summary.participantCount).toBe(2);
     expect(summary.csvContent).toContain("성인 · 돈 불리기 · 돈 지키기");
     expect(summary.detailedCsvContent).toContain("성인 · 돈 불리기 · 돈 지키기");

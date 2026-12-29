@@ -19,7 +19,7 @@ export default async function MetaversePage() {
         <div>
           <h1 className="text-2xl font-bold">핀플레이 (인터랙티브 금융 플레이그라운드)</h1>
           <p className="text-sm text-muted-foreground">
-            기업 연수부터 학교 수업까지, 교육 대상과 금융 주제에 맞춰 수업을 개설하고 참여자별 리포트를 확인하세요.
+            기업 연수부터 학교 수업까지, 교육 대상과 금융 주제에 맞춰 캠퍼스나 여의도 금융가에서 수업을 진행하세요.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -45,7 +45,7 @@ export default async function MetaversePage() {
             아직 핀플레이 수업이 없습니다
           </h3>
           <p className="mb-4 max-w-md text-sm text-muted-foreground">
-            교육 대상과 주제를 선택한 뒤 수업을 시작하세요. 참여자는 QR 코드 또는 수업 코드로 입장할 수 있습니다.
+            교육 대상과 주제, 수업 공간을 정하세요. 참여자는 QR 코드 또는 수업 코드로 입장할 수 있습니다.
           </p>
           <Link
             href="/protected/classes?create=finplay"
@@ -92,11 +92,9 @@ export default async function MetaversePage() {
                 </div>
 
                 <div className="mb-3 text-sm text-muted-foreground">
-                  {cls.metaverseProgram && (
-                    <p className="mb-2 break-keep font-semibold text-emerald-800">
-                      {finplaySummary(cls.metaverseProgram)}
-                    </p>
-                  )}
+                  <p className="mb-2 break-keep font-semibold text-emerald-800">
+                    {finplaySummary(cls.metaverseProgram)}
+                  </p>
                   <p>
                     {cls.client?.name ?? "고객사 미지정"} ·{" "}
                     {cls.manager?.name ?? "담당자 미지정"}

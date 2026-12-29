@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getMetaverseLiveSummary } from "@/actions/metaverseActions";
-import { formatWon, AUDIENCE_META, programTitle } from "@repo/utils/metaverse";
+import { formatWon } from "@repo/utils/metaverse";
+import { finplaySummary } from "@/lib/finplay";
 import {
   ArrowLeft,
   Eye,
@@ -157,13 +158,9 @@ export function MetaverseLiveBoard({
               <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
                 {summary.classData.name}
               </h1>
-              {summary.classData.metaverseProgram && (
-                <p className="mt-1 text-sm font-medium text-emerald-200">
-                  {AUDIENCE_META[summary.classData.metaverseProgram.audience].label}
-                  {" · "}{programTitle(summary.classData.metaverseProgram)}
-                  {" · "}{summary.classData.metaverseProgram.durationMinutes}분
-                </p>
-              )}
+              <p className="mt-1 break-keep text-sm font-medium text-emerald-200">
+                {finplaySummary(summary.classData.metaverseProgram, { showBudget: false })}
+              </p>
             </div>
           </div>
 

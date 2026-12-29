@@ -200,6 +200,7 @@ export const AVATAR_COSTUMES = [
 
 export const AVATAR_HAIRCUTS = [
   { id: "buns", name: "더블 번" },
+  { id: "bun", name: "하이 번" },
   { id: "bob", name: "단발" },
   { id: "waves", name: "웨이브" },
   { id: "pony", name: "포니테일" },

@@ -298,9 +298,9 @@ export function drawCampusArena(c: Pen) {
   drawBridge(c);
 }
 
-function speedTiles(c: Pen, t: number) {
+export function speedTiles(c: Pen, t: number, pads = SPEED_BOOST_PADS) {
   const rotations = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 };
-  for (const { rect, direction } of SPEED_BOOST_PADS) {
+  for (const { rect, direction } of pads) {
     c.save();
     c.translate(rect.x + rect.width / 2, rect.y + rect.height / 2);
     tile(c, -23, -19, 46, 43, 13, "#1c4e80", "#193a634d", 2);

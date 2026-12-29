@@ -42,8 +42,9 @@ function FaceIcon({ shape, skin }: { shape: AvatarAppearance["face"]; skin: stri
   );
 }
 
-// Small silhouettes keep all ten cuts visible without allocating another set of WebGL previews.
+// Small silhouettes keep all cuts visible without allocating another set of WebGL previews.
 const hairPaths: Record<AvatarAppearance["hair"], string> = {
+  bun: "M5 21Q3 10 13 7C6 -1 30 -1 23 7Q33 10 31 21L28 17Q20 15 18 10Q16 15 8 17Z",
   buns: "M7 15a6 6 0 1 1 6-9Q18 4 23 6a6 6 0 1 1 6 9l-1 7-3-7-6-3q-3 4-9 5l-2 5Z",
   bob: "M4 24Q3 4 18 4T32 24l-7 2-1-10h-3l-1-5-1 5h-8l-1 10Z",
   waves:
@@ -104,7 +105,7 @@ function EyeIcon({ shape, color }: { shape: AvatarAppearance["eyes"]; color: str
                 ) : shape === "sleepy" ? (
                   <path d="M-6 0H6Q5 6 0 6Q-5 6-6 0Z" />
                 ) : (
-                  <ellipse rx={shape === "puppy" ? 6.3 : 5.8} ry="6.8" />
+                  <ellipse rx={shape === "round" ? 4.2 : shape === "puppy" ? 6.3 : 5.8} ry="6.8" />
                 )}
               </g>
               {shape === "heart" ? (

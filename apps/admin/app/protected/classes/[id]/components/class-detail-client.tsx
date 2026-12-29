@@ -239,11 +239,7 @@ export function ClassDetailClient({
             <p className="font-semibold text-emerald-800">
               핀플레이 · 수업 코드 {classData.code}
             </p>
-            {classData.metaverseProgram && (
-              <p className="break-keep">
-                {finplaySummary(classData.metaverseProgram)}
-              </p>
-            )}
+            <p className="break-keep">{finplaySummary(classData.metaverseProgram)}</p>
             {classData.status === "setting" && (
               <p>클래스 관리에서 ‘수업 관리 → 진행 시작’을 누르면 참여자가 입장할 수 있습니다.</p>
             )}
@@ -584,6 +580,7 @@ export function ClassDetailClient({
         classId={classId}
         className={classData.name}
         programType={classData.programType}
+        mapTheme={classData.metaverseProgram?.mapTheme}
       />
     </div>
   );

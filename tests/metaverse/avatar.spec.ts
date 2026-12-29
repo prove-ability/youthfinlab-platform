@@ -87,7 +87,7 @@ test.describe("핀플레이 아바타", () => {
     await expect(pick("남성")).toBeChecked();
     await expect(pick("긴 생머리")).toBeChecked();
     await expect(pick("달걀형")).toBeChecked();
-    for (const shape of ["둥근형", "사각형", "긴 얼굴", "하트 눈", "강아지 눈", "졸린 눈"]) {
+    for (const shape of ["하이 번", "더블 번", "둥근형", "사각형", "긴 얼굴", "하트 눈", "강아지 눈", "졸린 눈"]) {
       await pick(shape).check();
       await expect(pick(shape)).toBeChecked();
     }

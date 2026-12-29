@@ -9,6 +9,10 @@ import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
 import { OxTimer, OX_REVIEW_MS, OX_DURATION_MS } from "@/lib/ox-timer";
+import { company, districtZones, station } from "@/lib/yeouido";
+import { YEOUIDO_PLACES, type YeouidoPlace } from "@/lib/yeouido-missions";
+import { YeouidoGuide, type Destination } from "@/components/modals/YeouidoGuide";
+import { YeouidoMissionModal } from "@/components/modals/YeouidoMissionModal";
 import { campusDiscovery, campusZones } from "@/lib/campus";
 import { logoutMetaverse } from "@/actions/auth";
 import {
@@ -22,6 +26,7 @@ import {
   type TownStateDto,
 } from "@/actions/game";
 import {
+  finplayMapTheme,
   formatWon,
   NEWSPAPER_ITEM_ID,
   PLAYER_SPAWN,
@@ -67,7 +72,26 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   useEffect(clearEntryDraft, []);
   const [state, setState] = useState<TownStateDto>(initialState);
   const adult = state.program?.audience === "adult";
-  const zones = campusZones(adult);
+  const city = finplayMapTheme(state.program)==="yeouido";
+  const spawn = city ? station : PLAYER_SPAWN;
+  const zones = city ? districtZones : campusZones(adult);
+  const [routeRequest, setRouteRequest] = useState<Destination>();
+  const [mission, setMission] = useState<YeouidoPlace>("bank");
+  const [completed, setCompleted] = useState<string[]>([]);
+  const progressKey = `finplay:yeouido:visits:${state.profileId}`;
+  useEffect(() => {
+    if (!city) return;
+    try {
+      const saved:unknown = JSON.parse(localStorage.getItem(progressKey) ?? "[]");
+      if (Array.isArray(saved)) setCompleted(YEOUIDO_PLACES.filter(place => saved.includes(place)));
+    } catch { /* The session works with storage disabled. */ }
+  }, [city, progressKey]);
+  const completeMission = (place: YeouidoPlace) => {
+    if (completed.includes(place)) return;
+    const next = [...completed,place];
+    setCompleted(next);
+    try { localStorage.setItem(progressKey,JSON.stringify(next)); } catch { /* Session only. */ }
+  };
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [activeZone, setActiveZone] = useState<TownZoneId | null>(null);
@@ -160,6 +184,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   // 열려 있는 모달
   const [openModal, setOpenModal] = useState<
     | "menu"
+    | "mission"
+    | "guide"
     | "quiz_center"
     | "bank"
     | "shop"
@@ -197,7 +223,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   // 같은 반 친구 아바타 실시간 동기화 + 이모티콘 리액션
   const [fallbackPlayers, setClassmates] = useState<ClassmatePresenceDto[]>([]);
   const [playerEmote, setPlayerEmote] = useState<TownEmote | null>(null);
-  const latestPosRef = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const latestPosRef = useRef<Point2D>({ ...spawn });
   const inClass = state.classStatus === "active";
   const room = useClassroom(inClass, state.profileId, JSON.stringify([state.equipped, state.avatarColor]), latestPosRef);
   const classmates = room.connected ? room.players : fallbackPlayers;
@@ -421,7 +447,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const oxTimerRef = useRef<OxTimer | null>(null);
-  const lastPadPosition = useRef<Point2D>({ ...PLAYER_SPAWN });
+  const lastPadPosition = useRef<Point2D>({ ...spawn });
   const oxPending = useRef(false);
   const autoSubmittedRef = useRef(false);
 
@@ -614,7 +640,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       }
       return;
     }
-    setOpenModal(zone);
+    if (city) {
+      setMission(company[zone]);
+      setOpenModal("mission");
+    } else setOpenModal(zone);
   };
 
   const endOxRound = () => {
@@ -712,14 +741,20 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   );
 
   const shortcuts = (
-    <section className="fp-places" aria-label="캠퍼스 바로가기">
+    <section className="fp-places" inert={classOxActive || oxLocked || switching} aria-label={city ? "여의도 금융가 바로가기" : "캠퍼스 바로가기"}>
       <h3>장소 바로가기</h3>
       <div className="fp-places-list">
-        {zones.map((z) => {
+        {city && <button type="button" onClick={() => setOpenModal("guide")}>
+          <MapPin size={18} aria-hidden />금융가 지도 · 탐방 {completed.length}/4<ChevronRight size={16} aria-hidden/>
+        </button>}
+        {(city ? [
+          {id:"ox_plaza",label:"OX 광장"}, {id:"quiz_center",label:"단답 퀴즈"},
+          {id:"bank",label:"저축 계좌"}, {id:"shop",label:"상점"}, {id:"my_room",label:"마이룸"},
+        ] as const : zones).map((z) => {
           const Icon = zoneIcons[z.id];
           return (
-            <button key={z.id} type="button" onClick={() => handleZoneActivate(z.id)}
-              aria-label={z.label} data-active={activeZone === z.id || undefined}
+            <button key={z.id} type="button" onClick={() => city && z.id !== "ox_plaza" ? setOpenModal(z.id) : handleZoneActivate(z.id)}
+              aria-label={z.label} data-active={!city && activeZone === z.id || undefined}
             >
               <Icon size={18} aria-hidden="true"/>
               {z.label}
@@ -930,6 +965,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         <TownCanvas
           immersive={immersive}
           adult={adult}
+          city={city}
+          routeRequest={routeRequest}
           nickname={state.nickname}
           avatarColor={state.avatarColor}
           equipped={state.equipped}
@@ -940,7 +977,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           muted={room.muted}
           onClassmate={inClass && !classOxActive && !oxLocked ? openChat : undefined}
           showNpcs={false}
-          discoveredSpotIds={discoveredSpotIds}
+          discoveredSpotIds={city ? completed : discoveredSpotIds}
           playerEmote={playerEmote}
           jumpTrigger={jumpTrigger}
           pad={pad}
@@ -1015,9 +1052,11 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         {/* Keep sprint status in the same CSS coordinate space as the other badges. */}
         <div className="fp-badges">
           <div>
-            <MapPin aria-hidden="true" size={14}/>
-            <span>{campusFloor}</span>
-            <span>{campusFloor === "2F" ? (adult ? "아레나 · 금융 센터" : "체육관 · 교실동") : "운동장 · 캠퍼스"}</span>
+            {city ? <button className="fp-guide" type="button" aria-haspopup="dialog"
+              disabled={classOxActive || oxLocked} onClick={() => setOpenModal("guide")}>
+              <MapPin aria-hidden="true" size={14}/>여의도 지도<ChevronRight size={13} aria-hidden />
+            </button> : <><MapPin aria-hidden="true" size={14}/><span>{campusFloor}</span>
+            <span>{campusFloor === "2F" ? (adult ? "아레나 · 금융 센터" : "체육관 · 교실동") : "운동장 · 캠퍼스"}</span></>}
           </div>
           <div>
             <Users aria-hidden="true" size={14}/>
@@ -1025,8 +1064,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </div>
           <div>
             <Gem aria-hidden="true" size={14}/>
-            <span>{discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length ? "캠퍼스 탐험가!" : "보물"}</span>
-            <span>{discoveredSpotIds.length}/{TOWN_DISCOVERY_SPOTS.length}</span>
+            {city ? <span>탐방 {completed.length}/4</span> : <><span>{discoveredSpotIds.length >= TOWN_DISCOVERY_SPOTS.length ? "캠퍼스 탐험가!" : "보물"}</span>
+            <span>{discoveredSpotIds.length}/{TOWN_DISCOVERY_SPOTS.length}</span></>}
           </div>
           <span className="fp-sprint" role="status" aria-atomic="true" data-state={sprint}>
             {sprint === "idle" ? <span className="sr-only">걷기</span> : (
@@ -1119,7 +1158,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {immersive && openModal === "menu" && (
         <DialogModal
           open
-          title="캠퍼스 메뉴"
+          title={city ? "여의도 금융가 메뉴" : "캠퍼스 메뉴"}
           maxWidthClass="max-w-2xl"
           onClose={() => setOpenModal(null)}
         >
@@ -1132,6 +1171,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       )}
 
       {/* 기능별 모달 (활성 모달만 조건부 마운트해 비활성 모달 렌더/DOM 비용 제거) */}
+      {openModal === "guide" && <YeouidoGuide completed={completed}
+        onClose={() => setOpenModal(null)} onWalk={(destination) => {
+          setOpenModal(null);
+          setRouteRequest(destination);
+        }} />}
+      {openModal === "mission" && <YeouidoMissionModal place={mission} completed={completed}
+        onComplete={completeMission} onClose={() => setOpenModal(null)} />}
       {openModal === "quiz_center" && (
         <QuizCenterModal
           open
@@ -1217,7 +1263,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           onStart={immersive ? enter : undefined}
           onQuickStart={(zone) => {
             dismissOnboarding();
-            handleZoneActivate(zone);
+            if (city && zone === "quiz_center") setOpenModal(zone);
+            else handleZoneActivate(zone);
           }}
         />
       )}

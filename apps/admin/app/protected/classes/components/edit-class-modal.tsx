@@ -7,6 +7,7 @@ import { updateClass, getClientsAndManagers } from "@/actions/classActions";
 import { Manager, Client, Class } from "@/types";
 import { Modal } from "@/components/common/modal";
 import { FinplayProgramFields } from "./finplay-program-fields";
+import { finplaySummary } from "@/lib/finplay";
 
 interface ClassData extends Class {
   client: Client | null;
@@ -40,6 +41,7 @@ export function EditClassModal({
   );
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [configureLegacy, setConfigureLegacy] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     totalDays: 0,
@@ -158,7 +160,7 @@ export function EditClassModal({
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
       title="수업 수정"
-      size={classData.programType === "metaverse" ? "xl" : "md"}
+      size={classData.programType === "metaverse" ? "2xl" : "md"}
     >
       {isLoading ? (
         <div className="text-center py-4">수업 설정 정보를 불러오는 중…</div>
@@ -195,10 +197,34 @@ export function EditClassModal({
             />
           </div>
 
-          {classData.programType === "metaverse" && classData.status === "setting" &&
-            classData.metaverseProgram && (
-              <FinplayProgramFields initial={classData.metaverseProgram} />
-            )}
+          {classData.programType === "metaverse" && (classData.status === "setting" ? (
+            <>
+              {!classData.metaverseProgram && (
+                <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm text-slate-800">
+                  <input
+                    type="checkbox"
+                    name="configureLegacy"
+                    checked={configureLegacy}
+                    onChange={(event) => setConfigureLegacy(event.target.checked)}
+                  />
+                  <span>
+                    수업 공간과 교육 과정 설정하기
+                    <span className="block text-xs text-slate-600">
+                      선택하지 않으면 기존 캠퍼스와 참여자별 설정이 유지됩니다.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {(classData.metaverseProgram || configureLegacy) && (
+                <FinplayProgramFields initial={classData.metaverseProgram ?? undefined} />
+              )}
+            </>
+          ) : (
+            <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm text-slate-800">
+              <p className="break-keep font-semibold">{finplaySummary(classData.metaverseProgram)}</p>
+              <p>수업 시작 후에는 수업 공간과 교육 과정을 변경할 수 없습니다.</p>
+            </div>
+          ))}
           {classData.programType === "stock_game" ? (
             <div>
               <label

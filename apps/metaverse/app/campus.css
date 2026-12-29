@@ -475,3 +475,14 @@
     display: none;
   }
 }
+.fp-badges .fp-guide {
+  pointer-events:auto;
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  cursor:pointer;
+  touch-action:manipulation;
+  min-height:44px;
+  margin-block:-8px;
+}
+.fp-badges .fp-guide:disabled { pointer-events:none; }

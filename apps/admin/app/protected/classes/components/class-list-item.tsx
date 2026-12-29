@@ -8,7 +8,7 @@ import { deleteClass, updateClassStatus } from "@/actions/classActions";
 import { CreateUserModal } from "./create-user-modal";
 import { useRouter } from "next/navigation";
 import { Class, Manager, Client } from "@/types";
-import { AUDIENCE_META } from "@repo/utils/metaverse";
+import { AUDIENCE_META, MAP_THEME_META, finplayMapTheme } from "@repo/utils/metaverse";
 
 interface ClassWithRelations extends Class {
   isMarketEvent?: boolean;
@@ -40,7 +40,9 @@ export function ClassListItem({
     let newStatus: "active" | "ended" = "active";
 
     if (currentStatus === "setting") {
-      confirmMessage = "클래스를 '진행 중' 상태로 변경하시겠습니까?";
+      confirmMessage = classItem.programType === "metaverse"
+        ? `${MAP_THEME_META[finplayMapTheme(classItem.metaverseProgram)].label}에서 수업을 시작할까요? 시작한 뒤에는 수업 공간을 바꿀 수 없습니다.`
+        : "클래스를 '진행 중' 상태로 변경하시겠습니까?";
       newStatus = "active";
     } else if (currentStatus === "active") {
       confirmMessage =
@@ -157,11 +159,15 @@ export function ClassListItem({
               {new Date(classItem.createdAt).toLocaleDateString("ko-KR")}
             </p>
           </div>
-          {classItem.programType === "metaverse" && classItem.metaverseProgram ? (
+          {classItem.programType === "metaverse" ? (
             <div>
-              <span className="text-gray-400">교육 대상</span>
-              <p className="font-medium text-gray-700 mt-0.5">
-                {AUDIENCE_META[classItem.metaverseProgram.audience].label} · {classItem.metaverseProgram.durationMinutes}분
+              <span className="text-gray-400">수업 공간</span>
+              <p className="break-keep font-medium text-gray-700 mt-0.5">
+                {MAP_THEME_META[finplayMapTheme(classItem.metaverseProgram)].label}
+                {classItem.metaverseProgram && <>
+                  <br />
+                  {AUDIENCE_META[classItem.metaverseProgram.audience].label} · {classItem.metaverseProgram.durationMinutes}분
+                </>}
               </p>
             </div>
           ) : <div>

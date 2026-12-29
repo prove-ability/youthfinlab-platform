@@ -348,7 +348,7 @@ export function CreateClassModal({
         if (!isSubmitting && !isGeneratingGameData) setIsOpen(false);
       }}
       title="새 수업 추가"
-      size={programType === "metaverse" ? "xl" : "md"}
+      size={programType === "metaverse" ? "2xl" : "md"}
     >
       {isLoading ? (
         <div className="text-center py-4">수업 설정 정보를 불러오는 중…</div>
@@ -420,7 +420,7 @@ export function CreateClassModal({
                 <label
                   className={`flex flex-col items-center gap-1 p-3 border rounded-lg cursor-pointer transition-colors ${
                     programType === "metaverse"
-                      ? "border-violet-500 bg-violet-50 text-violet-700"
+                      ? "border-emerald-700 bg-emerald-50 text-emerald-900"
                       : "border-gray-300 hover:bg-gray-50"
                   }`}
                 >

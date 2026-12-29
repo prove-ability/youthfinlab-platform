@@ -10,6 +10,7 @@ import {
   Footprints,
   Goal,
   Landmark,
+  MapPinned,
   MessagesSquare,
   NotebookPen,
   ShieldCheck,
@@ -21,6 +22,7 @@ import { SPRINT_MS } from "@/lib/campus-boost";
 import { OX_DURATION_MS, OX_REVIEW_MS } from "@/lib/ox-timer";
 import {
   AUDIENCE_META,
+  finplayMapTheme,
   formatWon,
   GRADE_TRACK_META,
   programTitle,
@@ -42,10 +44,109 @@ interface OnboardingTutorialModalProps {
   onQuickStart?: (zone: TownZoneId) => void;
 }
 
-function StepArt({ step }: { step: number }) {
+const districtSteps = [
+  {
+    label: "출발",
+    place: "여의도역 · 여의도 금융가",
+    title: "역에서 출발해요",
+    description: "역 앞에서 한강 쪽으로 걸으면 OX 광장이 나와요. 광장 양쪽의 금융회사 네 곳을 찾아보세요.",
+    tips: [
+      {
+        icon: MapPinned,
+        title: "길 찾기",
+        text: "메뉴에서 지도를 열어 위치를 확인하세요. 오른쪽 위 미니맵에서 목적지를 누르면 그쪽으로 이동해요.",
+      },
+      {
+        icon: Footprints,
+        title: "직접 이동",
+        text: "방향키, WASD 또는 화면 방향 패드로 걸어서 건물 입구에 도착하면 들어가기를 누르세요.",
+      },
+      {
+        icon: MessagesSquare,
+        title: "수업 대화",
+        text: "다른 참가자와 이야기하고 어느 회사부터 방문할지 정해 보세요.",
+      },
+    ],
+  },
+  {
+    label: "탐방",
+    place: "금융회사 네 곳 · 한강 행사 준비",
+    title: "우리 팀 예산은 30만 원",
+    description:
+      "각 회사에서 같은 가상 예산으로 시작해요. 체험 결과는 내 캐릭터의 현금과 저축액에 영향을 주지 않아요.",
+    tips: [
+      {
+        icon: Landmark,
+        title: "은행과 증권사",
+        text: "일주일 뒤에 낼 예약금 10만 원을 준비해요. 투자한 돈의 가치가 떨어져도 예약금을 낼 수 있을까요?",
+      },
+      {
+        icon: ShieldCheck,
+        title: "보험사와 카드사",
+        text: "비 때문에 행사를 취소하면 얼마를 돌려받는지, 카드값을 빼고 나면 얼마를 쓸 수 있는지 알아봐요.",
+      },
+      {
+        icon: Goal,
+        title: "다음 장소",
+        text: "어디서 시작해도 좋아요. 체험을 마치면 아직 방문하지 않은 회사를 알려 드려요.",
+      },
+    ],
+  },
+  {
+    label: "퀴즈",
+    place: "중앙 OX 광장",
+    title: "정답 칸으로 걸어가세요",
+    description: `문제가 나오면 ${OX_DURATION_MS / 1000}초 안에 왼쪽 O 또는 오른쪽 X 칸으로 이동하세요. 시간이 끝나는 순간의 위치가 내 답이에요.`,
+    tips: [
+      {
+        icon: Footprints,
+        title: "정답과 해설",
+        text: `정답이 나오면 ${OX_REVIEW_MS / 1000}초 동안 이동이 멈춰요. 해설을 읽고 내 답과 비교해 보세요.`,
+      },
+      {
+        icon: NotebookPen,
+        title: "단답 퀴즈",
+        text: "메뉴에서 단답 퀴즈를 선택하면 직접 답을 입력할 수 있어요.",
+      },
+      {
+        icon: MessagesSquare,
+        title: "한강 산책로",
+        text: "광장 위쪽 산책로에 모여 예산을 어떻게 나눴는지, 다음엔 어떤 선택을 바꾸고 싶은지 이야기해 보세요.",
+      },
+    ],
+  },
+];
+
+function StepArt({ step, district }: { step: number; district: boolean }) {
   return (
     <div className={styles.art} aria-hidden="true">
-      {step === 0 ? (
+      {district && step === 0 ? (
+        <svg viewBox="0 0 128 112" fill="none" strokeLinejoin="round">
+          <path
+            d="M5 33 44 23 83 33 123 23V93L83 103 44 93 5 103Z"
+            fill="#fff"
+            stroke="#126d4b"
+            strokeWidth="3"
+          />
+          <path d="M44 25 83 35V101L44 91Z" fill="#bfefd9" />
+          <path d="M7 51 44 41 83 51 121 41V53L83 63 44 53 7 63Z" fill="#71c9ed" />
+          <path
+            d="M20 81 41 76 65 82 97 71"
+            stroke="#16764e"
+            strokeDasharray="4 6"
+            strokeLinecap="round"
+            strokeWidth="4"
+          />
+          <circle cx="20" cy="81" r="7" fill="#198955" />
+          <path
+            d="M93 72C87 63 68 45 68 29A25 25 0 0 1 118 29C118 45 99 63 93 72Z"
+            fill="#13794e"
+            stroke="white"
+            strokeWidth="3"
+          />
+          <circle cx="93" cy="29" r="10" fill="white" />
+        </svg>
+      ) : step === (district ? 2 : 0) ? (
         <svg viewBox="0 0 128 100" fill="none">
           <g transform="rotate(-10 32 48)">
             <rect x="4" y="21" width="57" height="58" rx="12" fill="#2563b9" />
@@ -90,7 +191,8 @@ export function OnboardingTutorialModal({
     : trackMeta.label;
   const funds = formatWon(program?.startingCash ?? trackMeta.startingCash);
   const rate = `${Math.round(trackMeta.baseInterestRate * 100)}% ${trackMeta.interestType === "simple" ? "단리" : "복리"}`;
-  const steps = [
+  const district = finplayMapTheme(program) === "yeouido";
+  const campusSteps = [
     {
       label: "퀴즈",
       place: "2층 · OX 아레나",
@@ -165,6 +267,7 @@ export function OnboardingTutorialModal({
       ],
     },
   ];
+  const steps = district ? districtSteps : campusSteps;
   const current = steps[step]!;
   const last = step === steps.length - 1;
   const showStep = (index: number) => {
@@ -228,7 +331,7 @@ export function OnboardingTutorialModal({
             <h2>{current.title}</h2>
             <p>{current.description}</p>
           </div>
-          <StepArt step={step} />
+          <StepArt step={step} district={district} />
         </div>
         <ul className={styles.tips}>
           {current.tips.map(({ icon: Icon, title, text }) => (

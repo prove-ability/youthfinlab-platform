@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { requestCampusFullscreen } from "@/lib/campus-screen";
@@ -9,6 +10,8 @@ import { createQRGuestSession } from "@/actions/qr-auth";
 import {
   AUDIENCE_META,
   GRADE_TRACK_META,
+  finplayMapTheme,
+  MAP_THEME_META,
   programTitle,
   topicSubtitle,
   createRandomFreeAvatarStyle,
@@ -113,6 +116,10 @@ function verificationProblem(code: string) {
 
 // Course suggestions only affect the initial outfit.
 const adultStyle: EquippedCosmetics = { character: "char-female-f" };
+const cityStyle: EquippedCosmetics = {
+  character: "char-female-a",
+  appearance: { hair: "bun", hairColor: "#3B2822", skin: "#FFCFAA" },
+};
 const schoolStyle: EquippedCosmetics = {
   character: DEFAULT_AVATAR_CHARACTER_ID,
   pet: "pet-sprout",
@@ -146,8 +153,9 @@ export function EntryClient({
   const gradeTrack = program ? AUDIENCE_META[program.audience].gradeTrack : legacyGrade;
   const [avatarColor, setAvatarColor] = useState("#1C8254");
   const [customStyle, setEquipped] = useState<EquippedCosmetics | null>(null);
+  const theme = finplayMapTheme(program);
   const adult = program?.audience === "adult";
-  const equipped = customStyle ?? (adult ? adultStyle : schoolStyle);
+  const equipped = customStyle ?? (theme === "yeouido" ? cityStyle : adult ? adultStyle : schoolStyle);
   const displayNickname = !checkingCode && mode === "quick" ? nickname.trim() : "";
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [interactive, setInteractive] = useState(false);
@@ -630,6 +638,11 @@ export function EntryClient({
                 </select>
               </label>
             )}
+            <div className={studio.destination}>
+              <Image unoptimized loading="eager" src={theme === "yeouido" ? "/program/yeouido.webp" : "/program/campus-1280.webp"}
+                alt="" width={76} height={46} decoding="async" />
+              <span><strong>{MAP_THEME_META[theme].label}</strong>에 입장합니다</span>
+            </div>
           </section>
           <section className={studio.character} aria-label="내 캐릭터">
             <div className={studio.stage}>

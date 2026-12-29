@@ -1,5 +1,6 @@
 "use server";
 
+import { financialDistrictPad } from "../lib/yeouido";
 import {
   db,
   dbWithTransaction,
@@ -16,6 +17,7 @@ import {
   calculateInterestRate,
   calculateQuizReward,
   detectOxPad,
+  finplayMapTheme,
   generateInitialHint,
   getItemById,
   GOLDEN_PIGGYBANK_ITEM_ID,
@@ -553,7 +555,9 @@ export const submitQuizAnswer = withAuth(
             updatedProfile: profile, classMeta: locked.classMeta,
           };
         }
-        classPad = detectOxPad(input.position);
+        classPad = finplayMapTheme(profile.metaverseProgram) === "yeouido"
+          ? financialDistrictPad(input.position)
+          : detectOxPad(input.position);
       } else if (input.classRound || !answer) {
         return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
       }

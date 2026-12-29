@@ -1,3 +1,4 @@
+import { station } from "./yeouido";
 import {
   AUDIENCE_META,
   GRADE_TRACK_META,
@@ -12,6 +13,7 @@ export function initialFinplayProfile(program: FinplayProgram | null, legacyTrac
   const cash = program?.startingCash ?? GRADE_TRACK_META[gradeTrack].startingCash;
   return {
     metaverseProgram: program,
+    ...(program?.mapTheme === "yeouido" ? { posX: station.x, posY: station.y } : {}),
     gradeTrack,
     cash,
     savings: 0,

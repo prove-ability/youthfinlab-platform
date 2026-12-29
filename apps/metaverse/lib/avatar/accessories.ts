@@ -1,6 +1,7 @@
 import type { EquippedCosmetics } from "@repo/utils/metaverse";
 import type { Group } from "three";
 import type { Model } from "./model";
+import { EYE_HEIGHT } from "./proportions";
 
 const sides = [-1, 1];
 const ink = "#172039";
@@ -39,10 +40,12 @@ function eyewear(m: Model, head: Group, id: string | undefined, robot: boolean) 
   }
   if (id !== "eye-glasses" && id !== "eye-sunglasses") return;
 
+  if (!robot) head = m.group(head, [0, EYE_HEIGHT - 0.171, -0.007]);
   const dark = id === "eye-sunglasses";
   const frame = dark ? ink : graphite;
   for (const s of sides) {
     const lens = m.group(head, [s * 0.086, 0.177, 0.214], [0, s * 0.19, 0]);
+    if (!robot) lens.scale.y = 0.89;
     if (dark) {
       m.ellipsoid(lens, frame, [0, 0, 0], [0.075, 0.056, 0.014], undefined, 0.46);
       m.ellipsoid(

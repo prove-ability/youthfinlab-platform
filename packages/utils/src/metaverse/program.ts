@@ -2,15 +2,28 @@ import type { GradeTrack, QuizCategory } from "./types";
 
 export const FINPLAY_AUDIENCES = ["adult", "teen", "elementary"] as const;
 export const FINPLAY_TOPICS = ["spend", "save", "invest", "protect"] as const;
+export const FINPLAY_MAP_THEMES = ["campus", "yeouido"] as const;
 export const MAX_SAVINGS_GOAL = 10_000_000;
 export type FinplayAudience = (typeof FINPLAY_AUDIENCES)[number];
 export type FinplayTopic = (typeof FINPLAY_TOPICS)[number];
+export type FinplayMapTheme = (typeof FINPLAY_MAP_THEMES)[number];
 
 export interface FinplayProgram {
   audience: FinplayAudience;
   topics: FinplayTopic[];
   startingCash: number;
   durationMinutes: number;
+  mapTheme?: FinplayMapTheme;
+}
+
+export const MAP_THEME_META = {
+  campus: { label: "핀플레이 캠퍼스" },
+  yeouido: { label: "여의도 금융가" },
+} as const satisfies Record<FinplayMapTheme, { label: string }>;
+
+// Existing classes and profile snapshots predate the map picker.
+export function finplayMapTheme(program: FinplayProgram | null | undefined): FinplayMapTheme {
+  return program?.mapTheme === "yeouido" ? "yeouido" : "campus";
 }
 
 // Keep the three existing database keys for the economy and quiz difficulty.
@@ -47,13 +60,14 @@ export function programTitle(program: FinplayProgram) {
 }
 
 export function defaultProgram(audience: FinplayAudience = "adult"): FinplayProgram {
-  return { audience, topics: [...FINPLAY_TOPICS], startingCash: AUDIENCE_META[audience].startingCash, durationMinutes: 60 };
+  return { audience, topics: [...FINPLAY_TOPICS], startingCash: AUDIENCE_META[audience].startingCash, durationMinutes: 60, mapTheme: "campus" };
 }
 
 export function parseFinplayProgram(input: unknown): FinplayProgram | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
-  const { audience, topics, startingCash, durationMinutes } = input as Partial<FinplayProgram>;
+  const { audience, topics, startingCash, durationMinutes, mapTheme } = input as Partial<FinplayProgram>;
   if (!audience || !FINPLAY_AUDIENCES.includes(audience) || !Array.isArray(topics) ||
+      (mapTheme !== undefined && !FINPLAY_MAP_THEMES.includes(mapTheme)) ||
       topics.length < 1 || topics.length > FINPLAY_TOPICS.length ||
       typeof startingCash !== "number" || !Number.isInteger(startingCash) ||
       startingCash < 10_000 || startingCash > 10_000_000 || startingCash % 10_000 !== 0 ||
@@ -61,7 +75,7 @@ export function parseFinplayProgram(input: unknown): FinplayProgram | null {
       durationMinutes < 10 || durationMinutes > 480) return null;
   const selected = FINPLAY_TOPICS.filter((topic) => topics.includes(topic));
   if (selected.length !== topics.length) return null;
-  return { audience, topics: selected, startingCash, durationMinutes };
+  return { audience, topics: selected, startingCash, durationMinutes, ...(mapTheme && { mapTheme }) };
 }
 
 export function programCategories(program: FinplayProgram): QuizCategory[] {

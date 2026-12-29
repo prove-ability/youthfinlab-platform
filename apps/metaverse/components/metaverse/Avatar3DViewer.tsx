@@ -50,7 +50,7 @@ function createStudio(
   let styleKey: string | undefined;
   let width = 0;
   let height = 0;
-  let rotation = -0.23;
+  let rotation = -0.13;
   let target = rotation;
   let hover = 0;
   let pointer: number | undefined;
@@ -71,6 +71,7 @@ function createStudio(
     updateCharacterRig3D(rig, {
       dt,
       timeSec: elapsed,
+      reducedMotion: motion.matches,
       facingY: rotation + (motion.matches ? 0 : hover),
       emoting: !motion.matches && now < emoteUntil,
     });

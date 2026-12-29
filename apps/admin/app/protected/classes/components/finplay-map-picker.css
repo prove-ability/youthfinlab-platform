@@ -1,0 +1,116 @@
+.finplay-map-picker {
+  --map-accent: #13784f;
+  container-type: inline-size;
+  min-inline-size: 0;
+  color-scheme: light;
+}
+.finplay-map-options {
+  display: grid;
+  gap: 0.75rem;
+}
+.finplay-map-option {
+  display: grid;
+  grid-template-columns: 31% auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  overflow: hidden;
+  border: 1px solid #b3bfc9;
+  border-radius: 0.875rem;
+  background: white;
+  color: #122338;
+}
+.finplay-map-option:hover {
+  border-color: var(--map-accent);
+}
+.finplay-map-option[data-selected="true"] {
+  border-color: var(--map-accent);
+  outline: 2px solid var(--map-accent);
+}
+.finplay-map-option:has(input:focus-visible) {
+  outline: 3px solid #0f4d90;
+  outline-offset: 3px;
+}
+.finplay-map-option img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 6rem;
+  object-fit: cover;
+}
+.finplay-map-option input {
+  margin: 0;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  accent-color: var(--map-accent);
+}
+.finplay-map-copy {
+  padding-block: 0.75rem;
+  padding-inline-end: 0.625rem;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.finplay-map-copy > span {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: #455469;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+@container (min-width: 29rem) {
+  .finplay-map-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 16rem) or (min-width: 29rem) {
+  .finplay-map-option {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+  }
+  .finplay-map-option img {
+    grid-column: 1 / -1;
+    block-size: auto;
+    aspect-ratio: 2 / 1;
+  }
+  .finplay-map-option input {
+    margin-inline-start: 0.75rem;
+  }
+}
+@supports not (accent-color: auto) {
+  .finplay-map-option input {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+  .finplay-map-option input + span::before {
+    content: "";
+    inline-size: 1rem;
+    block-size: 1rem;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    margin-inline-end: 0.5rem;
+    display: inline-block;
+    box-sizing: border-box;
+    vertical-align: middle;
+  }
+  .finplay-map-option input:checked + span::before {
+    border: 5px solid var(--map-accent);
+  }
+  .finplay-map-copy {
+    grid-column-end: -1;
+    grid-column-start: 2;
+  }
+  .finplay-map-option:focus-within {
+    outline: 3px solid #0f4d90;
+    outline-offset: 3px;
+  }
+  @container (max-width: 16rem) or (min-width: 29rem) {
+    .finplay-map-copy {
+      grid-column: 1 / -1;
+      padding-inline-start: 0.75rem;
+    }
+  }
+}

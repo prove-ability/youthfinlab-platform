@@ -125,7 +125,7 @@ export function buildAvatar({
   bones.get("head")!.position.y = fit.body + fit.neck;
   head.scale.setScalar(fit.head);
   // Broaden the whole portrait, including the hair and eyewear. Keep the
-  // crown, chin and neck at their three-head bind heights.
+  // crown, chin and neck at their shared bind heights.
   if (id !== "char-robot") {
     head.scale.x *= PORTRAIT_WIDTH[appearance.face];
     head.scale.z *= 1.035;
@@ -134,7 +134,7 @@ export function buildAvatar({
     bones.get("leg-" + side)!.position.z += 0.016;
     const arm = bones.get("arm-" + side)!;
     arm.position.x *= fit.shoulder * (1 + fit.taper);
-    arm.position.y *= (fit.body / 0.167) * (1 + fit.taper * 0.48);
+    arm.position.y *= (fit.body / 0.167) * (1.066 + fit.taper * 0.48);
   }
   // Item cards hide the entire head or actor in frameItem. Keep the same
   // animated joints, but don't generate geometry for those hidden subtrees.

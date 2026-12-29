@@ -28,11 +28,9 @@ export default async function MetaverseClassDetailPage({
             <span>{result.classData.name}</span>
           </div>
           <h1 className="text-2xl font-bold">{result.classData.name}</h1>
-          {result.classData.metaverseProgram && (
-            <p className="mt-1 break-keep text-sm font-semibold text-emerald-800">
-              {finplaySummary(result.classData.metaverseProgram)}
-            </p>
-          )}
+          <p className="mt-1 break-keep text-sm font-semibold text-emerald-800">
+            {finplaySummary(result.classData.metaverseProgram)}
+          </p>
           <p className="text-sm text-muted-foreground">
             {result.classData.client?.name} · {result.classData.manager?.name} ·
             수업 코드{" "}

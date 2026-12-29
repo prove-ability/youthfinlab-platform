@@ -16,15 +16,15 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
   const { hair: cut } = look;
   const male = look.gender === "male";
   const hair = { color: look.hairColor, finish: "hair" } as const;
-  const tips = new Color(look.tips);
+  const tips = new Color(look.tips).lerp(new Color(look.hairColor), 0.37);
   const underHat = hat === "hat-cap" || hat === "hat-beret" || hat === "hat-bunny";
   const short = ["crop", "part", "side", "curls"].includes(cut);
   const straight = cut === "bob" || cut === "sleek";
   const long = cut === "waves" || cut === "sleek";
-  const tied = cut === "buns" || cut === "twins";
+  const tied = cut === "buns" || cut === "twins" || cut === "bun";
   const wig = m.group(head, [0, underHat ? 0.023 : 0, 0]);
   if (underHat) wig.scale.set(0.934, 0.837, 0.921);
-  const part = cut === "part" ? 0.003 : cut === "waves" ? -0.045 : cut === "side" ? 0.09 : 0.058;
+  const part = cut === "part" || cut === "bun" ? 0.003 : cut === "waves" ? -0.045 : cut === "side" ? 0.09 : 0.058;
 
   // Broad ribbons with a few smaller ridges sharing the curvature of the outer
   // surface. All shading travels with the strand as the avatar turns.
@@ -59,16 +59,17 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         radius = blunt ? shape ** 0.31 : shape ** 0.62 * (1.28 - 0.57 * t);
       }
       const sin = Math.sin(a);
-      const phase = 5 * a + 0.72 * Math.sin(pi * t + 0.8) + 0.65 * t;
-      const groove = m.detail ? (0.5 + 0.5 * Math.cos(phase)) ** 4 : 0;
-      const relief = radius * (1 - 0.056 * groove);
+      const phase = 6 * a + 0.72 * Math.sin(pi * t + 0.8) + 0.65 * t;
+      const groove = m.detail ? (0.5 + 0.5 * Math.cos(phase)) ** 3 : 0;
+      const grain = m.detail ? 0.036 * Math.sin(13 * a + t * 1.5) : 0;
+      const relief = radius * (1 - 0.048 * groove);
       const across = sin * width * relief;
       const z = Math.cos(a) * depth * relief;
       const x = across * turn - z * slope;
-      const shine = bell((t - 0.39 + 0.062 * sin) / 0.097) * 0.16;
+      const shine = bell((t - 0.39 + 0.062 * sin) / 0.097) * 0.28;
       c.lerp(tips, 0.064 + 0.34 * t * t + shine);
       c.multiplyScalar(
-        0.82 + 0.17 * Math.sin(t * pi) - 0.19 * groove + 0.038 * Math.sin(phase * 2.4),
+        0.82 + 0.17 * Math.sin(t * pi) - 0.26 * groove + grain,
       );
       return [
         center.x + tangent.y * x,
@@ -115,7 +116,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         0.14 * (1 - t) -
         gather * (0.17 * fold + 0.23 * split),
     );
-    return [0.248 * volume * sn, y, -0.016 + 0.224 * volume * cs];
+    return [(short && !hat ? 0.262 : 0.248) * volume * sn, y, -0.016 + 0.224 * volume * cs];
   });
 
   // Longer styles flow behind the neck and end at a rolled, scalloped hem.
@@ -194,13 +195,13 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         [s * 0.063, 0.421, -0.013],
         [s * 0.206, 0.387, 0.046],
         [s * 0.241, 0.285, 0.068],
-        [s * 0.21, male ? 0.182 : 0.149, 0.039],
+        [s * 0.21, male ? 0.16 : 0.149, 0.039],
       ],
       0.053,
       0.092,
       true,
     );
-    const lo = short ? (male ? 0.191 : 0.131) : straight ? 0.062 : male ? 0.158 : 0.102;
+    const lo = short ? (male ? 0.131 : 0.123) : straight ? 0.062 : male ? 0.158 : 0.102;
     strand(
       wig,
       [
@@ -225,7 +226,7 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         0.012,
       );
 
-    if (tied) {
+    if (cut === "twins" || cut === "buns") {
       const twins = cut === "twins";
       const knot = m.group(
         head,
@@ -333,6 +334,33 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     m.ellipsoid(tail, "#ff704d", [0.126, 0.367, -0.145], [0.045, 0.078, 0.074], [0.2, -0.14, 0.36]);
   }
 
+  if (cut === "bun") {
+    // A twisted knot sits on top of the crown, or tucks beneath a hat at
+    // the nape. Two tapered wisps follow the temples into a loose S curl.
+    const bun = m.group(head, hat ? [0, 0.2, -0.223] : [0, 0.453, -0.055], [-0.2, 0, 0.11]);
+    m.shell(bun, hair, m.detail ? 80 : 20, m.detail ? 28 : 12, (a, t, c) => {
+      const coil = a + 1.3 * t + 0.41 * Math.sin(pi * t);
+      const fold = (0.5 + 0.5 * Math.sin(7 * a)) ** 3;
+      const r = Math.sin(t * pi) ** 0.83 * (1 - 0.114 * fold);
+      c.lerp(tips, 0.08 + 0.17 * t).multiplyScalar(0.86 - 0.27 * fold);
+      return [0.137 * r * Math.sin(coil), -0.111 * Math.cos(pi * t) - 0.019 * t ** 13,
+        0.114 * r * Math.cos(coil)];
+    });
+    for (const s of sides) {
+      strand(wig, [
+        [s * 0.004, 0.398, 0.088], [s * 0.112, 0.416, 0.19],
+        [s * 0.132, 0.153, 0.199], [s * 0.26, 0.204, 0.08],
+      ], 0.039, 0.033);
+      strand(wig, [
+        [s * 0.17, 0.244, 0.121], [s * 0.236, 0.034, 0.143],
+        [s * 0.125, 0.013, 0.127], [s * 0.17, -0.047, 0.119],
+      ], 0.014, 0.016);
+      if (m.detail && !underHat) strand(wig, [
+        [s * 0.002, 0.357, 0.135], [s * 0.017, 0.302, 0.216],
+        [s * 0.019, 0.224, 0.215], [s * 0.069, 0.197, 0.191],
+      ], 0.005, 0.007);
+    }
+  }
   if (cut === "curls") {
     // Each curl twists back into its centre. Changing the winding between
     // neighbours breaks repetition without leaving a hard edge at the tip.
@@ -472,6 +500,51 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
           0.024,
         );
       }
+    }
+  }
+
+  if (cut === "side") {
+    // Keep the roots continuous across the exposed part, even in profile.
+    strand(wig, [
+      [0.087, 0.386, -0.012], [0.104, 0.421, 0.12],
+      [0.085, 0.368, 0.177], [0.067, 0.31, 0.15],
+    ], 0.048, 0.048, true);
+    // Layered locks sweep across the forehead from a deep side part.
+    strand(wig, [
+      [0.083, 0.386, 0.089], [-0.005, 0.482, 0.165],
+      [-0.127, 0.221, 0.228], [-0.261, 0.258, 0.086],
+    ], 0.061, 0.055);
+    strand(wig, [
+      [0.082, 0.367, 0.138], [-0.03, 0.38, 0.232],
+      [0.045, 0.205, 0.221], [-0.074, 0.196, 0.206],
+    ], 0.042, 0.034);
+    strand(wig, [
+      [0.079, 0.362, 0.121], [0.181, 0.39, 0.176],
+      [0.165, 0.214, 0.201], [0.082, 0.239, 0.201],
+    ], 0.032, 0.039);
+    strand(wig, [
+      [0.071, 0.384, 0.129], [-0.075, 0.442, 0.242],
+      [-0.13, 0.177, 0.228], [-0.225, 0.253, 0.132],
+    ], 0.041, 0.044);
+    strand(wig, [
+      [0.037, 0.386, 0.139], [-0.07, 0.36, 0.253],
+      [-0.05, 0.213, 0.208], [-0.15, 0.213, 0.182],
+    ], 0.036, 0.039);
+    if (!underHat) {
+      for (const s of sides) {
+        strand(wig, [
+          [s * 0.074, 0.391, 0.07], [s * 0.213, 0.429, 0.122],
+          [s * 0.176, 0.198, 0.167], [s * 0.286, 0.271, 0.092],
+        ], 0.042, 0.053);
+      }
+      strand(wig, [
+        [0.071, 0.387, 0.073], [0.01, 0.499, 0.189],
+        [-0.085, 0.327, 0.251], [-0.189, 0.348, 0.18],
+      ], 0.037, 0.03);
+      strand(wig, [
+        [0.089, 0.369, 0.085], [0.035, 0.544, 0.105],
+        [-0.11, 0.341, 0.153], [-0.222, 0.402, 0.071],
+      ], 0.046, 0.048);
     }
   }
 

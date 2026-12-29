@@ -4,7 +4,7 @@ import {
 } from "three";
 import { HIP_HEIGHT } from "./proportions";
 
-const ankleHeight = 0.056;
+const ankleHeight = 0.063;
 const length = HIP_HEIGHT - ankleHeight;
 const sides = ["left", "right"] as const;
 
@@ -36,7 +36,7 @@ export function articulateLegs(bones: Map<string, Object3D>) {
         const down = -pos.getY(i);
         const lower = down > length * 0.72 ? 1 : 0;
         const pivot = lower ? length - 0.015 : length / 2;
-        const range = lower ? 0.035 : 0.066;
+        const range = lower ? 0.025 : 0.048;
         const amount = Math.max(0, Math.min(1, (down - pivot) / range + 0.5));
         indices[4 * i] = first + lower;
         indices[4 * i + 1] = first + lower + 1;
@@ -74,19 +74,19 @@ function stride(name: "walk" | "sprint" | "step", duration: number) {
     const t = i / 32, phase = 2 * Math.PI * t;
     const sway = Math.sin(phase), reach = Math.cos(phase);
     // Lower the hips at heel strike, then rise above the planted foot.
-    const height = reduced ? -0.004 : -0.006 - (fast ? 0.043 : 0.03) * reach ** 2;
+    const height = reduced ? -0.004 : -0.006 - (fast ? 0.046 : 0.031) * reach ** 2;
     root.push(reduced ? 0 : sway * 0.01, height, 0);
     times.push(t * duration);
     const turn = reduced ? 0 : reach * (fast ? 0.21 : 0.14);
-    rotate("torso", reduced ? 0 : fast ? 0.17 : 0.045, turn, reduced ? 0 : -0.035 * sway);
-    rotate("head", reduced ? 0 : fast ? -0.12 : -0.035, -turn * 0.84);
+    rotate("torso", reduced ? 0 : fast ? 0.132 : 0.04, turn, reduced ? 0 : -0.035 * sway);
+    rotate("head", reduced ? 0 : fast ? -0.109 : -0.04, -turn * 0.91, reduced ? 0 : 0.052 * sway);
     for (const side of sides) {
       const sign = side === "left" ? 1 : -1;
       const forward = sign * reach;
       const swing = Math.max(0, -sign * sway);
-      const z = forward * (reduced ? 0.042 : fast ? 0.14 : 0.12);
-      const lift = swing ** 1.4 * (reduced ? 0.019 : fast ? 0.105 : 0.073);
-      const pitch = reduced ? 0 : -forward * swing * 0.44;
+      const z = forward * (reduced ? 0.034 : fast ? 0.116 : 0.101);
+      const lift = swing ** 1.4 * (reduced ? 0.019 : fast ? 0.092 : 0.066);
+      const pitch = reduced ? 0 : -forward * swing * 0.38;
       // Two equal links reach the ankle. Roll the shoe back to level
       // through the support phase so the trailing toe doesn't dig in.
       const y = length + height - lift;
@@ -96,7 +96,7 @@ function stride(name: "walk" | "sprint" | "step", duration: number) {
       rotate("knee-" + side, 2 * bend);
       rotate("ankle-" + side, pitch - thigh - 2 * bend);
       // The costume has a 45° bind angle. Swing opposite the forward leg.
-      rotate("arm-" + side, forward * (reduced ? 0 : fast ? 0.98 : 0.73), 0, -sign * Math.PI / 4);
+      rotate("arm-" + side, forward * (reduced ? 0 : fast ? 1.04 : 0.82), 0, -sign * Math.PI / 4);
     }
   }
   return new AnimationClip(name, duration, [

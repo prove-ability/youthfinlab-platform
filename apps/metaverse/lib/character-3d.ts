@@ -72,7 +72,7 @@ export function applyStudioLighting3D(
   scene.environmentIntensity = 0.33;
   const key = new THREE.DirectionalLight(0xffeedc, 2.57);
   key.position.set(-3.7, 4.8, 3.0);
-  const fill = new THREE.DirectionalLight(0xbddeff, 0.58);
+  const fill = new THREE.DirectionalLight(0xe6e9ff, 0.91);
   fill.position.set(3.1, 1.3, 2);
   const rim = new THREE.DirectionalLight(0xffebd9, 4.6);
   rim.position.set(2.5, 2.1, -3.6);
@@ -80,7 +80,7 @@ export function applyStudioLighting3D(
     key,
     fill,
     rim,
-    new THREE.HemisphereLight(0xfffcff, 0xf3cdd7, 0.65),
+    new THREE.HemisphereLight(0xfffcff, 0xffdbd7, 0.95),
   );
   if (shadows) {
     renderer.shadowMap.enabled = true;
@@ -101,7 +101,7 @@ export function applyStudioLighting3D(
     key.shadow.normalBias = 0.002;
     key.shadow.bias = -0.00025;
     key.shadow.radius = 7;
-    key.shadow.intensity = 0.68;
+    key.shadow.intensity = 0.56;
   }
   return () => {
     scene.environment = null;
@@ -120,7 +120,8 @@ export function frameCharacter(
   const high =
     equipped.hat === "hat-bunny" ||
     equipped.hat === "hat-crown" ||
-    equipped.hat === "hat-cat-ears";
+    equipped.hat === "hat-cat-ears" ||
+    (!equipped.hat && equipped.appearance?.hair === "bun");
   // Keep the face and its headwear centred when switching zoom levels.
   const { chin, head } = rig.fit;
   const crown = equipped.hat === "hat-bunny" ? 0.63 : high ? 0.565 : 0.51;
@@ -202,7 +203,8 @@ export function updateCharacterRig3D(
   const scale = Math.max(0.65, 1 - jumpUnits * 0.45);
   rig.shadowDisc.rotation.y = facingY;
   rig.shadowDisc.scale.set(scale, scale, 1);
-  const blink = Math.abs((timeSec % 4.15) - 2.93);
+  const motionTime = reducedMotion ? 0 : timeSec;
+  const blink = Math.abs((motionTime % 4.15) - 2.93);
   const wave = state === "emote" ? rig.actions.emote : null;
   const joy = wave
     ? Math.sin((Math.PI * wave.time) / wave.getClip().duration) ** 2
@@ -214,16 +216,16 @@ export function updateCharacterRig3D(
   if (rig.hasPet) {
     const bounce = rig.groundedPet
       ? (isMoving
-          ? Math.sin(timeSec * (isSprinting ? 13 : 9)) ** 2 * 0.026
+          ? Math.sin(motionTime * (isSprinting ? 13 : 9)) ** 2 * 0.026
           : 0) +
         joy * 0.032
-      : Math.sin(timeSec * 3.8) * 0.024;
+      : Math.sin(motionTime * 3.8) * 0.024;
     rig.petGroup.position.y = rig.petRestY + bounce + jumpUnits * 0.4;
     rig.petGroup.rotation.y =
-      Math.sin(timeSec * 1.8) * 0.21 + facingY * 0.32 - 0.21;
+      Math.sin(motionTime * 1.8) * 0.21 + facingY * 0.32 - 0.21;
     rig.petGroup.rotation.z = rig.groundedPet
       ? joy * 0.12
-      : Math.sin(timeSec * 2.3) * 0.069;
+      : Math.sin(motionTime * 2.3) * 0.069;
   }
 }
 

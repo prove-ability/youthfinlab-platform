@@ -315,3 +315,22 @@
     padding-block: 0.75rem;
   }
 }
+.destination {
+  display:flex;
+  align-items:center;
+  gap:0.75rem;
+  margin-top:1rem;
+  font-size:0.9375rem;
+  color:var(--hint);
+}
+.destination img {
+  width:76px;
+  height:46px;
+  object-fit:cover;
+  border-radius:7px;
+}
+.destination strong { color:var(--primary); font-weight:700; }
+@media(max-width: 760px), (max-height:750px) {
+  .destination { margin-top:.5rem; gap:.5rem; font-size:.875rem; }
+  .destination img { width:48px; height:30px; }
+}

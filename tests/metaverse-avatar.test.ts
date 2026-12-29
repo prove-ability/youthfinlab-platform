@@ -211,7 +211,7 @@ describe("Finplay character rendering", () => {
     }
   });
 
-  it("keeps the same three-head silhouette for both body styles and legacy saves", async () => {
+  it("keeps the same 2.3-head silhouette for both body styles and legacy saves", async () => {
     const { buildAvatar, THREE } = await loadThreeCharacterDeps();
     for (const gender of ["male", "female"] as const) {
       const equipped = { character: "char-male-d", appearance: { gender, hair: "side" as const } };
@@ -224,12 +224,46 @@ describe("Finplay character rendering", () => {
           const face = new THREE.Box3().setFromObject(rig.head, true);
           expect(actor.min.y).toBeCloseTo(0, 3);
           const ratio = actor.max.y / (face.max.y - face.min.y);
-          expect(ratio).toBeGreaterThan(2.8);
-          expect(ratio).toBeLessThan(3.25);
+          expect(ratio).toBeGreaterThan(2.18);
+          expect(ratio).toBeLessThan(2.42);
         } finally {
           rig.dispose();
         }
       }
+    }
+  });
+
+  it("retains the high bun through validation and keeps its knot inside both camera frames", async () => {
+    const { buildAvatar, THREE } = await loadThreeCharacterDeps();
+    const { equipped } = avatarInputSchema.parse({
+      equipped: { character: "char-female-a", appearance: { hair: "bun", face: "round" } },
+    });
+    expect(resolveAvatarAppearance(equipped).hair).toBe("bun");
+    const rig = buildAvatar({ color, equipped, display: true });
+    const point = new THREE.Vector3();
+    try {
+      for (const aspect of [0.7, 1, 1.6]) {
+        const camera = new THREE.PerspectiveCamera(26, aspect, 0.1, 20);
+        for (const zoom of [true, false]) {
+          frameCharacter(camera, rig, equipped!, false, zoom);
+          camera.updateMatrixWorld();
+          for (const facingY of [0, Math.PI, Math.PI / 2]) {
+            updateCharacterRig3D(rig, { dt: 0.02, timeSec: 0.1, facingY });
+            rig.root.updateMatrixWorld();
+            const knot = rig.head.getObjectByName("hair");
+            if (!(knot instanceof THREE.Mesh)) throw new Error("Missing hairstyle");
+            const pos = knot.geometry.getAttribute("position");
+            let extent = 0;
+            for (let i = 0; i < pos.count; i++) {
+              point.fromBufferAttribute(pos, i).applyMatrix4(knot.matrixWorld).project(camera);
+              extent = Math.max(extent, Math.abs(point.x), Math.abs(point.y));
+            }
+            expect(extent).toBeLessThan(1);
+          }
+        }
+      }
+    } finally {
+      rig.dispose();
     }
   });
 
@@ -282,6 +316,20 @@ describe("Finplay character rendering", () => {
         updateCharacterRig3D(rig, { dt: 1 / 30, timeSec: 0, isMoving: true, reducedMotion: true });
       expect(footHeight() - rest).toBeGreaterThan(0.006);
       expect(footHeight() - rest).toBeLessThan(0.024);
+    } finally {
+      rig.dispose();
+    }
+  });
+
+  it("keeps the portrait still while the player turns with reduced motion", async () => {
+    const { buildAvatar } = await loadThreeCharacterDeps();
+    const rig = buildAvatar({ color, equipped: { pet: "pet-sprout" }, display: true });
+    try {
+      updateCharacterRig3D(rig, { dt: 0.04, timeSec: 2.93, facingY: 0.65, reducedMotion: true });
+      expect(rig.eyes.scale.y).toBe(1);
+      expect(rig.petGroup.position.y).toBe(rig.petRestY);
+      expect(Math.abs(rig.petGroup.rotation.z)).toBe(0);
+      expect(rig.actorGroup.rotation.y).toBe(0.65);
     } finally {
       rig.dispose();
     }

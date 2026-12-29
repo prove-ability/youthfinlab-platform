@@ -55,6 +55,8 @@ function backHair({ hair, hairColor }: Look, hat?: string) {
       back.unshift(oval(60 + s * 23, y, 10, 10, hairColor, INK));
       back.push(oval(60 + s * 26, y + 7, 4, 2.2, "#76F0B1", "#087552"));
     }
+  } else if (hair === "bun" && !hat) {
+    back.unshift(oval(60, 20, 12, 9, hairColor, INK));
   } else if (hair === "pony") {
     back.unshift(
       oval(85, hat ? 56 : 45, 12, 22, hairColor, INK),
@@ -73,6 +75,7 @@ function bangs(hair: Look["hair"]) {
       return "M37 46Q26 38 35 31Q36 22 44 23Q50 16 58 21Q65 15 72 22Q83 20 85 31Q95 38 83 46Q80 38 74 41Q71 36 64 40Q57 36 53 41Q45 37 42 42Z";
     case "crop":
       return "M36 46C33 13 87 13 84 46L76 35L70 37L69 33L66 37H53L50 33L48 37L42 35Z";
+    case "bun":
     case "part":
       return "M36 48C29 28 47 16 60 23C73 16 91 28 84 48Q77 39 69 39L73 37Q64 38 60 30Q56 38 47 37L51 39Q43 39 36 48Z";
     case "waves":
@@ -93,7 +96,7 @@ const contours = {
 
 // The SVG and the animated canvas share these dimensions. Pivot the head and
 // all headwear at the collar, and lengthen the legs without moving the soles.
-const fit = { head: 0.68, shoulders: 0.8, leg: 17, collar: 65, torso: 1.05 };
+const fit = { head: 0.84, shoulders: 0.87, leg: 10, collar: 65, torso: 1 };
 
 function eye({ eyes, eyeColor, gender }: Look, side: number) {
   const x = 60 + side * 9.5;
@@ -103,6 +106,11 @@ function eye({ eyes, eyeColor, gender }: Look, side: number) {
     return [path(arch, "none", INK, 3), path(arch, "none", eyeColor, 1.4)];
   }
 
+  if (eyes === "round") {
+    const parts = [oval(x, 50, 2, 3.3, eyeColor, INK), oval(x - 0.7, 48.6, 0.6, 0.6, "#FFFFFF")];
+    if (lashes) parts.push(path(`M${x + side} 48l${side * 1.5} -1.4`, "none", INK, 1.4));
+    return parts;
+  }
   const cat = eyes === "cat";
   const sleepy = eyes === "sleepy";
   const puppy = eyes === "puppy";
@@ -132,7 +140,7 @@ function eye({ eyes, eyeColor, gender }: Look, side: number) {
       INK,
     );
   } else {
-    iris = oval(x, y, eyes === "round" ? 4 : 4.5, h, eyeColor, INK);
+    iris = oval(x, y, 4.5, h, eyeColor, INK);
   }
   const pupilWidth = cat ? 1.1 : puppy ? 3.2 : 2.4;
   const pupilHeight = sleepy ? 1.5 : cool ? 1.85 : cat ? 2.65 : h * 0.68;
@@ -157,7 +165,7 @@ function eye({ eyes, eyeColor, gender }: Look, side: number) {
 }
 
 function portrait(look: Look, hat?: string) {
-  const { gender, hair, hairColor, tips, skin, eyes } = look;
+  const { gender, hair, hairColor, tips, skin } = look;
   const male = gender === "male";
   const { width, jaw, chin, bottom } = contours[look.face];
   const w = width + (male ? 0.7 : 0);
@@ -165,16 +173,12 @@ function portrait(look: Look, hat?: string) {
   const c = chin + (male ? 1.5 : 0);
   const corner = look.face === "square" ? bottom : look.face === "heart" ? 56 : bottom - 6;
   const jawline = `M${60 - w} 47C${60 - j} ${corner} ${60 - c} ${bottom} 60 ${bottom}C${60 + c} ${bottom} ${60 + j} ${corner} ${60 + w} 47`;
-  const angled = eyes === "cool" || eyes === "cat";
-  const brow = male ? 42 : 41;
-  const blush = male ? "#F2535332" : "#FB53645F";
-  const browLine = `M46 ${brow}Q50 ${brow - (male ? 1 : 3)} 54 ${brow + (angled ? 2 : 0)}M66 ${brow + (angled ? 2 : 0)}Q70 ${brow - (male ? 1 : 3)} 74 ${brow}`;
+  const blush = male ? "#F2535340" : "#FB53645F";
   const face = [
     oval(60 - w, 49, 4, 4.5, skin, INK),
     oval(60 + w, 49, 4, 4.5, skin, INK),
     path(jawline + `C82 20 38 20 ${60 - w} 47Z`, skin, INK),
     path(jawline + `Q${60 + j - 2} ${bottom - 3} 60 ${bottom - 3}Q${60 - j + 2} ${bottom - 3} ${60 - w} 47Z`, "#722c3925"),
-    path(browLine, "none", hairColor, male ? 2.35 : 1.3),
     oval(46, 54.5, 3.9, 2.3, blush),
     oval(74, 54.5, 3.9, 2.3, blush),
     path(male ? "M55.8 55.5Q60 60 64.2 55.5" : "M56 55.5Q60 60.5 64 55.5", "none", "#692139", 1.6),
@@ -253,16 +257,12 @@ export function getAvatarIllustration(equipped: EquippedCosmetics) {
         jacket.push(oval(x, 83, 1.45, 1.45, gold), oval(x, 88, 1.45, 1.45, gold));
       }
       break;
-    case "bow":
-      shoes = trim;
+    case "rose":
       jacket.push(
-        path("M47 82H73L80 93Q60 98 40 93Z", primary, INK),
-        path("M47 82H73", "none", trim, 2.8),
-        path("M44 91Q60 94 76 91", "none", CREAM, 1.8),
-        path("M47 67Q60 72 73 67Q73 80 60 74Q47 80 47 67Z", CREAM),
-        path("M60 74Q47 66 51 78Q55 78 60 75Q65 78 69 78Q73 66 60 74Z", trim),
-        path("M57 79L60 74L63 79", "none", trim, 2.2),
-        oval(60, 74, 1.7, 1.7, gold),
+        path("M53 65H67L69 84H51Z", CREAM),
+        path("M44 83H76V92H44Z", pants),
+        path("M47 77H53V81H47ZM67 77H73V81H67Z", trim),
+        ...[71, 76, 81].map((y) => oval(66 + (y - 71) / 6, y, 1.1, 1.1, CREAM)),
       );
       break;
     case "sailor":
@@ -287,9 +287,9 @@ export function getAvatarIllustration(equipped: EquippedCosmetics) {
       break;
     case "college":
       jacket.push(
-        path("M60 67V92M45 89H75", "none", trim, 2.4),
-        path("M68 79V72H73M68 75H72", "none", CREAM, 1.9),
-        ...[72, 79, 86].map((y) => oval(60, y, 1.2, 1.2, gold)),
+        path("M57 65H63L66 90H54Z", CREAM),
+        path("M44 87H50M44 89H50M70 87H76M70 89H76", "none", CREAM, 1.2),
+        ...[72, 79, 86].flatMap((y) => [-1, 1].map((s) => oval(60 + s * (5 + (y - 72) / 5), y, 1, 1, CREAM))),
       );
       break;
     case "track":
