@@ -82,8 +82,18 @@ test.describe("핀플레이 프로그램 안내", () => {
     await expect.poll(() => clip.evaluate((el) => el.currentTime > 0 && el.loop && el.muted && el.playsInline)).toBe(true);
     await clip.evaluate((el) => { el.currentTime = 8.6; });
     await expect(preview.getByText("보상 획득")).toBeVisible();
+    // Continue through the native loop, including a paused rewind on WebKit.
+    await expect.poll(
+      () => clip.evaluate((el) => !el.paused && el.currentTime > 0.1 && el.currentTime < 4),
+      { timeout: 9_000 },
+    ).toBe(true);
     await preview.getByRole("button", { name: "영상 일시정지" }).click();
     await expect.poll(paused).toBe(true);
+    await clip.evaluate((el) => {
+      el.currentTime = 0;
+      return new Promise<void>((resolve) => el.addEventListener("seeked", () => resolve(), { once: true }));
+    });
+    await expect(clip).toHaveJSProperty("paused", true);
     await preview.getByRole("button", { name: "핀플레이 캠퍼스" }).click();
     await expect(clip).toHaveAttribute("src", /campus\.mp4$/);
     await expect.poll(paused).toBe(true);

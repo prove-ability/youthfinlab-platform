@@ -51,10 +51,17 @@ export function PreviewClip({ file, label, quiz, playback, onPlayback }: ClipPro
       },
       { threshold: 0.2 },
     );
+    // WebKit can finish a native loop with a paused seek to the first frame.
+    // Reapply the same visibility, motion, and explicit pause checks as on initial play.
+    const onSeeked = () => {
+      if (el.loop && el.paused && el.currentTime < 0.1) sync();
+    };
+    el.addEventListener("seeked", onSeeked);
     observer.observe(el);
     motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      el.removeEventListener("seeked", onSeeked);
       observer.disconnect();
       motion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
