@@ -1,14 +1,16 @@
 import CarouselTrack from "./CarouselTrack";
 import Image from "next/image";
+import { cn } from "@repo/utils";
 import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 import { LECTURE_LOCATION, PARTNER_LOGOS } from "@/app/constants/partners";
+
 export default function Stats() {
   const renderItems = (isCopy: boolean) =>
     LECTURE_LOCATION.map((name) => (
       <li
         key={name}
-        className="flex h-16 w-40 items-center justify-center px-3 md:w-44"
+        className="flex h-16 w-40 items-center justify-center bg-muted px-3 md:w-44"
       >
         <Image
           src={PARTNER_LOGOS[name]}
@@ -16,7 +18,16 @@ export default function Stats() {
           unoptimized
           width={160}
           height={48}
-          className={`h-10 w-full object-scale-down dark:brightness-0 dark:invert ${name === "하나은행" || name === "하나증권" ? "max-w-[116px]" : "max-w-32"}`}
+          className={cn(
+            "h-10 w-full object-scale-down",
+            name === "하나은행" || name === "하나증권"
+              ? "max-w-[116px]"
+              : "max-w-32",
+            // Blend the KSD JPEG's white background into the section in both themes.
+            name === "KSD나눔재단"
+              ? "mix-blend-multiply dark:mix-blend-screen dark:filter-[grayscale(1)_invert(1)_brightness(1.8)]"
+              : "dark:brightness-0 dark:invert"
+          )}
         />
       </li>
     ));
