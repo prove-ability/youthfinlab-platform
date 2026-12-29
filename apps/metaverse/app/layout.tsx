@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { COMPANY } from "@repo/brand";
+import { entryBootstrap } from "@/lib/entry-bootstrap";
 import "./globals.css";
 
 const APP_NAME = "핀플레이";
@@ -68,6 +69,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: entryBootstrap }} />
         <link
           rel="preconnect"
           href="https://cdn.jsdelivr.net"

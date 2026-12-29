@@ -64,8 +64,8 @@ test.describe("핀플레이 프로그램 안내", () => {
         await expect(step).toHaveAttribute("aria-pressed", "true");
         await expect(preview.locator("[data-step]")).toHaveAttribute("data-step", String(index));
         const clip = preview.locator("video");
-        await expect(clip).toHaveAttribute("src", `/program/preview/${files[index]}.mp4`);
-        await expect(clip).toHaveAttribute("poster", `/program/preview/${files[index]}.webp`);
+        await expect(clip).toHaveAttribute("src", `/program/preview/${files[index]}.mp4?v=2`);
+        await expect(clip).toHaveAttribute("poster", `/program/preview/${files[index]}.webp?v=2`);
       }
     }
     await page.getByRole("button", { name: "이전 장면" }).click();
@@ -84,7 +84,7 @@ test.describe("핀플레이 프로그램 안내", () => {
     const preview = page.locator("#preview");
     const clip = preview.locator("video");
     const paused = () => clip.evaluate((el) => el.paused);
-    await expect(clip).toHaveAttribute("src", /yeouido\.mp4$/);
+    await expect(clip).toHaveAttribute("src", /yeouido\.mp4\?v=2$/);
     await expect.poll(() => clip.evaluate((el) => el.currentTime > 0 && el.loop && el.muted && el.playsInline)).toBe(true);
     await clip.evaluate((el) => { el.currentTime = 8.6; });
     await expect(preview.getByText("보상 획득")).toBeVisible();
@@ -101,7 +101,7 @@ test.describe("핀플레이 프로그램 안내", () => {
     });
     await expect(clip).toHaveJSProperty("paused", true);
     await preview.getByRole("button", { name: "핀플레이 캠퍼스" }).click();
-    await expect(clip).toHaveAttribute("src", /campus\.mp4$/);
+    await expect(clip).toHaveAttribute("src", /campus\.mp4\?v=2$/);
     await expect.poll(paused).toBe(true);
     await preview.getByRole("button", { name: "영상 재생" }).click();
     await expect.poll(() => clip.evaluate((el) => el.currentTime > 0)).toBe(true);
@@ -126,15 +126,15 @@ test.describe("핀플레이 프로그램 안내", () => {
     await preview.getByRole("button", { name: "은행", exact: true }).click();
     await expect.poll(playing).toBe(true);
     // Native WebKit media requests can bypass Playwright's request events.
-    expect(await clip.evaluate((v) => v.currentSrc)).toMatch(/\/bank-0\.mp4$/);
+    expect(await clip.evaluate((v) => v.currentSrc)).toMatch(/\/bank-0\.mp4\?v=2$/);
     expect(requests.has("report-0.mp4")).toBe(false);
     await preview.getByRole("button", { name: "영상 일시정지" }).click();
     await preview.getByRole("button", { name: "리포트", exact: true }).click();
-    await expect(clip).toHaveAttribute("poster", /report-0\.webp$/);
+    await expect(clip).toHaveAttribute("poster", /report-0\.webp\?v=2$/);
     await expect(clip).toHaveJSProperty("paused", true);
     await preview.getByRole("button", { name: "영상 재생" }).click();
     await expect.poll(playing).toBe(true);
-    expect(await clip.evaluate((v) => v.currentSrc)).toMatch(/\/report-0\.mp4$/);
+    expect(await clip.evaluate((v) => v.currentSrc)).toMatch(/\/report-0\.mp4\?v=2$/);
   });
 
   test("데이터 절약 시 다른 탭의 포스터를 미리 받지 않고 재생 실패 시 해당 장면을 보여 준다", async ({ page }) => {
@@ -142,7 +142,7 @@ test.describe("핀플레이 프로그램 안내", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const posters: string[] = [];
     page.on("request", (request) => {
-      if (/\/(bank|report)-\d+\.webp$/.test(request.url())) posters.push(request.url());
+      if (/\/(bank|report)-\d+\.webp\?v=2$/.test(request.url())) posters.push(request.url());
     });
     await page.goto("/#preview");
     const preview = page.locator("#preview");
@@ -150,14 +150,14 @@ test.describe("핀플레이 프로그램 안내", () => {
     expect(posters).toHaveLength(0);
     await preview.getByRole("button", { name: "리포트", exact: true }).click();
     const clip = preview.locator("video");
-    await expect(clip).toHaveAttribute("src", /report-0\.mp4$/);
+    await expect(clip).toHaveAttribute("src", /report-0\.mp4\?v=2$/);
     await clip.evaluate((video) => {
       // Feed invalid video bytes to the browser's own media decoder.
       video.src = "data:video/mp4;base64,AAAA";
       video.load();
     });
-    const still = preview.locator("[data-step] > img");
-    await expect(still).toHaveAttribute("src", /report-0\.webp$/);
+    const still = preview.locator("[data-step] img");
+    await expect(still).toHaveAttribute("src", /report-0\.webp\?v=2$/);
     await expect.poll(() => still.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await expect(preview.getByRole("button", { name: "영상 재생" })).toHaveCount(0);
   });
@@ -168,7 +168,7 @@ test.describe("핀플레이 프로그램 안내", () => {
     const preview = page.locator("#preview");
     await preview.getByRole("button", { name: "캐릭터", exact: true }).click();
     const clip = preview.locator("video");
-    await expect(clip).toHaveAttribute("poster", /avatar\.webp$/);
+    await expect(clip).toHaveAttribute("poster", /avatar\.webp\?v=2$/);
     await expect(clip).toHaveJSProperty("paused", true);
     await preview.getByRole("button", { name: "영상 재생" }).click();
     await expect.poll(() => clip.evaluate((el) => el.currentTime > 0)).toBe(true);

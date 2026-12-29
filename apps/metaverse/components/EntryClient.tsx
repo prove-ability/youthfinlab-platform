@@ -182,6 +182,7 @@ export function EntryClient({
   // Server-rendered buttons can be visible on a slow connection before
   // hydration. Enable them as soon as React can handle the first tap.
   useEffect(() => {
+    window.dispatchEvent(new Event("finplay:interactive"));
     const draft = takeEntryDraft(recoveryScope);
     if (draft) {
       setClassCode(draft.classCode);
