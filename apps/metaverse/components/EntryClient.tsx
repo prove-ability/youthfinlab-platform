@@ -17,7 +17,7 @@ import {
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import { ArrowRight, X, CircleCheck, ShieldCheck, RotateCw, Shuffle, SlidersHorizontal } from "lucide-react";
-import { ProgramHeader } from "@/components/program/ProgramHeader";
+import { ProgramHeader, ProgramLanding } from "@/components/program/ProgramHeader";
 import { ProgramShowcase } from "@/components/program/ProgramShowcase";
 
 const Avatar3DViewer = lazy(() =>
@@ -500,8 +500,7 @@ export function EntryClient({
 
   if (!course) {
     return (
-      <>
-        <ProgramHeader ready={interactive && !loading} onEnter={() => setShowCode(true)} />
+      <ProgramLanding ready={interactive && !loading} onEnter={() => setShowCode(true)}>
         <main>
           <ProgramShowcase />
         </main>
@@ -514,13 +513,13 @@ export function EntryClient({
               setError(null);
               setRestored(false);
             }}
-            className="m-auto max-h-[90dvh] w-[min(440px,92vw)] overflow-auto rounded-3xl bg-white p-6 font-[FinplayPretendard,Pretendard,system-ui,sans-serif] text-[#15362f] shadow-2xl sm:p-8"
+            className="m-auto max-h-[90dvh] w-[min(440px,92vw)] overflow-auto rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 text-[color:var(--ink)] shadow-2xl sm:p-8"
           >
             <form onSubmit={handleSubmit}>
               <h2 id="fp-join-title" className="pr-8 text-[25px] font-bold tracking-tight">
                 수업에 참여하기
               </h2>
-              <p id="fp-code-hint" className="mt-3 mb-5 text-[15px] leading-relaxed text-[#52655e]">
+              <p id="fp-code-hint" className="mt-3 mb-5 text-[15px] leading-relaxed text-[color:var(--hint)]">
                 강사에게 받은 수업 코드를 입력해 주세요.
                 <br />
                 QR 코드가 있다면 카메라로 스캔해 주세요.
@@ -546,13 +545,13 @@ export function EntryClient({
                   setError(null);
                 }}
                 placeholder="수업 코드 입력"
-                className="mt-2 mb-3 h-13 w-full rounded-xl border border-[#aec7be] bg-[#f9fcfa] px-4 text-[17px] font-semibold tracking-wider placeholder:font-normal placeholder:tracking-normal"
+                className="mt-2 mb-3 h-13 w-full rounded-lg border border-[var(--edge)] bg-[var(--subtle)] px-4 text-[17px] font-semibold tracking-wider placeholder:font-normal placeholder:tracking-normal"
               />
               {feedback}
               <button
                 type="submit"
                 disabled={!interactive || loading || !classCode.trim()}
-                className="mt-2 flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#107552] font-bold text-white hover:bg-[#085e44] disabled:opacity-60"
+                className="mt-2 flex min-h-13 w-full items-center justify-center gap-2 rounded-lg bg-[var(--primary)] font-bold text-[color:var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:opacity-60"
               >
                 {loading ? "수업 확인 중..." : "수업 확인하기"}
                 <ArrowRight aria-hidden="true" size={18} />
@@ -562,13 +561,13 @@ export function EntryClient({
               type="button"
               aria-label="닫기"
               onClick={() => codeDialog.current?.close()}
-              className="absolute top-3 right-3 grid size-11 place-items-center rounded-xl hover:bg-emerald-50"
+              className="absolute top-3 right-3 grid size-11 place-items-center rounded-lg hover:bg-[var(--accent)]"
             >
               <X aria-hidden="true" size={22} />
             </button>
           </dialog>
         )}
-      </>
+      </ProgramLanding>
     );
   }
 

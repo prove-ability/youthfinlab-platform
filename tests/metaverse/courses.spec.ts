@@ -1,6 +1,31 @@
 import { codeButton, codeDialog, expect, submitCode, test } from "./entry-fixture";
 
 test.describe("핀플레이 프로그램 안내", () => {
+  test("홈페이지 테마를 전환해도 선택한 수업 예시를 유지한다", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto("/");
+    const title = page.locator("#intro h1");
+    const toggle = page.getByRole("button", { name: "테마 변경" });
+    const themeColor = () => title.evaluate((el) => getComputedStyle(el).color);
+    const supported = await page.evaluate(() => CSS.supports("color", "light-dark(black, white)"));
+    if (!supported) {
+      await expect(toggle).toBeHidden();
+      await expect(title).toBeVisible();
+      return;
+    }
+    const light = await themeColor();
+    await page.getByRole("button", { name: /초등학교/ }).click();
+    await toggle.click();
+    await expect.poll(themeColor).not.toEqual(light);
+    await expect(page.getByRole("button", { name: /초등학교/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#preview")).toContainText("10,000원");
+    await page.reload();
+    await expect.poll(themeColor).not.toEqual(light);
+    await toggle.click();
+    await expect.poll(themeColor).toEqual(light);
+    await expect(page.locator("#intro canvas, .fp-verification")).toHaveCount(0);
+  });
+
   test("기관별 수업과 네 장면을 미리 봐도 참가자 입장은 열리지 않는다", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
