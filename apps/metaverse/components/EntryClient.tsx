@@ -17,8 +17,9 @@ import {
   type GradeTrack,
 } from "@repo/utils/metaverse";
 import { ArrowRight, X, CircleCheck, ShieldCheck, RotateCw, Shuffle, SlidersHorizontal } from "lucide-react";
-import { ProgramHeader, ProgramLanding } from "@/components/program/ProgramHeader";
-import { ProgramShowcase } from "@/components/program/ProgramShowcase";
+import { ProgramLanding } from "@/components/program/ProgramHeader";
+import { HomeBackdrop, ProgramShowcase } from "@/components/program/ProgramShowcase";
+import studio from "@/components/program/ClassStudio.module.css";
 
 const Avatar3DViewer = lazy(() =>
   import("@/components/metaverse/Avatar3DViewer").then((m) => ({ default: m.Avatar3DViewer })),
@@ -248,7 +249,8 @@ export function EntryClient({
 
   // Give the challenge its own time to finish after the script has loaded.
   useEffect(() => {
-    if (!verifyGuest || !turnstileScriptReady || turnstileToken || verification !== "checking" || entering) return;
+    if (!verifyGuest || !turnstileScriptReady || turnstileToken || verification !== "checking" || entering)
+      return;
     const timeout = window.setTimeout(() => setVerification("slow"), VERIFICATION_WAIT_MS);
     return () => window.clearTimeout(timeout);
   }, [verifyGuest, turnstileScriptReady, turnstileToken, verification, challengeRevision, entering]);
@@ -468,7 +470,7 @@ export function EntryClient({
   const feedback = (
     <>
       {restored && (
-        <p role="status" className="rounded-xl bg-[#EFF8F4] px-4 py-3 text-sm leading-5 text-[#145738]">
+        <p role="status" className="rounded-lg bg-[var(--accent)] px-4 py-3 text-sm leading-5">
           최신 버전으로 입장 화면을 다시 열었습니다.{" "}
           {checkingCode
             ? "수업 코드를 다시 확인해 주세요."
@@ -478,7 +480,10 @@ export function EntryClient({
         </p>
       )}
       {error && (
-        <div role="alert" className="rounded-xl bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#A12121]">
+        <div
+          role="alert"
+          className="rounded-lg bg-[var(--error-bg)] px-4 py-3 text-sm font-medium text-[color:var(--error-text)]"
+        >
           {typeof error === "string" ? (
             error
           ) : (
@@ -572,263 +577,208 @@ export function EntryClient({
   }
 
   return (
-    <>
-      <ProgramHeader />
-      <main className="min-h-dvh bg-[#f3f8f6] text-[#1A1D23]">
-        <section className="mx-auto max-w-[1100px] px-3 py-5 sm:px-6 sm:py-9 lg:py-10">
-          <form
-            onSubmit={handleSubmit}
-            className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:gap-y-0"
-          >
-            <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-3 min-[440px]:p-6 sm:p-8 lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:rounded-b-none lg:border-b-0 lg:pb-0">
-              <section
-                aria-label="수업 정보"
-                className="rounded-2xl border border-[#D1E7DC] bg-[#f2faf6] p-4 sm:p-5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#116443]">
-                    {qr ? "QR 수업 참여" : "수업 참여 · " + course.code}
-                  </span>
-                  {!qr && (
-                    <button
-                      type="button"
-                      className="min-h-11 px-1 text-sm font-semibold text-[#385866] underline underline-offset-4"
-                      disabled={loading || entering}
-                      onClick={() => {
-                        setPreview(null);
-                        setShowCode(true);
-                        setError(null);
-                        setLoginId("");
-                        setPassword("");
-                      }}
-                    >
-                      코드 변경
-                    </button>
-                  )}
-                </div>
-                <h1
-                  ref={courseHeading}
-                  tabIndex={-1}
-                  className="mt-1.5 break-words text-xl font-bold text-[#182e43] outline-none"
+    <ProgramLanding>
+      <main className={studio.main}>
+        <form onSubmit={handleSubmit} className={studio.layout}>
+          <section aria-label="수업 정보" className={studio.course}>
+            <div className={studio.code}>
+              <span>{qr ? "QR 수업 참여" : "수업 참여 · " + course.code}</span>
+              {!qr && (
+                <button
+                  type="button"
+                  className={studio.change}
+                  disabled={loading || entering}
+                  onClick={() => {
+                    setPreview(null);
+                    setShowCode(true);
+                    setError(null);
+                    setLoginId("");
+                    setPassword("");
+                  }}
                 >
-                  {course.name}
-                </h1>
-                {program ? (
-                  <>
-                    <p className="mt-2 break-keep text-sm font-semibold leading-relaxed text-[#19513c]">
-                      {AUDIENCE_META[program.audience].label} 과정 · {programTitle(program)}
-                      {program.topics.length === 1 && " · " + topicSubtitle(program.audience, program.topics[0]!)}
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-[#d4e4da] pt-3 text-sm text-[#385462]">
-                      <span>
-                        시작 자금 <strong>{program.startingCash.toLocaleString("ko-KR")}원</strong>
-                      </span>
-                      <span>
-                        수업 시간 <strong>{program.durationMinutes}분</strong>
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <label className="mt-4 block text-sm text-[#30485a]">
-                    기존 수업의 참여 코스
-                    <select
-                      value={legacyGrade}
-                      onChange={(e) => setLegacyGrade(e.target.value as GradeTrack)}
-                      className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base"
-                    >
-                      {Object.values(GRADE_TRACK_META).map((track) => (
-                        <option key={track.id} value={track.id}>
-                          {track.shortLabel} · {track.startingCash.toLocaleString("ko-KR")}원
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </section>
+                  코드 변경
+                </button>
+              )}
             </div>
-
-            {/* 좌측 (5컬럼): 실시간 3D 매트 클레이 캐릭터 스테이지 */}
-            <div className="contents lg:col-span-5 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6">
-              <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-3 sm:p-6">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#1A1D23]">내 3D 캐릭터</h2>
-                    <p className="mt-1 text-[13px] text-[#6B7280]">얼굴과 헤어스타일, 의상을 직접 꾸며 보세요.</p>
-                  </div>
+            <h1 ref={courseHeading} tabIndex={-1}>
+              {course.name}
+            </h1>
+            {program ? (
+              <>
+                <p className={studio.description}>
+                  {AUDIENCE_META[program.audience].label} 과정 · {programTitle(program)}
+                  {program.topics.length === 1 && " · " + topicSubtitle(program.audience, program.topics[0]!)}
+                </p>
+                <div className={studio.facts}>
+                  <span>
+                    시작 자금 <strong>{program.startingCash.toLocaleString("ko-KR")}원</strong>
+                  </span>
+                  <span>
+                    수업 시간 <strong>{program.durationMinutes}분</strong>
+                  </span>
                 </div>
-
-                {/* 인터랙티브 3D 리깅 캐릭터 뷰어 */}
-                <div className="relative mt-5 flex flex-col items-center justify-center rounded-2xl bg-[radial-gradient(ellipse_at_50%_58%,#fffef0_0%,#e4f7ed_55%,#ceeee2_100%)] px-3 pt-1 pb-4">
-                  <Suspense
-                    fallback={
-                      <div className="h-[284px]" role="status">
-                        캐릭터 불러오는 중…
-                      </div>
-                    }
-                  >
-                    <Avatar3DViewer color={avatarColor} equipped={equipped} paused={wardrobeOpen} size={284} />
-                  </Suspense>
-                  <div className="mt-1 flex max-w-full flex-wrap items-center justify-center gap-2">
-                    {displayNickname && (
-                      <span className="break-all text-[15px] font-bold text-[#1A1D23]">{displayNickname}</span>
-                    )}
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B7280]">
-                      <RotateCw className="h-3 w-3" aria-hidden="true" />
-                      드래그 회전 · 클릭 인사
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    disabled={!interactive}
-                    onClick={(event) => {
-                      event.currentTarget.focus({ preventScroll: true });
-                      setWardrobeOpen(true);
-                    }}
-                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1C8254] text-[13px] font-semibold text-white hover:bg-[#156A45] disabled:opacity-50"
-                  >
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    스타일 꾸미기
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!interactive}
-                    onClick={handleRandomAvatar}
-                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#D1D5DB] bg-white text-[13px] font-semibold text-[#1A1D23] hover:border-[#1C8254]/40 hover:bg-[#F3FBF7] disabled:opacity-50"
-                  >
-                    <Shuffle className="h-3.5 w-3.5" />
-                    랜덤 조합
-                  </button>
-                </div>
+              </>
+            ) : (
+              <label className={studio.track}>
+                기존 수업의 참여 코스
+                <select value={legacyGrade} onChange={(e) => setLegacyGrade(e.target.value as GradeTrack)}>
+                  {Object.values(GRADE_TRACK_META).map((track) => (
+                    <option key={track.id} value={track.id}>
+                      {track.shortLabel} · {track.startingCash.toLocaleString("ko-KR")}원
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </section>
+          <section className={studio.character} aria-label="내 캐릭터">
+            <div className={studio.stage}>
+              <HomeBackdrop />
+              <h2>{displayNickname || "내 캐릭터"}</h2>
+              <div className={studio.model}>
+                <Suspense fallback={<div role="status">캐릭터 불러오는 중…</div>}>
+                  <Avatar3DViewer color={avatarColor} equipped={equipped} paused={wardrobeOpen} size={352} />
+                </Suspense>
               </div>
+              <p>
+                <RotateCw aria-hidden="true" size={14} />
+                드래그로 회전 · 누르면 인사
+              </p>
             </div>
-
-            <div className="min-w-0 space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-3 min-[440px]:p-6 sm:space-y-6 sm:p-8 lg:col-span-7 lg:col-start-6 lg:row-start-2 lg:rounded-t-none lg:border-t-0 lg:pt-6">
-              {mode === "quick" ? (
-                <div>
-                  <label htmlFor="mv-nickname" className="mb-1.5 block text-[13px] font-semibold text-[#374151]">
-                    닉네임 <span className="text-[#1C8254]">*</span>
-                  </label>
-                  <input
-                    id="mv-nickname"
-                    disabled={!interactive}
-                    type="text"
-                    autoComplete="nickname"
-                    required
-                    maxLength={20}
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder="이름 또는 닉네임 입력"
-                    className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] font-medium text-[#1A1D23] placeholder:text-[#9CA3AF] focus:border-[#1C8254] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <h3 className="text-base font-bold">참여자 계정 로그인</h3>
-                  <p className="text-[13px] leading-relaxed text-[#4B5563]">
-                    기존 캐릭터가 있으면 저장된 모습으로 입장해요. 입장 후 옷장에서 바꿀 수 있어요.
-                  </p>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="mv-login-id"
-                        className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
-                      >
-                        아이디 <span className="text-[#1C8254]">*</span>
-                      </label>
-                      <input
-                        id="mv-login-id"
-                        type="text"
-                        autoComplete="username"
-                        required
-                        value={loginId}
-                        onChange={(e) => setLoginId(e.target.value)}
-                        className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="mv-password"
-                        className="mb-1.5 block text-[13px] font-semibold text-[#374151]"
-                      >
-                        비밀번호 <span className="text-[#1C8254]">*</span>
-                      </label>
-                      <input
-                        id="mv-password"
-                        type="password"
-                        autoComplete="current-password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-base sm:text-[15px] text-[#1A1D23] focus:border-[#1C8254] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {needsTurnstile && (
-                <div className="fp-verification flex w-full min-w-0 flex-col items-center rounded-xl bg-[#F9FAFB] py-3 ring-1 ring-inset ring-[#E5E7EB]">
-                  <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
-                  <p
-                    role="status"
-                    className="flex items-center gap-1.5 px-2 text-center text-sm leading-5 break-keep text-[#374151]"
-                  >
-                    {!verifyGuest ? (
-                      <>
-                        <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
-                        닉네임을 입력하면 보안 확인이 시작됩니다.
-                      </>
-                    ) : turnstileToken ? (
-                      <>
-                        <CircleCheck aria-hidden="true" className="size-4 text-[#156A45]" />
-                        보안 확인 완료
-                      </>
-                    ) : verification === "error" ? (
-                      verificationError || "보안 확인을 불러오지 못했습니다. 다시 시도해 주세요."
-                    ) : verification === "slow" ? (
-                      "보안 확인이 평소보다 오래 걸리고 있습니다."
-                    ) : verification === "interactive" ? (
-                      <span className="mt-2">‘사람인지 확인하십시오’ 옆의 체크박스를 눌러 주세요.</span>
-                    ) : (
-                      <>
-                        <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
-                        보안 확인 중입니다.
-                      </>
-                    )}
-                  </p>
-                  {verifyGuest && !turnstileToken && verification !== "checking" && !entering && (
-                    <button
-                      type="button"
-                      className="min-h-11 px-4 text-sm font-semibold text-[#156A45] underline"
-                      onClick={() => {
-                        setVerification("checking");
-                        setChallengeRevision((n) => n + 1);
-                      }}
-                    >
-                      확인란 다시 불러오기
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {feedback}
-
+            <div className={studio.actions}>
               <button
-                type="submit"
-                disabled={
-                  !interactive || loading || entering || (needsTurnstile && (!verifyGuest || !turnstileToken))
-                }
-                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#1C8254] text-[16px] font-semibold text-white shadow-sm hover:bg-[#156A45] disabled:opacity-45"
+                type="button"
+                disabled={!interactive}
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  setWardrobeOpen(true);
+                }}
+                aria-haspopup="dialog"
+                className={studio.customize}
               >
-                <span>{loading || entering ? "입장하고 있어요..." : "핀플레이 시작하기"}</span>
-                <ArrowRight className="h-4 w-4" />
+                <SlidersHorizontal aria-hidden="true" size={16} />
+                스타일 꾸미기
+              </button>
+              <button
+                type="button"
+                disabled={!interactive}
+                onClick={handleRandomAvatar}
+                className={studio.shuffle}
+              >
+                <Shuffle aria-hidden="true" size={16} />
+                랜덤 조합
               </button>
             </div>
-          </form>
-        </section>
+          </section>
+          <div className={studio.join}>
+            {mode === "quick" ? (
+              <div>
+                <label htmlFor="mv-nickname">
+                  닉네임 <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="mv-nickname"
+                  disabled={!interactive}
+                  type="text"
+                  autoComplete="nickname"
+                  required
+                  maxLength={20}
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  placeholder="이름 또는 닉네임 입력"
+                />
+              </div>
+            ) : (
+              <div className={studio.account}>
+                <h2>참여자 계정 로그인</h2>
+                <p>기존 캐릭터가 있으면 저장된 모습으로 입장해요. 입장 후 옷장에서 바꿀 수 있어요.</p>
+                <div className={studio.fields}>
+                  <div>
+                    <label htmlFor="mv-login-id">
+                      아이디 <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="mv-login-id"
+                      type="text"
+                      autoComplete="username"
+                      required
+                      value={loginId}
+                      onChange={(e) => setLoginId(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="mv-password">
+                      비밀번호 <span aria-hidden="true">*</span>
+                    </label>
+                    <input
+                      id="mv-password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {needsTurnstile && (
+              <div className={`fp-verification ${studio.verification}`}>
+                <div ref={turnstileContainerRef} className="grid w-full justify-items-center leading-none" />
+                <p role="status">
+                  {!verifyGuest ? (
+                    <>
+                      <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+                      닉네임을 입력하면 보안 확인이 시작됩니다.
+                    </>
+                  ) : turnstileToken ? (
+                    <>
+                      <CircleCheck aria-hidden="true" className="size-4 text-[var(--primary)]" />
+                      보안 확인 완료
+                    </>
+                  ) : verification === "error" ? (
+                    verificationError || "보안 확인을 불러오지 못했습니다. 다시 시도해 주세요."
+                  ) : verification === "slow" ? (
+                    "보안 확인이 평소보다 오래 걸리고 있습니다."
+                  ) : verification === "interactive" ? (
+                    <span className="mt-2">‘사람인지 확인하십시오’ 옆의 체크박스를 눌러 주세요.</span>
+                  ) : (
+                    <>
+                      <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+                      보안 확인 중입니다.
+                    </>
+                  )}
+                </p>
+                {verifyGuest && !turnstileToken && verification !== "checking" && !entering && (
+                  <button
+                    type="button"
+                    className="min-h-11 px-4 text-sm font-semibold text-[var(--primary)] underline"
+                    onClick={() => {
+                      setVerification("checking");
+                      setChallengeRevision((n) => n + 1);
+                    }}
+                  >
+                    확인란 다시 불러오기
+                  </button>
+                )}
+              </div>
+            )}
+
+            {feedback}
+
+            <button
+              type="submit"
+              disabled={
+                !interactive || loading || entering || (needsTurnstile && (!verifyGuest || !turnstileToken))
+              }
+              className={studio.start}
+            >
+              <span>{loading || entering ? "입장하고 있어요..." : "핀플레이 시작하기"}</span>
+              <ArrowRight aria-hidden="true" size={18} />
+            </button>
+          </div>
+        </form>
 
         {wardrobeOpen && (
           <Suspense
@@ -853,6 +803,6 @@ export function EntryClient({
           </Suspense>
         )}
       </main>
-    </>
+    </ProgramLanding>
   );
 }

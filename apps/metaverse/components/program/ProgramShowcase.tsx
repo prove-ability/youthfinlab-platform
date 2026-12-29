@@ -97,7 +97,7 @@ function InquiryLink() {
 }
 
 // Two lightweight silhouettes keep the homepage composition off the game's WebGL context.
-function HomeBackdrop() {
+export function HomeBackdrop() {
   return (
     <div className={styles.backdrop} aria-hidden="true">
       <svg viewBox="0 0 500 545" preserveAspectRatio="none">

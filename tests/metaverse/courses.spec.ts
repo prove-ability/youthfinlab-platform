@@ -26,6 +26,38 @@ test.describe("핀플레이 프로그램 안내", () => {
     await expect(page.locator("#intro canvas, .fp-verification")).toHaveCount(0);
   });
 
+  test("코드 확인과 옷장 사용 후에도 첫 화면의 테마와 초점을 유지한다", async ({ page, localEntry }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    test.skip(!(await page.evaluate(() => CSS.supports("color", "light-dark(black, white)"))));
+    const toggle = page.getByRole("button", { name: "테마 변경" });
+    const palette = (target: string) =>
+      page.locator(target).evaluate((el) => {
+        const { color, backgroundColor, colorScheme } = getComputedStyle(el);
+        return [color, backgroundColor, colorScheme];
+      });
+    const root = "header >> ..";
+    const light = await palette(root);
+    await toggle.click();
+    await expect.poll(() => palette(root)).not.toEqual(light);
+    const dark = await palette(root);
+    await codeButton(page).click();
+    await submitCode(page, "COURSE42");
+    await expect(page.locator("h1")).toBeFocused();
+    await expect(toggle).toBeVisible();
+    expect(await palette(root)).toEqual(dark);
+    const customize = page.getByRole("button", { name: "스타일 꾸미기", exact: true });
+    await customize.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(await palette("dialog")).toEqual(dark);
+    await page.keyboard.press("Escape");
+    await expect(customize).toBeFocused();
+    await toggle.click();
+    await expect.poll(() => palette(root)).toEqual(light);
+    await expect(page.getByLabel(/닉네임/)).toBeVisible();
+    expect(localEntry.joins).toHaveLength(0);
+  });
+
   test("기관별 수업과 네 장면을 미리 봐도 참가자 입장은 열리지 않는다", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

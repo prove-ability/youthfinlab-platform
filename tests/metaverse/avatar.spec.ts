@@ -189,6 +189,16 @@ test.describe("핀플레이 아바타", () => {
     await expect(wardrobe).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await expect(page.getByLabel(/닉네임/)).toBeVisible();
+    // The preview can be clipped by its frame without causing page overflow.
+    const preview = page.getByRole("region", { name: "내 캐릭터" }).locator("canvas");
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => preview.evaluate((canvas) => {
+        const { left, right, width, height } = canvas.getBoundingClientRect();
+        return left >= 0 && right <= innerWidth && Math.abs(left + right - innerWidth) < 2 &&
+          width > 0 && Math.abs(width - height) < 1;
+      })).toBe(true);
+    }
   });
 
   test("WebGL을 사용할 수 없을 때 모바일에서 2D 미리보기와 선택 기능을 유지한다", async ({
