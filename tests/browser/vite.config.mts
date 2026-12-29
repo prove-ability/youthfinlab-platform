@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
 export default defineConfig({
+  publicDir: resolve("apps/admin/public"),
   optimizeDeps: { entries: ["tests/browser/*.html"] },
   esbuild: { jsx: "automatic" },
   resolve: {
@@ -23,11 +24,11 @@ export default defineConfig({
         "apps/admin/src/components/common/modal.tsx",
       ),
       "@/actions/classActions": resolve("tests/browser/class-fixtures.ts"),
+      "@/lib/finplay": resolve("apps/admin/src/lib/finplay.ts"),
       ...Object.fromEntries(
         [
           "@/actions/stockActions",
           "@/actions/gameDataActions",
-          "./edit-class-modal",
           "./class-list-item",
         ].map((key) => [key, resolve("tests/browser/class-fixtures.ts")]),
       ),

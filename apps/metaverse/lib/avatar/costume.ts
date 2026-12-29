@@ -19,14 +19,14 @@ type Design =
   | "daisy"
   | "trail"
   | "academy"
-  | "bow"
+  | "rose"
   | "sailor"
   | "biker"
   | "robot";
 type Outfit = [cut: Cut, jacket: string, trim: string, pants: string, design: Design];
-const defaultOutfit: Outfit = ["varsity", "#087552", "#094336", ink, "college"];
+const defaultOutfit: Outfit = ["varsity", "#71A592", "#467F6B", "#2A304A", "college"];
 const outfits: Record<string, Outfit> = {
-  "char-female-a": ["blazer", "#DE5479", "#8C2041", "#932955", "bow"],
+  "char-female-a": ["blazer", "#FA7374", "#C95257", "#282D49", "rose"],
   "char-female-b": defaultOutfit,
   "char-female-c": ["hoodie", "#7961DD", "#49329A", "#3C2B66", "starlight"],
   "char-female-d": ["varsity", "#FFAD23", "#862D37", "#355387", "basketball"],
@@ -131,82 +131,81 @@ function rolledBand(
   );
 }
 
-function ribbon(m: Model, panel: Group, color: string, long: boolean) {
+// The varsity and cropped jackets open over a fitted tee. Build one rolled
+// panel per side so the hem, placket and snaps follow the same curve.
+function openJacket(m: Model, body: Group, outfit: Outfit) {
+  const [, fabric, trim, pants, design] = outfit;
+  const cropped = design === "rose";
+  const hem = cropped ? 0.041 : -0.011;
+  const outer = cloth(fabric);
+  const tee = cloth(cropped ? "#FFF2E4" : "#FFFEFD");
+  m.loft(body, tee, [
+    [cropped ? 0.054 : 0.006, 0.092, 0.08],
+    [cropped ? 0.064 : 0.012, 0.105, 0.085], [0.085, 0.097, 0.086],
+    [0.135, 0.089, 0.078], [0.163, 0.055, 0.052],
+  ], 0.82);
+  if (cropped) {
+    m.loft(body, cloth(pants), [
+      [0.004, 0.106, 0.041], [0.024, 0.118, 0.071],
+      [0.065, 0.107, 0.09], [0.072, 0.105, 0.088],
+    ], 0.73);
+    rolledBand(m, body, pants, 0.064, 0.111, 0.092, 0.009);
+  } else {
+    rolledBand(m, body, trim, 0.005, 0.121, 0.088, 0.016);
+    if (m.detail) for (const y of [-0.001, 0.009]) rolledBand(m, body, ivory, y, 0.122, 0.089, 0.003);
+  }
+
   for (const s of sides) {
-    m.loft(
-      panel,
-      cloth(color),
-      [
-        [long ? -0.069 : -0.042, 0.014, 0.004, s * (long ? 0.018 : 0.026), 0.004],
-        [-0.026, 0.014, 0.008, s * 0.018, 0.007],
-        [0, 0.01, 0.007, s * 0.006, 0.002],
-      ],
-      0.59,
-    );
-    if (!long) {
-      m.ellipsoid(
-        panel,
-        cloth(color),
-        [s * 0.026, 0.002, 0.01],
-        [0.026, 0.021, 0.013],
-        [0, 0, s * 0.09],
-        0.65,
-      );
-      if (m.detail)
-        m.ellipsoid(panel, cloth("#530F2C"), [s * 0.025, 0.003, 0.023], [0.013, 0.003, 0.001]);
+    m.loft(body, outer, [
+      [hem, 0.043, 0.086, s * 0.078],
+      [hem + 0.006, 0.048, 0.09, s * 0.078],
+      [hem + 0.027, 0.054, 0.098, s * 0.077],
+      [0.111, 0.048, 0.094, s * 0.068],
+      [0.132, 0.049, 0.086, s * 0.068],
+      [0.152, 0.044, 0.075, s * 0.063],
+      [0.169, 0.033, 0.057, s * 0.054],
+    ], 0.58);
+    if (cropped) {
+      m.ellipsoid(body, outer, [s * 0.054, 0.142, 0.084], [0.034, 0.019, 0.011],
+        [-0.2, s * 0.25, -s * 0.32], 0.56);
+      m.ellipsoid(body, outer, [s * 0.092, 0.087, 0.096], [0.024, 0.022, 0.006],
+        [-0.02, s * 0.21, s * 0.03], 0.49);
+      if (m.detail) m.ellipsoid(body, cloth(trim), [s * 0.092, 0.104, 0.101],
+        [0.022, 0.002, 0.003], [0, s * 0.21, 0]);
+    } else {
+      for (const offset of [0, 0.015]) {
+        m.tube(body, cloth(ivory), [
+          [s * (0.035 + offset), 0.134, 0.085], [s * (0.041 + offset), 0.151, 0.077],
+          [s * (0.049 + offset), 0.165, 0.062], [s * (0.052 + offset), 0.168, 0.044],
+        ], 0.0046);
+      }
+      for (const y of [0, 0.011]) m.ellipsoid(body, cloth(ivory), [s * 0.098, y, 0.092],
+        [0.03, 0.0033, 0.004], [0, s * 0.19, 0], 0.53);
+    }
+    if (s > 0 || !cropped) {
+      for (const y of cropped ? [0.058, 0.089, 0.12] : [0.031, 0.074, 0.115]) {
+        const x = (cropped ? 0.057 : 0.052) - y * 0.155;
+        const z = y > 0.11 ? 0.089 : 0.095;
+        m.ellipsoid(body, ivory, [s * x, y, z], [0.008, 0.008, 0.0045], [0, -s * 0.24, 0]);
+      }
     }
   }
-  m.ellipsoid(panel, cloth(color), [0, 0, 0.018], [0.016, 0.015, 0.012], [0, 0, long ? 0.78 : 0], 0.61);
+  // Join the panels with a continuous back yoke and turned neck seam.
+  m.loft(body, outer, [
+    [hem, 0.101, 0.032, 0, -0.051],
+    [hem + 0.018, 0.114, 0.042, 0, -0.056],
+    [0.12, 0.107, 0.042, 0, -0.055],
+    [0.151, 0.086, 0.039, 0, -0.044],
+    [0.167, 0.067, 0.027, 0, -0.042],
+  ], 0.59);
+  if (!cropped) m.tube(body, cloth(ivory), [
+    [-0.089, 0.147, -0.061], [0, 0.147, -0.088], [0.089, 0.147, -0.061],
+  ], 0.004);
 }
 
 function blazer(m: Model, body: Group, back: Group, outfit: Outfit) {
   const [, fabric, trim, , design] = outfit;
   const outer = cloth(fabric);
-  if (design === "bow") {
-    // A flared peplum, a contrasting waist seam and a scalloped round collar.
-    m.loft(
-      body,
-      outer,
-      [
-        [-0.046, 0.139, 0.105],
-        [-0.039, 0.146, 0.11],
-        [0.011, 0.132, 0.097],
-        [0.04, 0.123, 0.088],
-      ],
-      0.81,
-    );
-    rolledBand(m, body, trim, 0.031, 0.127, 0.095, 0.009);
-    if (m.detail) rolledBand(m, body, ivory, -0.034, 0.147, 0.111, 0.005);
-    for (const panel of [body, back]) {
-      for (const side of sides) {
-        m.ellipsoid(
-          panel,
-          cloth(ivory),
-          [side * 0.052, 0.12, 0.074],
-          [0.064, 0.037, 0.019],
-          [-0.2, side * 0.46, side * 0.25],
-          0.74,
-        );
-      }
-    }
-    ribbon(m, m.group(body, [0, 0.108, 0.098]), trim, false);
-    m.ellipsoid(body, gold, [0, 0.108, 0.127], [0.009, 0.009, 0.004]);
-    m.ellipsoid(body, gold, [0, 0.032, 0.095], [0.009, 0.009, 0.005]);
-    if (m.detail) {
-      for (const s of sides)
-        m.tube(
-          back,
-          outer,
-          [
-            [0.041 * s, 0.02, 0.094],
-            [0.05 * s, -0.013, 0.101],
-            [0.065 * s, -0.041, 0.103],
-          ],
-          0.003,
-        );
-    }
-    return;
-  }
   if (design === "sailor") {
     // A wide fold-over white collar flows into the square sailor flap on the back.
     m.loft(
@@ -249,7 +248,14 @@ function blazer(m: Model, body: Group, back: Group, outfit: Outfit) {
           0.004,
         );
     }
-    ribbon(m, m.group(body, [0, 0.097, 0.099]), trim, true);
+    for (const s of sides) {
+      m.loft(body, cloth(trim), [
+        [0.028, 0.014, 0.004, s * 0.018, 0.103],
+        [0.071, 0.014, 0.008, s * 0.018, 0.106],
+        [0.097, 0.01, 0.007, s * 0.006, 0.101],
+      ], 0.59);
+    }
+    m.ellipsoid(body, cloth(trim), [0, 0.097, 0.117], [0.016, 0.015, 0.012], [0, 0, 0.78], 0.61);
     rolledBand(m, body, ivory, 0.003, 0.121, 0.087, 0.008);
     return;
   }
@@ -584,8 +590,7 @@ function hoodie(m: Model, body: Group, back: Group, outfit: Outfit) {
 }
 
 function varsity(m: Model, body: Group, back: Group, outfit: Outfit) {
-  const [, fabric, trim, , design] = outfit;
-  const outer = cloth(fabric);
+  const [, , trim, , design] = outfit;
   m.ellipsoid(body, cloth(trim), [0, 0.005, 0], [0.118, 0.019, 0.086], undefined, 0.58);
 
   if (design === "track") {
@@ -625,74 +630,18 @@ function varsity(m: Model, body: Group, back: Group, outfit: Outfit) {
     if (m.detail) m.ellipsoid(body, cloth(ivory), [0, 0.005, 0], [0.119, 0.004, 0.087], undefined, 0.55);
     return;
   }
-  m.tube(
-    body,
-    cloth(trim),
-    [
-      [0, 0.012, 0.086],
-      [0, 0.067, 0.092],
-      [0, 0.116, 0.084],
-      [0, 0.151, 0.071],
-    ],
-    0.007,
-  );
-  if (m.detail) {
-    m.ellipsoid(body, cloth(ivory), [0, 0.002, 0], [0.119, 0.004, 0.087], undefined, 0.55);
-    for (const y of [0.035, 0.074, 0.113]) {
-      const z = y > 0.1 ? 0.092 : 0.099;
-      m.ellipsoid(body, gold, [0, y, z], [0.009, 0.009, 0.004], undefined, 0.68);
-      m.ellipsoid(body, gold, [0, y, z + 0.003], [0.006, 0.006, 0.003]);
-    }
-    for (const side of sides) {
-      const welt = m.group(body, [side * 0.071, 0.045, 0.083], [0, side * 0.42, side * 0.61]);
-      m.ellipsoid(welt, cloth(trim), [0, 0, 0], [0.012, 0.025, 0.003], undefined, 0.54);
-      m.ellipsoid(welt, cloth(ivory), [side * 0.004, 0, 0.003], [0.005, 0.024, 0.004], undefined, 0.55);
-      m.tube(
-        body,
-        outer,
-        [
-          [side * 0.116, 0.088, -0.035],
-          [side * 0.1, 0.102, -0.059],
-          [side * 0.067, 0.112, -0.078],
-          [0, 0.12, -0.084],
-        ],
-        0.003,
-      );
-    }
-  }
-  if (!m.detail) {
-    // Oversize the fasteners slightly so the jacket still reads at map scale.
-    for (const y of [0.035, 0.074, 0.113]) {
-      m.ellipsoid(body, gold, [0, y, y > 0.1 ? 0.093 : 0.101], [0.011, 0.011, 0.005]);
-    }
-    for (const side of sides) {
-      m.ellipsoid(
-        body,
-        ivory,
-        [side * 0.071, 0.045, 0.085],
-        [0.007, 0.024, 0.004],
-        [0, side * 0.42, side * 0.61],
-        0.54,
-      );
-    }
-  }
-  // Raised collegiate letter on the left breast.
-  const patch = m.group(body, [0.053, 0.096, 0.086], [-0.13, 0.21, 0]);
-  patch.scale.setScalar(1.24);
-  m.ellipsoid(patch, cloth(ivory), [-0.01, 0, 0], [0.007, 0.023, 0.005], undefined, 0.45);
-  m.ellipsoid(patch, cloth(ivory), [0.004, 0.017, 0], [0.018, 0.006, 0.005], undefined, 0.45);
-  m.ellipsoid(patch, cloth(ivory), [0, 0, 0], [0.015, 0.005, 0.005], undefined, 0.45);
 }
 
 function jacket(m: Model, body: Group, outfit: Outfit, accent: string) {
   const [cut, fabric, trim, pants] = outfit;
   const outer = cloth(fabric);
   const ribbed = m.detail && cut !== "blazer" && cut !== "robot";
+  if (outfit[4] === "rose" || outfit[4] === "college") return openJacket(m, body, outfit);
   m.ellipsoid(
     body,
     cut === "robot" ? pants : cloth(pants),
-    [0, 0, 0],
-    [0.118, 0.034, 0.076],
+    [0, 0.003, 0],
+    [0.118, 0.023, 0.071],
     undefined,
     0.72,
   );
@@ -785,13 +734,13 @@ function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string
   const [cut, fabric, trim, , design] = outfit;
   const robot = cut === "robot";
   const sleeveColor =
-    design === "college" ? ivory : cut === "overalls" || design === "basketball" ? trim : fabric;
+    design === "college" ? "#FFF1DE" : cut === "overalls" || design === "basketball" ? trim : fabric;
   const cuff =
     design === "academy" || design === "sailor" || design === "sling"
       ? ivory
       : design === "starlight"
         ? lilac
-        : design === "bolt" || design === "bow" || design === "biker"
+        : design === "bolt" || design === "rose" || design === "biker"
           ? trim
           : fabric;
   if (design === "daisy" || design === "trail") {
@@ -816,9 +765,9 @@ function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string
         [-0.089, 0.048, 0.048],
         [-0.065, 0.052, 0.051],
         [-0.012, 0.05, 0.048],
-        [0.015, 0.041, 0.042],
-        [0.031, 0.022, 0.025],
-        [0.035, 0.008, 0.009],
+        [0.013, 0.046, 0.046],
+        [0.039, 0.032, 0.034],
+        [0.052, 0.013, 0.015],
       ],
       1,
       (c, x, y) => c.multiplyScalar(1 - Math.max(0, -side * x) * 7 - Math.max(0, y) * 6),
@@ -863,42 +812,14 @@ function sleeve(m: Model, arm: Group, side: number, outfit: Outfit, skin: string
       );
     }
   }
-  // Fit the cuff and fingers separately so a long sleeve never stretches a hand.
-  const scale = fit.leg * 0.99 / arm.scale.y;
-  arm = m.group(arm, [0, -0.11 * (1 - scale), 0]);
-  arm.scale.y = scale;
+  // A rounded hand with a tucked thumb keeps a clear shape during a wave.
+  const palm = m.group(arm, [0, -0.139, 0.006]);
+  palm.scale.y = fit.leg / arm.scale.y;
   const glove = robot ? fabric : skinPaint(skin);
-  m.ellipsoid(
-    arm,
-    glove,
-    [0, -0.135, 0.006],
-    [0.035, m.detail ? 0.032 : 0.04, 0.036],
-    undefined,
-    0.83,
-    (c, _, y) => c.multiplyScalar(1 - Math.max(0, y) * 12),
-  );
-  if (m.detail) {
-    // A relaxed curled hand. The little finger tucks up on the back edge.
-    for (let i = 0; i < 4; i++) {
-      const reach = [0.154, 0.158, 0.156, 0.15][i]!;
-      m.ellipsoid(
-        arm,
-        glove,
-        [-side * 0.006, -reach, 0.03 - i * 0.016],
-        [0.025, 0.018, 0.011],
-        [0, 0, -side * 0.11],
-        robot ? 0.62 : 0.87,
-        (c, _, y, z) => c.multiplyScalar(1 - 0.32 * (z / 0.011) ** 2 - Math.max(0, y) * 9),
-      );
-    }
-    m.ellipsoid(
-      arm,
-      glove,
-      [-side * 0.021, -0.135, 0.035],
-      [0.015, 0.02, 0.014],
-      [0.17, 0, -side * 0.48],
-    );
-  }
+  m.ellipsoid(palm, glove, [0, 0, 0], [0.035, 0.039, 0.036], undefined, robot ? 0.62 : 0.97,
+    (c, _, y) => c.multiplyScalar(1 - Math.max(0, y) * 10));
+  if (m.detail) m.ellipsoid(palm, glove, [-side * 0.021, 0, 0.022], [0.014, 0.02, 0.013],
+    [0.17, 0, -side * 0.48]);
 }
 
 // Keep footwear coordinated with the selected garment even when the player's
@@ -911,8 +832,9 @@ function shoeColors([, fabric, trim, , design]: Outfit): [upper: string, stripe:
       return [leather, "#DE9D50"];
     case "starlight":
       return [lilac, fabric];
-    case "bow":
-      return [trim, ivory];
+    case "rose":
+    case "college":
+      return ["#FFF8F5", "#EFE5DE"];
     case "bolt":
       return [fabric, ivory];
     case "basketball":
@@ -927,7 +849,7 @@ function shoeColors([, fabric, trim, , design]: Outfit): [upper: string, stripe:
 function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Proportions) {
   // The ankle is 0.086 units above the sole. Extend the trousers to that
   // seam, retaining the sole, toe cap, socks and laces at shoe scale.
-  const shoe = m.group(leg, [0, -fit.hip, 0]);
+  const shoe = m.group(leg, [side * 0.004, -fit.hip, 0]);
   const foot = fit.leg * 1.05;
   shoe.scale.setScalar(foot);
   leg = m.group(leg, [0, 0, 0]);
@@ -935,7 +857,8 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
   const [cut, fabric, trim, pants, design] = outfit;
   const robot = cut === "robot";
   const boots = design === "trail" || design === "biker";
-  const dress = design === "academy" || design === "bow";
+  const dress = design === "academy";
+  const white = design === "college" || design === "rose";
   const high = design === "basketball" || design === "starlight" || boots;
   if (design === "track" || design === "daisy") {
     // Knee socks are continuous under the shorts so the walking cycle can never expose a gap.
@@ -957,13 +880,24 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
       rolledBand(m, leg, trim, -0.061, 0.045, 0.046, 0.005);
       if (m.detail) rolledBand(m, leg, fabric, -0.074, 0.046, 0.046, 0.003);
     }
+  } else if (white) {
+    const flare = design === "rose" ? 0.009 : -0.004;
+    m.loft(leg, cloth(pants), [
+      [-0.103 - flare, 0.058, 0.06, -side * 0.001],
+      [-0.096 - flare, 0.063 + flare / 2, 0.067, -side * 0.001],
+      [-0.088 - flare, 0.065 + flare / 2, 0.069, -side * 0.001],
+      [-0.05, 0.061, 0.067, -side * 0.005],
+      [-0.015, 0.062, 0.079, -side * 0.011],
+      [0.017, 0.058, 0.076, -side * 0.013],
+      [0.031, 0.052, 0.063, -side * 0.016],
+    ], 0.71, (c, x, y) => c.multiplyScalar(1 - Math.max(0, y + 0.045) * 5 - Math.abs(x) * 3));
   } else if (m.detail && !robot) {
     // Ease at the knee and a double fold above the ankle.
     m.loft(
       leg,
       cloth(pants),
       [
-        [-0.109, 0.042, 0.044],
+        [-0.112, 0.045, 0.045],
         [-0.088, 0.047, 0.048],
         [-0.077, 0.055, 0.054, 0, 0.002],
         [-0.069, 0.055, 0.055, 0, 0.002],
@@ -1000,8 +934,8 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
     }
   }
   const [upper, stripe] = shoeColors(outfit);
-  const toe = boots ? ink : dress ? upper : design === "bolt" ? trim : "#F5E7D5";
-  const sole = boots ? "#2B2731" : dress ? "#45263A" : "#F4EADB";
+  const toe = white ? upper : boots ? ink : dress ? upper : design === "bolt" ? trim : "#F5E7D5";
+  const sole = white ? "#F7EDE6" : boots ? "#2B2731" : dress ? "#45263A" : "#F4EADB";
   m.loft(
     shoe,
     upper,
@@ -1019,7 +953,7 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
   if (high) {
     rolledBand(m, shoe, stripe, 0.094, 0.062, 0.061, 0.019);
     if (m.detail) rolledBand(m, shoe, boots ? upper : ivory, 0.094, 0.063, 0.062, 0.005);
-  } else {
+  } else if (!white) {
     m.ellipsoid(shoe, stripe, [0, 0.074, 0], [0.06, 0.016, 0.06], undefined, 0.6);
   }
   if (!m.detail) {
@@ -1030,7 +964,7 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
   // Moulded midsole, wraparound toe guard and contrast heel counter.
   m.loft(
     shoe,
-    boots ? ink : "#BBA089",
+    white ? "#E2D7D2" : boots ? ink : "#BBA089",
     [
       [0, 0.058, 0.084, 0, 0.023],
       [0.004, 0.064, 0.09, 0, 0.023],
@@ -1070,29 +1004,18 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
     ],
     0.64,
   );
-  m.ellipsoid(shoe, upper, [0, 0.062, -0.061], [0.014, 0.027, 0.006], [-0.15, 0, 0], 0.55);
+  if (!white) m.ellipsoid(shoe, upper, [0, 0.062, -0.061], [0.014, 0.027, 0.006], [-0.15, 0, 0], 0.55);
   if (dress) {
     const strap = m.group(shoe, [0, 0.066, 0.073], [0.51, 0, 0]);
     m.ellipsoid(strap, upper, [0, 0, 0], [0.052, 0.009, 0.016], undefined, 0.5);
-    if (design === "bow") {
-      for (const s of sides)
-        m.ellipsoid(
-          strap,
-          fabric,
-          [0.016 * s, 0.012, 0],
-          [0.016, 0.009, 0.014],
-          [0, s * 0.1, s * 0.08],
-          0.57,
-        );
-      m.ellipsoid(strap, gold, [0, 0.015, 0], [0.007, 0.007, 0.007]);
-    } else m.ellipsoid(strap, gold, [0, 0.009, 0], [0.024, 0.005, 0.006], undefined, 0.52);
+    m.ellipsoid(strap, gold, [0, 0.009, 0], [0.024, 0.005, 0.006], undefined, 0.52);
     return;
   }
   // The tongue and laces follow the slope of the vamp.
   const tongue = m.group(shoe, [0, 0.065, 0.068], [0.45, 0, 0]);
   m.ellipsoid(
     tongue,
-    boots || design === "basketball" ? stripe : fabric,
+    white || boots || design === "basketball" ? stripe : fabric,
     [0, 0, 0],
     [0.038, 0.01, 0.026],
     undefined,
@@ -1101,13 +1024,13 @@ function sneaker(m: Model, leg: Group, side: number, outfit: Outfit, fit: Propor
   for (const s of sides) {
     m.tube(
       tongue,
-      design === "trail" ? yellow : ivory,
+      design === "trail" ? yellow : white ? "#FFFFFF" : ivory,
       [
-        [s * 0.031, 0.006, -0.014],
-        [s * 0.017, 0.012, -0.01],
-        [0, 0.014 + s * 0.003, 0],
-        [-s * 0.017, 0.012, 0.01],
-        [-s * 0.031, 0.006, 0.014],
+        [s * 0.031, 0.006, white ? s * 0.012 : -0.014],
+        [s * 0.017, 0.012, white ? s * 0.012 : -0.01],
+        [0, 0.014 + s * 0.003, white ? s * 0.012 : 0],
+        [-s * 0.017, 0.012, white ? s * 0.012 : 0.01],
+        [-s * 0.031, 0.006, white ? s * 0.012 : 0.014],
       ],
       0.004,
     );
@@ -1128,7 +1051,7 @@ export function dressAvatar(m: Model, rig: Group, id: string, accent: string, sk
     (c, _, y) => c.multiplyScalar(1 - 0.32 * Math.min(1, Math.max(0, (y + 0.01) * 35))),
   );
   jacket(m, body, outfit, accent);
-  if (outfit[0] === "blazer") {
+  if (outfit[0] === "blazer" && outfit[4] !== "rose") {
     // A turned-up collar frames the neck above the lapels.
     m.loft(body, cloth(outfit[4] === "biker" ? outfit[1] : ivory), [
       [0.145, 0.061, 0.059, 0, 0.006],

@@ -7,10 +7,12 @@ import {
   FINPLAY_TOPICS,
   TOPIC_META,
   defaultProgram,
+  finplayMapTheme,
   topicSubtitle,
   type FinplayProgram,
   type FinplayTopic,
 } from "@repo/utils/metaverse";
+import { FinplayMapPicker } from "./finplay-map-picker";
 
 const choice =
   "flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-emerald-700";
@@ -22,12 +24,14 @@ const numberField =
 export function FinplayProgramFields({ initial = defaultProgram() }: { initial?: FinplayProgram }) {
   const [audience, setAudience] = useState(initial.audience);
   const [topics, setTopics] = useState(initial.topics);
+  const [mapTheme, setMapTheme] = useState(finplayMapTheme(initial));
   const [cashUnits, setCashUnits] = useState(String(initial.startingCash / 10_000));
   const [minutes, setMinutes] = useState(String(initial.durationMinutes));
   const all = topics.length === FINPLAY_TOPICS.length;
   const program: FinplayProgram = {
     audience,
     topics,
+    mapTheme,
     startingCash: Number(cashUnits) * 10_000,
     durationMinutes: Number(minutes),
   };
@@ -103,6 +107,8 @@ export function FinplayProgramFields({ initial = defaultProgram() }: { initial?:
           ))}
         </div>
       </fieldset>
+
+      <FinplayMapPicker value={mapTheme} onChange={setMapTheme} />
 
       <div className="grid grid-cols-1 gap-3 min-[375px]:grid-cols-2">
         <label className="min-w-0">

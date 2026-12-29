@@ -180,11 +180,9 @@ function createFinish(finish: Finish) {
   if (finish === "cornea")
     return new MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.32,
-      specularIntensity: 0.25,
-      clearcoat: 0.48,
-      clearcoatRoughness: 0.13,
-      envMapIntensity: 0.48,
+      roughness: 0.49,
+      specularIntensity: 0.12,
+      envMapIntensity: 0.35,
     });
   if (finish === "hair" || finish === "cloth") {
     const hair = finish === "hair";
@@ -192,9 +190,9 @@ function createFinish(finish: Finish) {
       vertexColors: true,
       bumpMap: hair ? null : makeClothMap(),
       bumpScale: 0.00052,
-      roughness: hair ? 0.5 : 0.8,
-      specularIntensity: hair ? 0.56 : 0.34,
-      sheen: hair ? 0.21 : 0.13,
+      roughness: hair ? 0.6 : 0.8,
+      specularIntensity: hair ? 0.39 : 0.34,
+      sheen: hair ? 0.14 : 0.13,
       sheenColor: hair ? 0xffe4de : 0xfff5ec,
       sheenRoughness: hair ? 0.44 : 0.75,
     });

@@ -62,7 +62,7 @@ export interface ItemDef {
 export interface AvatarAppearance {
   gender: "female" | "male";
   face: "classic" | "round" | "heart" | "square" | "long";
-  hair: "buns" | "bob" | "waves" | "pony" | "twins" | "sleek" | "side" | "crop" | "curls" | "part";
+  hair: "buns" | "bun" | "bob" | "waves" | "pony" | "twins" | "sleek" | "side" | "crop" | "curls" | "part";
   hairColor: string;
   skin: string;
   eyes: "round" | "smile" | "sparkle" | "cool" | "heart" | "puppy" | "cat" | "sleepy";

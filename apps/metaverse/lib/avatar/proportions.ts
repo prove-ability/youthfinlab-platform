@@ -1,34 +1,41 @@
 import type { AvatarAppearance } from "@repo/utils/metaverse";
 
-export const HIP_HEIGHT = 0.276;
+// Keep the map footprint and eye-level camera stable while moving the hips
+// down. Measure the head from chin to the close-fitting hair cap, before hats.
+export const HIP_HEIGHT = 0.224;
+const height = 0.756;
+const headHeight = height / 2.3;
+const crown = 0.449;
+export const EYE_HEIGHT = 0.138;
+
 // Carry the broad or slender silhouette through the hair, glasses and hats,
 // even when the jaw is only a few pixels wide on the map.
 export const PORTRAIT_WIDTH = {
-  classic: 1.06,
-  round: 1.116,
-  heart: 1.083,
-  square: 1.092,
-  long: 0.98,
+  classic: 1.1,
+  round: 1.17,
+  heart: 1.122,
+  square: 1.122,
+  long: 1.01,
 } satisfies Record<AvatarAppearance["face"], number>;
 
-// One silhouette for all human avatars. The sole-to-chin distance is twice
-// the height of the unadorned head. Hair and hats may extend above it.
 export function proportions({ gender }: AvatarAppearance) {
   const male = gender === "male";
-  const hip = HIP_HEIGHT, body = 0.216, neck = 0.012;
+  // Tuck the chin into the raised collar, including on a nod.
+  const hip = HIP_HEIGHT, neck = -0.003;
+  const chin = height - headHeight, body = chin - hip - neck;
   return {
     hip,
     body,
     neck,
-    neckWidth: male ? 0.046 : 0.041,
-    chin: hip + body + neck,
-    head: 0.56,
-    shoulder: male ? 0.9 : 0.77,
-    shoulderDepth: male ? 0.85 : 0.77,
-    taper: male ? 0.105 : 0.07,
-    leg: male ? 0.774 : 0.72,
-    arm: body * 1.06,
-    stance: male ? 0.185 : 0.235,
+    neckWidth: male ? 0.052 : 0.048,
+    chin,
+    head: headHeight / crown,
+    shoulder: male ? 0.97 : 0.9,
+    shoulderDepth: male ? 1 : 0.94,
+    taper: male ? 0.026 : 0.018,
+    leg: male ? 1.023 : 0.975,
+    arm: body * 0.914,
+    stance: male ? 0.33 : 0.359,
   };
 }
 

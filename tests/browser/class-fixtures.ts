@@ -1,3 +1,5 @@
+import { createElement } from "react";
+
 export const attempts = {
   classes: 0,
   generations: [] as { classId: string }[],
@@ -11,10 +13,29 @@ export const getClasses = async () =>
         data:
           location.search === "?seed" ? [{ id: "course", name: "테스트" }] : [],
       };
+function submittedClass(id: string, data: FormData) {
+  const submittedProgram = data.get("metaverseProgram");
+  Object.assign(window, { submittedProgram });
+  return {
+    ...Object.fromEntries(data),
+    id,
+    status: "setting",
+    metaverseProgram:
+      typeof submittedProgram === "string"
+        ? JSON.parse(submittedProgram)
+        : null,
+  };
+}
 export const createClass = async (data: FormData) => {
-  Object.assign(window, { submittedProgram: data.get("metaverseProgram") });
-  return { data: { id: "class-" + ++attempts.classes }, message: "created" };
+  return {
+    data: submittedClass("class-" + ++attempts.classes, data),
+    message: "created",
+  };
 };
+export const updateClass = async (id: string, data: FormData) => ({
+  data: submittedClass(id, data),
+  message: "updated",
+});
 export const getClientsAndManagers = async () => ({
   clients: [{ id: "client", name: "고객사" }],
   managers: [{ id: "manager", clientId: "client", name: "담당자" }],
@@ -32,8 +53,21 @@ export const generateGameData = async (params: { classId: string }) => {
   if (attempts.generations.length === 1) throw Error("응답 연결 끊김");
   return { success: true };
 };
-export const EditClassModal = () => null;
-export const ClassListItem = () => null;
+type TestClass = ReturnType<typeof submittedClass>;
+export const ClassListItem = ({
+  classItem,
+  onEditClass,
+}: {
+  classItem: TestClass;
+  onEditClass: (course: TestClass) => void;
+}) =>
+  classItem.metaverseProgram
+    ? createElement(
+        "button",
+        { onClick: () => onEditClass(classItem) },
+        "수업 수정",
+      )
+    : null;
 export { generateQRToken } from "./qr-token";
 
 const seedWrites = {

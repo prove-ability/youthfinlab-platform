@@ -1,0 +1,65 @@
+.map {
+  position: relative;
+  isolation: isolate;
+}
+.map img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.map button {
+  position: absolute;
+  min-height: 44px;
+  min-width: 44px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.map button span:first-child {
+  color: #152921;
+  background: white;
+  border: 2px solid white;
+  border-radius: 8px;
+  white-space: nowrap;
+  padding: 5px 10px;
+  box-shadow: 0 3px 9px #0d182c47;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.map button:is(:hover, :focus-visible, [data-done]) span:first-child {
+  background: #116944;
+  color: white;
+}
+.map button:focus-visible {
+  outline: 3px solid #0758ac;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.caption {
+  margin-top: 1rem;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+.caption strong {
+  color: var(--primary);
+}
+.caption p {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--hint);
+}
+@media (max-width: 540px) {
+  .map button span:first-child {
+    font-size: 0.8125rem;
+    padding: 4px;
+    border-width: 1px;
+  }
+  .caption {
+    margin-top: 0.875rem;
+    font-size: 0.9375rem;
+  }
+  .caption p {
+    font-size: 0.875rem;
+  }
+}

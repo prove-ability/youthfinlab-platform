@@ -5,6 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@repo/ui";
 import { generateQRToken } from "@/actions/classActions";
+import { MAP_THEME_META, type FinplayMapTheme } from "@repo/utils/metaverse";
 
 interface QRDisplayModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface QRDisplayModalProps {
   classId: string;
   className: string;
   programType: "stock_game" | "finance_sim" | "metaverse";
+  mapTheme?: FinplayMapTheme;
 }
 
 function getAppUrl(
@@ -40,6 +42,7 @@ export function QRDisplayModal({
   classId,
   className,
   programType,
+  mapTheme = "campus",
 }: QRDisplayModalProps) {
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
@@ -161,7 +164,10 @@ export function QRDisplayModal({
                 <h2 className="text-2xl font-bold text-gray-900 mb-1">
                   {className}
                 </h2>
-                <p className="text-sm text-gray-600">수업 QR 코드</p>
+                <p className="text-sm text-gray-600">
+                  {programType === "metaverse" && `${MAP_THEME_META[mapTheme].label} · `}
+                  수업 QR 코드
+                </p>
               </div>
 
               <div className="w-full max-w-[348px] bg-white p-2 sm:p-6 rounded-lg shadow-lg">

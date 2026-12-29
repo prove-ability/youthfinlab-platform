@@ -56,7 +56,7 @@ const classSchema = z.object({
     if (program) return program;
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "교육 대상, 금융 주제, 시작 자금과 수업 시간을 확인해 주세요.",
+      message: "교육 대상, 금융 주제, 수업 공간, 시작 자금과 수업 시간을 확인해 주세요.",
     });
     return z.NEVER;
   }).optional(),
@@ -216,6 +216,11 @@ export const updateClass = withAuth(
         }
         if (course.programType === "metaverse" && validation.data.programType !== "metaverse") {
           throw new Error("핀플레이 수업의 프로그램 유형은 변경할 수 없습니다.");
+        }
+        // A form opened before the map picker was released must not reset an existing map.
+        const program = validation.data.metaverseProgram;
+        if (program && !program.mapTheme && course.metaverseProgram?.mapTheme) {
+          program.mapTheme = course.metaverseProgram.mapTheme;
         }
         const event = await tx.query.classMarketScenarios.findFirst({
           where: eq(classMarketScenarios.classId, classId),

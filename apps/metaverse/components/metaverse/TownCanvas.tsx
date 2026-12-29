@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
+import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, station } from "@/lib/yeouido";
+import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
 import { spreadCrowd } from "@/lib/class-crowd";
 import type * as THREE_NS from "three";
 import {
@@ -18,6 +20,7 @@ import {
   detectStaircase,
   getCampusFloor,
   PLAYER_SPAWN,
+  pointInRect,
   resolvePlayerMovement,
   SPEED_PAD_MULTIPLIER,
   stepNpcActor,
@@ -64,6 +67,8 @@ import { CampusBoost, type SprintState } from "@/lib/campus-boost";
 interface TownCanvasProps {
   immersive?: boolean;
   adult?: boolean;
+  city?: boolean;
+  routeRequest?: {point: Point2D; openZone?: TownZoneId};
   initialPosition?: Point2D;
   nickname: string;
   avatarColor: string;
@@ -119,7 +124,7 @@ type HoverTarget =
 const MINIMAP_W = 172;
 const MINIMAP_H = 114;
 const CHAR_INK = "#2A2135";
-const MAP_CHAR_SCALE = 84;
+const MAP_CHAR_SCALE = 98;
 const MAP_FEET_OFFSET = 18;
 
 const NPC_STYLES: ReadonlyArray<EquippedCosmetics> = [
@@ -1447,7 +1452,9 @@ function buildStaticTownLayer(scale: number, adult: boolean): HTMLCanvasElement 
 export function TownCanvas({
   immersive = false,
   adult = false,
-  initialPosition = PLAYER_SPAWN,
+  city = false,
+  routeRequest,
+  initialPosition = city ? station : PLAYER_SPAWN,
   nickname,
   avatarColor,
   equipped,
@@ -1490,6 +1497,9 @@ export function TownCanvas({
     openZone?: TownZoneId;
     spot?: TownDiscoverySpot;
   } | null>(null);
+  const activeAt = city ? districtActive : detectActiveZone;
+  const padAt = city ? financialDistrictPad : detectOxPad;
+  const zoneAt = city ? districtAt : campusZoneAt;
   const npcsRef = useRef<NpcActor[]>(createInitialNpcs());
   const keysRef = useRef(new CampusPad());
   const lastZoneRef = useRef<TownZoneId | null>(null);
@@ -1686,6 +1696,13 @@ export function TownCanvas({
   }, []);
 
   useEffect(() => {
+    if (!routeRequest) return;
+    const {point,openZone} = routeRequest;
+    targetPointRef.current = {...planCampusWalk(playerRef.current, point, city), openZone};
+    ripplesRef.current.push({...point, age:0});
+  }, [routeRequest,city]);
+
+  useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
     // A covered canvas can reuse its last frame until the viewport changes
@@ -1701,9 +1718,10 @@ export function TownCanvas({
     const scenery = new Image();
     scenery.decoding = "async";
     scenery.onload = invalidateView;
-    scenery.src = "/campus/finplay-park.webp";
+    scenery.fetchPriority = "high";
+    scenery.src = city ? "/program/yeouido.webp" : "/campus/finplay-park.webp";
     let depth: Uint8ClampedArray | null = null;
-    const releaseDepth = loadCampusDepth((pixels) => {
+    const releaseDepth = city ? undefined : loadCampusDepth((pixels) => {
       depth = pixels;
       invalidateView();
     });
@@ -1884,7 +1902,7 @@ export function TownCanvas({
             return;
           }
           nextRig.root.scale.setScalar(MAP_CHAR_SCALE);
-          nextRig.root.rotation.x = 0.28;
+          nextRig.root.rotation.x = 0.12;
           nextRig.root.visible = false;
           threeState.scene.add(nextRig.root);
           entry.rig = nextRig;
@@ -1940,17 +1958,17 @@ export function TownCanvas({
         playerRef.current = resolvePlayerMovement(playerRef.current, {
           x: (dx / len) * stride,
           y: (dy / len) * stride,
-        });
+        }, undefined, city ? districtWalls : undefined);
       } else if (targetPointRef.current && canMove) {
         const { position, arrived, blocked } = stepCampusWalk(
-          playerRef.current, targetPointRef.current, stride,
+          playerRef.current, targetPointRef.current, stride, city,
         );
         playerRef.current = position;
         if (arrived || blocked) {
           const zoneToOpen = targetPointRef.current.openZone;
           const spotToOpen = targetPointRef.current.spot;
           targetPointRef.current = null;
-          if (zoneToOpen && detectActiveZone(position) === zoneToOpen) {
+          if (zoneToOpen && activeAt(position) === zoneToOpen) {
             p.onZoneActivate(zoneToOpen);
           } else if (arrived && spotToOpen && !p.oxRoundActive) {
             spawnBurst(spotToOpen.x, spotToOpen.y, 14, [
@@ -1973,7 +1991,7 @@ export function TownCanvas({
       // Finish turning through foot contact, even when the tap moved us in one frame.
       if (Math.hypot(moveDx, moveDy) > 0.25) {
         targetFacing = shortestAngleLerp(playerFacing, Math.atan2(moveDx, moveDy), 1);
-      } else if (p.myId && now > finishStepAt + 350 && detectOxPad(playerRef.current)) {
+      } else if (p.myId && now > finishStepAt + 350 && padAt(playerRef.current)) {
         // Face the class once settled on a pad, without changing the player's position.
         targetFacing = shortestAngleLerp(playerFacing, 0, reducedMotion.matches ? 1 : Math.min(1, elapsed * 8));
       }
@@ -1992,8 +2010,8 @@ export function TownCanvas({
       }
 
       // 계단 보행 감지 & 층수 전환
-      const onStairs = detectStaircase(playerRef.current);
-      const currentFloor = getCampusFloor(playerRef.current.y);
+      const onStairs = !city && detectStaircase(playerRef.current);
+      const currentFloor = city ? "1F" : getCampusFloor(playerRef.current.y);
       if (currentFloor !== lastFloorRef.current) {
         lastFloorRef.current = currentFloor;
         p.onFloorChange?.(currentFloor);
@@ -2011,7 +2029,7 @@ export function TownCanvas({
           trailAccum = 0;
           particlesRef.current.push({
             x: playerRef.current.x + (Math.random() - 0.5) * 10,
-            y: playerRef.current.y + 15,
+            y: playerRef.current.y + (city ? 0 : 15),
             vx: (Math.random() - 0.5) * 16,
             vy: -10 - Math.random() * 12,
             life: 0,
@@ -2042,7 +2060,7 @@ export function TownCanvas({
       });
 
       // 스피드 부스트 패드 감지
-      const boostChange = boost.update(now, !!detectSpeedPad(playerRef.current), p.disabledInput);
+      const boostChange = boost.update(now, city ? districtBoosts.some(b=>pointInRect(playerRef.current,b.rect)) : !!detectSpeedPad(playerRef.current), p.disabledInput);
       if (boostChange === "ready" && !reducedMotion.matches) {
         spawnBurst(playerRef.current.x, playerRef.current.y + 10, 10, [
           "#facc15",
@@ -2053,7 +2071,7 @@ export function TownCanvas({
       if (boostChange) p.onSpeedBoost?.(boostChange);
 
       // 숨겨진 탐험 포인트 자동 발견 감지
-      const touchedSpot = !p.oxRoundActive && !p.disabledInput && detectDiscoverySpot(playerRef.current, 32);
+      const touchedSpot = !p.oxRoundActive && !p.disabledInput && !city && detectDiscoverySpot(playerRef.current, 32);
       if (touchedSpot) {
         if (lastTriggeredSpotIdRef.current !== touchedSpot.id) {
           lastTriggeredSpotIdRef.current = touchedSpot.id;
@@ -2074,13 +2092,13 @@ export function TownCanvas({
       }
 
       // 구역 및 O/X 발판 감지
-      const currentZone = detectActiveZone(playerRef.current);
+      const currentZone = activeAt(playerRef.current);
       if (currentZone !== lastZoneRef.current) {
         lastZoneRef.current = currentZone;
         p.onActiveZoneChange(currentZone);
       }
 
-      const currentPad = detectOxPad(playerRef.current);
+      const currentPad = padAt(playerRef.current);
       if (currentPad !== lastOxPadRef.current) {
         lastOxPadRef.current = currentPad;
         p.onOxPadChange(currentPad, { ...playerRef.current });
@@ -2144,11 +2162,12 @@ export function TownCanvas({
           // Use the same world coordinates for both the baked scene and the vector fallback.
           const baked =
             scenery.complete &&
-            scenery.naturalWidth === WORLD_WIDTH * 2 &&
-            scenery.naturalHeight === WORLD_HEIGHT * 2;
-          const targetLayerScale = baked ? 2 : Math.min(dpr, 1.5);
+            scenery.naturalWidth > 0 &&
+            (city || (scenery.naturalWidth === WORLD_WIDTH * 2 &&
+            scenery.naturalHeight === WORLD_HEIGHT * 2));
+          const targetLayerScale = baked ? scenery.naturalWidth / WORLD_WIDTH : city ? 1 : Math.min(dpr, 1.5);
           if (!staticLayer || staticLayerScale !== targetLayerScale) {
-            staticLayer = baked ? scenery : buildStaticTownLayer(targetLayerScale, p.adult);
+            staticLayer = baked ? scenery : city ? districtPlan() : buildStaticTownLayer(targetLayerScale, p.adult);
             staticLayerScale = targetLayerScale;
             const mini = overview.getContext("2d");
             if (mini) {
@@ -2156,7 +2175,7 @@ export function TownCanvas({
               mini.drawImage(staticLayer, 0, 0, overview.width, overview.height);
               mini.save();
               mini.scale(overview.width / WORLD_WIDTH, overview.height / WORLD_HEIGHT);
-              drawCampusArena(mini);
+              if (!city) drawCampusArena(mini);
               mini.restore();
             }
           }
@@ -2168,12 +2187,13 @@ export function TownCanvas({
           ctx.scale(dpr, dpr);
 
           // 1. 오프스크린 대형 캠퍼스 맵의 카메라 뷰포트 슬라이스 고속 복사
+          const scaleY = baked ? scenery.naturalHeight / WORLD_HEIGHT : staticLayerScale;
           ctx.drawImage(
             staticLayer,
             camX * staticLayerScale,
-            camY * staticLayerScale,
+            camY * scaleY,
             viewWidth * staticLayerScale,
-            viewHeight * staticLayerScale,
+            viewHeight * scaleY,
             0,
             0,
             viewWidth,
@@ -2186,7 +2206,10 @@ export function TownCanvas({
 
           const hovered = hoverTargetRef.current;
           const sceneTime = reducedMotion.matches ? 0 : now;
-          drawCampusDetails(
+          if (city) {
+            drawDistrict(ctx, sceneTime, currentZone, currentPad, hovered?.kind === "zone" ? hovered.id : null,
+              p.discoveredSpotIds, p.oxRoundActive);
+          } else drawCampusDetails(
             ctx,
             sceneTime,
             currentZone,
@@ -2198,7 +2221,7 @@ export function TownCanvas({
 
           // 숨겨진 6개 금융 보물 포인트 렌더링
           const discoveredSet = new Set(p.discoveredSpotIds);
-          for (const spot of TOWN_DISCOVERY_SPOTS) {
+          for (const spot of city ? [] : TOWN_DISCOVERY_SPOTS) {
             const found = discoveredSet.has(spot.id);
             const isHoveredSpot =
               hovered?.kind === "spot" && hovered.spot.id === spot.id;
@@ -2298,7 +2321,7 @@ export function TownCanvas({
           // the stands. A little hysteresis keeps walking from churning GPU resources.
           if (roster !== p.classmates || now > nextLayout) {
             roster = p.classmates;
-            crowd = p.myId ? spreadCrowd(roster, playerRef.current) : roster;
+            crowd = p.myId ? spreadCrowd(roster, playerRef.current, city) : roster;
             const distance = (m: ClassmatePresenceDto) =>
               Math.hypot(m.x - playerRef.current.x, m.y - playerRef.current.y)
                 - (detailed.has("mate:" + m.profileId) ? 45 : 0);
@@ -2346,6 +2369,8 @@ export function TownCanvas({
             style: MapActorStyle,
             stairLift = 0,
           ) => {
+            // The Yeouido position is the point of ground contact used for OX grading.
+            if (city) y -= MAP_FEET_OFFSET;
             const screenX = x - camX;
             const screenY = y - camY;
             const highDetail = !style.isClassmate || detailed.has(id);
@@ -2385,7 +2410,7 @@ export function TownCanvas({
               actors.push({ y, draw: () => {
                 const close = dense && Math.hypot(playerRef.current.x - x, playerRef.current.y - y) < 43;
                 if (close) ctx.globalAlpha = 0.35;
-                const side = dense ? 38 : 56;
+                const side = dense ? (city ? 29 : 38) : 56;
                 ctx.drawImage(portrait, x - side / 2, y - side * 0.74 + (style.bobOffset ?? 0), side, side);
                 if (close) ctx.globalAlpha = 1;
                 if (style.speechText || style.emote) drawActorNameAndBubble(hudCtx ?? ctx, x, y, label, style);
@@ -2434,7 +2459,7 @@ export function TownCanvas({
             const labels = hudCtx ?? ctx;
             if (style.isPlayer && dense) {
               // Keep the local player identifiable even when a whole class shares one pad.
-              const top = y - 59 - (style.jumpOffset ?? 0);
+              const top = y - 77 - (style.jumpOffset ?? 0);
               labels.save();
               labels.beginPath();
               labels.moveTo(x - 7, top);
@@ -2654,7 +2679,7 @@ export function TownCanvas({
           overlayCtx.restore();
 
           // 미발견 보물 포인트
-          for (const spot of TOWN_DISCOVERY_SPOTS) {
+          for (const spot of city ? [] : TOWN_DISCOVERY_SPOTS) {
             if (discoveredSet.has(spot.id)) continue;
             overlayCtx.fillStyle = "#facc15";
             overlayCtx.beginPath();
@@ -2702,7 +2727,7 @@ export function TownCanvas({
           overlayCtx.textBaseline = "bottom";
           overlayCtx.shadowColor = "#102939";
           overlayCtx.shadowBlur = 3;
-          overlayCtx.fillText("캠퍼스 미니맵", 8, MINIMAP_H - 6);
+          overlayCtx.fillText(city ? "여의도 금융가" : "캠퍼스 미니맵", 8, MINIMAP_H - 6);
 
           overlayCtx.restore();
 
@@ -2733,7 +2758,7 @@ export function TownCanvas({
       disposed = true;
       previews.abort();
       scenery.onload = null;
-      releaseDepth();
+      releaseDepth?.();
       removeContextListeners?.();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (rafId) cancelAnimationFrame(rafId);
@@ -2744,7 +2769,7 @@ export function TownCanvas({
         threeState.renderer.domElement.remove();
       }
     };
-  }, []);
+  }, [city, activeAt, padAt]);
 
   const toCanvasCoords = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -2759,10 +2784,10 @@ export function TownCanvas({
   };
 
   const classmateAt = (x: number, y: number) => {
-    let distance = 23;
+    let distance = 29;
     let match: string | undefined;
     for (const [id, point] of classmateSmoothPosRef.current) {
-      const d = Math.hypot(x - point.x, (y - point.y + 21) * 0.68);
+      const d = Math.hypot(x - point.x, (y - point.y + (city ? 35 : 21)) * 0.68);
       if (d < distance) {
         distance = d;
         match = id;
@@ -2785,7 +2810,7 @@ export function TownCanvas({
       return;
     }
 
-    const spot = detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 24);
+    const spot = !city && detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 24);
     if (spot) {
       hoverTargetRef.current = { kind: "spot", spot: campusDiscovery(spot, adult) };
       if (cursorMode !== "pointer") setCursorMode("pointer");
@@ -2797,7 +2822,7 @@ export function TownCanvas({
       if (cursorMode !== "pointer") setCursorMode("pointer");
       return;
     }
-    const zone = campusZoneAt(coords.wx, coords.wy, adult);
+    const zone = zoneAt(coords.wx, coords.wy, adult);
     if (zone) {
       hoverTargetRef.current = {
         kind: "zone",
@@ -2827,7 +2852,7 @@ export function TownCanvas({
     // 1. 미니맵 클릭 이동
     if (coords.mapPoint) {
       ripplesRef.current.push({ ...coords.mapPoint, age: 0 });
-      targetPointRef.current = planCampusWalk(playerRef.current, coords.mapPoint);
+      targetPointRef.current = planCampusWalk(playerRef.current, coords.mapPoint, city);
       return;
     }
 
@@ -2840,7 +2865,7 @@ export function TownCanvas({
     }
 
     // 2. 보물 포인트 클릭
-    const clickedSpot = !oxRoundActive && detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 26);
+    const clickedSpot = !oxRoundActive && !city && detectDiscoverySpot({ x: coords.wx, y: coords.wy }, 26);
     if (clickedSpot) {
       ripplesRef.current.push({ x: clickedSpot.x, y: clickedSpot.y, age: 0 });
       if (
@@ -2866,13 +2891,13 @@ export function TownCanvas({
     }
 
     // 3. 건물 클릭 이동 & 자동 진입
-    const clickedZone = campusZoneAt(coords.wx, coords.wy);
+    const clickedZone = zoneAt(coords.wx, coords.wy);
     if (clickedZone && clickedZone.id !== "ox_plaza") {
-      if (detectActiveZone(playerRef.current) === clickedZone.id) {
+      if (activeAt(playerRef.current) === clickedZone.id) {
         onZoneActivate(clickedZone.id);
         return;
       }
-      const walk = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy });
+      const walk = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy }, city);
       ripplesRef.current.push({ ...walk.point, age: 0 });
       targetPointRef.current = { ...walk, openZone: clickedZone.id };
       return;
@@ -2880,7 +2905,7 @@ export function TownCanvas({
 
     // 4. 일반 바닥 클릭 이동
     ripplesRef.current.push({ x: coords.wx, y: coords.wy, age: 0 });
-    targetPointRef.current = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy });
+    targetPointRef.current = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy }, city);
   };
 
   return (
@@ -2895,7 +2920,7 @@ export function TownCanvas({
         onClick={handleCanvasClick}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        aria-label="핀플레이 2F/1F 인터랙티브 캠퍼스 맵 (방향키, 계단 이동, 미니맵 클릭으로 탐험)"
+        aria-label={city ? "여의도 금융가 지도 (방향키, 건물 또는 미니맵 클릭으로 이동)" : "핀플레이 2F/1F 인터랙티브 캠퍼스 맵 (방향키, 계단 이동, 미니맵 클릭으로 탐험)"}
         className={`block h-full w-full touch-none ${
           cursorMode === "pointer" ? "cursor-pointer" : "cursor-crosshair"
         }`}
