@@ -80,7 +80,7 @@ export function VirtualJoystick({
   });
 
   const btnCls =
-    "flex h-12 w-12 items-center justify-center rounded-2xl bg-white/95 text-slate-800 shadow-md ring-1 ring-slate-900/10 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 data-[active=true]:bg-emerald-700 data-[active=true]:text-white data-[active=true]:shadow-inner touch-none select-none [-webkit-user-select:none]";
+    "fp-direction touch-none select-none [-webkit-user-select:none]";
 
   const visibilityCls = forceVisible
     ? "flex"
@@ -135,7 +135,7 @@ export function VirtualJoystick({
         type="button"
         onClick={onAction}
         disabled={!actionLabel}
-        className="flex min-h-14 min-w-32 items-center justify-center rounded-2xl bg-emerald-600 px-5 text-sm font-bold text-white shadow-lg transition-transform active:scale-95 disabled:bg-slate-300 disabled:text-slate-500 touch-none select-none"
+        className="flex min-h-14 min-w-32 items-center justify-center rounded-lg bg-[var(--primary)] px-5 text-sm font-bold text-white shadow-lg transition-transform active:scale-95 disabled:bg-slate-300 disabled:text-slate-500 touch-none select-none"
       >
         {actionLabel ?? "구역으로 이동"}
       </button>

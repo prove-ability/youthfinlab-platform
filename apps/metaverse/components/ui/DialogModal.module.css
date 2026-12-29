@@ -1,0 +1,129 @@
+.dialog {
+  --dialog-gutter: 1.5rem;
+  margin: auto;
+  width: calc(100% - 1.5rem);
+  max-height: 92vh;
+  max-height: 92dvh;
+  padding: 0;
+  border: none;
+  border-radius: 1rem;
+  box-shadow: 0 20px 56px #13151b29;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.015em;
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: none;
+  padding: 0.875rem var(--dialog-gutter);
+  border-bottom: 1px solid var(--line);
+}
+.icon,
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 0.5rem;
+}
+.icon {
+  width: 2.375rem;
+  height: 2.375rem;
+  background: var(--accent);
+  color: var(--primary-hover);
+}
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.title h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+.title p {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--hint);
+}
+.close {
+  width: 44px;
+  height: 44px;
+  margin-right: -0.5rem;
+  color: var(--hint);
+}
+.close:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+.dialog :where(button, input, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.body {
+  min-height: 0;
+  padding: var(--dialog-gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 0.5rem;
+}
+.body[data-flush] {
+  padding: 0;
+}
+.footer {
+  flex: none;
+}
+@media (max-width: 40rem) {
+  .dialog {
+    --dialog-gutter: 1rem;
+    border-radius: 0.75rem;
+  }
+  .heading {
+    gap: 0.625rem;
+    padding-block: 0.75rem;
+  }
+  .title h1 {
+    font-size: 1.125rem;
+  }
+}
+@media (max-width: 23rem) {
+  .icon {
+    display: none;
+  }
+}
+@media (max-height: 30rem) {
+  .dialog {
+    --dialog-gutter: 0.75rem;
+    width: calc(100% - 2rem);
+    width: calc(100% - 2 * max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)));
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 2 * max(0.5rem, env(safe-area-inset-bottom)));
+  }
+  .heading {
+    padding-block: 0.375rem;
+  }
+  .title h1 {
+    font-size: 1.0625rem;
+  }
+  .title p {
+    margin-top: 0;
+  }
+}
+@media print {
+  .close {
+    display: none;
+  }
+  .body {
+    overflow: visible;
+  }
+}

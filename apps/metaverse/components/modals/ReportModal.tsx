@@ -4,8 +4,9 @@ import { useState } from "react";
 import type { TownStateDto } from "@/actions/game";
 import { renderReportCardToBlob } from "@/lib/report-card-export";
 import { AUDIENCE_META, formatWon, programTitle } from "@repo/utils/metaverse";
+import { ChartNoAxesCombined, Download, Printer, CircleCheck, Lightbulb } from "lucide-react";
+import styles from "./Activity.module.css";
 import { DialogModal } from "@/components/ui/DialogModal";
-import { Download, Printer } from "lucide-react";
 
 interface ReportModalProps {
   open: boolean;
@@ -13,16 +14,16 @@ interface ReportModalProps {
   state: TownStateDto;
 }
 
-const ENTRY_STYLE: Record<string, { label: string; cls: string }> = {
-  quiz_reward: { label: "퀴즈 보상", cls: "bg-emerald-100 text-emerald-800" },
-  deposit: { label: "저축 입금", cls: "bg-blue-100 text-blue-800" },
-  withdraw: { label: "저축 출금", cls: "bg-sky-100 text-sky-800" },
-  interest: { label: "은행 이자", cls: "bg-teal-100 text-teal-800" },
-  buy_want: { label: "꾸미기 소비", cls: "bg-amber-100 text-amber-800" },
-  buy_asset: { label: "자산 투자", cls: "bg-violet-100 text-violet-800" },
-  impulse_buy: { label: "충동 구매", cls: "bg-rose-100 text-rose-800" },
-  unexpected_expense: { label: "돌발 지출", cls: "bg-red-100 text-red-800" },
-  insurance_saved: { label: "보험 방어", cls: "bg-cyan-100 text-cyan-800" },
+const ENTRY_LABEL: Record<string, string> = {
+  quiz_reward: "퀴즈 보상",
+  deposit: "저축 입금",
+  withdraw: "저축 출금",
+  interest: "은행 이자",
+  buy_want: "꾸미기 소비",
+  buy_asset: "자산 투자",
+  impulse_buy: "충동 구매",
+  unexpected_expense: "돌발 지출",
+  insurance_saved: "보험 방어",
 };
 
 export function ReportModal({ open, onClose, state }: ReportModalProps) {
@@ -59,186 +60,132 @@ export function ReportModal({ open, onClose, state }: ReportModalProps) {
       onClose={onClose}
       title="나의 금융 리포트 & 거래 내역서"
       subtitle={`${state.nickname ? state.nickname + "님의 " : ""}소비·자산 운용 분석 (Day ${state.virtualDay})`}
-      icon="📊"
+      icon={<ChartNoAxesCombined size={20} />}
       maxWidthClass="max-w-3xl"
     >
-      <div className="space-y-5">
-        {state.program && (
-          <p className="text-sm font-semibold text-emerald-800">
-            {AUDIENCE_META[state.program.audience].label} 과정 · {programTitle(state.program)}
-          </p>
-        )}
-        {/* 이미지 저장 & 인쇄 바 */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-200/80 print:hidden">
-          <p className="text-xs font-medium text-slate-600">
-            활동 결과를 이미지로 저장해 공유하거나 인쇄할 수 있어요.
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={savingImage}
-              onClick={handleSaveImage}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
-            >
-              <Download className="h-3.5 w-3.5" />
+      <div className={styles.stack}>
+        <div className={styles.row}>
+          {state.program && (
+            <strong className={styles.gain}>
+              {AUDIENCE_META[state.program.audience].label} 과정 · {programTitle(state.program)}
+            </strong>
+          )}
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button type="button" disabled={savingImage} onClick={handleSaveImage} className={styles.primary}>
+              <Download size={16} aria-hidden="true" />
               {savingImage ? "이미지 만드는 중..." : "이미지 저장 (PNG)"}
             </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
-            >
-              <Printer className="h-3.5 w-3.5" />
+            <button type="button" onClick={handlePrint} className={styles.secondary}>
+              <Printer size={16} aria-hidden="true" />
               인쇄
             </button>
           </div>
         </div>
         {saveMessage && (
-          <p className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 print:hidden">
+          <p role="status" className="text-sm print:hidden">
             {saveMessage}
           </p>
         )}
-        {/* 금융 페르소나 배너 */}
-        <div className="rounded-2xl bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 p-5 ring-1 ring-emerald-200">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+
+        <div className={styles.notice}>
+          <div className={styles.row}>
             <div>
-              <p className="text-xs font-semibold text-emerald-800">
-                유스핀랩 소비 성향 진단
-              </p>
-              <h2 className="mt-1 flex items-center gap-2 text-2xl font-extrabold text-slate-900">
-                <span>{report.personaBadge}</span>
-                <span>{report.personaTitle}</span>
+              <p className={styles.gain}>유스핀랩 소비 성향 진단</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight">
+                <span aria-hidden="true">{report.personaBadge}</span> {report.personaTitle}
               </h2>
             </div>
-            <div className="rounded-xl bg-white/90 px-4 py-2 text-right shadow-sm">
-              <p className="text-[11px] text-slate-500">총 자산 (현금+저축)</p>
-              <p className="text-lg font-extrabold text-emerald-700">
-                {formatWon(report.totalAssets)}
-              </p>
+            <div>
+              <p className={styles.hint}>총 자산 (현금+저축)</p>
+              <strong className="text-xl">{formatWon(report.totalAssets)}</strong>
             </div>
           </div>
-          <p className="mt-2 text-sm text-slate-700">{report.personaSummary}</p>
+          <p className="mt-3">{report.personaSummary}</p>
         </div>
 
-        {/* 4대 핵심 지표 */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border p-3">
-            <p className="text-xs text-slate-500">저축률</p>
-            <p className="mt-1 text-xl font-extrabold text-emerald-700">
-              {report.savingsRate}%
-            </p>
-            <p className="text-[11px] text-slate-400">
-              이자 수익 {formatWon(report.totalInterestEarned)}
-            </p>
+        <dl className={styles.metrics}>
+          <div>
+            <dt>저축률</dt>
+            <dd>{report.savingsRate}%</dd>
+            <dd>이자 수익 {formatWon(report.totalInterestEarned)}</dd>
           </div>
-          <div className="rounded-xl border p-3">
-            <p className="text-xs text-slate-500">자산 투자 비중</p>
-            <p className="mt-1 text-xl font-extrabold text-violet-700">
-              {report.assetRatio}%
-            </p>
-            <p className="text-[11px] text-slate-400">
-              자산 {formatWon(report.totalAssetSpent)} / 꾸미기{" "}
-              {formatWon(report.totalWantSpent)}
-            </p>
+          <div>
+            <dt>자산 투자 비중</dt>
+            <dd>{report.assetRatio}%</dd>
+            <dd>
+              자산 {formatWon(report.totalAssetSpent)} / 꾸미기 {formatWon(report.totalWantSpent)}
+            </dd>
           </div>
-          <div className="rounded-xl border p-3">
-            <p className="text-xs text-slate-500">금융 퀴즈 정답률</p>
-            <p className="mt-1 text-xl font-extrabold text-blue-700">
-              {report.quizAccuracy}%
-            </p>
-            <p className="text-[11px] text-slate-400">
+          <div>
+            <dt>금융 퀴즈 정답률</dt>
+            <dd>{report.quizAccuracy}%</dd>
+            <dd>
               {report.correctQuizCount} / {report.totalQuizAttempts}문항
-            </p>
+            </dd>
           </div>
-          <div className="rounded-xl border p-3">
-            <p className="text-xs text-slate-500">충동구매 방어율</p>
-            <p className="mt-1 text-xl font-extrabold text-amber-700">
-              {report.impulseControlRate}%
-            </p>
-            <p className="text-[11px] text-slate-400">
+          <div>
+            <dt>충동구매 방어율</dt>
+            <dd>{report.impulseControlRate}%</dd>
+            <dd>
               절제 {report.resistedImpulseCount}회 · 충동 {report.impulseBuyCount}회
-            </p>
+            </dd>
           </div>
-        </div>
+        </dl>
 
-        {/* 잘한 점 & 금융 조언 */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl bg-emerald-50/60 p-4 ring-1 ring-emerald-200/70">
-            <h3 className="text-xs font-extrabold text-emerald-900">
-              👍 잘하고 있는 금융 습관
+          <div className={styles.panel}>
+            <h3 className={styles.label}>
+              <CircleCheck size={17} aria-hidden="true" />
+              잘하고 있는 금융 습관
             </h3>
-            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-emerald-950">
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed">
               {report.strengths.map((s, idx) => (
-                <li key={idx}>• {s}</li>
+                <li key={idx}>{s}</li>
               ))}
             </ul>
           </div>
-          <div className="rounded-xl bg-amber-50/70 p-4 ring-1 ring-amber-200/70">
-            <h3 className="text-xs font-extrabold text-amber-900">
-              💡 다음 단계 성장 팁
+          <div className={styles.panel}>
+            <h3 className={styles.label}>
+              <Lightbulb size={17} aria-hidden="true" />
+              다음 단계 성장 팁
             </h3>
-            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-amber-950">
+            <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm leading-relaxed">
               {report.advice.map((a, idx) => (
-                <li key={idx}>• {a}</li>
+                <li key={idx}>{a}</li>
               ))}
             </ul>
           </div>
         </div>
 
-        {/* 거래 내역서 원장 */}
         <div>
-          <h3 className="mb-2 text-sm font-bold text-slate-900">
-            📒 나의 거래 내역서 (최근 {state.ledgerEntries.length}건)
-          </h3>
+          <h3 className={styles.label}>나의 거래 내역서 (최근 {state.ledgerEntries.length}건)</h3>
           {state.ledgerEntries.length === 0 ? (
-            <p className="rounded-xl border border-dashed py-8 text-center text-xs text-slate-400">
-              아직 기록이 없어요. 퀴즈를 풀거나 은행·상점을 이용해 보세요!
+            <p className="py-6 text-center text-sm text-[var(--hint)]">
+              아직 기록이 없어요. 퀴즈를 풀거나 은행·상점을 이용해 보세요.
             </p>
           ) : (
-            <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50 text-slate-500">
+            <div className={styles.ledger}>
+              <table aria-label="나의 거래 내역서">
+                <thead>
                   <tr>
-                    <th className="p-2.5">Day</th>
-                    <th className="p-2.5">분류</th>
-                    <th className="p-2.5">내역</th>
-                    <th className="p-2.5 text-right">금액</th>
+                    <th scope="col">Day</th>
+                    <th scope="col">분류</th>
+                    <th scope="col">내역</th>
+                    <th scope="col">금액</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {state.ledgerEntries.map((entry) => {
-                    const style = ENTRY_STYLE[entry.entryType] ?? {
-                      label: entry.entryType,
-                      cls: "bg-slate-100 text-slate-700",
-                    };
-                    return (
-                      <tr key={entry.id}>
-                        <td className="p-2.5 font-mono text-slate-500">
-                          D{entry.virtualDay}
-                        </td>
-                        <td className="p-2.5">
-                          <span
-                            className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${style.cls}`}
-                          >
-                            {style.label}
-                          </span>
-                        </td>
-                        <td className="p-2.5 text-slate-700">
-                          {entry.description}
-                        </td>
-                        <td
-                          className={`p-2.5 text-right font-bold ${
-                            entry.amount >= 0
-                              ? "text-emerald-700"
-                              : "text-rose-700"
-                          }`}
-                        >
-                          {entry.amount > 0 ? "+" : ""}
-                          {formatWon(entry.amount)}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                <tbody>
+                  {state.ledgerEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>D{entry.virtualDay}</td>
+                      <td>{ENTRY_LABEL[entry.entryType] ?? entry.entryType}</td>
+                      <td>{entry.description}</td>
+                      <td className={entry.amount >= 0 ? styles.gain : styles.loss}>
+                        {entry.amount > 0 ? "+" : ""}
+                        {formatWon(entry.amount)}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

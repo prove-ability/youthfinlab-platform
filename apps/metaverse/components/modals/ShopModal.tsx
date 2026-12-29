@@ -2,12 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { buyShopItem, type TownStateDto } from "@/actions/game";
-import {
-  formatWon,
-  getItemsByKind,
-  type ItemDef,
-  type ItemKind,
-} from "@repo/utils/metaverse";
+import { formatWon, getItemsByKind, type ItemDef, type ItemKind } from "@repo/utils/metaverse";
+import { Store, ArrowRight } from "lucide-react";
+import styles from "./Activity.module.css";
 import { DialogModal } from "@/components/ui/DialogModal";
 import { Avatar3DSnapshot } from "@/components/metaverse/Avatar3DSnapshot";
 import { playSoundEffect } from "@/lib/sound-fx";
@@ -46,9 +43,7 @@ export function ShopModal({
 }: ShopModalProps) {
   const [activeTab, setActiveTab] = useState<ItemKind>("asset_tool");
   const [buyingId, setBuyingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -58,9 +53,7 @@ export function ShopModal({
 
   const items = getItemsByKind(activeTab);
   const activeMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0]!;
-  const ownedQtyMap = new Map(
-    state.ownedItems.map((i) => [i.itemId, i.quantity]),
-  );
+  const ownedQtyMap = new Map(state.ownedItems.map((i) => [i.itemId, i.quantity]));
 
   const handleBuy = async (item: ItemDef) => {
     setBuyingId(item.id);
@@ -87,61 +80,34 @@ export function ShopModal({
       open={open}
       onClose={onClose}
       title={state.program?.audience === "adult" ? "라이프스타일 숍" : "핀플레이 매점 · 상점"}
-      subtitle={`보유 현금: ${formatWon(state.cash)} · 구매 전 '꾸미기 소비'와 '경제 자산'을 비교해 보세요!`}
-      icon="🛍️"
+      subtitle={`보유 현금 ${formatWon(state.cash)}`}
+      icon={<Store size={20} />}
       maxWidthClass="max-w-3xl"
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(t.id);
-                }}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
-                  activeTab === t.id
-                    ? t.id === "asset_tool"
-                      ? "bg-violet-600 text-white"
-                      : "bg-amber-500 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                [{t.tag}] {t.label}
-              </button>
-            ))}
-          </div>
-
-          {onOpenWardrobe && (
+      <div className={styles.stack}>
+        <div className={styles.switches} role="group" aria-label="상점 분류">
+          {TABS.map((t) => (
             <button
+              key={t.id}
               type="button"
-              onClick={onOpenWardrobe}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#1C8254]/25 bg-[#F3FBF7] px-3 py-1.5 text-xs font-bold text-[#156A45] hover:bg-[#DFF6EB]"
+              onClick={() => setActiveTab(t.id)}
+              aria-pressed={activeTab === t.id}
             >
-              <Avatar3DSnapshot
-                color={state.avatarColor}
-                equipped={state.equipped}
-                size={28}
-              />
-              <span>아바타 꾸미기는 100% 무료 →</span>
+              [{t.tag}] {t.label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.row}>
+          <p className={styles.hint}>{activeMeta.desc}</p>
+          {onOpenWardrobe && (
+            <button type="button" onClick={onOpenWardrobe} className={styles.textButton}>
+              <Avatar3DSnapshot color={state.avatarColor} equipped={state.equipped} size={32} />
+              아바타 꾸미기는 100% 무료 <ArrowRight aria-hidden="true" size={16} />
             </button>
           )}
         </div>
-
-        <p className="rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
-          💡 {activeMeta.desc}
-        </p>
-
         {feedback && (
-          <div
-            className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
-              feedback.type === "ok"
-                ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                : "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
-            }`}
-          >
+          <div role="status" className={feedback.type === "ok" ? styles.notice : styles.error}>
             {feedback.text}
           </div>
         )}
@@ -151,69 +117,43 @@ export function ShopModal({
             const qty = ownedQtyMap.get(item.id) ?? 0;
             const alreadyOwnedPermanent = !item.consumable && qty > 0;
             const canAfford = state.cash >= item.price;
-
             return (
-              <div
-                key={item.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-50 text-2xl">
-                        {item.emoji}
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">
-                          {item.name}
-                        </h3>
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            item.kind === "asset_tool"
-                              ? "bg-violet-100 text-violet-700"
-                              : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          {item.kind === "asset_tool"
-                            ? item.consumable
-                              ? "경제 자산 · 소모성"
-                              : "경제 자산 · 영구"
-                            : item.kind === "want_cosmetic"
-                              ? "스타일 꾸미기"
-                              : "마이룸 꾸미기"}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-sm font-extrabold text-slate-900">
-                      {formatWon(item.price)}
+              <div key={item.id} className={styles.product}>
+                <div className={styles.row}>
+                  <div className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className={styles.tile}>
+                      {item.emoji}
                     </span>
+                    <div>
+                      <h3 className={styles.label}>{item.name}</h3>
+                      <p className={styles.hint}>
+                        {item.kind === "asset_tool"
+                          ? item.consumable
+                            ? "경제 자산 · 소모성"
+                            : "경제 자산 · 영구"
+                          : item.kind === "want_cosmetic"
+                            ? "스타일 꾸미기"
+                            : "마이룸 꾸미기"}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                    {item.description}
-                  </p>
-                  <p className="mt-1.5 text-[11px] text-emerald-700">
-                    ✨ {item.educationNote}
-                  </p>
+                  <strong>{formatWon(item.price)}</strong>
+                </div>
+                <div className="mb-auto space-y-1">
+                  <p>{item.description}</p>
+                  <p className={styles.hint}>{item.educationNote}</p>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
-                  <span className="text-xs text-slate-500">
-                    {qty > 0 ? `보유 중 (${qty}개)` : "미보유"}
-                  </span>
+                <div className={styles.row}>
+                  <span className={styles.hint}>{qty > 0 ? `보유 중 (${qty}개)` : "미보유"}</span>
                   <button
                     type="button"
-                    disabled={
-                      alreadyOwnedPermanent || !canAfford || buyingId === item.id
-                    }
+                    disabled={alreadyOwnedPermanent || !canAfford || buyingId === item.id}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleBuy(item);
                     }}
-                    className={`rounded-xl px-4 py-1.5 text-xs font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                      item.kind === "asset_tool"
-                        ? "bg-violet-600 hover:bg-violet-700"
-                        : "bg-amber-500 hover:bg-amber-600"
-                    }`}
+                    className={styles.primary}
                   >
                     {alreadyOwnedPermanent
                       ? "보유 완료"

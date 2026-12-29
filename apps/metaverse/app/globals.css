@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @import "@repo/brand/homepage.css";
 @import "./campus.css";
+@import "./campus-menu.css";
+
+@font-face {
+  font-family: "FinplayPretendard";
+  src: url("/program/finplay-display.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 
 @font-face {
   font-family: "RixYeoljeongdo_Regular";
@@ -19,6 +27,22 @@
   --yfl-primary-hover: #156a45;
   --yfl-forest: #115437;
   --yfl-mint: #5cc192;
+  color-scheme: light;
+  color-scheme: only light;
+  --paper: white;
+  --ink: var(--yfl-ink);
+  --hint: #4b5563;
+  --surface: hsl(var(--surface-sunken));
+  --subtle: #f9fafb;
+  --line: #e5e7eb;
+  --edge: #d1d5db;
+  --primary: hsl(var(--brand-600));
+  --primary-hover: hsl(var(--brand-700));
+  --on-primary: white;
+  --art-opacity: 1;
+  --accent: hsl(var(--brand-100));
+  --error-bg: #fef2f2;
+  --error-text: #a12121;
 }
 
 body {
@@ -26,6 +50,7 @@ body {
   color: var(--yfl-ink);
   word-break: keep-all;
   font-family:
+    "FinplayPretendard",
     "Pretendard",
     "Pretendard Variable",
     -apple-system,
