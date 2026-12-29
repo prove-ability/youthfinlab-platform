@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@repo/brand/homepage.css";
 @import "./campus.css";
 
 @font-face {

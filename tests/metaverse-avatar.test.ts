@@ -123,10 +123,10 @@ describe("Finplay character rendering", () => {
     expect(resolveAvatarAppearance(remote)).toMatchObject({ face: "classic", eyes: "round" });
   });
 
-  it("renders distinct faces, hair, eyes and clothing geometry at both detail levels", async () => {
-    const { buildAvatar, THREE } = await loadThreeCharacterDeps();
-    for (const detail of [true, false]) {
-      const fingerprint = (
+  describe.each([true, false])("avatar rendering at detail=%s", (detail) => {
+    async function createFingerprint() {
+      const { buildAvatar, THREE } = await loadThreeCharacterDeps();
+      return (
         appearance: EquippedCosmetics["appearance"],
         attribute: "color" | "position",
       ) => {
@@ -150,20 +150,21 @@ describe("Finplay character rendering", () => {
           rig.dispose();
         }
       };
-      const cuts = AVATAR_HAIRCUTS.map((c) =>
-        fingerprint({ hair: c.id }, "position"),
-      );
-      const eyes = AVATAR_EYES.map((c) =>
-        fingerprint({ eyes: c.id }, "position"),
-      );
-      const faces = AVATAR_FACES.map((c) =>
-        fingerprint({ face: c.id }, "position"),
-      );
-      const costumes = AVATAR_COSTUMES.map((c) =>
-        fingerprint({ costume: c.id }, "position"),
-      );
-      for (const group of [cuts, eyes, faces, costumes])
-        expect(new Set(group).size).toBe(group.length);
+    }
+
+    it.each([
+      { feature: "hair", appearances: AVATAR_HAIRCUTS.map(({ id }) => ({ hair: id })) },
+      { feature: "eyes", appearances: AVATAR_EYES.map(({ id }) => ({ eyes: id })) },
+      { feature: "faces", appearances: AVATAR_FACES.map(({ id }) => ({ face: id })) },
+      { feature: "clothing", appearances: AVATAR_COSTUMES.map(({ id }) => ({ costume: id })) },
+    ])("renders distinct $feature geometry", async ({ appearances }) => {
+      const fingerprint = await createFingerprint();
+      const shapes = appearances.map((appearance) => fingerprint(appearance, "position"));
+      expect(new Set(shapes).size).toBe(shapes.length);
+    });
+
+    it("renders the selected colors and body shape", async () => {
+      const fingerprint = await createFingerprint();
       for (const patch of [
         { skin: "#AE6547" },
         { hairColor: "#765FA8" },
@@ -174,7 +175,7 @@ describe("Finplay character rendering", () => {
       expect(fingerprint({ gender: "male" }, "position")).not.toBe(
         fingerprint({ gender: "female" }, "position"),
       );
-    }
+    });
   });
 
   it("keeps each face recognizable by cheek width, chin height and jaw taper", async () => {
