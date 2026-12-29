@@ -1,4 +1,5 @@
 import app from "./.open-next/worker.js";
+import { isReleaseAsset, serveReleaseAsset } from "./worker/release-assets.mjs";
 export * from "./.open-next/worker.js";
 export { FinplayRoom } from "./worker/room.mjs";
 
@@ -6,6 +7,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/classroom/identity") return new Response(null, { status: 404 });
+    if (isReleaseAsset(request, url.pathname)) return serveReleaseAsset(request, url, env.ASSETS);
     if (url.pathname !== "/api/classroom/socket") return app.fetch(request, env, ctx);
     if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response(null, { status: 426 });
