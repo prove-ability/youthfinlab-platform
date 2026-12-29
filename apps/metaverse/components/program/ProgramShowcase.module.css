@@ -255,6 +255,14 @@
   background: #e3f4ec;
   container-type: inline-size;
 }
+/* Leave the entire frame and pause control below the sticky header on short landscape screens. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .game {
+    justify-self: center;
+    width: min(100%, max(16rem, (100vh - 5rem) * 16 / 9));
+    width: min(100%, max(16rem, (100svh - 5rem) * 16 / 9));
+  }
+}
 .game > :is(video, img) {
   display: block;
   width: 100%;

@@ -23,7 +23,7 @@ const examples = [
     breakdown: "현금 60만 원 · 저축 40만 원",
     intro: "생활비와 고정비를 먼저 적고, 비상금으로 모을 금액을 정합니다.",
     answer: "250만 원에서 130만 원을 빼면 120만 원이 남습니다. 이 금액으로 한 달 생활비를 계획합니다.",
-    bank: "처음 받은 월급에서 비상금을 먼저 떼어 둡니다. 남은 돈으로 세운 생활비 계획을 다시 살펴봅니다.",
+    bank: "가상 월급 250만 원 중 40만 원을 비상금으로 저축합니다. 남은 현금으로 한 달 생활비를 계획해 봅니다.",
     report:
       "40만 원을 저축하고 생활비까지 쓴 뒤 현금 60만 원이 남았습니다. 이번 달에 쓴 돈을 거래 내역에서 확인합니다.",
   },
@@ -39,7 +39,7 @@ const examples = [
     breakdown: "현금 120만 원 · 저축 80만 원",
     intro: "가까운 시일에 필요한 돈과 장기간 운용할 수 있는 돈을 분류합니다.",
     answer: "80만 원의 20%는 16만 원입니다. 같은 비율로 올라도 원금으로 돌아오지 않는 이유를 이야기합니다.",
-    bank: "예상하지 못한 지출이 생겼을 때 바로 쓸 수 있는 돈을 계산하고 은행에 예치합니다.",
+    bank: "예상치 못한 지출에 대비해 가상 자산 200만 원 중 80만 원을 생활 예비비로 따로 모아 둡니다.",
     report: "당장 쓸 돈과 예비비가 얼마나 남았는지 비교합니다. 투자 전에 어떤 준비가 필요할지 정리합니다.",
   },
   {
@@ -55,7 +55,7 @@ const examples = [
     intro: "한 달 동안 자동으로 나가는 금액을 세어 보고 가상 예산을 배분합니다.",
     answer:
       "월 1만 원을 12개월 동안 내면 12만 원입니다. 결제 알림을 직접 확인하고 의심스러운 링크를 구별하는 법도 살펴봅니다.",
-    bank: "정기 결제를 줄여 모은 돈을 내 목표에 맞게 저축합니다.",
+    bank: "정기 결제를 줄여 아낀 2만 원을 가상 은행에 입금하고 취미 활동비 목표를 달성했는지 확인합니다.",
     report: "작은 지출이 모여 얼마가 됐는지 확인합니다. 다음 달에 유지할 구독과 해지할 구독을 정합니다.",
   },
   {
@@ -70,7 +70,7 @@ const examples = [
     breakdown: "현금 6천 원 · 저축 4천 원",
     intro: "일주일치 용돈으로 꼭 사야 할 것과 조금 기다려도 되는 것을 골라 봅니다.",
     answer: "먼저 저축한 돈을 빼고 남은 6천 원으로 일주일을 어떻게 보낼지 친구들과 이야기합니다.",
-    bank: "사고 싶은 책을 떠올리고 이번 주에 모을 금액을 정해 봅니다.",
+    bank: "사고 싶은 책을 떠올려 보세요. 용돈 1만 원 중 4천 원을 가상 은행에 저축하면 얼마가 남을까요?",
     report: "현금과 저축을 합쳐 내가 가진 돈을 확인하고 다음 주 용돈 계획을 세워 봅니다.",
   },
 ] as const;
@@ -131,21 +131,29 @@ export function ProgramShowcase() {
   const example = examples[group] ?? examples[0];
   const captions = [
     {
+      file: "avatar",
+      label: "옷과 헤어스타일이 바뀌는 두 캐릭터",
       title: example.title,
       detail: example.intro,
       summary: "원하는 머리 모양과 옷을 고르고 내 캐릭터로 수업에 참여합니다.",
     },
     {
+      file: place.id,
+      label: `${place.label}에서 O와 X로 나뉘어 이동하는 참가자들`,
       title: "정답이라고 생각하는 칸으로 걸어가요",
       detail: "시간이 끝날 때 서 있는 칸이 내 답이 돼요. 정답과 해설을 확인하고 맞히면 보상도 받아요.",
       summary: `${place.label}. ${example.question} 정답은 O입니다. ${example.answer}`,
     },
     {
-      title: "은행에서 저축 목표를 정해요",
+      file: `bank-${group}`,
+      label: `은행에 입금하고 저축 목표를 달성하는 영상, ${example.deposit}`,
+      title: "은행에 입금하고 저축 목표를 달성해요",
       detail: example.bank,
       summary: example.deposit,
     },
     {
+      file: `report-${group}`,
+      label: `금융 리포트에서 자산과 거래 내역을 확인하는 영상, ${example.breakdown}`,
       title: "금융 리포트로 선택을 돌아봐요",
       detail: example.report,
       summary: `${example.total}, ${example.breakdown}`,
@@ -164,6 +172,34 @@ export function ProgramShowcase() {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  // Warm only this audience's stills as the viewer approaches. Playback loads the selected MP4.
+  useEffect(() => {
+    const frame = screen.current;
+    const connection = (navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    if (!frame || connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        const active = frame.querySelector("video")?.getAttribute("poster");
+        for (const file of ["avatar", ...places.map((item) => item.id), `bank-${group}`, `report-${group}`]) {
+          const src = `/program/preview/${file}.webp`;
+          if (src === active) continue;
+          const image = new window.Image();
+          image.fetchPriority = "low";
+          image.src = src;
+          void image.decode().catch(() => {});
+        }
+      },
+      { rootMargin: "120px 0px" },
+    );
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [group]);
 
   function showScreen() {
     const frame = screen.current;
@@ -249,31 +285,14 @@ export function ProgramShowcase() {
           </div>
           <div className={styles.player}>
             <div className={styles.game} ref={screen} data-step={step}>
-              {step < 2 ? (
-                <PreviewClip
-                  key={step === 0 ? "avatar" : place.id}
-                  file={step === 0 ? "avatar" : place.id}
-                  label={
-                    step === 0
-                      ? "옷과 헤어스타일이 바뀌는 두 캐릭터"
-                      : `${place.label}에서 O와 X로 나뉘어 이동하는 참가자들`
-                  }
-                  quiz={step === 1 ? example : undefined}
-                  playback={playback}
-                  onPlayback={setPlayback}
-                />
-              ) : (
-                <Image
-                  src={`/program/preview/${step === 2 ? "bank" : "report"}-${group}.webp`}
-                  alt={
-                    step === 2 ? `은행 저축 목표 달성, ${example.deposit}` : `금융 리포트, ${example.breakdown}`
-                  }
-                  width={1216}
-                  height={684}
-                  loading="lazy"
-                  unoptimized
-                />
-              )}
+              <PreviewClip
+                key={caption.file}
+                file={caption.file}
+                label={caption.label}
+                quiz={step === 1 ? example : undefined}
+                playback={playback}
+                onPlayback={setPlayback}
+              />
             </div>
             <div className={styles.script}>
               <div className={styles.steps} role="group" aria-label="미리보기 단계">
