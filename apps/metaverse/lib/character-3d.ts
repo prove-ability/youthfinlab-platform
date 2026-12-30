@@ -284,18 +284,37 @@ export function getMapRigAppearance(
   };
 }
 
-const thumbnailCache = new Map<string, string>();
+function createThumbnailCache(limit: number) {
+  const urls = new Map<string, string>();
+  return {
+    get(key: string) {
+      const url = urls.get(key);
+      if (url) {
+        urls.delete(key);
+        urls.set(key, url);
+      }
+      return url ?? null;
+    },
+    set(key: string, url: string) {
+      if (urls.size >= limit) urls.delete(urls.keys().next().value!);
+      urls.set(key, url);
+    },
+  };
+}
+
+// One full class plus outfit changes, independent of the wardrobe cards.
+const campusThumbnails = createThumbnailCache(112);
+const cardThumbnails = createThumbnailCache(96);
 let snapshotQueue = Promise.resolve();
+let queuedSnapshots = 0;
 
 export function getCachedCharacterThumbnail(
   color: string,
   equipped?: EquippedCosmetics,
   focus?: ThumbnailFocus,
 ) {
-  return (
-    thumbnailCache.get(getCharacterThumbnailCacheKey(color, equipped, focus)) ??
-    null
-  );
+  const cache = focus === "campus" ? campusThumbnails : cardThumbnails;
+  return cache.get(getCharacterThumbnailCacheKey(color, equipped, focus));
 }
 
 // Frame the item in the shared studio before rasterizing, so the thumbnail
@@ -336,16 +355,38 @@ function createSnapshotStudio(deps: ThreeDeps) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
   const disposeLighting = applyStudioLighting3D(deps, renderer, scene);
+  // Keep Three's shared shader programs alive until the next rig renders.
+  // Only one detached rig is retained, never a scene full of classmates.
+  let previous: { rig: Character3DRig; signal?: AbortSignal } | undefined;
+  function release() {
+    if (!previous) return;
+    const { rig, signal } = previous;
+    previous = undefined;
+    signal?.removeEventListener("abort", release);
+    document.removeEventListener("visibilitychange", release);
+    rig.dispose();
+  }
+  function retire(rig: Character3DRig, reuse: boolean, signal?: AbortSignal) {
+    release();
+    if (!reuse || signal?.aborted || document.hidden || renderer.getContext().isContextLost()) {
+      rig.dispose();
+      return;
+    }
+    previous = { rig, signal };
+    signal?.addEventListener("abort", release, { once: true });
+    document.addEventListener("visibilitychange", release, { once: true });
+  }
   canvas.addEventListener(
     "webglcontextlost",
     () => {
+      release();
       disposeLighting();
       renderer.dispose();
       snapshotStudio = undefined;
     },
     { once: true },
   );
-  return { renderer, scene, camera };
+  return { renderer, scene, camera, retire, release };
 }
 let snapshotStudio: ReturnType<typeof createSnapshotStudio> | undefined;
 
@@ -357,18 +398,30 @@ export function renderCharacterThumbnail3D(
   focus: ThumbnailFocus = "portrait",
 ) {
   const key = getCharacterThumbnailCacheKey(color, equipped, focus);
+  const campus = focus === "campus";
+  const cache = campus ? campusThumbnails : cardThumbnails;
+  queuedSnapshots++;
   const task = snapshotQueue
     .then(async () => {
-      const cached = thumbnailCache.get(key);
+      const cached = cache.get(key);
       if (cached) return cached;
       if (signal?.aborted || typeof document === "undefined") return null;
       const deps = await loadThreeCharacterDeps();
       if (signal?.aborted) return null;
       const studio = (snapshotStudio ??= createSnapshotStudio(deps));
       if (!studio) return null;
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => resolve()),
-      );
+      await new Promise<void>((resolve) => {
+        // An aborted class should drain even if animation frames are suspended.
+        const frame = requestAnimationFrame(() => {
+          signal?.removeEventListener("abort", cancel);
+          resolve();
+        });
+        function cancel() {
+          cancelAnimationFrame(frame);
+          resolve();
+        }
+        signal?.addEventListener("abort", cancel, { once: true });
+      });
       if (
         signal?.aborted ||
         studio !== snapshotStudio ||
@@ -378,8 +431,10 @@ export function renderCharacterThumbnail3D(
       const rig = deps.buildAvatar({
         color,
         equipped,
+        detail: !campus,
         thumbnail: focus === "portrait" || focus === "campus" ? undefined : focus,
       });
+      let reuse = false;
       try {
         const { scene, camera, renderer } = studio;
         updateCharacterRig3D(rig, { dt: 0.016, timeSec: 0.4, facingY: -0.22 });
@@ -390,16 +445,19 @@ export function renderCharacterThumbnail3D(
         renderer.render(scene, camera);
         if (renderer.getContext().isContextLost()) return null;
         const url = renderer.domElement.toDataURL("image/png");
-        if (thumbnailCache.size >= 96)
-          thumbnailCache.delete(thumbnailCache.keys().next().value!);
-        thumbnailCache.set(key, url);
+        cache.set(key, url);
+        reuse = campus && queuedSnapshots > 1;
         return url;
       } finally {
         studio.scene.remove(rig.root);
-        rig.dispose();
+        studio.retire(rig, reuse, signal);
       }
     })
-    .catch(() => null);
+    .catch(() => null)
+    .finally(() => {
+      // The last requests may be cache hits, aborted or fail before rendering.
+      if (--queuedSnapshots === 0) snapshotStudio?.release();
+    });
   snapshotQueue = task.then(() => undefined);
   return task;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ClassmatePresenceDto, Point2D, TownEmote } from "@repo/utils/metaverse";
 
 export interface ClassMessage {
@@ -11,6 +11,11 @@ export interface ClassMessage {
   at: number;
   kind: "chat" | "poke";
   target?: string;
+}
+
+// Keep one full round of 100 replies plus a little context, in memory only.
+export function appendClassMessages(previous: ClassMessage[], incoming: ClassMessage[]) {
+  return previous.concat(incoming).slice(-120);
 }
 
 type Packet =
@@ -47,6 +52,26 @@ export function useClassroom(
   useEffect(() => {
     if (!enabled || !window.WebSocket) return;
     const roster = new Map<string, ClassmatePresenceDto>();
+    // A room can receive a full class of joins or replies in one paint.
+    // Consume the protocol in order, but publish each React snapshot only once.
+    let paint: number | undefined;
+    let rosterChanged = false;
+    let inbox: ClassMessage[] = [];
+    const flush = () => {
+      paint = undefined;
+      if (rosterChanged) {
+        rosterChanged = false;
+        setPlayers([...roster.values()]);
+      }
+      if (inbox.length) {
+        const batch = inbox;
+        inbox = [];
+        setMessages(old => appendClassMessages(old, batch));
+      }
+    };
+    const schedule = () => {
+      paint ??= window.requestAnimationFrame(flush);
+    };
     let stopped = false;
     let retry = 0;
     let timer: number | undefined;
@@ -133,14 +158,16 @@ export function useClassroom(
             break;
           }
           case "message":
-            setMessages(old => [...old.slice(-39), { ...packet.message, at: Date.now() }]);
+            inbox.push({ ...packet.message, at: Date.now() });
+            schedule();
             return;
           case "error":
             setNotice({ text: packet.text });
             return;
           case "pong": return;
         }
-        setPlayers([...roster.values()]);
+        rosterChanged = true;
+        schedule();
       };
       ws.onclose = e => {
         if (stopped || socket.current !== ws) return;
@@ -175,6 +202,7 @@ export function useClassroom(
     window.addEventListener("pageshow", resume);
     return () => {
       stopped = true;
+      if (paint !== undefined) window.cancelAnimationFrame(paint);
       pause();
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("online", resume);
@@ -194,9 +222,13 @@ export function useClassroom(
     ws.send(JSON.stringify(data));
     return true;
   };
+  const visibleMessages = useMemo(
+    () => muted.size ? messages.filter(m => !muted.has(m.from)) : messages,
+    [messages, muted],
+  );
   return {
     live, connected, players, muted, toast: notice?.text ?? null,
-    messages: messages.filter(m => !muted.has(m.from)),
+    messages: visibleMessages,
     onChat: (text: string) => send({ type: "chat", text }),
     onPoke: (target: string) => !muted.has(target) && send({ type: "poke", target }),
     onEmote: (emote: TownEmote) => send({ type: "emote", emote }, false),

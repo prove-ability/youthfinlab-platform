@@ -19,7 +19,7 @@ const revealAt = questionAt + 7;
 
 // Media is cached for an hour. Change the revision whenever the captures change.
 export function previewUrl(file: string, format: "webp" | "mp4") {
-  return `/program/preview/${file}.${format}?v=2`;
+  return `/program/preview/${file}.${format}?v=3`;
 }
 
 export function PreviewClip({ file, label, quiz, playback, onPlayback }: ClipProps) {

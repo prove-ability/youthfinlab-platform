@@ -1,9 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { OX_PAD_O, OX_PAD_X, PLAYER_SPAWN, detectOxPad, type Point2D } from "@repo/utils/metaverse";
-import { CrowdPortraits, isDenseCrowd, spreadCrowd } from "../apps/metaverse/lib/class-crowd";
+import { appendClassMessages, type ClassMessage } from "../apps/metaverse/lib/classroom";
+import { CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "../apps/metaverse/lib/class-crowd";
 import { chatProblem } from "../apps/metaverse/lib/class-text.mjs";
 
 describe("Classroom visibility", () => {
+  it("retains a full round of 100 replies in order while limiting map labels", () => {
+    const round = Array.from({ length: 100 }, (_, i): ClassMessage => ({
+      kind: "chat", id: String(i), from: String(i), nickname: "참여자" + i, text: "준비 " + i, at: 3000 + i,
+    }));
+    const history = appendClassMessages(round.slice(0, 66), round.slice(66));
+    expect(history).toEqual(round);
+    expect(appendClassMessages(history, round)).toHaveLength(120);
+    const { labels } = mapBubbles(history, "0", 4000, 2);
+    expect([...labels.keys()]).toEqual(["99", "98", "0"]);
+    expect(mapBubbles(history, "0", 7200, 2).labels.size).toBe(0);
+  });
+
+  it("keeps private poke feedback during a chat burst and expires it before normal text", () => {
+    const poke: ClassMessage = { kind: "poke", from: "b", id: "poke", nickname: "하늘", text: "", target: "a", at: 1000 };
+    const chat: ClassMessage = { kind: "chat", from: "c", nickname: "별", id: "chat", text: "같이 가요", at: 1100 };
+    const active = mapBubbles([poke, chat], "a", 1200, 1);
+    expect(active.pokedAt).toBe(1000);
+    expect(active.labels.get("a")).toBe("하늘님이 콕!");
+    expect(active.labels.get("c")).toBe(chat.text);
+    expect([...mapBubbles([poke, chat], "a", 3300, 1).labels.keys()]).toEqual(["c"]);
+  });
+
   it("keeps a stationary group of 13 stable across the 3D ranking bonus and small position changes", () => {
     const me = { x: 0, y: 0 };
     const peers = Array.from({ length: 12 }, (_, i) => ({ x: 38 * (i % 4 + 1), y: 32 * Math.floor(i / 4) }));
