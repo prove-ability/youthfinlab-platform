@@ -50,6 +50,22 @@ export class FinplayRoom {
     for (const socket of this.clients.keys()) if (socket !== except) send(socket, data);
   }
 
+  flushMoves() {
+    this.flush = null;
+    this.prune(Date.now());
+    const points = [];
+    for (const [id, socket] of this.pending) {
+      const member = this.clients.get(socket);
+      if (!member) continue;
+      // A pending timer prevents hibernation. Save the latest position once
+      // per batch even when several movement packets arrive together.
+      try { socket.serializeAttachment(member); } catch { continue; }
+      points.push([id, member.player.x, member.player.y]);
+    }
+    this.pending.clear();
+    if (points.length) this.broadcast({ type: "points", points });
+  }
+
   fetch(request) {
     const actor = JSON.parse(decodeURIComponent(request.headers.get("X-Actor")));
     const player = { ...actor, x: clamp(actor.x, 1920), y: clamp(actor.y, 1280), emote: null, emoteAt: null };
@@ -57,7 +73,9 @@ export class FinplayRoom {
     this.prune(now);
     for (const [id, r] of this.recent)
       if (Math.max(r.social ?? 0, r.poke ?? 0, r.received ?? 0) <= now) this.recent.delete(id);
-    const state = { ...this.recent.get(player.profileId), player, expires: now + 300_000 };
+    // Spread reauthorization for classes that join together, never past 5 min.
+    const expires = now + 300_000 - Math.floor(Math.random() * 30_000);
+    const state = { ...this.recent.get(player.profileId), player, expires };
     this.nextExpiry = Math.min(this.nextExpiry, state.expires);
     for (const [peer, old] of this.clients) {
       if (old.player.profileId === actor.profileId) {
@@ -94,16 +112,13 @@ export class FinplayRoom {
     const from = player.profileId;
     if (data.type === "ping") return send(socket, { type: "pong" });
     if (data.type === "move") {
-      if (member.move > now || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
-      member.move = now + 90;
+      if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
       player.x = clamp(data.x, 1920);
       player.y = clamp(data.y, 1280);
-      this.pending.set(from, [from, player.x, player.y]);
-      if (!this.flush) this.flush = setTimeout(() => {
-        this.flush = null;
-        if (this.pending.size) this.broadcast({ type: "points", points: [...this.pending.values()] });
-        this.pending.clear();
-      }, 120);
+      // Stationary clients don't resend. Coalesce instead of dropping a last move.
+      this.pending.set(from, socket);
+      if (!this.flush) this.flush = setTimeout(() => this.flushMoves(), 120);
+      return;
     } else if (data.type === "emote") {
       if (member.emote > now || !EMOTES.has(data.emote)) return;
       member.emote = now + 2000;

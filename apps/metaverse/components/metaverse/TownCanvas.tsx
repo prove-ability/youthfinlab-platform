@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
 import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, station } from "@/lib/yeouido";
 import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
-import { CrowdPortraits, isDenseCrowd, spreadCrowd } from "@/lib/class-crowd";
+import { CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "@/lib/class-crowd";
 import type * as THREE_NS from "three";
 import {
   BASE_PLAYER_SPEED,
@@ -1873,6 +1873,13 @@ export function TownCanvas({
     let roster: readonly ClassmatePresenceDto[] | undefined;
     let crowd: readonly ClassmatePresenceDto[] = [];
     let nextLayout = 0;
+    let bubbleSource: readonly ClassMessage[] | undefined;
+    let bubbleLimit = 0;
+    let bubbleExpiry = 0;
+    let speech = mapBubbles([], undefined, 0, 0);
+    const touchScreen = window.matchMedia("(pointer: coarse)");
+    let nextPaint = 0;
+    let lastPaint = performance.now();
     let dense = false;
     const detailed = new Set<string>();
     const named = new Set<string>();
@@ -2169,6 +2176,18 @@ export function TownCanvas({
         return;
       }
       coveredView = covered ? viewRef.current : null;
+      // Sample controls and the answer pad every tick. On high-refresh touch
+      // screens a full class only needs 60 scene paints per second.
+      if (touchScreen.matches && p.classmates.length > 12) {
+        if (now < nextPaint - 1) {
+          rafId = requestAnimationFrame(renderFrame);
+          return;
+        }
+        const period = 1000 / 60;
+        nextPaint = (now - nextPaint >= period ? now : nextPaint) + period;
+      } else nextPaint = 0;
+      const paintElapsed = Math.min(0.1, (now - lastPaint) / 1000);
+      lastPaint = now;
       // 캔버스 렌더링
       const canvas = canvasRef.current;
       if (canvas) {
@@ -2360,21 +2379,16 @@ export function TownCanvas({
             nextLayout = now + 450;
           }
           const clock = Date.now();
-          const bubbles = new Map<string, string>();
-          let poke = 0;
-          for (const m of p.messages ?? []) {
-            const age = clock - m.at;
-            if (age > 4000) continue;
-            if (m.kind === "chat") {
-              const chars = Array.from(m.text);
-              bubbles.set(m.from, chars.slice(0, 15).join("") + (chars.length > 15 ? "…" : ""));
-            } else if (m.target && age < 2200) {
-              bubbles.set(m.from, "콕!");
-              bubbles.set(m.target, m.nickname + "님이 콕!");
-              if (m.target === p.myId && age < 560 && !reducedMotion.matches)
-                poke = Math.sin(age * Math.PI / 560) * 12;
-            }
+          const limit = crowd.length > 12 ? (viewWidth < 700 ? 2 : 5) : 12;
+          if (p.messages !== bubbleSource || limit !== bubbleLimit || clock >= bubbleExpiry) {
+            bubbleSource = p.messages;
+            bubbleLimit = limit;
+            speech = mapBubbles(p.messages ?? [], p.myId, clock, limit);
+            bubbleExpiry = speech.labels.size ? clock + 100 : Infinity;
           }
+          const bubbles = speech.labels;
+          const pokeAge = clock - speech.pokedAt;
+          const poke = pokeAge < 560 && !reducedMotion.matches ? Math.sin(pokeAge * Math.PI / 560) * 12 : 0;
           startedOtherRig = false;
           const used3DIds = new Set<string>();
           const animate = !reducedMotion.matches;
@@ -2450,7 +2464,7 @@ export function TownCanvas({
               (y / WORLD_HEIGHT) * 800 + (style.isPlayer ? 2 : 0),
             );
             updateCharacterRig3D(rig, {
-              dt: animate || style.isPlayer ? elapsed : 0,
+              dt: animate || style.isPlayer ? paintElapsed : 0,
               timeSec: animate ? animationTime / 1000 + entry.idleOffset : 0,
               isMoving: moving && (animate || Boolean(style.isPlayer)),
               reducedMotion: !animate,
@@ -2541,13 +2555,14 @@ export function TownCanvas({
 
           const smoothMap = classmateSmoothPosRef.current;
           const activeClassmateIds = new Set<string>();
+          const bubblePositions: Point2D[] = [];
           for (const mate of crowd) {
             activeClassmateIds.add(mate.profileId);
             const cur = smoothMap.get(mate.profileId) ?? {
               x: mate.x,
               y: mate.y,
             };
-            const lerpFactor = Math.min(1, dt * 4.5);
+            const lerpFactor = Math.min(1, paintElapsed * 4.5);
             const nextX = cur.x + (mate.x - cur.x) * lerpFactor;
             const nextY = cur.y + (mate.y - cur.y) * lerpFactor;
             const mDx = mate.x - cur.x;
@@ -2555,18 +2570,27 @@ export function TownCanvas({
             const movingMate = Math.hypot(mDx, mDy) > 2;
             smoothMap.set(mate.profileId, { x: nextX, y: nextY });
 
+            let speechText = bubbles.get(mate.profileId);
+            if (speechText && crowd.length > 12) {
+              const nearPlayer = Math.abs(nextX - playerRef.current.x) < 115 &&
+                Math.abs(nextY - playerRef.current.y) < 125;
+              const overlap = bubblePositions.some(pos =>
+                Math.abs(pos.x - nextX) < 190 && Math.abs(pos.y - nextY) < 145);
+              if (nearPlayer || overlap) speechText = undefined;
+              else bubblePositions.push({ x: nextX, y: nextY });
+            }
             drawActor(
               `mate:${mate.profileId}`,
               nextX,
               nextY,
               mate.avatarColor,
-              named.has(mate.profileId) || bubbles.has(mate.profileId) ? mate.nickname.trim() : "",
+              named.has(mate.profileId) || speechText ? mate.nickname.trim() : "",
               movingMate,
               Math.atan2(mDx, mDy),
               {
                 isClassmate: true,
                 equipped: mate.equipped,
-                speechText: bubbles.get(mate.profileId),
+                speechText,
                 emote: !p.muted?.has(mate.profileId) && mate.emoteAt && clock - Date.parse(mate.emoteAt) < 6000
                   ? mate.emote : null,
                 nowMs: animationTime,
@@ -2692,12 +2716,14 @@ export function TownCanvas({
           }
 
           // 접속 친구
+          overlayCtx.fillStyle = crowd.length > 20 ? "#aeffce" : "#5cc192";
+          overlayCtx.beginPath();
+          const dot = crowd.length > 20 ? 1 : 2.8;
           for (const mate of crowd) {
-            overlayCtx.fillStyle = crowd.length > 20 ? "#aeffce" : "#5cc192";
-            overlayCtx.beginPath();
-            overlayCtx.arc(mate.x * sx, mate.y * sy, crowd.length > 20 ? 1 : 2.8, 0, Math.PI * 2);
-            overlayCtx.fill();
+            overlayCtx.moveTo(mate.x * sx + dot, mate.y * sy);
+            overlayCtx.arc(mate.x * sx, mate.y * sy, dot, 0, Math.PI * 2);
           }
+          overlayCtx.fill();
 
           // 카메라 시야 박스
           overlayCtx.strokeStyle = "rgba(255, 255, 255, 0.55)";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Hand, MessagesSquare, MousePointerClick, SendHorizontal, UsersRound, Volume2, VolumeX, X } from "lucide-react";
 import type { ClassmatePresenceDto } from "@repo/utils/metaverse";
 import type { ClassMessage } from "@/lib/classroom";
@@ -26,6 +26,24 @@ export interface ClassChatProps {
 
 const greetings = ["안녕하세요!", "같이 가요!", "고마워요!"];
 const clock = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+
+// Position updates change the roster several times a second. A chat row
+// needs to render again only if its text, author or poke recipient changes.
+const MessageRow = memo(function MessageRow({
+  message: m, mine, target,
+}: { message: ClassMessage; mine: boolean; target?: string }) {
+  return (
+    <div className={styles.message} data-mine={mine} data-kind={m.kind}>
+      <div><bdi>{mine ? "나" : m.nickname}</bdi> <time>{clock.format(m.at)}</time></div>
+      <p dir="auto">{m.kind === "chat" ? m.text : (
+        <>
+          <MousePointerClick size={16} aria-hidden />
+          {!mine ? "나를 콕 찔렀어요!" : target ? target + "님을 콕 찔렀어요!" : "콕 찌르기를 보냈어요!"}
+        </>
+      )}</p>
+    </div>
+  );
+});
 
 export function ClassChat(props: ClassChatProps) {
   const [draft, setDraft] = useState("");
@@ -71,7 +89,7 @@ function ChatDialog({
     if (people) selectedRow.current?.scrollIntoView({ block: "nearest" });
   }, [people, selectedId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (log.current && (follow.current || latest?.from === myId)) {
       log.current.scrollTop = log.current.scrollHeight;
     }
@@ -171,18 +189,8 @@ function ChatDialog({
             {visible.map((m) => {
               const mine = m.from === myId;
               const target = m.kind === "poke" && mine
-                ? classmates.find((p) => p.profileId === m.target)?.nickname : null;
-              return (
-                <div key={m.id} className={styles.message} data-mine={mine} data-kind={m.kind}>
-                  <div><bdi>{mine ? "나" : m.nickname}</bdi> <time>{clock.format(m.at)}</time></div>
-                  <p dir="auto">{m.kind === "chat" ? m.text : (
-                    <>
-                      <MousePointerClick size={16} aria-hidden />
-                      {!mine ? "나를 콕 찔렀어요!" : target ? target + "님을 콕 찔렀어요!" : "콕 찌르기를 보냈어요!"}
-                    </>
-                  )}</p>
-                </div>
-              );
+                ? classmates.find((p) => p.profileId === m.target)?.nickname : undefined;
+              return <MessageRow key={m.id} message={m} mine={mine} target={target} />;
             })}
           </div>
           <div className={styles.composer}>

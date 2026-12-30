@@ -1,8 +1,35 @@
+import type { ClassMessage } from "./classroom";
 import { districtWalls, financialDistrictPad, padSpan, plazaPads } from "./yeouido";
 import {
   clearCampusPath, detectOxPad, OX_PAD_O, OX_PAD_X, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH,
   type ClassmatePresenceDto, type EquippedCosmetics, type Point2D,
 } from "@repo/utils/metaverse";
+
+// Chat history stays available in the dialog. Only the newest distinct
+// speakers get temporary labels on a busy map, with priority for my own chat
+// and private interactions. Traverse newest first to skip stale history.
+export function mapBubbles(
+  messages: readonly ClassMessage[], myId: string | undefined, now: number, limit: number,
+) {
+  const labels = new Map<string, string>();
+  let pokedAt = 0;
+  let speakers = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!;
+    const age = now - m.at;
+    if (age > 4000) break;
+    if (m.kind === "poke" && m.target && age < 2200) {
+      if (!labels.has(m.from)) labels.set(m.from, "콕!");
+      if (!labels.has(m.target)) labels.set(m.target, m.nickname + "님이 콕!");
+      if (!pokedAt && m.target === myId) pokedAt = m.at;
+    } else if (m.kind === "chat" && !labels.has(m.from)) {
+      if (m.from !== myId && speakers++ >= limit) continue;
+      const chars = Array.from(m.text);
+      labels.set(m.from, chars.slice(0, 15).join("") + (chars.length > 15 ? "…" : ""));
+    }
+  }
+  return { labels, pokedAt };
+}
 
 // Rank bonuses for existing 3D rigs must not change the density threshold.
 // Otherwise dropping the rigs also drops the bonus and rebuilds them next tick.
