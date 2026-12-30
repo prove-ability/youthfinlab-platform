@@ -44,17 +44,17 @@ function FaceIcon({ shape, skin }: { shape: AvatarAppearance["face"]; skin: stri
 
 // Small silhouettes keep all cuts visible without allocating another set of WebGL previews.
 const hairPaths: Record<AvatarAppearance["hair"], string> = {
-  bun: "M5 21Q3 10 13 7C6 -1 30 -1 23 7Q33 10 31 21L28 17Q20 15 18 10Q16 15 8 17Z",
+  bun: "M7 26Q2 12 12 8C10 -2 26 -2 24 8Q34 12 29 26L27 17Q21 16 18 11Q15 16 9 17Z",
   buns: "M7 15a6 6 0 1 1 6-9Q18 4 23 6a6 6 0 1 1 6 9l-1 7-3-7-6-3q-3 4-9 5l-2 5Z",
   bob: "M4 24Q3 4 18 4T32 24l-7 2-1-10h-3l-1-5-1 5h-8l-1 10Z",
   waves:
-    "M1 26C9 20 2 5 17 3C34 3 26 19 35 24Q32 30 25 27L24 16Q17 15 14 10L10 17L11 27Q5 30 1 26Z",
-  pony: "M5 20Q2 4 18 4L24 6Q32 2 33 13L35 24Q28 25 28 13L26 21L23 16L16 11Q15 15 8 16Z",
+    "M3 28Q6 25 3 21Q0 17 5 13C7 0 28 0 31 13Q36 17 33 21Q30 24 33 28Q23 29 26 17Q17 16 14 11L10 17Q13 29 3 28Z",
+  pony: "M6 20Q1 7 13 5Q18 3 25 6Q32 10 29 20L26 16Q21 15 19 10Q16 16 9 17Z",
   twins:
-    "M1 27L3 13Q3 9 8 10C12 1 24 1 28 10Q33 9 33 13L35 27L29 24L28 15L25 20L24 15L18 11L11 16L9 20L8 15L6 25Z",
-  sleek: "M5 28L6 14Q7 4 18 3Q30 3 31 15L32 28H24L25 16L17 9L11 16L12 28Z",
+    "M10 27Q1 27 1 19Q1 15 5 15C5 0 31 0 31 15Q35 15 35 19Q35 27 26 27L28 18Q21 16 20 11Q16 16 8 18Z",
+  sleek: "M4 28V16Q4 3 18 3Q32 3 32 16V28Q29 30 25 28V16H21L20 13L19 16H15L14 14L13 16H11V28Q8 30 4 28Z",
   side: "M6 21Q2 6 16 5L14 2Q32 3 30 18L27 20L25 12Q15 20 9 17L11 14Z",
-  crop: "M7 19L4 10L8 11L7 5L13 7L16 2L20 6L26 4L25 8L31 8L29 19L26 15L18 13L13 15L10 13Z",
+  crop: "M7 20Q3 11 9 7Q12 4 18 4Q32 4 29 20L26 14L23 16L21 13L18 16L15 13L12 16L10 14Z",
   curls:
     "M7 20Q0 17 5 12Q2 6 10 7Q12 1 17 5Q23 0 26 6Q34 5 31 12Q35 18 28 20L25 15Q21 18 18 14Q15 19 11 15Z",
   part: "M7 21Q1 9 9 6Q13 3 18 6C27 0 35 12 29 21L26 16Q20 14 18 10Q16 15 10 16Z",
@@ -71,6 +71,7 @@ function HairIcon({
 }) {
   return (
     <svg width="36" height="30" viewBox="0 0 36 30" aria-hidden="true">
+      {cut === "pony" && <path fill={color} d="M12 7Q18 -3 28 4Q36 10 30 23L24 13Z" />}
       <rect
         x="8"
         y="8"
@@ -82,6 +83,8 @@ function HairIcon({
         strokeOpacity=".14"
       />
       <path fill={color} d={hairPaths[cut]} />
+      {cut === "pony" && <path d="M18 5Q22 2 26 7" stroke="#FF704D" strokeWidth="2" fill="none" />}
+      {cut === "twins" && <path d="M4 16L7 17M29 17L32 16" stroke="#36BE9D" strokeWidth="2" />}
       <path d="M14 19v1m8-1v1" stroke="#281A27" strokeWidth="2.3" strokeLinecap="round" />
     </svg>
   );

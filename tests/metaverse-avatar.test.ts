@@ -124,6 +124,46 @@ describe("Finplay character rendering", () => {
   });
 
   describe.each([true, false])("avatar rendering at detail=%s", (detail) => {
+    it("covers the nape under hats and keeps the ponytail behind the head", async () => {
+      const { THREE } = await loadThreeCharacterDeps();
+      const { Model } = await import("../apps/metaverse/lib/avatar/model");
+      const { hairStyle } = await import("../apps/metaverse/lib/avatar/hair");
+      // Isolate the hair before the map batches it together with skin and accessories.
+      for (const hat of [undefined, "hat-cap", "hat-beret", "hat-bunny"]) {
+        for (const hair of ["crop", "part", "side", "curls", "bun", "buns", "pony"] as const) {
+          const model = new Model(detail);
+          const head = new THREE.Group();
+          try {
+            hairStyle(model, head, resolveAvatarAppearance({ appearance: { hair } }), hat);
+            model.build();
+            let nape = Infinity;
+            const tail = new THREE.Box3();
+            const point = new THREE.Vector3();
+            head.traverse((obj) => {
+              if (!(obj instanceof THREE.Mesh)) return;
+              const positions = obj.geometry.getAttribute("position");
+              for (let i = 0; i < positions.count; i++) {
+                point.fromBufferAttribute(positions, i);
+                if (Math.abs(point.x) < 0.095 && point.z < -0.138) nape = Math.min(nape, point.y);
+                // Beyond the back of the skull, both sides of the tie should have volume.
+                if (point.z < -0.29) tail.expandByPoint(point);
+              }
+            });
+            const label = hair + " / " + (hat ?? "bare");
+            if (hair === "pony") {
+              expect(tail.min.x, label).toBeLessThan(-0.08);
+              expect(tail.max.x, label).toBeGreaterThan(0.08);
+              expect(Math.abs(tail.getCenter(point).x), label).toBeLessThan(0.04);
+            } else {
+              expect(nape, label).toBeLessThan(0.06);
+            }
+          } finally {
+            model.dispose();
+          }
+        }
+      }
+    });
+
     async function createFingerprint() {
       const { buildAvatar, THREE } = await loadThreeCharacterDeps();
       return (

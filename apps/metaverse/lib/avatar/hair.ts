@@ -95,17 +95,20 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
       cs = Math.cos(flow);
     const fringe = smoothstep((cs + 0.07) / 0.85);
     // Keep the roots continuous behind the two curtains in three-quarter view.
-    const temple = cut === "part" ? 0.31 * bell((Math.abs(sn) - 0.61) / 0.25) : 0;
+    const temple = cut === "part" || cut === "waves" ? 0.31 * bell((Math.abs(sn) - 0.61) / 0.25) : 0;
     const start = -0.22 - 0.59 * smoothstep(-cs * 1.28) + 0.014 * Math.sin(10 * a) + (0.61 - temple) * fringe;
     const latitude = start + (pi / 2 - start) * Math.max(0, (t - 0.057) / 0.943);
     const p = Math.max(0, Math.cos(latitude)),
       q = Math.sin(latitude);
-    const coil =
-      13 * a +
-      1.56 * Math.sin(3 * a + t) +
-      0.48 * Math.sin(5 * a) +
-      (tied ? 3 * Math.sin(a) * Math.sin(pi * t) : 0);
-    const valley = m.detail ? (0.5 + 0.5 * Math.cos(coil)) ** 3 : 0;
+    // The map cap has 32 columns. Keep at least four samples across a lock
+    // so its shading stays continuous as the player turns.
+    const back = smoothstep((-cs - 0.04) * 1.65);
+    const coil = m.detail
+      ? 13 * a + 1.56 * Math.sin(3 * a + t) + 0.48 * Math.sin(5 * a) +
+        (tied ? 3 * Math.sin(a) * Math.sin(pi * t) : 0)
+      : 8 * a + 1.25 * Math.sin(2 * a + t * 2) + (cut === "side" ? 3 * t : 0);
+    const furrow = 0.5 + 0.5 * Math.cos(coil);
+    const valley = m.detail ? furrow ** 3 : back * furrow ** 2;
     const groove = m.detail ? (0.5 + 0.5 * Math.cos(26 * a + t * 1.32)) ** 4 : 0;
     const edge = 0.74 + 0.26 * smoothstep(t / 0.087);
     // The back of a tied style is pulled diagonally into the two knots.
@@ -113,20 +116,27 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
     const gather = tied
       ? smoothstep((-cs - 0.04) * 2.1) * smoothstep(t / 0.12) * smoothstep((0.98 - t) * 3.5)
       : 0;
-    const fan = (t - 0.31 * sn * sn - 0.18 * Math.abs(sn)) * 30;
-    const fold = (0.5 + 0.5 * Math.cos(fan)) ** 3;
+    const fan = (t - 0.31 * sn * sn - 0.18 * Math.abs(sn)) * (m.detail ? 30 : 20);
+    const fold = (0.5 + 0.5 * Math.cos(fan)) ** (m.detail ? 3 : 2);
     const split = bell(sn * 18);
-    const pull = gather * (0.039 - 0.032 * fold - 0.048 * split);
+    const pull = gather * (0.039 - (m.detail ? 0.032 : 0.067) * fold - 0.048 * split);
+    // Only the crown needs to flatten under a brim. Roll the rear rim down
+    // over the nape and turn it back into the skull at the last ring.
+    const nape = long || straight ? 0 :
+      back * smoothstep(t / 0.067) * smoothstep((0.45 - t) / 0.28);
+    const hem = (underHat ? 0.048 : 0.021) + 0.006 * Math.cos(8 * a) - 0.008 * sn * sn;
+    const relief = underHat ? 0.015 : m.detail ? 0.046 : 0.074;
     const volume =
-      edge * p ** 0.9 * (1 + pull - (0.046 * valley + 0.009 * groove) * p * (1 - 0.8 * gather));
-    const y = 0.226 + (straight ? 0.206 : 0.223) * q;
+      edge * p ** 0.9 * (1 + pull + 0.05 * nape -
+        (relief * valley + 0.009 * groove) * p * (1 - 0.8 * gather));
+    const y = 0.226 + (straight ? 0.206 : 0.223) * q - nape * hem;
     c.lerp(tips, 0.065 + 0.22 * (1 - t) ** 1.7)
       .lerp(sheen, 0.09 * bell((t - 0.51 + 0.044 * sn) / 0.095));
     c.multiplyScalar(
       0.92 -
-        (0.22 * valley + 0.1 * groove) * p * (1 - 0.7 * gather) -
+        ((m.detail ? 0.22 : 0.38) * valley + 0.1 * groove) * p * (1 - 0.7 * gather) -
         0.14 * (1 - t) -
-        gather * (0.17 * fold + 0.23 * split),
+        gather * ((m.detail ? 0.17 : 0.32) * fold + 0.23 * split),
     );
     return [(short && !hat ? 0.262 : 0.248) * volume * sn, y, -0.016 + 0.224 * volume * cs];
   });
@@ -140,14 +150,18 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
         cs = Math.cos(angle);
       const wave =
         cut === "waves" ? 0.022 * Math.cos(3.2 * pi * t + 0.6) : 0.005 * Math.sin(pi * t);
-      const groove = (0.5 + 0.5 * Math.cos(15 * a + 0.5 * Math.sin(4 * a))) ** 3;
-      const r = Math.sin(pi * t) ** 0.23 * (1 - 0.04 * groove);
+      const groove = (0.5 + 0.5 * Math.cos((m.detail ? 15 : 7) * a + 0.5 * Math.sin(4 * a))) ** 2;
+      const r = Math.sin(pi * t) ** 0.17 * (1 - 0.055 * groove);
       const width = 0.255 + wave - 0.06 * smoothstep((t - 0.67) / 0.33);
       const x = width * r * sn;
-      const y =
-        base + (0.41 - base) * t + (0.027 * sn * sn - 0.012 * Math.sin(6 * a)) * r * (1 - t);
-      const z = -0.115 + 0.143 * r * cs;
-      c.lerp(tips, 0.06 + 0.37 * (1 - t) ** 2).multiplyScalar(0.86 - 0.23 * groove);
+      // Roll the ends behind the collar instead of converging at the neck.
+      const rise = t * (0.44 + 0.56 * smoothstep(t / 0.28));
+      const roll = 0.041 * (1 - smoothstep(t / 0.078));
+      const y = base + roll + (0.41 - base) * rise + (0.021 * sn * sn + 0.017 * groove) * r * (1 - t);
+      const z = -0.115 + 0.143 * r * cs - 0.077 * (1 + r * cs) * smoothstep((0.46 - t) / 0.34);
+      c.lerp(tips, 0.06 + 0.37 * (1 - t) ** 2)
+        .lerp(sheen, 0.11 * bell((t - 0.61 + 0.08 * sn) / 0.14))
+        .multiplyScalar(0.91 - 0.4 * groove);
       return [x, y, z];
     });
   }
@@ -309,41 +323,24 @@ export function hairStyle(m: Model, head: Group, look: Look, hat?: string) {
   }
 
   if (cut === "pony") {
-    const tail = m.group(wig, [0, hat ? -0.092 : 0, hat ? -0.03 : 0]);
-    strand(
-      tail,
-      [
-        [0.063, 0.354, -0.148],
-        [0.279, 0.455, -0.197],
-        [0.222, 0.161, -0.22],
-        [0.303, 0.039, -0.14],
-      ],
-      0.098,
-      0.093,
-    );
-    strand(
-      tail,
-      [
-        [0.093, 0.338, -0.165],
-        [0.236, 0.389, -0.286],
-        [0.16, 0.187, -0.275],
-        [0.255, 0.063, -0.223],
-      ],
-      0.076,
-      0.075,
-    );
-    strand(
-      tail,
-      [
-        [0.126, 0.348, -0.17],
-        [0.263, 0.447, -0.077],
-        [0.214, 0.145, -0.146],
-        [0.292, 0.082, -0.121],
-      ],
-      0.054,
-      0.047,
-    );
-    m.ellipsoid(tail, "#ff704d", [0.126, 0.367, -0.145], [0.045, 0.078, 0.074], [0.2, -0.14, 0.36]);
+    // Gather three overlapping locks into one rounded ponytail. The outer
+    // locks curl back toward the centre, keeping the ends off the shoulders.
+    const low = underHat || hat === "hat-crown";
+    const tail = m.group(wig, low ? [0, -0.056, -0.07] : [0, 0, 0]);
+    if (low) tail.scale.y = 0.73;
+    m.ellipsoid(tail, "#FF704D", [0, 0.411, -0.143], [0.089, 0.051, 0.051], [0.25, 0, 0]);
+    strand(tail, [
+      [0.01, 0.404, -0.165], [0.11, 0.489, -0.307],
+      [0.107, 0.076, -0.361], [0.026, 0.025, -0.259],
+    ], 0.081, 0.075, true);
+    strand(tail, [
+      [-0.025, 0.399, -0.164], [-0.103, 0.456, -0.336],
+      [-0.119, 0.067, -0.347], [-0.018, 0.011, -0.265],
+    ], 0.07, 0.072, true);
+    strand(tail, [
+      [0.022, 0.411, -0.171], [-0.003, 0.46, -0.329],
+      [-0.025, 0.104, -0.423], [0.055, 0.012, -0.283],
+    ], 0.072, 0.067);
   }
 
   if (cut === "bun") {

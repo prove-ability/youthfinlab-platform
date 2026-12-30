@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
 import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, station } from "@/lib/yeouido";
 import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
-import { spreadCrowd } from "@/lib/class-crowd";
+import { CrowdPortraits, isDenseCrowd, spreadCrowd } from "@/lib/class-crowd";
 import type * as THREE_NS from "three";
 import {
   BASE_PLAYER_SPEED,
@@ -1775,6 +1775,30 @@ export function TownCanvas({
       if (hudCanvasRef.current) hudCanvasRef.current.hidden = true;
     };
 
+    const previews = new AbortController();
+    const sprites = new CrowdPortraits<HTMLCanvasElement | HTMLImageElement>(
+      (color, outfit) => {
+        const sprite = document.createElement("canvas");
+        sprite.width = sprite.height = 144;
+        const pen = sprite.getContext("2d");
+        if (pen) {
+          pen.scale(2, 2);
+          drawCharacter(pen, 36, 46, color, "", { equipped: outfit, isClassmate: true });
+        }
+        return sprite;
+      },
+      (color, outfit, ready) => {
+        void renderCharacterThumbnail3D(color, outfit, previews.signal, "campus").then(url => {
+          if (!url || previews.signal.aborted) return;
+          const image = new Image();
+          image.onload = () => {
+            if (!previews.signal.aborted) ready(image);
+          };
+          image.src = url;
+        });
+      },
+    );
+
     let removeContextListeners: (() => void) | undefined;
     const initThreeOverlay = async () => {
       const host = threeHostRef.current;
@@ -1825,6 +1849,7 @@ export function TownCanvas({
             renderer.domElement.hidden = false;
             renderer.domElement.style.display = "block";
             if (hudCanvasRef.current) hudCanvasRef.current.hidden = false;
+            sprites.restored();
             threeState.ready = true;
             invalidateView();
           } catch {
@@ -1848,8 +1873,6 @@ export function TownCanvas({
     let roster: readonly ClassmatePresenceDto[] | undefined;
     let crowd: readonly ClassmatePresenceDto[] = [];
     let nextLayout = 0;
-    const sprites = new WeakMap<EquippedCosmetics, HTMLCanvasElement | HTMLImageElement>();
-    const previews = new AbortController();
     let dense = false;
     const detailed = new Set<string>();
     const named = new Set<string>();
@@ -2325,9 +2348,9 @@ export function TownCanvas({
             const distance = (m: ClassmatePresenceDto) =>
               Math.hypot(m.x - playerRef.current.x, m.y - playerRef.current.y)
                 - (detailed.has("mate:" + m.profileId) ? 45 : 0);
-            const sorted = [...crowd].sort((a, b) => distance(a) - distance(b));
-            dense = sorted.length > 12 && distance(sorted[12]!) < 200;
+            dense = isDenseCrowd(crowd, playerRef.current, dense);
             const limit = dense ? 0 : viewWidth < 700 ? 7 : 14;
+            const sorted = dense ? [] : [...crowd].sort((a, b) => distance(a) - distance(b));
             detailed.clear();
             named.clear();
             sorted.slice(0, limit).forEach((m, i) => {
@@ -2387,26 +2410,7 @@ export function TownCanvas({
             }
 
             if (!highDetail && style.equipped) {
-              const outfit = style.equipped;
-              let sprite = sprites.get(outfit);
-              if (!sprite) {
-                sprite = document.createElement("canvas");
-                sprite.width = sprite.height = 144;
-                const pen = sprite.getContext("2d");
-                if (pen) {
-                  pen.scale(2, 2);
-                  drawCharacter(pen, 36, 46, color, "", { equipped: outfit, isClassmate: true });
-                  sprites.set(outfit, sprite);
-                  if (use3D) void renderCharacterThumbnail3D(color, outfit, previews.signal, "campus")
-                    .then(url => {
-                      if (!url || previews.signal.aborted) return;
-                      const image = new Image();
-                      image.onload = () => sprites.set(outfit, image);
-                      image.src = url;
-                    });
-                }
-              }
-              const portrait = sprite;
+              const portrait = sprites.get(color, style.equipped, use3D);
               actors.push({ y, draw: () => {
                 const close = dense && Math.hypot(playerRef.current.x - x, playerRef.current.y - y) < 43;
                 if (close) ctx.globalAlpha = 0.35;

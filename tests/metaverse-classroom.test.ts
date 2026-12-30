@@ -1,9 +1,51 @@
 import { describe, expect, it } from "vitest";
 import { OX_PAD_O, OX_PAD_X, PLAYER_SPAWN, detectOxPad, type Point2D } from "@repo/utils/metaverse";
-import { spreadCrowd } from "../apps/metaverse/lib/class-crowd";
+import { CrowdPortraits, isDenseCrowd, spreadCrowd } from "../apps/metaverse/lib/class-crowd";
 import { chatProblem } from "../apps/metaverse/lib/class-text.mjs";
 
 describe("Classroom visibility", () => {
+  it("keeps a stationary group of 13 stable across the 3D ranking bonus and small position changes", () => {
+    const me = { x: 0, y: 0 };
+    const peers = Array.from({ length: 12 }, (_, i) => ({ x: 38 * (i % 4 + 1), y: 32 * Math.floor(i / 4) }));
+    let dense = false;
+    const step = (distance: number) => (dense = isDenseCrowd([...peers, { x: distance, y: 0 }], me, dense));
+    expect([220, 220, 220, 220].map(step)).toEqual([false, false, false, false]);
+    expect([199, 201, 220, 245, 220].map(step)).toEqual([true, true, true, false, false]);
+    expect(isDenseCrowd(peers, me, true)).toBe(false);
+  });
+
+  it("upgrades a cached fallback after WebGL starts and reuses the portrait on subsequent restores", () => {
+    const callbacks: ((value: string) => void)[] = [];
+    const sprites = new CrowdPortraits<string>(() => "canvas", (_, __, ready) => callbacks.push(ready));
+    const outfit = { appearance: { hair: "crop" as const } };
+    const draw = (ready: boolean) => sprites.get("#abcdef", outfit, ready);
+    expect(draw(false)).toBe("canvas");
+    expect(callbacks).toHaveLength(0);
+    sprites.restored();
+    for (let i = 0; i < 60; i++) expect(draw(true)).toBe("canvas");
+    expect(callbacks).toHaveLength(1);
+    callbacks[0]!("crop");
+    sprites.restored();
+    expect(draw(true)).toBe("crop");
+    expect(callbacks).toHaveLength(1);
+  });
+
+  it("retries an unfinished portrait only when visible after recovery and ignores the old callback", () => {
+    const callbacks: ((value: string) => void)[] = [];
+    const sprites = new CrowdPortraits<string>(() => "canvas", (_, __, ready) => callbacks.push(ready));
+    const outfit = { hat: "hat-beret" };
+    const draw = () => sprites.get("#abcdef", outfit, true);
+    expect(draw()).toBe("canvas");
+    sprites.restored();
+    expect(callbacks).toHaveLength(1);
+    expect(draw()).toBe("canvas");
+    callbacks[0]!("late");
+    expect(draw()).toBe("canvas");
+    callbacks[1]!("restored");
+    expect(draw()).toBe("restored");
+    expect(callbacks).toHaveLength(2);
+  });
+
   const group = ({ x, y }: Point2D) => Array.from({ length: 99 }, (_, i) => ({
     x, y, profileId: String(i), nickname: "참가자" + i, avatarColor: "#ffc49d",
     equipped: {}, emote: null, emoteAt: null,
