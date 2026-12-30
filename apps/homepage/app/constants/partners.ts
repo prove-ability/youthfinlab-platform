@@ -15,14 +15,14 @@ export const LECTURE_LOCATION = [
 export const PARTNER_LOGOS: Record<(typeof LECTURE_LOCATION)[number], string> =
   {
     초록우산: "/partners/childfund.png",
-    세이브더칠드런: "/partners/save-children.png",
+    세이브더칠드런: "/partners/save-children.svg",
     "함께하는 사랑밭": "/partners/withgo.svg",
     "서울시 중구청": "/partners/junggu.png",
     하나은행: "/partners/hana-bank.png",
-    하나증권: "/partners/hana-securities.png",
+    하나증권: "/partners/hana-securities.svg",
     KSD나눔재단: "/partners/ksd-foundation.jpg",
     방배유스센터: "/partners/bangbae.svg",
-    용인청년LAB: "/partners/yongin.png",
-    한국자활복지개발원: "/partners/kdissw.png",
-    부산광역자활센터: "/partners/busan.png",
+    용인청년LAB: "/partners/yongin.jpg",
+    한국자활복지개발원: "/partners/kdissw.svg",
+    부산광역자활센터: "/partners/busan.svg",
   };

@@ -5,6 +5,19 @@ import Section from "@/components/ui/Section";
 import Typography from "@/components/ui/Typography";
 import { LECTURE_LOCATION, PARTNER_LOGOS } from "@/app/constants/partners";
 
+function logoStyle(name: (typeof LECTURE_LOCATION)[number]) {
+  // Blend the two white JPEG backgrounds into the section in both themes.
+  const blend = "mix-blend-multiply dark:mix-blend-screen";
+  if (name === "용인청년LAB") {
+    // The square source has wide margins above and below the wordmark.
+    return `${blend} object-cover object-[center_47%] dark:filter-[grayscale(1)_invert(1)_brightness(2.8)_contrast(1.15)]`;
+  }
+  if (name === "KSD나눔재단") {
+    return `${blend} object-scale-down dark:filter-[grayscale(1)_invert(1)_brightness(1.8)]`;
+  }
+  return "object-scale-down dark:brightness-0 dark:invert";
+}
+
 export default function Stats() {
   const renderItems = (isCopy: boolean) =>
     LECTURE_LOCATION.map((name) => (
@@ -19,14 +32,11 @@ export default function Stats() {
           width={160}
           height={48}
           className={cn(
-            "h-10 w-full object-scale-down",
+            "h-10 w-full",
+            logoStyle(name),
             name === "하나은행" || name === "하나증권"
               ? "max-w-[116px]"
-              : "max-w-32",
-            // Blend the KSD JPEG's white background into the section in both themes.
-            name === "KSD나눔재단"
-              ? "mix-blend-multiply dark:mix-blend-screen dark:filter-[grayscale(1)_invert(1)_brightness(1.8)]"
-              : "dark:brightness-0 dark:invert"
+              : "max-w-32"
           )}
         />
       </li>
