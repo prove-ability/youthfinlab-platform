@@ -1,8 +1,56 @@
 import { districtWalls, financialDistrictPad, padSpan, plazaPads } from "./yeouido";
 import {
   clearCampusPath, detectOxPad, OX_PAD_O, OX_PAD_X, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH,
-  type ClassmatePresenceDto, type Point2D,
+  type ClassmatePresenceDto, type EquippedCosmetics, type Point2D,
 } from "@repo/utils/metaverse";
+
+// Rank bonuses for existing 3D rigs must not change the density threshold.
+// Otherwise dropping the rigs also drops the bonus and rebuilds them next tick.
+export function isDenseCrowd(players: readonly Point2D[], me: Point2D, wasDense: boolean) {
+  if (players.length < 13) return false;
+  const radius = wasDense ? 245 : 200;
+  let nearby = 0;
+  for (const player of players) {
+    const dx = player.x - me.x, dy = player.y - me.y;
+    if (dx * dx + dy * dy < radius * radius && ++nearby === 13) return true;
+  }
+  return false;
+}
+
+// A canvas created while WebGL is unavailable can still be upgraded later.
+// Keep successful portraits across restores. Retry unfinished ones only once
+// per overlay, when the corresponding classmate is actually visible again.
+export class CrowdPortraits<T> {
+  private readonly entries = new WeakMap<EquippedCosmetics, { image: T; attempt: number | null }>();
+  private generation = 0;
+
+  constructor(
+    private readonly fallback: (color: string, outfit: EquippedCosmetics) => T,
+    private readonly load: (color: string, outfit: EquippedCosmetics, ready: (image: T) => void) => void,
+  ) {}
+
+  restored() {
+    this.generation++;
+  }
+
+  get(color: string, outfit: EquippedCosmetics, use3D: boolean) {
+    let entry = this.entries.get(outfit);
+    if (!entry) {
+      entry = { image: this.fallback(color, outfit), attempt: -1 };
+      this.entries.set(outfit, entry);
+    }
+    const generation = this.generation;
+    if (use3D && entry.attempt !== null && entry.attempt !== generation) {
+      entry.attempt = generation;
+      this.load(color, outfit, (image) => {
+        if (entry.attempt !== generation) return;
+        entry.image = image;
+        entry.attempt = null;
+      });
+    }
+    return entry.image;
+  }
+}
 
 const districtCell = (p: Point2D) => Math.round(p.x / 22) + ":" + Math.round(p.y / 18);
 const campusCell = (p: Point2D) => Math.round(p.x / 36) + ":" + Math.round(p.y / 32);
