@@ -1,6 +1,6 @@
 import { WORLD_HEIGHT, WORLD_WIDTH, type TownZoneId } from "@repo/utils/metaverse";
 import { speedTiles } from "./campus";
-import { company, districtBoosts, districtZones, outline, plazaPads } from "./yeouido";
+import { company, districtBoosts, districtZones, outline, plazaPads, plazaSign } from "./yeouido";
 
 const outlines = { O: outline("O"), X: outline("X") };
 type Pen = CanvasRenderingContext2D;
@@ -70,7 +70,7 @@ export function drawDistrict(
   sign(c, "여의도역", 960, 1062);
   for (const z of districtZones) {
     if (z.id === "ox_plaza") {
-      if (!round) sign(c, "OX 광장", 960, 535, zone === z.id || hover === z.id);
+      if (!round) sign(c, z.label, plazaSign.x, plazaSign.y, zone === z.id || hover === z.id);
       continue;
     }
     const p = z.triggerRect;

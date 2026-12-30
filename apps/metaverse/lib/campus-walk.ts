@@ -7,7 +7,7 @@ import {
   resolvePlayerMovement,
   type Point2D,
 } from "@repo/utils/metaverse";
-import { districtAt, districtWalls } from "./yeouido";
+import { districtAt, districtWalls, isPlazaSign, plazaCenter } from "./yeouido";
 import { campusZoneAt } from "./campus";
 
 // 난간 끝이 계단 입구다. 연못·건물에 가려진 모서리는 경유지에서 제외한다.
@@ -39,15 +39,16 @@ function walkableTarget(start: Point2D, goal: Point2D, walls: typeof SOLID_OBSTA
 }
 
 // 직선 이동이 막힌 경우에만 모서리를 경유해 목적지까지 최단 우회로를 찾는다.
-export function planCampusWalk(start: Point2D, goal: Point2D, city = false) {
+export function planCampusWalk(start: Point2D, goal: Point2D, city = false, plazaSignVisible = false) {
   const walls = city ? districtWalls : SOLID_OBSTACLES;
   const corners = city ? districtCorners : campusCorners;
   // 미니맵의 건물 지붕을 눌러도 실제로 걸어갈 수 있는 문 앞에서 멈춘다.
   const zone = (city ? districtAt : campusZoneAt)(goal.x, goal.y);
   const door = zone && zone.id !== "ox_plaza" ? zone.triggerRect : null;
+  const target = city && plazaSignVisible && isPlazaSign(goal) ? plazaCenter : goal;
   const point = door
     ? { x: door.x + door.width / 2, y: door.y + door.height / 2 }
-    : walkableTarget(start, goal, walls, corners);
+    : walkableTarget(start, target, walls, corners);
   const turns: Point2D[] = [];
   if (clearCampusPath(start, point, PLAYER_RADIUS, walls)) return { point, turns };
   const pending = new Set([...corners, point]);
