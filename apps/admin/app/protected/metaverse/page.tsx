@@ -19,7 +19,7 @@ export default async function MetaversePage() {
         <div>
           <h1 className="text-2xl font-bold">핀플레이 (인터랙티브 금융 플레이그라운드)</h1>
           <p className="text-sm text-muted-foreground">
-            기업 연수부터 학교 수업까지, 교육 대상과 금융 주제에 맞춰 캠퍼스나 여의도 금융가에서 수업을 진행하세요.
+            기업 연수부터 학교 수업까지, 교육 대상과 금융 주제에 맞춰 캠퍼스나 여의도 금융지구에서 수업을 진행하세요.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -29,7 +29,7 @@ function walk(from: Point2D, goal: Point2D, stride: number) {
   }
   throw new Error("Route did not finish");
 }
-describe("여의도 금융가", () => {
+describe("여의도 금융지구", () => {
   it.each([3, 12, 28])("walks every pair of destinations at stride %i", (stride) => {
     for (const from of routes) for (const goal of routes) expect(walk(from, goal, stride)).toEqual(goal);
   });

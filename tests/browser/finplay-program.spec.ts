@@ -18,11 +18,11 @@ for (const width of [390, 1280]) {
     await expect(dialog.getByRole("radio", { name: "성인" })).toBeChecked();
     const maps = dialog.getByRole("group", { name: "수업 공간" });
     const campus = maps.getByRole("radio", { name: "핀플레이 캠퍼스" });
-    const yeouido = maps.getByRole("radio", { name: "여의도 금융가" });
+    const yeouido = maps.getByRole("radio", { name: "여의도 금융지구" });
     await expect(campus).toBeChecked();
     await campus.press("ArrowRight");
     await expect(yeouido).toBeChecked();
-    await expect(maps.getByText("여의도 금융가에 입장합니다")).toBeVisible();
+    await expect(maps.getByText("여의도 금융지구에 입장합니다")).toBeVisible();
     await maps.locator('img[src="/program/campus.webp"]').click();
     await expect(campus).toBeChecked();
     await maps.locator('img[src="/program/yeouido.webp"]').click();

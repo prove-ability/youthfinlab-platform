@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
 import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, station } from "@/lib/yeouido";
 import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
-import { CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "@/lib/class-crowd";
+import { bubbleCenter, CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "@/lib/class-crowd";
 import type * as THREE_NS from "three";
 import {
   BASE_PLAYER_SPEED,
@@ -349,6 +349,7 @@ interface MapActorStyle {
   emote?: TownEmote | null;
   speechText?: string | null;
   speechLift?: number;
+  speechX?: number;
   boosted?: boolean;
   nowMs?: number;
 }
@@ -900,7 +901,7 @@ function drawCharacter(
   }
 
   // 이모티콘 말풍선 / 근접 NPC 인사
-  if (options?.emote) {
+  if (options?.emote && !options.speechText) {
     const floatY = Math.sin((options.nowMs ?? 0) / 220) * 2.5;
     const bubbleY = -48 + bob + floatY;
     ctx.fillStyle = "#ffffff";
@@ -916,6 +917,7 @@ function drawCharacter(
     ctx.textBaseline = "middle";
     ctx.fillText(options.emote, 0, bubbleY - 1);
   } else if (options?.speechText) {
+    ctx.translate(options.speechX ?? 0, 0);
     ctx.font = "600 10.5px Pretendard, sans-serif";
     const textW = ctx.measureText(options.speechText).width;
     const bw = textW + 18;
@@ -998,7 +1000,7 @@ function drawActorNameAndBubble(
     ctx.fillText(label, 0, 9.2);
   }
 
-  if (options?.emote) {
+  if (options?.emote && !options.speechText) {
     const floatY = Math.sin((options.nowMs ?? 0) / 220) * 2.5;
     const center = bubbleY + floatY;
     ctx.fillStyle = "#ffffff";
@@ -1014,6 +1016,7 @@ function drawActorNameAndBubble(
     ctx.textBaseline = "middle";
     ctx.fillText(options.emote, 0, center - 1);
   } else if (options?.speechText) {
+    ctx.translate(options.speechX ?? 0, 0);
     ctx.font = "600 10.5px Pretendard, sans-serif";
     const textW = ctx.measureText(options.speechText).width;
     const bw = textW + 18;
@@ -2379,12 +2382,18 @@ export function TownCanvas({
             nextLayout = now + 450;
           }
           const clock = Date.now();
+          const smoothMap = classmateSmoothPosRef.current;
           const limit = crowd.length > 12 ? (viewWidth < 700 ? 2 : 5) : 12;
           if (p.messages !== bubbleSource || limit !== bubbleLimit || clock >= bubbleExpiry) {
             bubbleSource = p.messages;
             bubbleLimit = limit;
-            speech = mapBubbles(p.messages ?? [], p.myId, clock, limit);
-            bubbleExpiry = speech.labels.size ? clock + 100 : Infinity;
+            speech = mapBubbles(p.messages ?? [], p.myId, clock, limit, crowd.length > 12 ? {
+              positions: smoothMap, player: playerRef.current, x: camX,
+              y: camY + (city ? MAP_FEET_OFFSET : 0), width: viewWidth, height: viewHeight,
+            } : undefined);
+            // An empty viewport can still pan to a speaker before the message expires.
+            const latest = p.messages?.at(-1);
+            bubbleExpiry = latest && clock - latest.at <= 4000 ? clock + 100 : Infinity;
           }
           const bubbles = speech.labels;
           const pokeAge = clock - speech.pokedAt;
@@ -2423,6 +2432,9 @@ export function TownCanvas({
               return;
             }
 
+            if (style.speechText) {
+              style.speechX = bubbleCenter(screenX, viewWidth, style.speechText) - screenX;
+            }
             if (!highDetail && style.equipped) {
               const portrait = sprites.get(color, style.equipped, use3D);
               actors.push({ y, draw: () => {
@@ -2553,9 +2565,7 @@ export function TownCanvas({
             }
           }
 
-          const smoothMap = classmateSmoothPosRef.current;
           const activeClassmateIds = new Set<string>();
-          const bubblePositions: Point2D[] = [];
           for (const mate of crowd) {
             activeClassmateIds.add(mate.profileId);
             const cur = smoothMap.get(mate.profileId) ?? {
@@ -2570,15 +2580,7 @@ export function TownCanvas({
             const movingMate = Math.hypot(mDx, mDy) > 2;
             smoothMap.set(mate.profileId, { x: nextX, y: nextY });
 
-            let speechText = bubbles.get(mate.profileId);
-            if (speechText && crowd.length > 12) {
-              const nearPlayer = Math.abs(nextX - playerRef.current.x) < 115 &&
-                Math.abs(nextY - playerRef.current.y) < 125;
-              const overlap = bubblePositions.some(pos =>
-                Math.abs(pos.x - nextX) < 190 && Math.abs(pos.y - nextY) < 145);
-              if (nearPlayer || overlap) speechText = undefined;
-              else bubblePositions.push({ x: nextX, y: nextY });
-            }
+            const speechText = bubbles.get(mate.profileId);
             drawActor(
               `mate:${mate.profileId}`,
               nextX,
@@ -2591,6 +2593,7 @@ export function TownCanvas({
                 isClassmate: true,
                 equipped: mate.equipped,
                 speechText,
+                speechLift: speechText ? speech.lifts.get(mate.profileId) : undefined,
                 emote: !p.muted?.has(mate.profileId) && mate.emoteAt && clock - Date.parse(mate.emoteAt) < 6000
                   ? mate.emote : null,
                 nowMs: animationTime,
@@ -2757,7 +2760,7 @@ export function TownCanvas({
           overlayCtx.textBaseline = "bottom";
           overlayCtx.shadowColor = "#102939";
           overlayCtx.shadowBlur = 3;
-          overlayCtx.fillText(city ? "여의도 금융가" : "캠퍼스 미니맵", 8, MINIMAP_H - 6);
+          overlayCtx.fillText(city ? "여의도 금융지구" : "캠퍼스 미니맵", 8, MINIMAP_H - 6);
 
           overlayCtx.restore();
 
@@ -2950,7 +2953,7 @@ export function TownCanvas({
         onClick={handleCanvasClick}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
-        aria-label={city ? "여의도 금융가 지도 (방향키, 건물 또는 미니맵 클릭으로 이동)" : "핀플레이 2F/1F 인터랙티브 캠퍼스 맵 (방향키, 계단 이동, 미니맵 클릭으로 탐험)"}
+        aria-label={city ? "여의도 금융지구 지도 (방향키, 건물 또는 미니맵 클릭으로 이동)" : "핀플레이 2F/1F 인터랙티브 캠퍼스 맵 (방향키, 계단 이동, 미니맵 클릭으로 탐험)"}
         className={`block h-full w-full touch-none ${
           cursorMode === "pointer" ? "cursor-pointer" : "cursor-crosshair"
         }`}

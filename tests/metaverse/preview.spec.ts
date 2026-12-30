@@ -14,13 +14,31 @@ test("전체 화면을 열고 닫아도 같은 영상과 퀴즈, 일시정지 �
   await expect(modal).toBeVisible();
   await expect(modal.locator("video")).toHaveJSProperty("paused", true);
   expect(await clip.evaluate((v) => v.currentTime)).toBeCloseTo(pausedAt, 1);
-  await expect(modal.getByText(/250만 원 중/)).toBeVisible();
+  await expect(modal.getByText(/예금으로 대출 원금을/)).toBeVisible();
   await modal.getByRole("button", { name: "영상 재생" }).click();
   await expect.poll(() => clip.evaluate((v) => v.currentTime)).toBeGreaterThan(pausedAt);
   await modal.getByRole("button", { name: "전체 화면 닫기" }).click();
   await expect(modal).not.toBeVisible();
   await expect(expand).toBeFocused();
   await expect(clip).toHaveJSProperty("paused", false);
+});
+
+test("성인과 기관의 재무 사례가 OX 영상의 질문과 해설에 함께 반영된다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#preview");
+  const preview = page.locator("#preview");
+  const clip = preview.locator("video");
+  await expect(preview.getByRole("button", { name: "여의도 금융지구" })).toBeVisible();
+  await expect(preview.getByText(/상환 전후의 자산과 부채/)).toBeVisible();
+  await page.getByRole("button", { name: /기업·공공기관/ }).click();
+  await preview.getByRole("button", { name: "OX 퀴즈", exact: true }).click();
+  await expect(preview.getByText(/인건비 7천만 원/)).toBeVisible();
+  await expect(preview.getByText(/영업이익이 흑자여도/, { exact: false }).first()).toBeVisible();
+  await preview.getByRole("button", { name: "영상 재생", exact: true }).click();
+  await expect.poll(() => clip.evaluate((video) => video.currentTime > 0)).toBe(true);
+  await preview.getByRole("button", { name: "영상 일시정지" }).click();
+  await clip.evaluate((video) => { video.currentTime = 8.75; });
+  await expect(preview.getByText(/외상 매출은 이번 달/)).toBeVisible();
 });
 
 test.describe("모바일 영상", () => {

@@ -18,7 +18,7 @@ export interface FinplayProgram {
 
 export const MAP_THEME_META = {
   campus: { label: "핀플레이 캠퍼스" },
-  yeouido: { label: "여의도 금융가" },
+  yeouido: { label: "여의도 금융지구" },
 } as const satisfies Record<FinplayMapTheme, { label: string }>;
 
 // Existing classes and profile snapshots predate the map picker.

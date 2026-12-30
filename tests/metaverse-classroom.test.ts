@@ -17,6 +17,17 @@ describe("Classroom visibility", () => {
     expect(mapBubbles(history, "0", 7200, 2).labels.size).toBe(0);
   });
 
+  it("does not revive an older reply when the latest one would cover the local player", () => {
+    const view = {
+      x: 400, y: 100, width: 390, height: 844, player: { x: 600, y: 500 },
+      positions: new Map([["a", { x: 750, y: 600 }]]),
+    };
+    const yes: ClassMessage = { id: "1", kind: "chat", from: "a", nickname: "하늘", at: 100, text: "네" };
+    const no = { ...yes, id: "2", at: 1500, text: "아니요, 다시 생각해 봤어요" };
+    expect(mapBubbles([yes], "me", 1600, 2, view).labels.get("a")).toBe("네");
+    expect(mapBubbles([yes, no], "me", 1600, 2, view).labels.has("a")).toBe(false);
+  });
+
   it("keeps private poke feedback during a chat burst and expires it before normal text", () => {
     const poke: ClassMessage = { kind: "poke", from: "b", id: "poke", nickname: "하늘", text: "", target: "a", at: 1000 };
     const chat: ClassMessage = { kind: "chat", from: "c", nickname: "별", id: "chat", text: "같이 가요", at: 1100 };
@@ -25,6 +36,35 @@ describe("Classroom visibility", () => {
     expect(active.labels.get("a")).toBe("하늘님이 콕!");
     expect(active.labels.get("c")).toBe(chat.text);
     expect([...mapBubbles([poke, chat], "a", 3300, 1).labels.keys()]).toEqual(["c"]);
+  });
+
+  it("fills the mobile slots with visible replies, reserving my own bubble even when friends stand close", () => {
+    const positions = new Map([
+      ["right", { x: 680, y: 504 }], ["left", { x: 520, y: 500 }],
+      ["far", { x: 1100, y: 500 }], ["top", { x: 560, y: 160 }],
+    ]);
+    const view = { x: 400, y: 100, width: 390, height: 844, player: { x: 600, y: 500 }, positions };
+    const messages = ["me", "right", "left", "far", "top", "departed"].map((id, i): ClassMessage =>
+      ({ id, from: id, kind: "chat", text: id, at: 1000 + i, nickname: id }));
+    const { labels, lifts } = mapBubbles(messages, "me", 1400, 2, view);
+    expect([...labels.keys()]).toEqual(["left", "right", "me"]);
+    expect(lifts.get("left")).toBe(48);
+    expect(lifts.get("right")).toBe(52);
+    positions.set("right", { x: 532, y: 504 });
+    expect(mapBubbles(messages, "me", 1450, 2, view).lifts.get("right")).toBe(100);
+    const panned = mapBubbles(messages, "me", 2000, 2, { ...view, x: 840 });
+    expect([...panned.labels.keys()]).toEqual(["far", "me"]);
+    expect(mapBubbles(messages, "me", 5100, 2, view).labels.size).toBe(0);
+  });
+
+  it("skips a bubble obscuring my face and gives its slot to a readable older reply", () => {
+    const positions = new Map([
+      ["near", { x: 600, y: 600 }], ["other", { x: 800, y: 500 }],
+    ]);
+    const view = { x: 0, y: 0, width: 1440, height: 960, player: { x: 600, y: 500 }, positions };
+    const messages = ["other", "near"].map((id, i): ClassMessage =>
+      ({ id, from: id, kind: "chat", text: id, at: 1000 + i, nickname: id }));
+    expect([...mapBubbles(messages, "me", 1200, 1, view).labels.keys()]).toEqual(["other"]);
   });
 
   it("keeps a stationary group of 13 stable across the 3D ranking bonus and small position changes", () => {

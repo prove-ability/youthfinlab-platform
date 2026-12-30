@@ -5,13 +5,57 @@ import {
   type ClassmatePresenceDto, type EquippedCosmetics, type Point2D,
 } from "@repo/utils/metaverse";
 
-// Chat history stays available in the dialog. Only the newest distinct
-// speakers get temporary labels on a busy map, with priority for my own chat
-// and private interactions. Traverse newest first to skip stale history.
+interface BubbleView {
+  positions: ReadonlyMap<string, Point2D>;
+  player: Point2D;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// Match the 10.5px canvas font, including padding and a little room for motion.
+const bubbleRadius = (text: string) => Math.min(108, 12 + text.length * 6);
+export function bubbleCenter(screenX: number, width: number, text: string) {
+  const radius = bubbleRadius(text);
+  return Math.max(radius, Math.min(width - radius, screenX));
+}
+
+// A nearby reply can sit above my own bubble. Allow for hats and motion
+// between layout passes, and keep the player's face and name clear.
+function bubbleLift(view: BubbleView, actor: Point2D, text: string, placed: (Point2D & { radius: number })[]) {
+  const { player, x, y, width, height } = view;
+  if (actor.x < x || actor.x > x + width || actor.y > y + height) return;
+  const center = x + bubbleCenter(actor.x - x, width, text);
+  const radius = bubbleRadius(text);
+  const dx = Math.abs(center - player.x);
+  let row = actor.y;
+  while (row >= y + 115 && actor.y - row <= 110) {
+    if (dx < radius + 105 && row > player.y - 46 && row < player.y + 150) {
+      row = player.y - 48;
+      continue;
+    }
+    const other = placed.find(p => Math.abs(p.x - center) < p.radius + radius && Math.abs(p.y - row) < 46);
+    if (other) {
+      row = other.y - 48;
+      continue;
+    }
+    placed.push({ x: center, y: row, radius });
+    return actor.y - row;
+  }
+}
+
+// Only spend a slot when a speaker can be seen. Traverse newest first so
+// roster order cannot hide a more recent reply. My own chat and private
+// interactions are independent of the public bubble limit.
 export function mapBubbles(
   messages: readonly ClassMessage[], myId: string | undefined, now: number, limit: number,
+  view?: BubbleView,
 ) {
   const labels = new Map<string, string>();
+  const lifts = new Map<string, number>();
+  const seen = new Set<string>();
+  const placed: (Point2D & { radius: number })[] = [];
   let pokedAt = 0;
   let speakers = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -23,12 +67,25 @@ export function mapBubbles(
       if (!labels.has(m.target)) labels.set(m.target, m.nickname + "님이 콕!");
       if (!pokedAt && m.target === myId) pokedAt = m.at;
     } else if (m.kind === "chat" && !labels.has(m.from)) {
-      if (m.from !== myId && speakers++ >= limit) continue;
+      if (m.from !== myId) {
+        if (speakers >= limit) continue;
+        if (view) {
+          // If a newer reply cannot fit, never display an older reply in its place.
+          if (seen.has(m.from)) continue;
+          seen.add(m.from);
+          const pos = view.positions.get(m.from);
+          if (!pos) continue;
+          const lift = bubbleLift(view, pos, m.text, placed);
+          if (lift === undefined) continue;
+          if (lift) lifts.set(m.from, lift);
+        }
+        speakers++;
+      }
       const chars = Array.from(m.text);
       labels.set(m.from, chars.slice(0, 15).join("") + (chars.length > 15 ? "…" : ""));
     }
   }
-  return { labels, pokedAt };
+  return { labels, lifts, pokedAt };
 }
 
 // Rank bonuses for existing 3D rigs must not change the density threshold.

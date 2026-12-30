@@ -46,6 +46,7 @@ import {
 } from "@repo/utils/metaverse";
 import {
   playSoundEffect,
+  prepareSoundEffects,
   readSfxEnabledPreference,
   writeSfxEnabledPreference,
 } from "@/lib/sound-fx";
@@ -208,6 +209,9 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   useEffect(() => {
     setSfxEnabled(readSfxEnabledPreference());
   }, []);
+  useEffect(() => {
+    if (sfxEnabled) return prepareSoundEffects();
+  }, [sfxEnabled]);
 
   const handleToggleSfx = () => {
     setSfxEnabled((prev) => {
@@ -741,11 +745,11 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   );
 
   const shortcuts = (
-    <section className="fp-places" inert={classOxActive || oxLocked || switching} aria-label={city ? "여의도 금융가 바로가기" : "캠퍼스 바로가기"}>
+    <section className="fp-places" inert={classOxActive || oxLocked || switching} aria-label={city ? "여의도 금융지구 바로가기" : "캠퍼스 바로가기"}>
       <h3>장소 바로가기</h3>
       <div className="fp-places-list">
         {city && <button type="button" onClick={() => setOpenModal("guide")}>
-          <MapPin size={18} aria-hidden />금융가 지도 · 탐방 {completed.length}/4<ChevronRight size={16} aria-hidden/>
+          <MapPin size={18} aria-hidden />금융지구 지도 · 탐방 {completed.length}/4<ChevronRight size={16} aria-hidden/>
         </button>}
         {(city ? [
           {id:"ox_plaza",label:"OX 광장"}, {id:"quiz_center",label:"단답 퀴즈"},
@@ -1158,7 +1162,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {immersive && openModal === "menu" && (
         <DialogModal
           open
-          title={city ? "여의도 금융가 메뉴" : "캠퍼스 메뉴"}
+          title={city ? "여의도 금융지구 메뉴" : "캠퍼스 메뉴"}
           maxWidthClass="max-w-2xl"
           onClose={() => setOpenModal(null)}
         >
