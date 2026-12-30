@@ -4,6 +4,8 @@ import { chatProblem } from "../lib/class-text.mjs";
 // Socket attachments survive hibernation. Chat is never written to storage.
 const EMOTES = new Set(["👍", "🎉", "💡", "💖", "👋"]);
 const clamp = (n, edge) => Math.max(16, Math.min(edge - 16, Math.round(n)));
+// Spread reauthorization for classes that join together, never past 5 min.
+const expiry = now => now + 300_000 - Math.floor(Math.random() * 30_000);
 function send(socket, packet) {
   try {
     socket.send(typeof packet === "string" ? packet : JSON.stringify(packet));
@@ -68,14 +70,28 @@ export class FinplayRoom {
 
   fetch(request) {
     const actor = JSON.parse(decodeURIComponent(request.headers.get("X-Actor")));
-    const player = { ...actor, x: clamp(actor.x, 1920), y: clamp(actor.y, 1280), emote: null, emoteAt: null };
     const now = Date.now();
     this.prune(now);
+    if (request.method === "POST") {
+      // The Worker has just rechecked the signed session and class membership.
+      // A delayed renewal must never refresh a replacement tab or rejoin a room.
+      const connectionId = request.headers.get("X-Finplay-Connection");
+      for (const [socket, member] of this.clients) {
+        if (!connectionId || member.connectionId !== connectionId || member.player.profileId !== actor.profileId) continue;
+        const renewed = { ...member, expires: expiry(now) };
+        socket.serializeAttachment(renewed);
+        this.clients.set(socket, renewed);
+        this.nextExpiry = Math.min(this.nextExpiry, renewed.expires);
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 409 });
+    }
+    const player = { ...actor, x: clamp(actor.x, 1920), y: clamp(actor.y, 1280), emote: null, emoteAt: null };
     for (const [id, r] of this.recent)
       if (Math.max(r.social ?? 0, r.poke ?? 0, r.received ?? 0) <= now) this.recent.delete(id);
-    // Spread reauthorization for classes that join together, never past 5 min.
-    const expires = now + 300_000 - Math.floor(Math.random() * 30_000);
-    const state = { ...this.recent.get(player.profileId), player, expires };
+    const expires = expiry(now);
+    const connectionId = crypto.randomUUID();
+    const state = { ...this.recent.get(player.profileId), player, expires, connectionId };
     this.nextExpiry = Math.min(this.nextExpiry, state.expires);
     for (const [peer, old] of this.clients) {
       if (old.player.profileId === actor.profileId) {
@@ -89,7 +105,7 @@ export class FinplayRoom {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(state);
     this.clients.set(server, state);
-    send(server, { type: "welcome", players: Array.from(this.clients.values(), s => s.player) });
+    send(server, { type: "welcome", connectionId, players: Array.from(this.clients.values(), s => s.player) });
     this.broadcast({ type: "join", player }, server);
     return new Response(null, { status: 101, webSocket: client });
   }

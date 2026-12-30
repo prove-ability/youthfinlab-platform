@@ -19,7 +19,7 @@ export function appendClassMessages(previous: ClassMessage[], incoming: ClassMes
 }
 
 type Packet =
-  | { type: "welcome"; players: ClassmatePresenceDto[] }
+  | { type: "welcome"; connectionId?: string; players: ClassmatePresenceDto[] }
   | { type: "join"; player: ClassmatePresenceDto }
   | { type: "leave"; profileId: string }
   | { type: "points"; points: [string, number, number][] }
@@ -79,7 +79,33 @@ export function useClassroom(
     let lastReply = 0;
     let last = "";
     let replaced = false;
+    let renewal: number | undefined;
+    let pendingRenewal: AbortController | undefined;
+    // Renew before the earliest 270s server expiry. Preserve the live socket
+    // and its position while the Worker rechecks the signed class membership.
+    const scheduleRenewal = (ws: WebSocket, connectionId: string, retrying = false) => {
+      window.clearTimeout(renewal);
+      renewal = window.setTimeout(async () => {
+        if (stopped || socket.current !== ws) return;
+        const controller = new AbortController();
+        pendingRenewal = controller;
+        const timeout = window.setTimeout(() => controller.abort(), 5000);
+        const response = await fetch("/api/classroom/renew", {
+          method: "POST", mode: "same-origin", redirect: "error", signal: controller.signal,
+          headers: { "X-Finplay-Connection": connectionId },
+        }).catch(() => null);
+        window.clearTimeout(timeout);
+        if (stopped || socket.current !== ws) return;
+        pendingRenewal = undefined;
+        if (response?.status === 204) scheduleRenewal(ws, connectionId);
+        else if (!retrying && (!response || response.status >= 500)) scheduleRenewal(ws, connectionId, true);
+        // Otherwise let the normal server expiry and reconnect flow take over.
+      }, retrying ? 2500 : 240_000 + Math.random() * 15_000);
+    };
     const offline = () => {
+      window.clearTimeout(renewal);
+      pendingRenewal?.abort();
+      pendingRenewal = undefined;
       socket.current = null;
       live.current = false;
       setConnected(false);
@@ -124,6 +150,7 @@ export function useClassroom(
               replaced = true;
               return ws.close(4001);
             }
+            if (packet.connectionId) scheduleRenewal(ws, packet.connectionId);
             roster.clear();
             for (const p of packet.players) if (p.profileId !== myId) roster.set(p.profileId, p);
             last = "";

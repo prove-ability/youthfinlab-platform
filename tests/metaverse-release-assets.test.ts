@@ -21,6 +21,47 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+describe("Finplay in-place classroom renewal", () => {
+  const connection = crypto.randomUUID();
+  const headers = { Origin: origin, Cookie: "class=test", "X-Finplay-Connection": connection };
+  const roomFetch = vi.fn();
+  const rooms = { idFromName: vi.fn(), get: () => ({ fetch: roomFetch }) };
+  const renew = (requestHeaders: HeadersInit, method = "POST") => worker.fetch(
+    new Request(origin + "/api/classroom/renew", { method, headers: requestHeaders }),
+    { ...env, FINPLAY_ROOMS: rooms }, {},
+  );
+
+  it("rejects invalid requests and former members before reaching the room", async () => {
+    expect((await renew(headers, "GET")).status).toBe(405);
+    expect((await renew({ ...headers, "X-Finplay-Connection": "invalid" })).status).toBe(400);
+    expect((await renew({ ...headers, Origin: "https://example.org" })).status).toBe(403);
+    expect((await renew({ ...headers, Cookie: "" })).status).toBe(403);
+    expect(appFetch).not.toHaveBeenCalled();
+    appFetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    expect((await renew(headers)).status).toBe(403);
+    expect(rooms.idFromName).not.toHaveBeenCalled();
+    expect(roomFetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the authenticated class and actor, forwarding only the connection identifier", async () => {
+    const actor = { profileId: "p1", nickname: "다온" };
+    appFetch.mockResolvedValueOnce(Response.json({ classId: "room1", ...actor }));
+    roomFetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const response = await renew({ ...headers, "X-Actor": "ignored" });
+    expect(response.status).toBe(204);
+    const identity: Request = appFetch.mock.calls[0]![0];
+    expect(identity.url).toBe(origin + "/api/classroom/identity");
+    expect(identity.headers.get("Cookie")).toBe(headers.Cookie);
+    expect(rooms.idFromName).toHaveBeenCalledWith("room1");
+    const forwarded = new Request(roomFetch.mock.calls[0]![0], roomFetch.mock.calls[0]![1]);
+    expect(forwarded.url).toBe("https://room/renew");
+    expect(forwarded.method).toBe("POST");
+    expect(forwarded.headers.get("X-Finplay-Connection")).toBe(connection);
+    expect(JSON.parse(decodeURIComponent(forwarded.headers.get("X-Actor")!))).toEqual(actor);
+    expect(forwarded.headers.has("Cookie")).toBe(false);
+  });
+});
+
 describe("Finplay static files during a release", () => {
   it("makes only two short same-origin redirects, then returns an uncached 404", async () => {
     vi.useFakeTimers();

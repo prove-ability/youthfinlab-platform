@@ -8,9 +8,16 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/api/classroom/identity") return new Response(null, { status: 404 });
     if (isReleaseAsset(request, url.pathname)) return serveReleaseAsset(request, url, env.ASSETS);
-    if (url.pathname !== "/api/classroom/socket") return app.fetch(request, env, ctx);
-    if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+    const renew = url.pathname === "/api/classroom/renew";
+    if (!renew && url.pathname !== "/api/classroom/socket") return app.fetch(request, env, ctx);
+    const connection = request.headers.get("X-Finplay-Connection");
+    if (renew) {
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(connection ?? ""))
+        return new Response(null, { status: 400 });
+    } else if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response(null, { status: 426 });
+    }
     if (!request.headers.get("Cookie") || request.headers.get("Origin") !== url.origin)
       return new Response(null, { status: 403 });
 
@@ -22,8 +29,10 @@ export default {
     const { classId, ...actor } = await identity.json();
     if (!classId || !actor.profileId) return new Response(null, { status: 403 });
     const room = env.FINPLAY_ROOMS.get(env.FINPLAY_ROOMS.idFromName(classId));
-    return room.fetch("https://room/socket", {
-      headers: { Upgrade: "websocket", "X-Actor": encodeURIComponent(JSON.stringify(actor)) },
+    const headers = { "X-Actor": encodeURIComponent(JSON.stringify(actor)) };
+    if (renew) return room.fetch("https://room/renew", {
+      method: "POST", headers: { ...headers, "X-Finplay-Connection": connection },
     });
+    return room.fetch("https://room/socket", { headers: { ...headers, Upgrade: "websocket" } });
   },
 };
