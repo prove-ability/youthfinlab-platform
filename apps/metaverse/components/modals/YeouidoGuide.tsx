@@ -50,7 +50,7 @@ export function YeouidoGuide({
     <DialogModal
       open
       onClose={onClose}
-      title="여의도 금융가"
+      title="여의도 금융지구"
       maxWidthClass="max-w-3xl"
       subtitle="장소를 누르면 캐릭터가 걸어갑니다. 방향을 조작하면 자동 이동이 멈춰요."
     >

@@ -18,8 +18,10 @@ export type SoundEffectKind =
 
 let sharedAudioCtx: AudioContext | null = null;
 
-function getAudioContext(): AudioContext | null {
+function getAudioContext(resume = true): AudioContext | null {
   if (typeof window === "undefined") return null;
+  // A held touch after reloading can reach a pad before the first touch-up.
+  if (!sharedAudioCtx && window.navigator?.userActivation?.hasBeenActive === false) return null;
   const Ctor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
@@ -28,15 +30,56 @@ function getAudioContext(): AudioContext | null {
 
   if (!sharedAudioCtx) {
     try {
-      sharedAudioCtx = new Ctor();
+      // Specify the rate so browsers can skip querying the output device.
+      sharedAudioCtx = new Ctor({ sampleRate: 48_000 });
     } catch {
-      return null;
+      // Older WebKit and some audio devices require the default rate.
+      try {
+        sharedAudioCtx = new Ctor();
+      } catch {
+        return null;
+      }
     }
   }
-  if (sharedAudioCtx.state === "suspended") {
+  if (resume && sharedAudioCtx.state === "suspended") {
     void sharedAudioCtx.resume().catch(() => {});
   }
   return sharedAudioCtx;
+}
+
+// Opening the audio device can block the first effect for hundreds of ms.
+// Prepare it once after a town paint, never in the movement loop. On reload
+// wait for an interaction; a suspended device must be resumed by a gesture.
+export function prepareSoundEffects() {
+  if (typeof window === "undefined" || !readSfxEnabledPreference() || sharedAudioCtx?.state === "running") return;
+  let frame: number | undefined;
+  let timer: number | undefined;
+  const cleanup = () => {
+    window.removeEventListener("pointerup", activate, true);
+    window.removeEventListener("click", activate, true);
+    window.removeEventListener("keydown", activate, true);
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+    window.clearTimeout(timer);
+  };
+  function activate() {
+    if (sharedAudioCtx) {
+      cleanup();
+      if (readSfxEnabledPreference()) getAudioContext();
+      return;
+    }
+    if (frame !== undefined) return;
+    frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const ctx = readSfxEnabledPreference() && getAudioContext(false);
+        if (!ctx || ctx.state !== "suspended") cleanup();
+      }, 0);
+    });
+  }
+  window.addEventListener("pointerup", activate, true);
+  window.addEventListener("click", activate, true);
+  window.addEventListener("keydown", activate, true);
+  if (!sharedAudioCtx && window.navigator.userActivation?.hasBeenActive) activate();
+  return cleanup;
 }
 
 export function readSfxEnabledPreference(): boolean {

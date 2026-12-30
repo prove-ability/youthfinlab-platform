@@ -17,13 +17,14 @@ const examples = [
     topic: "첫 월급 관리와 자립 준비",
     initial: "2,500,000원",
     title: "첫 월급 250만 원을 어떻게 나눌까요?",
-    question: "250만 원 중 90만 원을 쓰고 40만 원을 저축하면 120만 원이 남을까요?",
-    solution: "250만 원에서 130만 원을 빼면 120만 원이에요.",
+    question: "수수료 없이 예금으로 대출 원금을 갚으면 순자산은 그대로일까요?",
+    solution: "예금과 부채가 같은 금액만큼 줄어 순자산은 그대로입니다.",
+    scenario: "예금 250만 원 중 100만 원으로 대출 원금을 갚았습니다. 상환 전후의 자산과 부채를 비교해 보세요.",
     deposit: "비상금 40만 원",
     total: "100만 원",
     breakdown: "현금 60만 원 · 저축 40만 원",
     intro: "생활비와 고정비를 먼저 적고, 비상금으로 모을 금액을 정합니다.",
-    answer: "250만 원에서 130만 원을 빼면 120만 원이 남습니다. 이 금액으로 한 달 생활비를 계획합니다.",
+    answer: "순자산은 자산에서 부채를 뺀 금액입니다. 예금과 대출 잔액이 각각 100만 원씩 줄어 순자산은 그대로입니다.",
     bank: "가상 월급 250만 원 중 40만 원을 비상금으로 저축합니다. 남은 현금으로 한 달 생활비를 계획해 봅니다.",
     report:
       "40만 원을 저축하고 생활비까지 쓴 뒤 현금 60만 원이 남았습니다. 이번 달에 쓴 돈을 거래 내역에서 확인합니다.",
@@ -33,13 +34,14 @@ const examples = [
     topic: "임직원 자산관리와 투자 판단",
     initial: "2,000,000원",
     title: "투자 전, 쓸 돈부터 구분해요",
-    question: "100만 원이 20% 하락한 뒤 20% 오르면 96만 원일까요?",
-    solution: "80만 원에 16만 원을 더하면 96만 원이에요.",
+    question: "영업이익이 흑자여도 영업현금흐름은 마이너스일 수 있을까요?",
+    solution: "외상 매출은 이번 달 실적에 잡혀도 현금은 나중에 들어옵니다.",
+    scenario: "이번 달 매출 1억 원은 다음 달에 받습니다. 인건비 7천만 원은 이미 지급했다면 손익과 현금흐름은 어떻게 다를까요?",
     deposit: "생활 예비비 80만 원",
     total: "200만 원",
     breakdown: "현금 120만 원 · 저축 80만 원",
     intro: "가까운 시일에 필요한 돈과 장기간 운용할 수 있는 돈을 분류합니다.",
-    answer: "80만 원의 20%는 16만 원입니다. 같은 비율로 올라도 원금으로 돌아오지 않는 이유를 이야기합니다.",
+    answer: "이 거래만 보면 영업이익은 3천만 원입니다. 매출 대금은 아직 받지 못해 이번 달 영업현금흐름은 마이너스 7천만 원입니다.",
     bank: "예상치 못한 지출에 대비해 가상 자산 200만 원 중 80만 원을 생활 예비비로 따로 모아 둡니다.",
     report: "당장 쓸 돈과 예비비가 얼마나 남았는지 비교합니다. 투자 전에 어떤 준비가 필요할지 정리합니다.",
   },
@@ -77,7 +79,7 @@ const examples = [
 ] as const;
 
 const places = [
-  { id: "yeouido", label: "여의도 금융가" },
+  { id: "yeouido", label: "여의도 금융지구" },
   { id: "campus", label: "핀플레이 캠퍼스" },
 ] as const;
 
@@ -130,6 +132,7 @@ export function ProgramShowcase() {
   const [playback, setPlayback] = useState<"auto" | "play" | "pause">("auto");
   const preview = useRef<HTMLElement>(null);
   const example = examples[group] ?? examples[0];
+  const scenario = "scenario" in example ? example.scenario : undefined;
   const captions = [
     {
       file: "avatar",
@@ -141,8 +144,8 @@ export function ProgramShowcase() {
     {
       file: place.id,
       label: `${place.label}에서 O와 X로 나뉘어 이동하는 참가자들`,
-      title: "정답이라고 생각하는 칸으로 걸어가요",
-      detail: "시간이 끝날 때 서 있는 칸이 내 답이 돼요. 정답과 해설을 확인하고 맞히면 보상도 받아요.",
+      title: scenario ? "사례를 읽고 O 또는 X로 이동하세요" : "정답이라고 생각하는 칸으로 걸어가요",
+      detail: scenario ?? "시간이 끝날 때 서 있는 칸이 내 답이 돼요. 정답과 해설을 확인하고 맞히면 보상도 받아요.",
       summary: `${place.label}. ${example.question} 정답은 O입니다. ${example.answer}`,
     },
     {

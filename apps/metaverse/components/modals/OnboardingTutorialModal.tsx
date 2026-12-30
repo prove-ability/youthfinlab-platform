@@ -47,7 +47,7 @@ interface OnboardingTutorialModalProps {
 const districtSteps = [
   {
     label: "출발",
-    place: "여의도역 · 여의도 금융가",
+    place: "여의도역 · 여의도 금융지구",
     title: "역에서 출발해요",
     description: "역 앞에서 한강 쪽으로 걸으면 OX 광장이 나와요. 광장 양쪽의 금융회사 네 곳을 찾아보세요.",
     tips: [
