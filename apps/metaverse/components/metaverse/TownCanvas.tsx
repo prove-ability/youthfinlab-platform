@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
-import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, station } from "@/lib/yeouido";
+import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, isPlazaSign, station } from "@/lib/yeouido";
 import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
 import { bubbleCenter, CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "@/lib/class-crowd";
+import { classmateFrame, findClassmateAt, setPortraitTarget, type ClassmateFrame } from "@/lib/classmate-hit";
 import type * as THREE_NS from "three";
 import {
   BASE_PLAYER_SPEED,
@@ -1495,7 +1496,7 @@ export function TownCanvas({
     }),
   );
   const lastReportedPosRef = useRef<Point2D>({ ...initialPosition });
-  const classmateSmoothPosRef = useRef<Map<string, Point2D>>(new Map());
+  const classmateSmoothPosRef = useRef(new Map<string, ClassmateFrame>());
   const targetPointRef = useRef<CampusWalk & {
     openZone?: TownZoneId;
     spot?: TownDiscoverySpot;
@@ -2412,7 +2413,7 @@ export function TownCanvas({
             label: string,
             moving: boolean,
             facingY: number,
-            style: MapActorStyle,
+            style: MapActorStyle & { frame?: ClassmateFrame },
             stairLift = 0,
           ) => {
             // The Yeouido position is the point of ground contact used for OX grading.
@@ -2427,6 +2428,7 @@ export function TownCanvas({
               screenY < -50 ||
               screenY > viewHeight + 110
             ) {
+              if (style.frame) style.frame.radius = 0;
               const rig = threeState.rigs.get(id)?.rig;
               if (rig) rig.root.visible = false;
               return;
@@ -2437,11 +2439,13 @@ export function TownCanvas({
             }
             if (!highDetail && style.equipped) {
               const portrait = sprites.get(color, style.equipped, use3D);
+              const side = dense ? (city ? 29 : 38) : 56;
+              const top = y - side * 0.74 + (style.bobOffset ?? 0);
+              if (city && style.frame) setPortraitTarget(style.frame, top, side);
               actors.push({ y, draw: () => {
                 const close = dense && Math.hypot(playerRef.current.x - x, playerRef.current.y - y) < 43;
                 if (close) ctx.globalAlpha = 0.35;
-                const side = dense ? (city ? 29 : 38) : 56;
-                ctx.drawImage(portrait, x - side / 2, y - side * 0.74 + (style.bobOffset ?? 0), side, side);
+                ctx.drawImage(portrait, x - side / 2, top, side, side);
                 if (close) ctx.globalAlpha = 1;
                 if (style.speechText || style.emote) drawActorNameAndBubble(hudCtx ?? ctx, x, y, label, style);
               } });
@@ -2578,7 +2582,8 @@ export function TownCanvas({
             const mDx = mate.x - cur.x;
             const mDy = mate.y - cur.y;
             const movingMate = Math.hypot(mDx, mDy) > 2;
-            smoothMap.set(mate.profileId, { x: nextX, y: nextY });
+            const frame = classmateFrame(nextX, nextY, city);
+            smoothMap.set(mate.profileId, frame);
 
             const speechText = bubbles.get(mate.profileId);
             drawActor(
@@ -2591,6 +2596,7 @@ export function TownCanvas({
               Math.atan2(mDx, mDy),
               {
                 isClassmate: true,
+                frame,
                 equipped: mate.equipped,
                 speechText,
                 speechLift: speechText ? speech.lifts.get(mate.profileId) : undefined,
@@ -2809,24 +2815,13 @@ export function TownCanvas({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const { vx, vy, mapPoint } = campusCoordinates(viewRef.current, rect, clientX, clientY);
-    return {
-      mapPoint,
-      wx: vx + cameraRef.current.x,
-      wy: vy + cameraRef.current.y,
-    };
-  };
-
-  const classmateAt = (x: number, y: number) => {
-    let distance = 29;
-    let match: string | undefined;
-    for (const [id, point] of classmateSmoothPosRef.current) {
-      const d = Math.hypot(x - point.x, (y - point.y + (city ? 35 : 21)) * 0.68);
-      if (d < distance) {
-        distance = d;
-        match = id;
-      }
-    }
-    return match;
+    const wx = vx + cameraRef.current.x;
+    const wy = vy + cameraRef.current.y;
+    const onSign = city && !mapPoint && !oxRoundActive && isPlazaSign({ x: wx, y: wy });
+    const classmate = onClassmate && !mapPoint && !oxRoundActive && !onSign
+      ? findClassmateAt(classmateSmoothPosRef.current, wx, wy)
+      : undefined;
+    return { mapPoint, wx, wy, onSign, classmate };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -2850,7 +2845,7 @@ export function TownCanvas({
       return;
     }
 
-    if (onClassmate && !oxRoundActive && classmateAt(coords.wx, coords.wy)) {
+    if (coords.onSign || coords.classmate) {
       hoverTargetRef.current = null;
       if (cursorMode !== "pointer") setCursorMode("pointer");
       return;
@@ -2889,12 +2884,9 @@ export function TownCanvas({
       return;
     }
 
-    if (onClassmate && !oxRoundActive) {
-      const hit = classmateAt(coords.wx, coords.wy);
-      if (hit) {
-        onClassmate(hit);
-        return;
-      }
+    if (onClassmate && coords.classmate) {
+      onClassmate(coords.classmate);
+      return;
     }
 
     // 2. 보물 포인트 클릭
@@ -2938,7 +2930,7 @@ export function TownCanvas({
 
     // 4. 일반 바닥 클릭 이동
     ripplesRef.current.push({ x: coords.wx, y: coords.wy, age: 0 });
-    targetPointRef.current = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy }, city);
+    targetPointRef.current = planCampusWalk(playerRef.current, { x: coords.wx, y: coords.wy }, city, !oxRoundActive);
   };
 
   return (

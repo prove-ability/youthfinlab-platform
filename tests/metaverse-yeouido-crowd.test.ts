@@ -41,6 +41,21 @@ describe("Yeouido crowd placement", () => {
     });
   }
 
+  it.each(["O", "X"] as const)("reuses %s slots while respecting a classmate's new position", (answer) => {
+    const me = center(plazaPads[answer]);
+    const roster = Array.from({ length: 99 }, (_, i) => peer(me, i));
+    const coordinates = ({ x, y }: Point2D) => ({ x, y });
+    const original = spreadCrowd(roster, me, true).map(coordinates);
+
+    // The last arrival walks into the first slot. Reserve it before assigning
+    // the other 98 classmates, then free it again when the player returns.
+    const moved = peer(original[0]!, 98);
+    const display = spreadCrowd([...roster.slice(0, -1), moved], me, true);
+    expect(display.at(-1)).toBe(moved);
+    expect(display.slice(0, -1).map(coordinates)).toEqual(original.slice(1));
+    expect(spreadCrowd(roster, me, true).map(coordinates)).toEqual(original);
+  });
+
   it("keeps solo classmates in their original positions even when a crowd appears first", () => {
     const solo = peer({ x: station.x, y: station.y - 18 }, 100);
     const roster = [...Array.from({ length: 75 }, (_, i) => peer(station, i)), solo];

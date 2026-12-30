@@ -140,6 +140,27 @@ const districtCell = (p: Point2D) => Math.round(p.x / 22) + ":" + Math.round(p.y
 const campusCell = (p: Point2D) => Math.round(p.x / 36) + ":" + Math.round(p.y / 32);
 const neighbors = [[0, -18], [-22, 0], [22, 0], [0, 18]] as const;
 
+// Only occupancy changes between layouts. Keep the column-first order so
+// equidistant slots still resolve to the same side of the player.
+function padSlots(answer: "O" | "X", city: boolean) {
+  const pad = city ? plazaPads[answer] : answer === "O" ? OX_PAD_O : OX_PAD_X;
+  const cell = city ? districtCell : campusCell;
+  const slots = [];
+  for (let col = 0; col < 11; col++) {
+    for (let row = 0; row < 10; row++) {
+      const y = pad.y + (row + .5) * pad.height / 10;
+      const span = city ? padSpan(answer, y) : null;
+      const x = span ? span.left + (col + .5) * (span.right - span.left) / 11 : pad.x + 20 + col * 40;
+      const point = { x, y };
+      slots.push({ point, key: cell(point) });
+    }
+  }
+  return slots;
+}
+
+const plazaSlots = { O: padSlots("O", true), X: padSlots("X", true) };
+const campusSlots = { O: padSlots("O", false), X: padSlots("X", false) };
+
 // Follow the pavement around corners instead of stacking everyone when the
 // straight line from the station or the riverside is blocked by a planter.
 function* nearbyPavement(origin: Point2D) {
@@ -165,7 +186,7 @@ function* nearbyPavement(origin: Point2D) {
 // remote avatar across an answer boundary to make room for another player.
 export function spreadCrowd(players: readonly ClassmatePresenceDto[], me: Point2D, city = false) {
   const padAt = city ? financialDistrictPad : detectOxPad;
-  const pads = city ? plazaPads : { O: OX_PAD_O, X: OX_PAD_X };
+  const slots = city ? plazaSlots : campusSlots;
   const occupied = new Set<string>();
   const cell = city ? districtCell : campusCell;
   // Reserve real positions first. Share one lazy search per crowded cell for
@@ -183,17 +204,11 @@ export function spreadCrowd(players: readonly ClassmatePresenceDto[], me: Point2
     let best = Infinity;
     let point: Point2D | undefined;
     if (answer) {
-      const pad = pads[answer];
-      for (let col = 0; col < 11; col++) {
-        for (let row = 0; row < 10; row++) {
-          const y = pad.y + (row + .5) * pad.height / 10;
-          const span = city ? padSpan(answer,y) : null;
-          const p = { x: span ? span.left + (col+.5) * (span.right-span.left)/11 : pad.x+20+col*40, y };
-          const d = (p.x - player.x) ** 2 + (p.y - player.y) ** 2;
-          if (d < best && !occupied.has(cell(p)) && !reserved?.has(cell(p))) {
-            best = d;
-            point = p;
-          }
+      for (const { point: p, key: slot } of slots[answer]) {
+        const d = (p.x - player.x) ** 2 + (p.y - player.y) ** 2;
+        if (d < best && !occupied.has(slot) && !reserved?.has(slot)) {
+          best = d;
+          point = p;
         }
       }
     } else if (city) {

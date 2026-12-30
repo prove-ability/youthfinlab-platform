@@ -81,6 +81,14 @@ export const company: Record<Exclude<TownZoneId, "ox_plaza">, YeouidoPlace> = {
   my_room: "card",
 };
 const plaza = rect(508, 434, 578, 181);
+export const plazaCenter = { x: plaza.x + plaza.width / 2, y: plaza.y + plaza.height / 2 };
+export const plazaSign = { x: 960, y: 535 };
+
+// Include a little touch padding around the label without extending the quiz zone.
+export function isPlazaSign(point: Point2D) {
+  return Math.abs(point.x - plazaSign.x) <= 48 && Math.abs(point.y - plazaSign.y) <= 22;
+}
+
 export const districtZones: readonly TownZoneDef[] = [
   {
     id: "ox_plaza",

@@ -9,7 +9,7 @@ import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
 import { OxTimer, OX_REVIEW_MS, OX_DURATION_MS } from "@/lib/ox-timer";
-import { company, districtZones, station } from "@/lib/yeouido";
+import { company, districtZones, plazaCenter, station } from "@/lib/yeouido";
 import { YEOUIDO_PLACES, type YeouidoPlace } from "@/lib/yeouido-missions";
 import { YeouidoGuide, type Destination } from "@/components/modals/YeouidoGuide";
 import { YeouidoMissionModal } from "@/components/modals/YeouidoMissionModal";
@@ -650,6 +650,19 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     } else setOpenModal(zone);
   };
 
+  const walkToDestination = (destination: Destination) => {
+    setOpenModal(null);
+    setRouteRequest(destination);
+  };
+
+  const handlePlaceShortcut = (zone: TownZoneId) => {
+    if (!city) return handleZoneActivate(zone);
+    if (zone !== "ox_plaza") return setOpenModal(zone);
+    if (activeZone === zone) return handleZoneActivate(zone);
+    // Leave the countdown to the explicit start action after the player arrives.
+    walkToDestination({ point: plazaCenter });
+  };
+
   const endOxRound = () => {
     if (oxPending.current || oxLocked) return;
     oxTimerRef.current = null;
@@ -757,7 +770,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         ] as const : zones).map((z) => {
           const Icon = zoneIcons[z.id];
           return (
-            <button key={z.id} type="button" onClick={() => city && z.id !== "ox_plaza" ? setOpenModal(z.id) : handleZoneActivate(z.id)}
+            <button key={z.id} type="button" onClick={() => handlePlaceShortcut(z.id)}
               aria-label={z.label} data-active={!city && activeZone === z.id || undefined}
             >
               <Icon size={18} aria-hidden="true"/>
@@ -1176,10 +1189,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
       {/* 기능별 모달 (활성 모달만 조건부 마운트해 비활성 모달 렌더/DOM 비용 제거) */}
       {openModal === "guide" && <YeouidoGuide completed={completed}
-        onClose={() => setOpenModal(null)} onWalk={(destination) => {
-          setOpenModal(null);
-          setRouteRequest(destination);
-        }} />}
+        onClose={() => setOpenModal(null)} onWalk={walkToDestination} />}
       {openModal === "mission" && <YeouidoMissionModal place={mission} completed={completed}
         onComplete={completeMission} onClose={() => setOpenModal(null)} />}
       {openModal === "quiz_center" && (
