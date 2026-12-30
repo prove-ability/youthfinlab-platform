@@ -25,10 +25,17 @@ function classroom(count: number) {
     return peers.at(-1)!;
   };
   for (let i = 0; i < count; i++) join(i);
+  const ids = peers.map(peer => JSON.parse(peer.frames[0]!).connectionId as string);
   for (const peer of peers) peer.frames.length = 0;
   const move = (peer: Peer, x: number, y: number) =>
     room.webSocketMessage(peer, JSON.stringify({ type: "move", x, y }));
-  return { room, peers, ctx, join, move };
+  return { room, peers, ctx, join, move, ids };
+}
+
+function renew(room: FinplayRoom, profileId: number, connectionId?: string) {
+  const headers = new Headers({ "X-Actor": encodeURIComponent(JSON.stringify({ profileId: String(profileId) })) });
+  if (connectionId) headers.set("X-Finplay-Connection", connectionId);
+  return room.fetch(new Request("https://room/renew", { method: "POST", headers })).status;
 }
 
 describe("FinplayRoom WebSocket batches", () => {
@@ -36,7 +43,10 @@ describe("FinplayRoom WebSocket batches", () => {
     vi.useFakeTimers({ now: 1_000_000 });
     vi.stubGlobal("WebSocketPair", class { client = {}; server = new Peer(); });
     // The Workers upgrade response accepts status 101, Node's Response does not.
-    vi.stubGlobal("Response", class {});
+    vi.stubGlobal("Response", class {
+      status: number;
+      constructor(_body: unknown, init: ResponseInit) { this.status = init.status ?? 200; }
+    });
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -115,6 +125,50 @@ describe("FinplayRoom WebSocket batches", () => {
     expect(sender.close).not.toHaveBeenCalled();
     move(sender, 999, 999);
     expect(sender.close).toHaveBeenCalledWith(1008, "rate");
+  });
+
+  it("renews 100 connections across three cycles without interrupting chat, motion or cooldowns", () => {
+    const { room, peers, ids, ctx } = classroom(100);
+    expect(new Set(ids).size).toBe(100);
+    let active = room;
+    for (let round = 0; round < 3; round++) {
+      vi.advanceTimersByTime(250_000);
+      const talk = '{"type":"chat","text":"같이 가요!"}';
+      active.webSocketMessage(peers[0], talk);
+      peers.forEach((peer, i) => {
+        active.webSocketMessage(peer, JSON.stringify({ type: "move", x: 500 + i, y: 240 + round }));
+        expect(renew(active, i, ids[i])).toBe(204);
+        expect(peer.state.expires - Date.now()).toBeGreaterThanOrEqual(270_000);
+        expect(peer.state.expires - Date.now()).toBeLessThanOrEqual(300_000);
+      });
+      vi.advanceTimersByTime(120);
+      active = new FinplayRoom(ctx);
+      active.webSocketMessage(peers[0], talk);
+      for (const [i, peer] of peers.entries()) {
+        expect(peer.close).not.toHaveBeenCalled();
+        expect(peer.state.player).toMatchObject({ x: 500 + i, y: 240 + round });
+        expect(peer.frames.map(frame => JSON.parse(frame).type)).toEqual(
+          i ? ["message", "points"] : ["message", "points", "error"],
+        );
+        peer.frames.length = 0;
+      }
+    }
+  });
+
+  it("never revives expired connections or renews a different profile or a replacement tab", () => {
+    const { room, peers, join, ids } = classroom(2);
+    const expiry = peers[0]!.state.expires;
+    vi.advanceTimersByTime(250_000);
+    expect(renew(room, 0)).toBe(409);
+    expect(renew(room, 0, ids[1])).toBe(409);
+    expect(peers[0]!.state.expires).toBe(expiry);
+    const replacement = join(0);
+    expect(renew(room, 0, ids[0])).toBe(409);
+    expect(replacement.close).not.toHaveBeenCalled();
+    expect(peers[0]!.close).toHaveBeenCalledWith(4001, "replaced");
+    vi.advanceTimersByTime(51_000);
+    expect(renew(room, 1, ids[1])).toBe(409);
+    expect(peers[1]!.close).toHaveBeenCalledWith(4002, "refresh");
   });
 
   it("spreads concurrent refreshes without extending the five-minute ceiling", () => {
