@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { ClassmatePresenceDto, Point2D, TownEmote } from "@repo/utils/metaverse";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { ClassmatePresenceDto, Point2D, StudentOxState, TownEmote } from "@repo/utils/metaverse";
+import type { ClassOxRound } from "./class-ox";
 
 export interface ClassMessage {
   id: string;
@@ -18,7 +19,11 @@ export function appendClassMessages(previous: ClassMessage[], incoming: ClassMes
   return previous.concat(incoming).slice(-120);
 }
 
+export type OxAttempt = { quizId: string; classRound: ClassOxRound };
+
 type Packet =
+  | { type: "live-ox"; state: StudentOxState }
+  | { type: "ox-recovery"; attempts: OxAttempt[] }
   | { type: "welcome"; connectionId?: string; players: ClassmatePresenceDto[] }
   | { type: "join"; player: ClassmatePresenceDto }
   | { type: "leave"; profileId: string }
@@ -33,6 +38,9 @@ export function useClassroom(
 ) {
   const socket = useRef<WebSocket | null>(null);
   const live = useRef(false);
+  const [ox, setOx] = useState<StudentOxState | null>(null);
+  const [recovery, setRecovery] = useState<OxAttempt[]>([]);
+  const syncMove = useRef<(version?: string) => void>(() => {});
   const [connected, setConnected] = useState(false);
   const [players, setPlayers] = useState<ClassmatePresenceDto[]>([]);
   const [messages, setMessages] = useState<ClassMessage[]>([]);
@@ -41,6 +49,8 @@ export function useClassroom(
   const socialAfter = useRef(0);
   useEffect(() => {
     setMessages([]);
+    setOx(null);
+    setRecovery([]);
     setMuted(new Set());
   }, [myId, enabled]);
   useEffect(() => {
@@ -78,6 +88,8 @@ export function useClassroom(
     let nextPing = 0;
     let lastReply = 0;
     let last = "";
+    let seated = false;
+    let round: StudentOxState | null = null;
     let replaced = false;
     let renewal: number | undefined;
     let pendingRenewal: AbortController | undefined;
@@ -125,12 +137,20 @@ export function useClassroom(
         nextPing = now + 22_000;
         ws.send('{"type":"ping"}');
       }
+      if (!seated) return;
       const x = Math.round(position.current.x);
       const y = Math.round(position.current.y);
       const point = x + "," + y;
       if (point === last) return;
       last = point;
-      ws.send(JSON.stringify({ type: "move", x, y }));
+      const version = round?.phase === "playing" ? round.version : undefined;
+      ws.send(JSON.stringify({ type: "move", x, y, version }));
+    };
+    // Flush pad crossings immediately. A new round must not inherit a move
+    // from the previous question before the canvas resets to the neutral lane.
+    syncMove.current = (version) => {
+      if (version !== undefined && version === round?.version) seated = true;
+      move();
     };
     const connect = () => {
       if (stopped || replaced || document.hidden || socket.current) return;
@@ -154,12 +174,28 @@ export function useClassroom(
             roster.clear();
             for (const p of packet.players) if (p.profileId !== myId) roster.set(p.profileId, p);
             last = "";
+            seated = false;
             retry = 0;
             live.current = true;
             setConnected(true);
             nextPing = lastReply + 22_000;
-            move();
             break;
+          case "ox-recovery":
+            setRecovery(packet.attempts);
+            return;
+          case "live-ox": {
+            const state = packet.state;
+            // Translate shared server timestamps once, including on reconnect.
+            const offset = lastReply - state.serverNow;
+            round = state.phase === "idle" ? null : {
+              ...state, serverNow: lastReply, startsAt: state.startsAt + offset, endsAt: state.endsAt + offset,
+            };
+            last = "";
+            seated = !round || round.phase === "result";
+            setOx(round);
+            move();
+            return;
+          }
           case "join":
             if (packet.player.profileId === myId) return;
             roster.set(packet.player.profileId, packet.player);
@@ -229,6 +265,7 @@ export function useClassroom(
     window.addEventListener("pageshow", resume);
     return () => {
       stopped = true;
+      syncMove.current = () => {};
       if (paint !== undefined) window.cancelAnimationFrame(paint);
       pause();
       document.removeEventListener("visibilitychange", resume);
@@ -238,7 +275,7 @@ export function useClassroom(
     };
   }, [enabled, myId, look, position]);
 
-  const send = (data: object, social = true) => {
+  const send = useCallback((data: object, social = true) => {
     const ws = socket.current;
     if (!live.current || !ws || ws.readyState !== WebSocket.OPEN) return false;
     if (social && socialAfter.current > Date.now()) {
@@ -248,13 +285,14 @@ export function useClassroom(
     if (social) socialAfter.current = Date.now() + 1350;
     ws.send(JSON.stringify(data));
     return true;
-  };
+  }, []);
+  const acknowledge = useCallback((id: string) => send({ type: "ox-ack", id }, false), [send]);
   const visibleMessages = useMemo(
     () => muted.size ? messages.filter(m => !muted.has(m.from)) : messages,
     [messages, muted],
   );
   return {
-    live, connected, players, muted, toast: notice?.text ?? null,
+    live, connected, players, muted, ox, syncMove, recovery, acknowledge, toast: notice?.text ?? null,
     messages: visibleMessages,
     onChat: (text: string) => send({ type: "chat", text }),
     onPoke: (target: string) => !muted.has(target) && send({ type: "poke", target }),

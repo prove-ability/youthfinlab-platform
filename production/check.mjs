@@ -18,3 +18,6 @@ assert.equal(config.route, undefined);
 assert.equal(config.routes, undefined);
 assert.deepEqual(config.vars, { YFL_WORKER_TRIAL: "1" });
 assert.deepEqual(config.services, [{ binding: "WORKER_SELF_REFERENCE", service: targets[app] }]);
+if (app === "admin") assert.deepEqual(config.durable_objects, { bindings: [
+  { name: "FINPLAY_ROOMS", class_name: "FinplayRoom", script_name: targets.metaverse },
+] });

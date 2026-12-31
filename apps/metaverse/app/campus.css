@@ -435,8 +435,16 @@
   color: white;
   background: #bb382b;
 }
-/* The north edge of the map pins the camera. Put the question below
-   the pads in portrait and clear the directional buttons in landscape. */
+/* The campus camera stops at the north edge. Keep the question below the
+   players, with room at both sides for the directional and jump buttons. */
+@media (orientation: landscape) and (min-height: 601px) {
+  .fp-events[data-class-quiz] {
+    top: auto;
+    bottom: var(--bottom);
+    width: min(610px, 100% - 380px);
+    max-height: 38dvh;
+  }
+}
 @media (orientation: portrait) {
   .fp-events[data-class-quiz] {
     top: auto;

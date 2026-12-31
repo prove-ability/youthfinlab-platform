@@ -96,7 +96,7 @@ const districtSteps = [
     label: "퀴즈",
     place: "중앙 OX 광장",
     title: "정답 칸으로 걸어가세요",
-    description: `문제가 나오면 ${OX_DURATION_MS / 1000}초 안에 왼쪽 O 또는 오른쪽 X 칸으로 이동하세요. 시간이 끝나는 순간의 위치가 내 답이에요.`,
+    description: `강사가 문제를 내면 모두 같은 문제를 풀어요. ${OX_DURATION_MS / 1000}초 안에 왼쪽 O 또는 오른쪽 X로 이동하세요. 시간이 끝날 때 선 칸이 내 답이에요.`,
     tips: [
       {
         icon: Footprints,
@@ -198,7 +198,7 @@ export function OnboardingTutorialModal({
       place: "2층 · OX 아레나",
       title: "정답 칸으로 걸어가세요",
       description: classroom
-        ? `${OX_DURATION_MS / 1000}초가 끝날 때 서 있는 O 또는 X 칸이 내 답입니다. 이어서 ${OX_REVIEW_MS / 1000}초 동안 해설을 확인하세요.`
+        ? `강사가 문제를 내면 모두 함께 풀어요. ${OX_DURATION_MS / 1000}초가 끝날 때 선 O 또는 X 칸이 내 답입니다. 이어서 ${OX_REVIEW_MS / 1000}초 동안 해설을 확인하세요.`
         : "O 또는 X 발판으로 이동하거나 버튼으로 답을 선택하세요.",
       tips: [
         {
@@ -346,7 +346,7 @@ export function OnboardingTutorialModal({
         {last && onQuickStart && (
           <div className={styles.shortcuts}>
             <button type="button" onClick={() => finish("ox_plaza")}>
-              OX 퀴즈 바로 시작
+              {district ? "OX 광장으로 이동" : "OX 아레나로 이동"}
             </button>
             <button type="button" onClick={() => finish("quiz_center")}>
               단답 퀴즈 바로 시작

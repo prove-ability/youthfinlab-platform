@@ -1,6 +1,5 @@
 "use server";
 
-import { financialDistrictPad } from "../lib/yeouido";
 import {
   db,
   dbWithTransaction,
@@ -16,8 +15,6 @@ import {
   buildFinancialReportFromAggregates,
   calculateInterestRate,
   calculateQuizReward,
-  detectOxPad,
-  finplayMapTheme,
   generateInitialHint,
   getItemById,
   GOLDEN_PIGGYBANK_ITEM_ID,
@@ -41,7 +38,6 @@ import {
   type GradeTrack,
   type LedgerEntryDto,
   type OwnedItemDto,
-  type Point2D,
   type PublicQuizDto,
   type QuizType,
   type RoomPlacement,
@@ -53,9 +49,9 @@ import type { MetaverseSessionUser } from "../lib/auth";
 import { z } from "zod";
 import { withAuth, withMemberRead } from "@/lib/with-auth";
 import { avatarInputSchema } from "../lib/avatar-input";
-import { issueClassOxRound, validClassOxRound, type ClassOxRound } from "../lib/class-ox";
+import { validClassOxRound, type ClassOxRound } from "../lib/class-ox";
 
-export type TownQuiz = PublicQuizDto & { classRound?: ClassOxRound };
+export type TownQuiz = PublicQuizDto;
 
 export interface TownStateDto {
   profileId: string;
@@ -328,6 +324,8 @@ export const getNextQuiz = withMemberRead(
     quizType: QuizType,
     excludeQuizId?: string,
   ): Promise<TownQuiz | null> => {
+    // Only the instructor can issue an OX question through the room.
+    if (quizType !== "short") return null;
     const classOwnerId = profile.classOwnerId;
     const quizWhere = and(
       eq(metaverseQuizzes.isActive, true),
@@ -395,9 +393,6 @@ export const getNextQuiz = withMemberRead(
       category: picked.category,
       isCustom: picked.isCustom,
       alreadySolved: picked.alreadySolved,
-      ...(picked.quizType === "ox"
-        ? { classRound: issueClassOxRound(profile.id, picked.id) }
-        : {}),
     };
   },
 );
@@ -425,7 +420,7 @@ export const useNewspaperHint = withAuth(async (user, quizId: string) => {
       }),
     ]);
     if (
-      !quiz ||
+      !quiz || quiz.quizType === "ox" ||
       !isQuizAccessibleToStudent(
         quiz,
         profile,
@@ -490,7 +485,7 @@ export const submitQuizAnswer = withAuth(
     user,
     input: { quizId: string; usedHint?: boolean } & (
       | { answer: string; classRound?: never; position?: never }
-      | { classRound: ClassOxRound; position: Point2D; answer?: never }
+      | { classRound: ClassOxRound; position?: never; answer?: never }
     ),
   ): Promise<SubmitQuizResult | { success: false; error: string }> => {
     const answer = typeof input.answer === "string" ? input.answer.trim() : "";
@@ -531,9 +526,8 @@ export const submitQuizAnswer = withAuth(
       let classPad: "O" | "X" | null | undefined;
       if (classroomOx) {
         if (
-          input.answer !== undefined || !input.classRound ||
-          !validClassOxRound(input.classRound, profile.id, quiz.id) ||
-          !input.position || !Number.isFinite(input.position.x) || !Number.isFinite(input.position.y)
+          input.answer !== undefined || input.position !== undefined || !input.classRound ||
+          !validClassOxRound(input.classRound, profile.id, quiz.id)
         ) {
           return { ok: false as const, error: "수업 OX는 시간이 끝나면 발판 위치로 채점합니다." };
         }
@@ -550,14 +544,12 @@ export const submitQuizAnswer = withAuth(
           return {
             ok: true as const, classPad,
             isCorrect: previous.isCorrect, rewardEarned: previous.rewardEarned,
-            correctAnswerDisplay: quiz.acceptedAnswersJson[0] ?? "", explanation: quiz.explanation,
+            correctAnswerDisplay: input.classRound.liveAnswer, explanation: input.classRound.liveExplanation,
             streakBonus: 0, isReviewReward: false, dayAdvance: null,
             updatedProfile: profile, classMeta: locked.classMeta,
           };
         }
-        classPad = finplayMapTheme(profile.metaverseProgram) === "yeouido"
-          ? financialDistrictPad(input.position)
-          : detectOxPad(input.position);
+        classPad = input.classRound.livePad;
       } else if (input.classRound || !answer) {
         return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
       }
@@ -566,11 +558,11 @@ export const submitQuizAnswer = withAuth(
       const isCorrect = gradeQuizAnswer(
         quiz.quizType,
         trimmedAnswer,
-        quiz.acceptedAnswersJson,
+        input.classRound ? [input.classRound.liveAnswer] : quiz.acceptedAnswersJson,
       );
 
       const rewardInfo = calculateQuizReward({
-        baseReward: quiz.rewardAmount,
+        baseReward: input.classRound?.baseReward ?? quiz.rewardAmount,
         isCorrect,
         previousStreak: profile.streak,
         alreadySolvedCorrectly: quiz.alreadySolved,
@@ -726,8 +718,8 @@ export const submitQuizAnswer = withAuth(
         ok: true as const,
         classPad,
         isCorrect,
-        correctAnswerDisplay: quiz.acceptedAnswersJson[0] ?? "",
-        explanation: quiz.explanation,
+        correctAnswerDisplay: input.classRound?.liveAnswer ?? quiz.acceptedAnswersJson[0] ?? "",
+        explanation: input.classRound?.liveExplanation ?? quiz.explanation,
         rewardEarned: rewardInfo.rewardEarned,
         streakBonus: rewardInfo.streakBonus,
         isReviewReward: rewardInfo.isReviewReward,

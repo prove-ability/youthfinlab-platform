@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
+import { LiveOx } from "../apps/metaverse/worker/live-ox";
 import { admin } from "./identity";
 import { deleteSession, getSession, getSignedSession } from "../apps/metaverse/lib/session";
 import * as identity from "../apps/metaverse/app/api/classroom/identity/route";
@@ -72,12 +73,61 @@ afterAll(async () => {
   await engine.close();
 });
 
-async function atOxDeadline(quiz: metaverseGame.TownQuiz, position: { x: number; y: number }) {
-  const classRound = quiz.classRound;
-  if (!classRound) throw new Error("Expected a classroom OX round");
-  const now = vi.spyOn(Date, "now").mockReturnValue(classRound.readyAt);
+// Exercise the real private binding contract while replacing only Cloudflare storage.
+const oxRooms = new Map<string, LiveOx>();
+vi.mock("../apps/admin/cloudflare-context", () => ({
+  getCloudflareContext: () => ({ env: { FINPLAY_ROOMS: {
+    idFromName: (id: string) => id,
+    get: (id: string) => ({
+      fetch: async (request: Request) => {
+        const room = oxRooms.get(id)!;
+        return Response.json(room.control(await request.json(), Date.now()));
+      },
+    }),
+  } } }),
+}));
+
+function localRoom(classId: string, players: string[]) {
+  const entries = new Map<string, unknown>();
+  const room = new LiveOx({
+    kv: {
+      get: <T>(key: string) => entries.get(key) as T | undefined,
+      put: (key, value) => entries.set(key, structuredClone(value)),
+      delete: key => entries.delete(key),
+    },
+    setAlarm: async () => {}, deleteAlarm: async () => {},
+  }, process.env.SESSION_SECRET!, () => players, () => {}, () => {});
+  oxRooms.set(classId, room);
+  return room;
+}
+
+async function instructorRound(classId: string, profile: string) {
+  const room = localRoom(classId, [profile]);
+  const lobby = await adminMetaverse.controlLiveOx(classId, "prepare", "idle");
+  if (!lobby.success) throw Error(lobby.message);
+  const started = await adminMetaverse.controlLiveOx(classId, "start", lobby.state.version);
+  if (!started.success) throw Error(started.message);
+  const { version, endsAt, quizId } = started.state;
+  const question = room.student(profile, Date.now());
+  expect(question.result).toBeNull();
+  expect(question).not.toHaveProperty("answer");
+  expect(question).not.toHaveProperty("explanation");
+  return {
+    id: quizId,
+    finish(position: { x: number; y: number }) {
+      room.moved(profile, version, position, endsAt - 1);
+      room.advance(endsAt);
+      const receipt = room.student(profile, endsAt).result?.receipt;
+      if (!receipt) throw Error("No teacher result");
+      return { quizId, classRound: receipt };
+    },
+  };
+}
+
+async function atOxDeadline(input: ReturnType<Awaited<ReturnType<typeof instructorRound>>["finish"]>) {
+  const now = vi.spyOn(Date, "now").mockReturnValue(input.classRound.readyAt);
   try {
-    return await metaverseGame.submitQuizAnswer({ quizId: quiz.id, classRound, position });
+    return await metaverseGame.submitQuizAnswer(input);
   } finally {
     now.mockRestore();
   }
@@ -335,9 +385,9 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const buyIns = await metaverseGame.buyShopItem(INSURANCE_ITEM_ID);
     expect(buyIns.success).toBe(true);
 
-    const nextOx = await metaverseGame.getNextQuiz("ox");
-    expect(nextOx).not.toBeNull();
-    const submit3 = await atOxDeadline(nextOx!, OX_PAD_O);
+    expect(await metaverseGame.getNextQuiz("ox")).toBeNull();
+    const nextOx = await instructorRound(mvClass.id, state0.profileId);
+    const submit3 = await atOxDeadline(nextOx.finish(OX_PAD_O));
     expect(submit3.success).toBe(true);
     if (!submit3.success) throw new Error("3rd quiz submit failed");
     expect(submit3.dayAdvance).not.toBeNull();
@@ -549,9 +599,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     });
     expect(profile).toMatchObject({posX:960,posY:929});
     for (const [position,classPad] of [[OX_PAD_O,null],[{x:791,y:668},"O"],[{x:1127,y:672},"X"]] as const) {
-      const quiz = await metaverseGame.getNextQuiz("ox");
-      if (!quiz?.classRound) throw new Error("Expected a signed round");
-      expect(await atOxDeadline(quiz,position)).toMatchObject({success:true, classPad});
+      const quiz = await instructorRound(course.id, state.profileId);
+      expect(await atOxDeadline(quiz.finish(position))).toMatchObject({success:true, classPad});
     }
     await classes.updateClassStatus(course.id,"ended");
     await deleteSession();
@@ -563,39 +612,50 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       nickname: "발판테스트", gradeTrack: "middle", classCode: course.code,
     })).success).toBe(true);
     const initial = await metaverseGame.getTownState();
-    const quiz = await metaverseGame.getNextQuiz("ox");
-    if (!quiz?.classRound) throw new Error("Expected a signed round");
-    expect(quiz).not.toHaveProperty("explanation");
-    expect(quiz).not.toHaveProperty("acceptedAnswersJson");
-    const input = { quizId: quiz.id, position: OX_PAD_O, classRound: quiz.classRound };
+    expect(await metaverseGame.getNextQuiz("ox")).toBeNull();
+    const quiz = await instructorRound(course.id, initial.profileId);
+    const input = quiz.finish(PLAYER_SPAWN);
     const early = await metaverseGame.submitQuizAnswer(input);
     expect(early.success).toBe(false);
     expect(early).not.toHaveProperty("correctAnswerDisplay");
     expect((await metaverseGame.submitQuizAnswer({ quizId: quiz.id, answer: "O" })).success).toBe(false);
     expect((await metaverseGame.submitQuizAnswer({
-      ...input, classRound: { ...quiz.classRound, readyAt: Date.now() - 1 },
+      ...input, classRound: { ...input.classRound, readyAt: Date.now() - 1 },
     })).success).toBe(false);
     expect((await metaverseGame.getTownState()).report.totalQuizAttempts).toBe(0);
 
-    const missed = await atOxDeadline(quiz, PLAYER_SPAWN);
+    expect((await atOxDeadline({ ...input, classRound: { ...input.classRound, livePad: "O" } })).success).toBe(false);
+    const missed = await atOxDeadline(input);
     if (!missed.success) throw new Error("Expected missed pad feedback");
     expect(missed).toMatchObject({
       classPad: null, isCorrect: false, rewardEarned: 0,
       correctAnswerDisplay: expect.stringMatching(/^[OX]$/), explanation: expect.stringMatching(/\S/),
       state: { cash: initial.cash, report: { totalQuizAttempts: 1 } },
     });
-    expect(await atOxDeadline(quiz, OX_PAD_X)).toMatchObject({
+    expect(await atOxDeadline(input)).toMatchObject({
       classPad: null, rewardEarned: 0, state: { report: { totalQuizAttempts: 1 } },
     });
-    const next = await metaverseGame.getNextQuiz("ox", quiz.id);
+    const next = await instructorRound(course.id, initial.profileId);
     if (!next) throw new Error("Expected a second question");
     const stored = await db.query.metaverseQuizzes.findFirst({ where: eq(schema.metaverseQuizzes.id, next.id) });
     const correct = stored!.acceptedAnswersJson[0];
-    const result = await atOxDeadline(next, correct === "O" ? OX_PAD_O : OX_PAD_X);
+    const submitted = next.finish(correct === "O" ? OX_PAD_O : OX_PAD_X);
+    expect((await atOxDeadline({ ...submitted, classRound: {
+      ...submitted.classRound, baseReward: submitted.classRound.baseReward + 1,
+    } })).success).toBe(false);
+    // A concurrent edit must not change what was shown on the class board.
+    const quizRow = schema.metaverseQuizzes;
+    await db.update(quizRow).set({
+      acceptedAnswersJson: [correct === "O" ? "X" : "O"], explanation: "수정 이후 해설",
+    }).where(eq(quizRow.id, next.id));
+    const result = await atOxDeadline(submitted);
+    await db.update(quizRow).set({
+      acceptedAnswersJson: stored!.acceptedAnswersJson, explanation: stored!.explanation,
+    }).where(eq(quizRow.id, next.id));
     if (!result.success) throw new Error("Expected classroom result");
     expect(result).toMatchObject({ classPad: correct, isCorrect: true, explanation: stored!.explanation });
     expect(result.rewardEarned).toBeGreaterThan(0);
-    expect(await atOxDeadline(next, PLAYER_SPAWN)).toMatchObject({
+    expect(await atOxDeadline(submitted)).toMatchObject({
       classPad: correct, isCorrect: true, state: { cash: result.state.cash, report: { totalQuizAttempts: 2 } },
     });
     await deleteSession();
@@ -1159,10 +1219,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const expected = { program, programLocked: true, gradeTrack: "high", cash: 2_500_000 };
     expect(await metaverseGame.getTownState()).toMatchObject(expected);
     expect((await metaverseGame.switchGradeTrack("middle")).success).toBe(false);
-    for (const kind of ["ox", "short"] as const) {
-      const next = await metaverseGame.getNextQuiz(kind);
-      expect(["credit", "investing"]).toContain(next?.category);
-    }
+    expect(["credit", "investing"]).toContain((await metaverseGame.getNextQuiz("short"))?.category);
+    expect(await metaverseGame.getNextQuiz("ox")).toBeNull();
     const quiz = schema.metaverseQuizzes;
     const other = await db.query.metaverseQuizzes.findFirst({
       where: and(eq(quiz.gradeTrack, "high"), eq(quiz.category, "saving"), like(quiz.slug, "fp2-%")),
@@ -1195,7 +1253,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       const { gradeTrack, startingCash: cash } = AUDIENCE_META[audience];
       for (const topic of FINPLAY_TOPICS) {
         const program = { ...defaultProgram(audience), topics: [topic] };
-        const { code } = await createActiveMetaverseClass(audience + topic, program);
+        const { code, id } = await createActiveMetaverseClass(audience + topic, program);
         const joined = await metaverseAuth.quickJoinMetaverse({
           nickname: audience + topic, gradeTrack: "elementary", classCode: code,
         });
@@ -1203,7 +1261,10 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
         expect(await metaverseGame.getTownState()).toMatchObject({
           gradeTrack, cash, program, programLocked: true,
         });
-        expect((await metaverseGame.getNextQuiz("ox"))?.category).toBe(TOPIC_META[topic].category);
+        const round = await instructorRound(id, (await metaverseGame.getTownState()).profileId);
+        const issued = await db.query.metaverseQuizzes.findFirst({ where: eq(schema.metaverseQuizzes.id, round.id) });
+        expect(issued?.category).toBe(TOPIC_META[topic].category);
+        round.finish(PLAYER_SPAWN);
       }
     }
     await deleteSession();

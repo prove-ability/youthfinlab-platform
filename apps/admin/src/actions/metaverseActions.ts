@@ -19,21 +19,28 @@ import {
   getQuizPresetPackById,
   AUDIENCE_META,
   GRADE_TRACK_META,
+  finplayMapTheme,
+  programCategories,
   programTitle,
   MAX_CSV_QUIZ_UPLOAD_ROWS,
   parseAcceptedAnswersInput,
   SEED_METAVERSE_QUIZZES,
   type FinancialReport,
   type GradeTrack,
+  type LiveOxAction,
+  type LiveOxQuestion,
+  type LiveOxRequest,
+  type TeacherOxResponse,
   type LedgerAggregateRow,
   type QuizCategory,
   type QuizType,
 } from "@repo/utils/metaverse";
 import { PROGRAM_QUIZZES } from "@repo/utils/finplay-quizzes";
-import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, like, notLike, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { withAuth } from "@/lib/safe-action";
+import { requestTeacherOx } from "../lib/teacher-ox-room";
 
 function ownedMetaverseClass(userId: string) {
   return and(
@@ -272,6 +279,110 @@ async function loadClassActivity(
     ),
     students,
   };
+}
+
+const liveOxInput = z.object({
+  classId: z.string().uuid(),
+  action: z.enum(["status", "prepare", "start", "end"]),
+  version: z.union([z.literal("idle"), z.string().uuid()]).optional(),
+});
+
+// Match the learner's grading rules. Only the internal room receives this pool.
+async function liveOxQuestions(
+  course: Pick<typeof classes.$inferSelect, "id" | "metaverseProgram">,
+  userId: string,
+  grade: GradeTrack,
+): Promise<LiveOxQuestion[]> {
+  const program = course.metaverseProgram;
+  const q = metaverseQuizzes;
+  const fetchQuestions = () => db.select({
+    id: q.id, prompt: q.prompt, answers: q.acceptedAnswersJson,
+    explanation: q.explanation, isCustom: q.isCustom, rewardAmount: q.rewardAmount,
+  }).from(q).where(and(
+    eq(q.isActive, true),
+    eq(q.quizType, "ox"),
+    eq(q.gradeTrack, grade),
+    program ? inArray(q.category, programCategories(program)) : undefined,
+    or(
+      and(eq(q.isCustom, false), program
+        ? like(q.slug, "fp2-%")
+        : or(isNull(q.slug), notLike(q.slug, "fp2-%"))),
+      and(eq(q.isCustom, true), eq(q.createdBy, userId),
+        or(eq(q.classId, course.id), isNull(q.classId))),
+    ),
+  )).orderBy(desc(q.isCustom), desc(q.createdAt), q.id).limit(200);
+
+  let rows = await fetchQuestions();
+  if (rows.length < 200 && !rows.some((row) => !row.isCustom)) {
+    await ensureSeedMetaverseQuizzes();
+    rows = await fetchQuestions();
+  }
+  const questions: LiveOxQuestion[] = [];
+  for (const { id, prompt, answers, explanation, rewardAmount } of rows) {
+    const answer = answers[0];
+    if (answers.length === 1 && (answer === "O" || answer === "X")) {
+      questions.push({ id, prompt, answer, explanation, rewardAmount });
+    }
+  }
+  return questions;
+}
+
+const runLiveOx = withAuth(async (
+  user, classId: string, action: LiveOxAction, version?: string,
+): Promise<TeacherOxResponse> => {
+  if (!liveOxInput.safeParse({ classId, action, version }).success ||
+      (action !== "status" && !version)) {
+    return { success: false, message: "OX 진행 정보를 새로고침해 주세요." };
+  }
+  const course = await db.query.classes.findFirst({
+    where: and(
+      ownedMetaverseClass(user.id),
+      eq(classes.id, classId),
+      eq(classes.status, "active"),
+      sql`upper(trim(${classes.code})) not in ('', 'OPEN')`,
+    ),
+    columns: { id: true, metaverseProgram: true },
+  });
+  if (!course) {
+    return { success: false, message: "직접 개설한 진행 중인 핀플레이 수업에서만 사용할 수 있습니다." };
+  }
+  const request: LiveOxRequest = action === "status" ? { action } : { action, version };
+  if (action === "prepare" || action === "start") {
+    request.mapTheme = finplayMapTheme(course.metaverseProgram);
+  }
+  if (action === "start") {
+    // Legacy classes allowed per-student grades. A single question must be
+    // eligible for every participant, including those returning after a reload.
+    const program = course.metaverseProgram;
+    let grade: GradeTrack;
+    if (program) grade = AUDIENCE_META[program.audience].gradeTrack;
+    else {
+      const tracks = await db.selectDistinct({ grade: metaverseProfiles.gradeTrack })
+        .from(metaverseProfiles).where(eq(metaverseProfiles.classId, classId)).limit(2);
+      if (!tracks[0]) return { success: false, message: "참여자가 입장한 뒤 시작해 주세요." };
+      if (tracks.length > 1) {
+        return { success: false, message: "이전 수업의 참여 코스가 서로 다릅니다. 같은 코스로 입장해야 함께 풀 수 있습니다." };
+      }
+      grade = tracks[0].grade;
+    }
+    request.questions = await liveOxQuestions(course, user.id, grade);
+    if (!request.questions.length) {
+      return { success: false, message: "이 수업의 교육 대상과 주제에 맞는 OX 문제가 없습니다." };
+    }
+  }
+  return requestTeacherOx(course.id, request);
+});
+
+export async function controlLiveOx(
+  classId: string, action: LiveOxAction, version?: string,
+): Promise<TeacherOxResponse> {
+  try {
+    const response = await runLiveOx(classId, action, version);
+    if ("state" in response) return response;
+    return { success: false, message: response.message ?? "다시 로그인해 주세요." };
+  } catch {
+    return { success: false, message: "실시간 OX에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요." };
+  }
 }
 
 export const getMetaverseLiveSummary = withAuth(

@@ -1,4 +1,5 @@
 import { chatProblem } from "../lib/class-text.mjs";
+import { LiveOx } from "./live-ox.ts";
 
 // One Durable Object per class. Only authenticated profiles reach this object.
 // Socket attachments survive hibernation. Chat is never written to storage.
@@ -13,13 +14,29 @@ function send(socket, packet) {
 }
 
 export class FinplayRoom {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
     this.clients = new Map(ctx.getWebSockets().map(ws => [ws, ws.deserializeAttachment()]));
     this.pending = new Map();
     this.recent = new Map();
     this.nextExpiry = Infinity;
     for (const member of this.clients.values()) this.nextExpiry = Math.min(this.nextExpiry, member.expires);
+    if (ctx.storage) this.ox = new LiveOx(
+      ctx.storage, env.SESSION_SECRET,
+      () => Array.from(this.clients.values(), s => s.player.profileId),
+      () => {
+        const now = Date.now();
+        this.prune(now);
+        for (const [socket, member] of this.clients) {
+          send(socket, { type: "live-ox", state: this.ox.student(member.player.profileId, now) });
+        }
+      },
+      task => ctx.waitUntil(task),
+    );
+  }
+
+  alarm() {
+    this.ox.advance(Date.now());
   }
 
   prune(now) {
@@ -69,6 +86,15 @@ export class FinplayRoom {
   }
 
   fetch(request) {
+    // This exact path is only used by the authenticated admin binding. The
+    // public Worker constructs its own /socket and /renew URLs, never proxies.
+    if (request.method === "POST" && request.url === "https://room/teacher-ox") {
+      return request.json().then(command => {
+        const now = Date.now();
+        this.prune(now);
+        return Response.json(this.ox.control(command, now));
+      });
+    }
     const actor = JSON.parse(decodeURIComponent(request.headers.get("X-Actor")));
     const now = Date.now();
     this.prune(now);
@@ -106,6 +132,11 @@ export class FinplayRoom {
     server.serializeAttachment(state);
     this.clients.set(server, state);
     send(server, { type: "welcome", connectionId, players: Array.from(this.clients.values(), s => s.player) });
+    if (this.ox) {
+      send(server, { type: "live-ox", state: this.ox.joined(player.profileId, now) });
+      const attempts = this.ox.recovery(player.profileId, now);
+      if (attempts.length) send(server, { type: "ox-recovery", attempts });
+    }
     this.broadcast({ type: "join", player }, server);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -127,10 +158,15 @@ export class FinplayRoom {
     const { player } = member;
     const from = player.profileId;
     if (data.type === "ping") return send(socket, { type: "pong" });
+    if (data.type === "ox-ack" && typeof data.id === "string") {
+      this.ox?.acknowledge(from, data.id);
+      return;
+    }
     if (data.type === "move") {
       if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
       player.x = clamp(data.x, 1920);
       player.y = clamp(data.y, 1280);
+      this.ox?.moved(from, data.version, player, now);
       // Stationary clients don't resend. Coalesce instead of dropping a last move.
       this.pending.set(from, socket);
       if (!this.flush) this.flush = setTimeout(() => this.flushMoves(), 120);

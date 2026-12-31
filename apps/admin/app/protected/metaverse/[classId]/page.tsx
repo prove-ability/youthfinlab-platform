@@ -45,7 +45,7 @@ export default async function MetaverseClassDetailPage({
             href={`/protected/metaverse/${classId}/live`}
             className="rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
-            📺 실시간 현황판 (TV 모드)
+            실시간 현황판 · OX 진행
           </Link>
           <Link
             href={`/protected/classes/${classId}`}

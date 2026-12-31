@@ -71,6 +71,7 @@ interface TownCanvasProps {
   city?: boolean;
   routeRequest?: {point: Point2D; openZone?: TownZoneId};
   initialPosition?: Point2D;
+  meeting?: { point: Point2D; version: string };
   nickname: string;
   avatarColor: string;
   equipped: EquippedCosmetics;
@@ -97,7 +98,7 @@ interface TownCanvasProps {
   onDiscoverySpot?: (spot: TownDiscoverySpot) => void;
   onSpeedBoost?: (state: SprintState) => void;
   onJump?: () => void;
-  onPositionSample?: (pos: Point2D) => void;
+  onPositionSample?: (pos: Point2D, meetingVersion?: string) => void;
 }
 
 interface Particle {
@@ -1458,6 +1459,7 @@ export function TownCanvas({
   adult = false,
   city = false,
   routeRequest,
+  meeting,
   initialPosition = city ? station : PLAYER_SPAWN,
   nickname,
   avatarColor,
@@ -1529,7 +1531,7 @@ export function TownCanvas({
     discoveredSpotIds,
     playerEmote,
     pad,
-    oxRoundActive, deadline,
+    oxRoundActive, deadline, meeting,
     oxNpcBias,
     disabledInput,
     onActiveZoneChange,
@@ -1554,7 +1556,7 @@ export function TownCanvas({
       discoveredSpotIds,
       playerEmote,
       pad,
-      oxRoundActive, deadline,
+      oxRoundActive, deadline, meeting,
       oxNpcBias,
       disabledInput,
       onActiveZoneChange,
@@ -1577,7 +1579,7 @@ export function TownCanvas({
     discoveredSpotIds,
     playerEmote,
     pad,
-    oxRoundActive, deadline,
+    oxRoundActive, deadline, meeting,
     oxNpcBias,
     disabledInput,
     onActiveZoneChange,
@@ -1713,7 +1715,8 @@ export function TownCanvas({
     // or a resource arrives. The simulation and O/X rounds keep their timing.
     let coveredView: typeof viewRef.current | null = null;
     const invalidateView = () => { coveredView = null; };
-    const boost = new CampusBoost();
+    let boost = new CampusBoost();
+    let lastMeeting: TownCanvasProps["meeting"];
     let walkPhase = 0;
     let finishStepAt = 0;
     let playerFacing = 0;
@@ -1960,6 +1963,27 @@ export function TownCanvas({
       lastTime = now;
 
       const p = propsRef.current;
+      // Seat the whole class without restarting WebGL. A reconnect supplies
+      // the last server position, even when the question version is unchanged.
+      if (p.meeting && p.meeting !== lastMeeting) {
+        const { point, version } = p.meeting;
+        keysRef.current.clear();
+        p.pad.clear();
+        targetPointRef.current = null;
+        hoverTargetRef.current = null;
+        jumpHeightRef.current = jumpVelRef.current = 0;
+        boost = new CampusBoost();
+        p.onSpeedBoost?.("idle");
+        playerRef.current = { ...point };
+        lastReportedPosRef.current = { ...point };
+        cameraRef.current = computeCameraPosition({
+          player: point, currentCamera: cameraRef.current,
+          viewportWidth: viewRef.current.width, viewportHeight: viewRef.current.height, snap: true,
+        });
+        invalidateView();
+        p.onPositionSample?.(lastReportedPosRef.current, version);
+      }
+      lastMeeting = p.meeting;
       const isBoosted = boost.active(now);
       const speed =
         BASE_PLAYER_SPEED *
@@ -2132,7 +2156,8 @@ export function TownCanvas({
         p.onActiveZoneChange(currentZone);
       }
 
-      const currentPad = padAt(playerRef.current);
+      // Use the exact integer coordinates sent to the room at pad edges.
+      const currentPad = padAt({ x: Math.round(playerRef.current.x), y: Math.round(playerRef.current.y) });
       if (currentPad !== lastOxPadRef.current) {
         lastOxPadRef.current = currentPad;
         p.onOxPadChange(currentPad, { ...playerRef.current });
