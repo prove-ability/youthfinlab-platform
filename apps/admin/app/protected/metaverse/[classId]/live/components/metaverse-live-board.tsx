@@ -28,6 +28,8 @@ const METAVERSE_PUBLIC_URL =
   process.env.NEXT_PUBLIC_METAVERSE_APP_URL ||
   "https://metaverse.youthfinlab.com";
 
+const localTime = () => new Date().toLocaleTimeString("ko-KR", { hour12: false });
+
 export function MetaverseLiveBoard({
   initialSummary,
 }: {
@@ -39,12 +41,15 @@ export function MetaverseLiveBoard({
   const [hideAmounts, setHideAmounts] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<string>(() =>
-    new Date().toLocaleTimeString("ko-KR", { hour12: false }),
-  );
+  const [lastUpdated, setLastUpdated] = useState("--:--:--");
   const inFlightRef = useRef(false);
   const [lastCheckedAt, setLastCheckedAt] = useState(() => Date.now());
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Use the same placeholder during SSR and hydration, then read the instructor's clock.
+  useEffect(() => {
+    setLastUpdated(localTime());
+  }, []);
 
   const refreshSummary = useCallback(async () => {
     if (inFlightRef.current) return;
@@ -54,9 +59,7 @@ export function MetaverseLiveBoard({
       const next = await getMetaverseLiveSummary(initialSummary.classData.id);
       if (!("success" in next)) {
         setSummary(next);
-        setLastUpdated(
-          new Date().toLocaleTimeString("ko-KR", { hour12: false }),
-        );
+        setLastUpdated(localTime());
       }
     } catch {
       // 일시적 네트워크 오류 시 다음 폴링에서 재시도
