@@ -1,5 +1,6 @@
 export * from "./types";
 export * from "./program";
+export type * from "./live-ox";
 export * from "./catalog";
 export * from "./avatar-catalog";
 export * from "./seed-quizzes";

@@ -39,7 +39,9 @@ test("only production Finplay runs near its Neon primary", (t) => {
       assert.equal(config.main, classroom ? "class-worker.mjs" : ".open-next/worker.js");
       assert.deepEqual(config.durable_objects, classroom
         ? { bindings: [{ name: "FINPLAY_ROOMS", class_name: "FinplayRoom" }] }
-        : undefined);
+        : app === "admin" && production ? { bindings: [{
+          name: "FINPLAY_ROOMS", class_name: "FinplayRoom", script_name: "yfl-metaverse-production",
+        }] } : undefined);
       assert.deepEqual(config.migrations, classroom
         ? [{ tag: "finplay-v1", new_sqlite_classes: ["FinplayRoom"] }]
         : undefined);
@@ -58,6 +60,9 @@ for (const app of ["admin", "stock-sim", "finance-sim", "metaverse"]) {
       name, workers_dev: false, preview_urls: false,
       vars: { YFL_WORKER_TRIAL: "1" },
       services: [{ binding: "WORKER_SELF_REFERENCE", service: name }],
+      ...(app === "admin" ? { durable_objects: { bindings: [
+        { name: "FINPLAY_ROOMS", class_name: "FinplayRoom", script_name: "yfl-metaverse-production" },
+      ] } } : {}),
     };
     function run(overrides) {
       writeFileSync(join(dir, "wrangler.json"), JSON.stringify({ ...config, ...overrides }));
@@ -65,6 +70,9 @@ for (const app of ["admin", "stock-sim", "finance-sim", "metaverse"]) {
         { cwd, env: { ...process.env, YFL_PRODUCTION_WORKER: name } }).status;
     }
     assert.equal(run({}), 0);
+    if (app === "admin") assert.equal(run({ durable_objects: { bindings: [
+      { name: "FINPLAY_ROOMS", class_name: "FinplayRoom", script_name: "yfl-metaverse-trial" },
+    ] } }), 1);
     for (const bad of [{ name: "yfl-admin-trial" }, { workers_dev: true }, { routes: ["*"] },
       { services: [] }, { vars: { DATABASE_URL: "dummy" } }]) assert.equal(run(bad), 1);
   });

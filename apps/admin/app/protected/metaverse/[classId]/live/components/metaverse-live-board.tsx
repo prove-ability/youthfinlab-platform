@@ -5,8 +5,10 @@ import Link from "next/link";
 import { getMetaverseLiveSummary } from "@/actions/metaverseActions";
 import { formatWon } from "@repo/utils/metaverse";
 import { finplaySummary } from "@/lib/finplay";
+import { TeacherOxPanel } from "./teacher-ox-panel";
 import {
   ArrowLeft,
+  ChevronDown,
   Eye,
   EyeOff,
   Maximize2,
@@ -128,53 +130,70 @@ export function MetaverseLiveBoard({
   return (
     <div
       ref={containerRef}
-      className="min-h-dvh bg-slate-950 p-5 text-white md:p-8"
+      className="min-h-dvh min-w-0 bg-slate-950 p-2 text-white sm:p-5 md:p-8 [&:fullscreen]:overflow-y-auto [&_:focus-visible]:outline-emerald-300!"
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 sm:gap-6">
         {/* 상단 교실 헤더 & 컨트롤 바 */}
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/10 bg-slate-900/90 px-6 py-4">
-          <div className="flex flex-wrap items-center gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-white/10 bg-slate-900/90 p-3 sm:gap-4 sm:px-6 sm:py-4">
+          <div className="contents min-w-0 flex-wrap items-center gap-3 sm:flex">
             <Link
               href={`/protected/metaverse/${summary.classData.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 sm:px-3"
             >
               <ArrowLeft className="h-4 w-4" />
               관리자 대시보드
             </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/30">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      paused ? "bg-amber-400" : "animate-pulse bg-emerald-400"
-                    }`}
-                  />
-                  {paused ? "일시정지" : "LIVE 수업 현황판"}
-                </span>
-                <span className="text-xs text-slate-400">
-                  최근 갱신 {lastUpdated}
-                </span>
-              </div>
-              <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
+            <div className="min-w-0 max-sm:order-1 max-sm:w-full">
+              <h1 className="break-keep text-white! [overflow-wrap:anywhere] max-sm:text-xl!">
                 {summary.classData.name}
               </h1>
-              <p className="mt-1 break-keep text-sm font-medium text-emerald-200">
+              <p className="mt-1 break-keep text-sm font-medium text-emerald-200 max-sm:hidden">
                 {finplaySummary(summary.classData.metaverseProgram, { showBudget: false })}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="contents flex-wrap items-center gap-2.5 sm:flex">
             {/* 수업 코드 대형 배지 */}
-            <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-2 text-right">
+            <div className="min-w-0 [overflow-wrap:anywhere] max-sm:order-2 max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:items-center max-sm:justify-between sm:rounded-2xl sm:border sm:border-emerald-400/30 sm:bg-emerald-500/15 sm:px-3 sm:py-2 sm:text-right">
               <p className="text-[11px] font-medium text-emerald-200">
-                접속 주소: {METAVERSE_PUBLIC_URL.replace(/^https?:\/\//, "")}
+                {METAVERSE_PUBLIC_URL.replace(/^https?:\/\//, "")}
               </p>
-              <p className="font-mono text-lg font-extrabold tracking-wider text-white">
-                코드: {summary.classData.code}
+              <p className="font-mono font-extrabold tracking-wider text-white sm:text-lg">
+                코드 {summary.classData.code}
               </p>
             </div>
 
+            <button
+              type="button"
+              onClick={() => void toggleFullscreen()}
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-2 py-2 text-xs font-bold text-white hover:bg-emerald-800 sm:px-3.5"
+            >
+              {isFullscreen ? (
+                <>
+                  <Minimize2 className="h-4 w-4" />
+                  전체화면 종료
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-4 w-4" />
+                  전체화면
+                </>
+              )}
+            </button>
+          </div>
+        </header>
+
+        <TeacherOxPanel classId={summary.classData.id} />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2>수업 누적 현황</h2>
+            <p className="text-xs text-slate-300">
+              {paused ? "자동 갱신 일시정지 · " : ""}최근 갱신 {lastUpdated}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setHideAmounts((prev) => !prev)}
@@ -194,16 +213,19 @@ export function MetaverseLiveBoard({
               )}
             </button>
 
-            <select
-              aria-label="자동 갱신 주기"
-              value={intervalMs}
-              onChange={(e) => setIntervalMs(Number(e.target.value))}
-              className="rounded-xl border border-white/15 bg-slate-800 px-3 py-2 text-xs font-semibold text-white"
-            >
-              <option value={5000}>5초마다 갱신</option>
-              <option value={10000}>10초마다 갱신</option>
-              <option value={30000}>30초마다 갱신</option>
-            </select>
+            <div className="relative">
+              <select
+                aria-label="수업 누적 현황 갱신 주기"
+                value={intervalMs}
+                onChange={(e) => setIntervalMs(Number(e.target.value))}
+                className="min-h-11 appearance-none rounded-xl border border-white/15 bg-slate-800 py-2 pr-8 pl-3 text-xs font-semibold text-white"
+              >
+                <option value={5000}>5초마다 갱신</option>
+                <option value={10000}>10초마다 갱신</option>
+                <option value={30000}>30초마다 갱신</option>
+              </select>
+              <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2" />
+            </div>
 
             <button
               type="button"
@@ -213,12 +235,12 @@ export function MetaverseLiveBoard({
               {paused ? (
                 <>
                   <Play className="h-4 w-4" />
-                  재개
+                  갱신 재개
                 </>
               ) : (
                 <>
                   <Pause className="h-4 w-4" />
-                  일시정지
+                  갱신 일시정지
                 </>
               )}
             </button>
@@ -234,26 +256,8 @@ export function MetaverseLiveBoard({
               />
               새로고침
             </button>
-
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500"
-            >
-              {isFullscreen ? (
-                <>
-                  <Minimize2 className="h-4 w-4" />
-                  전체화면 종료
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="h-4 w-4" />
-                  전체화면
-                </>
-              )}
-            </button>
           </div>
-        </header>
+        </div>
 
         {/* 초대형 4대 핵심 지표 */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -278,10 +282,13 @@ export function MetaverseLiveBoard({
 
           <div className="rounded-3xl border border-white/10 bg-slate-900 p-6">
             <p className="text-sm font-medium text-slate-400">
-              우리 반 평균 퀴즈 정답률
+              누적 평균 정답률
             </p>
             <p className="mt-2 text-4xl font-extrabold text-sky-400 md:text-5xl">
               {summary.avgQuizAccuracy}%
+            </p>
+            <p className="mt-2 break-keep text-xs text-slate-300">
+              미선택 포함 · 개인별 평균
             </p>
           </div>
 

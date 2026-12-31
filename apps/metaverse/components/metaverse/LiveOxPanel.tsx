@@ -1,0 +1,180 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { formatWon, type LiveOxPad, type StudentOxState } from "@repo/utils/metaverse";
+import { submitQuizAnswer, type SubmitQuizResult } from "@/actions/game";
+import { OX_REVIEW_MS } from "@/lib/ox-timer";
+import type { OxAttempt, useClassroom } from "@/lib/classroom";
+
+type Reward = { amount: number } | { error: string };
+
+// The clock controls movement and presentation only. The room decides the
+// answer at the shared deadline, including when a tab is temporarily hidden.
+export function useLiveOx(
+  { ox: round, connected, recovery, acknowledge }: ReturnType<typeof useClassroom>,
+  onReward: (result: SubmitQuizResult) => void,
+) {
+  const [tick, setTick] = useState(0);
+  const [history, setHistory] = useState<Record<string, Reward | undefined>>({});
+  const pending = useRef(new Set<string>());
+  const saved = useRef(new Set<string>());
+  const queue = useRef(Promise.resolve());
+  const playing = round?.phase === "playing";
+  const now = Math.max(tick, round?.serverNow ?? 0);
+  const preparing = playing && now < round.startsAt;
+  const remaining = playing ? Math.max(0, Math.ceil(((preparing ? round.startsAt : round.endsAt) - now) / 1000)) : 0;
+  const reviewing = round?.phase === "result" && now < round.endsAt + OX_REVIEW_MS;
+  const locked = reviewing || (playing && (preparing || !remaining || !connected));
+
+  useEffect(() => {
+    if (!round || round.phase === "lobby") return;
+    let timeout: number;
+    const sync = () => {
+      window.clearTimeout(timeout);
+      if (document.hidden) return;
+      const time = Date.now();
+      setTick(time);
+      const until = round.phase === "result"
+        ? round.endsAt + OX_REVIEW_MS
+        : time < round.startsAt ? round.startsAt : round.endsAt;
+      if (time < until) timeout = window.setTimeout(sync, (until - time - 1) % 1000 + 1);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [round]);
+
+  const receipt = round?.result?.receipt;
+  const quizId = round?.quizId;
+  // Show results immediately. Serialize personal ledger writes, including any
+  // missed during a reconnect, and stagger the initial burst across the class.
+  const claim = useCallback((attempt: OxAttempt, retry = false) => {
+    const { id } = attempt.classRound;
+    if (pending.current.has(id)) return;
+    if (saved.current.has(id)) {
+      acknowledge(id);
+      return;
+    }
+    pending.current.add(id);
+    const display = (entry?: Reward) => setHistory(prev => ({ ...prev, [id]: entry }));
+    if (retry) display();
+    const wait = retry ? 0 : Math.random() * 2000;
+    queue.current = queue.current.then(async () => {
+      if (wait) await new Promise(resolve => window.setTimeout(resolve, wait));
+      try {
+        const result = await submitQuizAnswer({ ...attempt, usedHint: false });
+        if (result.success) {
+          saved.current.add(id);
+          acknowledge(id);
+          onReward(result);
+          display({ amount: result.rewardEarned });
+        } else display({ error: result.error });
+      } catch {
+        display({ error: "보상을 기록하지 못했어요." });
+      } finally {
+        pending.current.delete(id);
+      }
+    });
+  }, [acknowledge, onReward]);
+  useEffect(() => {
+    for (const attempt of recovery) claim(attempt);
+  }, [recovery, claim]);
+  useEffect(() => {
+    if (receipt && quizId) claim({ quizId, classRound: receipt });
+  }, [claim, receipt, quizId]);
+
+  return {
+    playing, locked, reviewing, preparing, remaining,
+    reward: receipt ? history[receipt.id] : undefined,
+    retry: () => { if (receipt && quizId) claim({ quizId, classRound: receipt }, true); },
+  };
+}
+
+export function LiveOxPanel({ round, clock, pad, connected, immersive }: {
+  round: StudentOxState;
+  clock: ReturnType<typeof useLiveOx>;
+  pad: LiveOxPad | null;
+  connected: boolean;
+  immersive: boolean;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const { preparing, remaining, playing, reviewing, reward, locked } = clock;
+  const result = round.result;
+  const expanded = !immersive || !collapsed || locked;
+  if (round.phase === "lobby") {
+    return (
+      <section className="fp-round text-sm" role="status">
+        <h2 className="font-extrabold">함께 푸는 OX · 강사 출제 대기 중</h2>
+        <p className="mt-1 text-xs font-medium">
+          {connected ? "문제가 나오면 왼쪽 O 또는 오른쪽 X 발판으로 걸어가세요." : "수업에 다시 연결하고 있어요."}
+        </p>
+      </section>
+    );
+  }
+  return (
+    <>
+      {immersive && !locked && (
+        <button type="button" aria-expanded={expanded} aria-controls="campus-ox"
+          onClick={() => setCollapsed(value => !value)} className="fp-quiz-toggle">
+          {result ? "OX 해설" : "OX 문제"} {expanded ? "접기" : "펼치기"}
+          {!expanded && playing && ` · ${remaining}초 · ${pad ? pad + " 발판" : "발판 밖"}`}
+        </button>
+      )}
+      <section id="campus-ox" hidden={!expanded} className="fp-round text-sm">
+        {result ? (
+          <>
+            <div role="status" aria-atomic="true">
+              <h2 className="fp-answer text-base font-extrabold">
+                <span className="fp-answer-symbol" aria-hidden="true" data-answer={result.answer}>{result.answer}</span>
+                시간 종료 · 정답은 {result.answer}입니다
+              </h2>
+              <p className="mt-1 break-keep leading-relaxed">{result.explanation}</p>
+              <p className="mt-2 text-xs font-bold">
+                {!result.receipt ? "참여하지 않은 문제입니다."
+                  : result.pad ? `내 위치 ${result.pad} · ${result.pad === result.answer ? "정답" : "오답"}`
+                  : "발판 밖 · 미선택"}
+                {result.receipt && (!reward ? " · 보상 확인 중" : "amount" in reward ? " · 보상 " + formatWon(reward.amount) : "")}
+              </p>
+            </div>
+            {reviewing && <p className="mt-2 text-xs font-semibold text-emerald-800">해설을 읽는 동안 잠시 이동을 멈춥니다.</p>}
+            {reward && "error" in reward && (
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs font-semibold" role="alert">
+                <span>{reward.error}</span>
+                <button className="min-h-11 shrink-0 rounded-lg border px-3" type="button" onClick={clock.retry}>다시 시도</button>
+              </div>
+            )}
+            <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">{round.prompt}</p>
+          </>
+        ) : (
+          <>
+            <div className="fp-time-track" data-ending={!preparing && remaining <= 5} aria-hidden="true">
+              <div style={{ transform: `scaleX(${preparing ? 1 : Math.min(1, remaining * 1000 / (round.endsAt - round.startsAt))})` }} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-bold">
+              <span className="fp-clock" data-ending={!preparing && remaining <= 5}>
+                {preparing ? `${remaining}초 후 시작` : remaining ? `남은 시간 ${remaining}초` : "시간 종료"}
+              </span>
+              {!preparing && remaining > 0 && <span role="status" className="fp-standing" data-answer={pad}>
+                {pad ? `현재 위치 · ${pad} 발판` : "발판 밖"}
+              </span>}
+              <span className="text-xs text-slate-600">함께 푸는 OX · {round.number}번</span>
+            </div>
+            <h2 role="status" className="mt-2 break-keep font-extrabold sm:text-base">
+              {preparing ? "가운데에서 시작해요. 이동할 준비를 해 주세요." : round.prompt}
+            </h2>
+            <p className="mt-1 text-xs font-medium text-slate-700">
+              {!connected ? "수업에 다시 연결하고 있어요. 마지막으로 전송된 위치가 답이 됩니다."
+                : remaining ? "왼쪽 O 또는 오른쪽 X로 이동하세요. 0초에 선 칸이 답입니다."
+                : "모두의 답을 확인하고 있어요."}
+            </p>
+          </>
+        )}
+      </section>
+    </>
+  );
+}

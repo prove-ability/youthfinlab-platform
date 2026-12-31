@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ChevronRight, CircleHelp, Gamepad2, Gem, House, Landmark, MapPin, Maximize, Menu, MessagesSquare, Minimize, ShoppingBag, Trophy, Users, Wallet, Zap } from "lucide-react";
 import { DialogModal } from "@/components/ui/DialogModal";
@@ -8,7 +8,7 @@ import { useCampusScreen } from "@/lib/campus-screen";
 import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
-import { OxTimer, OX_REVIEW_MS, OX_DURATION_MS } from "@/lib/ox-timer";
+import { LiveOxPanel, useLiveOx } from "@/components/metaverse/LiveOxPanel";
 import { company, districtZones, plazaCenter, station } from "@/lib/yeouido";
 import { YEOUIDO_PLACES, type YeouidoPlace } from "@/lib/yeouido-missions";
 import { YeouidoGuide, type Destination } from "@/components/modals/YeouidoGuide";
@@ -16,19 +16,16 @@ import { YeouidoMissionModal } from "@/components/modals/YeouidoMissionModal";
 import { campusDiscovery, campusZones } from "@/lib/campus";
 import { logoutMetaverse } from "@/actions/auth";
 import {
-  getNextQuiz,
   saveAvatarAndRoom,
-  submitQuizAnswer,
   switchGradeTrack,
-  useNewspaperHint as requestNewspaperHint,
   type SubmitQuizResult,
-  type TownQuiz,
   type TownStateDto,
 } from "@/actions/game";
 import {
   finplayMapTheme,
   formatWon,
   NEWSPAPER_ITEM_ID,
+  OX_ARENA,
   PLAYER_SPAWN,
   SPEED_PAD_MULTIPLIER,
   TOWN_DISCOVERY_SPOTS,
@@ -65,6 +62,7 @@ import { ReportModal } from "@/components/modals/ReportModal";
 import { DayAdvanceModal } from "@/components/modals/DayAdvanceModal";
 import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialModal";
 
+const arenaCenter = { x: OX_ARENA.x + OX_ARENA.width / 2, y: OX_ARENA.y + OX_ARENA.height / 2 };
 const zoneIcons = { bank: Landmark, quiz_center: CircleHelp, shop: ShoppingBag, ox_plaza: Trophy, my_room: House };
 
 export function TownClient({ initialState }: { initialState: TownStateDto }) {
@@ -332,11 +330,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     };
   }, [state.profileId, inClass, room.live]);
 
-  const handlePositionSample = (pos: Point2D) => {
+  const handlePositionSample = (pos: Point2D, meetingVersion?: string) => {
     latestPosRef.current = pos;
-    lastPadPosition.current = pos;
-    oxTimerRef.current?.onPadChange(Date.now(), pos);
     posDirtyRef.current = true;
+    if (meetingVersion !== undefined) room.syncMove.current(meetingVersion);
   };
 
   const handleSendEmote = (emote: TownEmote) => {
@@ -420,185 +417,51 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setOpenModal(null);
   };
 
-  // OX 광장 실시간 온맵 라운드 상태
-  const [oxQuiz, setOxQuiz] = useState<TownQuiz | null>(null);
-  const [oxCountdown, setOxCountdown] = useState<number>(0);
-  const [oxHint, setOxHint] = useState<string | null>(null);
-  const [oxResult, setOxResult] = useState<SubmitQuizResult | null>(null);
-  const [oxBusy, setOxBusy] = useState(false);
-  const [oxError, setOxError] = useState<string | null>(null);
-  const [quizCollapsed, setQuizCollapsed] = useState(false);
-  const [oxReading, setOxReading] = useState(false);
-  const classOxActive = oxBusy || Boolean(oxQuiz && !oxResult);
-  const classOxExpired = classOxActive && !!oxQuiz && oxCountdown === 0;
-  const oxLocked = oxReading || (classOxExpired && (oxBusy || !oxError));
-  const showQuiz = !immersive || !quizCollapsed || oxLocked;
-
+  // Teacher-led OX always arrives via this class's authenticated room.
+  const ox = room.ox;
+  const oxCenter = city ? plazaCenter : arenaCenter;
+  const meeting = useMemo(() => ox && (ox.phase === "lobby" || ox.phase === "playing")
+    ? { point: ox.resume ?? oxCenter, version: ox.version }
+    : undefined, [ox, oxCenter]);
+  const [pendingDay, setPendingDay] = useState<DayAdvanceResult | null>(null);
+  const applyReward = useCallback((res: SubmitQuizResult) => {
+    setState(res.state);
+    if (res.dayAdvance) setPendingDay(res.dayAdvance);
+    playSoundEffect(res.isCorrect ? "quiz_correct" : "quiz_wrong", sfxEnabled);
+  }, [sfxEnabled]);
+  const clock = useLiveOx(room, applyReward);
+  const classOxActive = clock.playing;
+  const oxLocked = clock.locked;
   const ownedItemIds = state.ownedItems.map((i) => i.itemId);
-  const newspaperCount =
-    state.ownedItems.find((i) => i.itemId === NEWSPAPER_ITEM_ID)?.quantity ?? 0;
+
+  useEffect(() => {
+    if (!meeting) return;
+    setChatOpen(false);
+    setOpenModal(null);
+    setActiveDiscovery(null);
+    setRouteRequest(undefined);
+  }, [meeting]);
+
+  useEffect(() => {
+    if (!pendingDay || classOxActive || oxLocked || openModal || chatOpen) return;
+    setPendingDay(null);
+    setLatestDayAdvance(pendingDay);
+    setOpenModal("day_advance");
+    playSoundEffect("day_advance", sfxEnabled);
+  }, [pendingDay, classOxActive, oxLocked, openModal, chatOpen, sfxEnabled]);
 
   const handleStateUpdated = (
     nextState: TownStateDto,
     dayAdvance?: DayAdvanceResult | null,
   ) => {
     setState(nextState);
-    if (dayAdvance) {
-      setLatestDayAdvance(dayAdvance);
-      setOpenModal("day_advance");
-      playSoundEffect("day_advance", sfxEnabled);
-    }
+    if (dayAdvance) setPendingDay(dayAdvance);
   };
 
-  const oxTimerRef = useRef<OxTimer | null>(null);
-  const lastPadPosition = useRef<Point2D>({ ...spawn });
-  const oxPending = useRef(false);
-  const autoSubmittedRef = useRef(false);
-
-  const handleOxPadChange = (next: "O" | "X" | null, position: Point2D) => {
-    lastPadPosition.current = { ...position };
-    oxTimerRef.current?.onPadChange(Date.now(), lastPadPosition.current);
+  const handleOxPadChange = (next: "O" | "X" | null) => {
     setOxPad(next);
+    if (classOxActive) room.syncMove.current();
   };
-
-  const startOxRound = async (excludeId?: string) => {
-    if (oxPending.current || oxLocked || (oxQuiz && !oxResult)) return;
-    oxPending.current = true;
-    autoSubmittedRef.current = false;
-    oxTimerRef.current = null;
-    setQuizCollapsed(false);
-    setOxQuiz(null);
-    setOxBusy(true);
-    setOxError(null);
-    setOxResult(null);
-    setOxHint(null);
-    try {
-      const next = await getNextQuiz("ox", excludeId);
-      if (!next?.classRound) {
-        setOxError("출제할 OX 문제가 없습니다.");
-        return;
-      }
-      const now = Date.now();
-      const timer = new OxTimer(now, lastPadPosition.current);
-      oxTimerRef.current = timer;
-      setOxCountdown(timer.remaining(now));
-      setOxQuiz(next);
-    } catch {
-      setOxError("OX 문제를 불러오지 못했습니다.");
-    } finally {
-      oxPending.current = false;
-      setOxBusy(false);
-    }
-  };
-
-  const submitOxChoice = async () => {
-    const timer = oxTimerRef.current;
-    if (!oxQuiz || !timer || oxPending.current || oxResult) return;
-    if (oxCountdown > 0 || !oxQuiz.classRound) return;
-    oxPending.current = true;
-    if (oxCountdown === 0) autoSubmittedRef.current = true;
-    setQuizCollapsed(false);
-    setOxBusy(true);
-    setOxError(null);
-    try {
-      const res = await submitQuizAnswer({
-        quizId: oxQuiz.id, usedHint: Boolean(oxHint),
-        classRound: oxQuiz.classRound, position: timer.position,
-      });
-      if (!res.success) {
-        setOxError(res.error);
-        return;
-      }
-      setOxResult(res);
-      setOxCountdown(0);
-      playSoundEffect(
-        res.isCorrect ? "quiz_correct" : "quiz_wrong",
-        sfxEnabled,
-      );
-      setState(res.state);
-      setOxReading(true);
-    } catch {
-      setOxError("정답 제출 중 오류가 발생했습니다.");
-    } finally {
-      oxPending.current = false;
-      setOxBusy(false);
-    }
-  };
-
-  const submitOxChoiceRef = useRef(submitOxChoice);
-  useEffect(() => {
-    submitOxChoiceRef.current = submitOxChoice;
-  });
-
-  // Background tabs may miss ticks. Always resume from the original deadline.
-  useEffect(() => {
-    const timer = oxTimerRef.current;
-    if (!oxQuiz || oxResult || !timer) return;
-    let timeout: number;
-    const tick = () => {
-      window.clearTimeout(timeout);
-      const now = Date.now();
-      const seconds = timer.remaining(now);
-      setOxCountdown(seconds);
-      if (seconds > 0) {
-        timeout = window.setTimeout(tick, timer.deadline - now - (seconds - 1) * 1000);
-      }
-    };
-    tick();
-    document.addEventListener("visibilitychange", tick);
-    window.addEventListener("pageshow", tick);
-    return () => {
-      window.clearTimeout(timeout);
-      document.removeEventListener("visibilitychange", tick);
-      window.removeEventListener("pageshow", tick);
-    };
-  }, [oxQuiz, oxResult]);
-
-  useEffect(() => {
-    if (
-      oxQuiz &&
-      !oxResult &&
-      oxCountdown === 0 &&
-      !oxBusy &&
-      !autoSubmittedRef.current
-    ) {
-      // A failed request must not submit again every time the busy flag resets.
-      autoSubmittedRef.current = true;
-      void submitOxChoiceRef.current();
-    }
-  }, [oxQuiz, oxResult, oxCountdown, oxBusy]);
-
-  // Give the class time to read the explanation before the day summary opens.
-  useEffect(() => {
-    if (!oxReading || !oxResult) return;
-    let remaining = OX_REVIEW_MS;
-    let started: number | undefined;
-    let timeout: number;
-    const release = () => {
-      setOxReading(false);
-      if (oxResult.dayAdvance) {
-        setLatestDayAdvance(oxResult.dayAdvance);
-        setOpenModal("day_advance");
-        playSoundEffect("day_advance", sfxEnabled);
-      }
-    };
-    const sync = () => {
-      if (document.hidden) {
-        window.clearTimeout(timeout);
-        if (started !== undefined) remaining -= Date.now() - started;
-        started = undefined;
-      } else if (started === undefined) {
-        started = Date.now();
-        timeout = window.setTimeout(release, remaining);
-      }
-    };
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      document.removeEventListener("visibilitychange", sync);
-      window.clearTimeout(timeout);
-    };
-  }, [oxReading, oxResult, sfxEnabled]);
 
   const syncNewspaperCount = (remaining: number) => {
     setState((prev) => ({
@@ -614,34 +477,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     }));
   };
 
-  const handleUseOxHint = async () => {
-    if (!oxQuiz || oxPending.current || oxResult || classOxExpired) return;
-    oxPending.current = true;
-    setOxBusy(true);
-    setOxError(null);
-    try {
-      const res = await requestNewspaperHint(oxQuiz.id);
-      if (!res.success) {
-        setOxError(res.error);
-        return;
-      }
-      setOxHint(res.hintText);
-      syncNewspaperCount(res.remainingNewspapers);
-    } catch {
-      setOxError("힌트를 불러오지 못했어요. 다시 시도해 주세요.");
-    } finally {
-      oxPending.current = false;
-      setOxBusy(false);
-    }
-  };
-
   const handleZoneActivate = (zone: TownZoneId) => {
     if (switching || classOxActive || oxLocked) return;
     if (zone === "ox_plaza") {
-      if (openModal === "menu") setOpenModal(null);
-      if (!oxQuiz) {
-        void startOxRound();
-      }
+      walkToDestination({ point: oxCenter });
       return;
     }
     if (city) {
@@ -656,24 +495,12 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handlePlaceShortcut = (zone: TownZoneId) => {
-    if (!city) return handleZoneActivate(zone);
-    if (zone !== "ox_plaza") return setOpenModal(zone);
-    if (activeZone === zone) return handleZoneActivate(zone);
-    // Leave the countdown to the explicit start action after the player arrives.
-    walkToDestination({ point: plazaCenter });
-  };
-
-  const endOxRound = () => {
-    if (oxPending.current || oxLocked) return;
-    oxTimerRef.current = null;
-    setOxQuiz(null);
-    setOxError(null);
-    setOxResult(null);
-    setOxHint(null);
+    if (city && zone !== "ox_plaza") setOpenModal(zone);
+    else handleZoneActivate(zone);
   };
 
   const handleSwitch = async (choice: GradeTrack) => {
-    if (switching || oxBusy || classOxActive || oxLocked || state.programLocked || state.classStatus !== "active") return;
+    if (switching || ox || state.programLocked || state.classStatus !== "active") return;
     setSwitchError(null);
     setSwitching(true);
     try {
@@ -682,12 +509,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         setSwitchError(res.error);
         return;
       }
-      oxTimerRef.current = null;
       setState(res.state);
-      setOxQuiz(null);
-      setOxError(null);
-      setOxResult(null);
-      setOxHint(null);
     } catch {
       setSwitchError("코스를 변경하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.");
     } finally {
@@ -701,7 +523,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     router.push("/");
   };
 
-  const activeZoneDef = zones.find((z) => z.id === activeZone) ?? null;
+  const activeZoneDef = zones.find((z) => z.id === activeZone && z.id !== "ox_plaza") ?? null;
   const hud = (
     <HudBar
       state={state}
@@ -720,7 +542,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       onSwitch={handleSwitch}
       switching={switching}
       switchError={switchError}
-      quizInProgress={oxBusy || Boolean(oxQuiz && !oxResult)}
+      quizInProgress={Boolean(ox)}
       onLogout={handleLogout}
     />
   );
@@ -771,10 +593,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           const Icon = zoneIcons[z.id];
           return (
             <button key={z.id} type="button" onClick={() => handlePlaceShortcut(z.id)}
-              aria-label={z.label} data-active={!city && activeZone === z.id || undefined}
+              aria-label={z.id === "ox_plaza" ? z.label + (city ? "으로 이동" : "로 이동") : z.label} data-active={!city && activeZone === z.id || undefined}
             >
               <Icon size={18} aria-hidden="true"/>
-              {z.label}
+              {z.label}{z.id === "ox_plaza" && (city ? "으로 이동" : "로 이동")}
               <ChevronRight aria-hidden="true" size={16} />
             </button>
           );
@@ -801,30 +623,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {!immersive && <div className="contents" inert={classOxActive || oxLocked}>{hud}</div>}
 
       <div className={immersive ? "fp-events" : "contents"}
-        data-class-quiz={oxQuiz ? "active" : undefined}>
-        {!oxQuiz && oxBusy && (
-          <p
-            role="status"
-            className="rounded-xl bg-white p-3 text-sm font-semibold"
-          >
-            OX 문제를 불러오는 중이에요.
-          </p>
-        )}
-        {!oxQuiz && oxError && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-2 rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800"
-          >
-            {oxError}
-            <button
-              type="button"
-              className="p-2"
-              onClick={() => setOxError(null)}
-            >
-              닫기
-            </button>
-          </div>
-        )}
+        data-class-quiz={ox ? "active" : undefined}>
         {state.classStatus !== "active" && (
           <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-[var(--hint)] ring-1 ring-amber-200">
             ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래
@@ -832,97 +631,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </div>
         )}
 
-        {/* 실시간 온맵 OX 퀴즈 배너 */}
-        {immersive && oxQuiz && !oxLocked && (
-          <button
-            type="button"
-            aria-expanded={showQuiz}
-            aria-controls="campus-ox"
-            onClick={() => setQuizCollapsed((prev) => !prev)}
-            className="fp-quiz-toggle"
-          >
-            {showQuiz ? "OX 문제 접기" : "OX 문제 펼치기"}
-            {!showQuiz && !oxResult && ` · ${oxCountdown}초`}
-            {!showQuiz && classOxActive && ` · ${oxPad ? oxPad + " 발판" : "발판 밖"}`}
-          </button>
-        )}
-        {oxQuiz && (
-          <section
-            id="campus-ox"
-            hidden={!showQuiz}
-            className="fp-round text-sm"
-          >
-            {oxResult ? (
-              <>
-                <div role="status" aria-atomic="true">
-                  <h2 className="fp-answer text-base font-extrabold">
-                    <span className="fp-answer-symbol" aria-hidden="true" data-answer={oxResult.correctAnswerDisplay}>{oxResult.correctAnswerDisplay}</span>
-                    시간 종료 · 정답은 {oxResult.correctAnswerDisplay}입니다
-                  </h2>
-                  <p className="mt-1 break-keep leading-relaxed">{oxResult.explanation}</p>
-                  <p className="mt-2 text-xs font-bold">
-                    {oxResult.classPad
-                      ? `내 위치 ${oxResult.classPad} · ${oxResult.isCorrect ? "정답" : "오답"}`
-                      : "발판 밖 · 미선택"}
-                    {" · "}보상 {formatWon(oxResult.rewardEarned)}
-                  </p>
-                </div>
-                {oxReading && (
-                  <p className="mt-2 text-xs font-semibold text-emerald-800">
-                    해설을 읽는 동안 잠시 이동을 멈춥니다.
-                  </p>
-                )}
-                <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">{oxQuiz.prompt}</p>
-              </>
-            ) : (
-              <>
-                <div className="fp-time-track" data-ending={oxCountdown <= 5} aria-hidden="true">
-                  <div style={{ transform: `scaleX(${oxCountdown * 1000 / OX_DURATION_MS})` }} />
-                </div>
-                <div className="flex flex-wrap items-center gap-2 font-bold">
-                  <span className="fp-clock" data-ending={oxCountdown <= 5}>
-                    {classOxExpired ? "시간 종료" : `남은 시간 ${oxCountdown}초`}
-                  </span>
-                  {!classOxExpired && <span role="status" className="fp-standing" data-answer={oxPad}>{oxPad ? `현재 위치 · ${oxPad} 발판` : "발판 밖"}</span>}
-                </div>
-                <h2 className="mt-2 break-keep font-extrabold sm:text-base">{oxQuiz.prompt}</h2>
-                <p className="mt-1 text-xs font-medium text-slate-700">
-                  {classOxExpired
-                    ? (oxError && !oxBusy ? "종료 시점의 위치로 다시 채점할 수 있어요." : "종료 시점의 위치를 확인하고 있어요.")
-                    : "왼쪽 O 또는 오른쪽 X로 이동하세요. 0초에 선 칸이 답입니다."}
-                </p>
-                {!classOxExpired && oxHint && (
-                  <p className="mt-2 rounded-md bg-[var(--accent)] p-2">힌트 · {oxHint}</p>
-                )}
-                {oxError && <p role="alert" className="mt-1 text-sm text-rose-800">{oxError}</p>}
-              </>
-            )}
-            {!oxLocked && (
-              <div className="mt-2 flex flex-wrap justify-between gap-2">
-                <button type="button" disabled={oxBusy} onClick={endOxRound}
-                  className="min-h-11 rounded-lg border px-3 text-xs font-bold text-slate-700">
-                  OX 광장 종료
-                </button>
-                {oxResult ? (
-                  <button type="button" onClick={() => startOxRound(oxQuiz.id)}
-                    className="min-h-11 rounded-lg bg-[var(--primary)] px-4 font-semibold text-white hover:bg-[var(--primary-hover)]">
-                    다음 OX 문제 →
-                  </button>
-                ) : classOxExpired ? (
-                  <button type="button" disabled={oxBusy} onClick={() => submitOxChoice()}
-                    className="min-h-11 rounded-lg bg-[var(--primary)] px-4 font-semibold text-white hover:bg-[var(--primary-hover)]">
-                    채점 다시 시도
-                  </button>
-                ) : newspaperCount > 0 && !oxHint && (
-                  <button type="button" disabled={oxBusy} onClick={handleUseOxHint}
-                    className="min-h-11 rounded-lg border border-[var(--edge)] bg-white px-3 text-xs font-bold text-[color:var(--primary)]">
-                    📰 힌트 ({newspaperCount})
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
-        )}
+        {ox && <LiveOxPanel key={ox.phase + ox.version} round={ox} clock={clock} pad={oxPad}
+          connected={room.connected} immersive={immersive} />}
         {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
         {activeDiscovery && (
           <section
@@ -984,6 +694,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           adult={adult}
           city={city}
           routeRequest={routeRequest}
+          meeting={meeting}
           nickname={state.nickname}
           avatarColor={state.avatarColor}
           equipped={state.equipped}
@@ -998,8 +709,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           playerEmote={playerEmote}
           jumpTrigger={jumpTrigger}
           pad={pad}
-          oxRoundActive={Boolean(oxQuiz && !oxResult)}
-          deadline={classOxActive && !oxError ? oxTimerRef.current?.deadline : undefined}
+          oxRoundActive={classOxActive}
+          deadline={classOxActive ? ox?.endsAt : undefined}
           disabledInput={openModal !== null || oxLocked || chatOpen}
           onActiveZoneChange={setActiveZone}
           onOxPadChange={handleOxPadChange}
@@ -1118,7 +829,14 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </button>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
-        {activeZoneDef && !classOxActive && !oxLocked && !(activeZoneDef.id === "ox_plaza" && oxQuiz) && (
+        {activeZone === "ox_plaza" && inClass && !ox && (
+          <div className="fp-zone pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
+            <p role="status" className="rounded-xl bg-white px-3 py-2 text-center text-xs font-bold text-emerald-900 shadow">
+              {room.connected ? "OX 퀴즈 · 강사 출제 대기 중" : "수업 연결 중"}
+            </p>
+          </div>
+        )}
+        {activeZoneDef && !classOxActive && !oxLocked && (
           <div className="fp-zone pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
             <button
               type="button"
@@ -1127,8 +845,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             >
               <MapPin size={17} aria-hidden="true" />
               <span>
-                {activeZoneDef.label}{" "}
-                {activeZoneDef.id === "ox_plaza" ? "퀴즈 시작" : "들어가기"}
+                {activeZoneDef.label} 들어가기
               </span>
               <span className="hidden rounded bg-white/20 px-1.5 py-0.5 text-[11px] sm:inline">
                 Space
@@ -1149,7 +866,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           disabled={openModal !== null || oxLocked || chatOpen}
           immersive={immersive}
           onAction={() => {
-            if (activeZone) handleZoneActivate(activeZone);
+            if (activeZoneDef) handleZoneActivate(activeZoneDef.id);
           }}
           actionLabel={activeZoneDef && !classOxActive && !oxLocked ? `${activeZoneDef.emoji} 들어가기` : null}
         />

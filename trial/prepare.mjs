@@ -32,6 +32,10 @@ for (const app of [".", ...Object.keys(workers)]) {
     });
     writeFileSync(tsPath, JSON.stringify(ts, null, 2));
     const name = workers[app] + suffix;
+    if (app === "apps/admin") {
+      // The OpenNext package is only installed in these disposable builds.
+      writeFileSync(app + "/cloudflare-context.ts", 'export { getCloudflareContext } from "@opennextjs/cloudflare";\n');
+    }
     writeFileSync(
       app + "/open-next.config.ts",
       'import { defineCloudflareConfig } from "@opennextjs/cloudflare";\nexport default defineCloudflareConfig({});\n',
@@ -44,6 +48,10 @@ for (const app of [".", ...Object.keys(workers)]) {
         ...(app === "apps/metaverse" ? {
           durable_objects: { bindings: [{ name: "FINPLAY_ROOMS", class_name: "FinplayRoom" }] },
           migrations: [{ tag: "finplay-v1", new_sqlite_classes: ["FinplayRoom"] }],
+        } : app === "apps/admin" && production ? {
+          durable_objects: { bindings: [{
+            name: "FINPLAY_ROOMS", class_name: "FinplayRoom", script_name: workers["apps/metaverse"] + suffix,
+          }] },
         } : {}),
         workers_dev: !production,
         preview_urls: false,
