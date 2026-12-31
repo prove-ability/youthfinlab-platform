@@ -1,3 +1,5 @@
+"use server";
+
 // The hydration fixture must never load a real class or send room commands.
 export async function getMetaverseLiveSummary(id: string) {
   return {

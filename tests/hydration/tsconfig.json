@@ -16,6 +16,9 @@
     "moduleResolution": "bundler",
     "paths": {
       "@/actions/metaverseActions": ["./live-fixture.ts"],
+      "@/components/*": ["../../apps/admin/src/components/*"],
+      "@/hooks/*": ["../../apps/admin/src/hooks/*"],
+      "@stackframe/stack": ["./signed-in-user.tsx"],
       "@/lib/finplay": ["../../apps/admin/src/lib/finplay.ts"]
     },
     "resolveJsonModule": true,
