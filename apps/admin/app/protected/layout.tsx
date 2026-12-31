@@ -1,9 +1,7 @@
-import { LoadingState } from "@repo/ui/async-state";
 import "./workspace.css";
 import "@repo/ui/editorial.css";
 import type { Metadata } from "next";
 import Providers from "../providers";
-import { Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -31,9 +29,7 @@ export default function ProtectedLayout({
           } as React.CSSProperties
         }
       >
-        <Suspense fallback={<LoadingState compact label="메뉴를 불러오는 중…" />}>
-          <AppSidebar variant="inset" />
-        </Suspense>
+        <AppSidebar variant="inset" />
         <SidebarInset>
           <SiteHeader />
           <div className="flex flex-1 flex-col">

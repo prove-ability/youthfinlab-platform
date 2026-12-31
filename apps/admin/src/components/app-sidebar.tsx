@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+import { LoadingState } from "@repo/ui/async-state";
 import {
   IconCalculator,
   IconChartLine,
@@ -108,7 +110,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain groups={navGroups} />
       </SidebarContent>
       <SidebarFooter>
-        <UserButton />
+        {/* Hydrate the sidebar with its provider before switching to the mobile sheet. */}
+        <Suspense fallback={<LoadingState compact label="계정 정보를 불러오는 중…" />}>
+          <UserButton />
+        </Suspense>
       </SidebarFooter>
     </Sidebar>
   );

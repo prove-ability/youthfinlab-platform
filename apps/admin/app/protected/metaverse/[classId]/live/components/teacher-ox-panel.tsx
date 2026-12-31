@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, MapPin, Play, Users } from "lucide-react";
 import type { LiveOxAction, TeacherOxState } from "@repo/utils/metaverse";
@@ -12,7 +13,10 @@ const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-
 const secondary = "min-h-12 rounded-xl border border-slate-500 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800 sm:px-4 sm:text-base";
 
 async function request(classId: string, action: LiveOxAction, version?: string) {
-  const response = await controlLiveOx(classId, action, version).catch(() => null);
+  const response = await controlLiveOx(classId, action, version).catch((error: unknown) => {
+    if (unstable_isUnrecognizedActionError(error)) throw error;
+    return null;
+  });
   if (!response?.success) {
     throw new Error(response?.message || "실시간 OX에 연결할 수 없습니다. 다시 시도해 주세요.");
   }
@@ -41,6 +45,7 @@ function useTeacherOx(classId: string) {
     refetchOnWindowFocus: "always",
     refetchIntervalInBackground: false,
     refetchInterval: ({ state: { data, error } }) => {
+      if (unstable_isUnrecognizedActionError(error)) return false;
       if (error) return 10_000;
       if (data?.phase !== "playing") return 6_000;
       return Math.max(250, Math.min(1_500, data.endsAt - data.serverNow));
@@ -119,7 +124,8 @@ export function TeacherOxPanel({ classId }: { classId: string }) {
   const remaining = playing ? Math.ceil(((starting ? state.startsAt : state.endsAt) - now) / 1000) : 0;
   const review = result ? Math.max(0, Math.ceil((state.endsAt + REVIEW_MS - now) / 1000)) : 0;
   const error = status.error ?? command.error;
-  const blocked = command.isPending || !!status.error || review > 0;
+  const stale = unstable_isUnrecognizedActionError(status.error) || unstable_isUnrecognizedActionError(command.error);
+  const blocked = command.isPending || !!status.error || stale || review > 0;
   const submitting = useRef(false);
   const send = (action: Command) => {
     if (!state || blocked || submitting.current) return;
@@ -190,7 +196,14 @@ export function TeacherOxPanel({ classId }: { classId: string }) {
           )}
         </>
       )}
-      {error && (
+      {stale ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-amber-200">
+          <p role="alert">현황판이 업데이트됐습니다. 새로고침하면 진행 중인 수업에 다시 연결됩니다.</p>
+          <button type="button" className={primary} onClick={() => window.location.reload()}>
+            현황판 새로고침
+          </button>
+        </div>
+      ) : error && (
         <div className="mt-4 flex flex-wrap items-center gap-3 text-amber-200">
           <p role="alert">{error.message}</p>
           <button type="button" className={secondary} disabled={status.isFetching} onClick={() => {
