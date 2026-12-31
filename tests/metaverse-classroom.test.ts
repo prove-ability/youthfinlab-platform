@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { OX_PAD_O, OX_PAD_X, PLAYER_SPAWN, detectOxPad, type Point2D } from "@repo/utils/metaverse";
+import {
+  OX_ARENA, OX_PAD_O, OX_PAD_X, PLAYER_SPAWN,
+  clearCampusPath, detectOxPad, getCampusFloor, type Point2D,
+} from "@repo/utils/metaverse";
 import { appendClassMessages, type ClassMessage } from "../apps/metaverse/lib/classroom";
 import { CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "../apps/metaverse/lib/class-crowd";
 import { chatProblem } from "../apps/metaverse/lib/class-text.mjs";
@@ -113,15 +116,43 @@ describe("Classroom visibility", () => {
     x, y, profileId: String(i), nickname: "참가자" + i, avatarColor: "#ffc49d",
     equipped: {}, emote: null, emoteAt: null,
   }));
-  for (const [name, point] of [["O", OX_PAD_O], ["X", OX_PAD_X], ["spawn", PLAYER_SPAWN]] as const) {
+  const center = { x: OX_ARENA.x + OX_ARENA.width / 2, y: OX_ARENA.y + OX_ARENA.height / 2 };
+  for (const [name, point] of [
+    ["O", OX_PAD_O], ["X", OX_PAD_X], ["spawn", PLAYER_SPAWN],
+    ["meeting", center],
+    ["O edge", { ...center, x: OX_PAD_O.x + OX_PAD_O.width }],
+    ["X edge", { ...center, x: OX_PAD_X.x }],
+    ["outside O", { x: OX_PAD_O.x + OX_PAD_O.width + 1, y: OX_PAD_O.y }],
+    ["outside X", { x: OX_PAD_X.x - 1, y: OX_PAD_X.y + OX_PAD_X.height }],
+  ] as const) {
     it("keeps all 100 distinct without changing answers at " + name, () => {
       const roster = group(point);
       const display = spreadCrowd(roster, point);
       expect(new Set([point, ...display].map(p => p.x + ":" + p.y)).size).toBe(100);
       expect(display.every(p => detectOxPad(p) === detectOxPad(point))).toBe(true);
+      expect(display.every(p => clearCampusPath(point, p))).toBe(true);
+      expect(display.every(p => getCampusFloor(p.y) === getCampusFloor(point.y))).toBe(true);
       expect(roster).toEqual(group(point));
     });
   }
+
+  it("leaves space around the local avatar and keeps the campus lobby in dense rendering mode", () => {
+    const display = spreadCrowd(group(center), center);
+    expect(isDenseCrowd(display, center, false)).toBe(true);
+    expect(display.every(p => Math.abs(p.x - center.x) >= 36 || Math.abs(p.y - center.y) >= 50)).toBe(true);
+  });
+
+  it("reserves late roster entries and separates students with opposite answers from spectators", () => {
+    const roster = group(center);
+    const first = spreadCrowd(roster, center)[0]!;
+    Object.assign(roster[96]!, { x: first.x, y: first.y });
+    roster[97]!.x = OX_PAD_O.x + OX_PAD_O.width;
+    roster[98]!.x = OX_PAD_X.x;
+    const display = spreadCrowd(roster, center);
+    expect(display[96]).toBe(roster[96]);
+    expect(display.map(detectOxPad)).toEqual(roster.map(detectOxPad));
+    expect(new Set([center, ...display].map(p => p.x + ":" + p.y)).size).toBe(100);
+  });
 });
 
 describe("Class chat", () => {

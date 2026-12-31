@@ -1,7 +1,7 @@
 import type { ClassMessage } from "./classroom";
 import { districtWalls, financialDistrictPad, padSpan, plazaPads } from "./yeouido";
 import {
-  clearCampusPath, detectOxPad, OX_PAD_O, OX_PAD_X, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH,
+  clearCampusPath, detectOxPad, getCampusFloor, OX_ARENA, OX_PAD_O, OX_PAD_X, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH,
   type ClassmatePresenceDto, type EquippedCosmetics, type Point2D,
 } from "@repo/utils/metaverse";
 
@@ -161,6 +161,31 @@ function padSlots(answer: "O" | "X", city: boolean) {
 const plazaSlots = { O: padSlots("O", true), X: padSlots("X", true) };
 const campusSlots = { O: padSlots("O", false), X: padSlots("X", false) };
 
+const laneLeft = OX_PAD_O.x + OX_PAD_O.width;
+const laneRight = OX_PAD_X.x;
+const padBottom = OX_PAD_O.y + OX_PAD_O.height;
+
+// Keep the class on the same floor. Two columns fit in the centre lane and
+// along each sideline. The last two rows stop before the railing and stairs.
+function campusWaitingSlots() {
+  const cx = (laneLeft + laneRight) / 2;
+  const cy = OX_ARENA.y + OX_ARENA.height / 2;
+  const positions: Point2D[] = [];
+  const left = OX_PAD_O.x;
+  const right = OX_PAD_X.x + OX_PAD_X.width;
+  const columns = [cx - 18, cx + 18, left - 12, right + 12, left - 37, right + 37];
+  for (let y = OX_PAD_O.y + 16; y < padBottom; y += 32) {
+    for (const x of columns) positions.push({ x, y });
+  }
+  for (let x = left - 20; x <= right + 20; x += 40) {
+    positions.push({ x, y: padBottom + 14 }, { x, y: padBottom + 46 });
+  }
+  const distance = (p: Point2D) => (p.x - cx) ** 2 + (p.y - cy) ** 2;
+  return positions.sort((a, b) => distance(a) - distance(b))
+    .map(point => ({ point, key: campusCell(point) }));
+}
+const waitingSlots = campusWaitingSlots();
+
 // Follow the pavement around corners instead of stacking everyone when the
 // straight line from the station or the riverside is blocked by a planter.
 function* nearbyPavement(origin: Point2D) {
@@ -193,6 +218,8 @@ export function spreadCrowd(players: readonly ClassmatePresenceDto[], me: Point2
   // each layout, so 100 arrivals at the same station cost a single traversal.
   const reserved = city ? new Set(players.map(cell)) : undefined;
   const searches = new Map<string, ReturnType<typeof nearbyPavement>>();
+  let waiting = 0;
+  let reservedCampus: Set<string> | undefined;
   occupied.add(cell(me));
   return players.map(player => {
     const key = cell(player);
@@ -223,12 +250,25 @@ export function spreadCrowd(players: readonly ClassmatePresenceDto[], me: Point2
         }
         candidate = search.next();
       }
+    } else if (players.length >= 13 && player.x > laneLeft && player.x < laneRight &&
+               player.y >= OX_PAD_O.y && player.y <= padBottom) {
+      // One pass for the whole class. Leave room for the local 3D avatar.
+      reservedCampus ??= new Set(players.map(campusCell));
+      while (waiting < waitingSlots.length) {
+        const slot = waitingSlots[waiting++]!;
+        const p = slot.point;
+        if (occupied.has(slot.key) || reservedCampus.has(slot.key)) continue;
+        if (Math.abs(p.x - me.x) < 36 && Math.abs(p.y - me.y) < 50) continue;
+        point = p;
+        break;
+      }
     } else {
+      const floor = getCampusFloor(player.y);
       for (let i = 1; i <= 150; i++) {
         const r = 36 * Math.sqrt(i * 0.7);
         const p = { x: player.x + Math.cos(i * 2.4) * r, y: player.y + Math.sin(i * 2.4) * r };
         if (p.x < 16 || p.x > 1904 || p.y < 72 || p.y > 1264 ||
-            occupied.has(cell(p)) || padAt(p) || !clearCampusPath(player, p)) continue;
+            getCampusFloor(p.y) !== floor || occupied.has(cell(p)) || padAt(p) || !clearCampusPath(player, p)) continue;
         point = p;
         break;
       }
