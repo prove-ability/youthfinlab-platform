@@ -1,6 +1,22 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1280]) {
+  test(`진행 중인 핀플레이 수업에서 QR과 OX 현황판을 연다 (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    await page.goto("/tests/browser/index.html?detail=active");
+    const link = page.getByRole("link", { name: "실시간 현황판 · OX 진행" });
+    const live = "/protected/metaverse/fixture/live";
+    await expect(link).toHaveAttribute("href", live);
+    await page.getByRole("button", { name: "QR 코드 표시" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/핀플레이 캠퍼스 · 수업 QR 코드/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.route(live, route => route.fulfill({ body: "OX" }));
+    await link.press("Enter");
+    await expect(page).toHaveURL(live);
+  });
+
   test(`핀플레이 수업 공간과 교육 설정을 함께 제출한다 (${width}px)`, async ({
     page,
   }) => {
@@ -82,3 +98,11 @@ for (const width of [390, 1280]) {
     });
   });
 }
+
+test("준비 중·종료·공개 체험·다른 프로그램 수업은 OX 진행 링크를 숨긴다", async ({ page }) => {
+  for (const detail of ["setting", "ended", "open", "stock"]) {
+    await page.goto(`/tests/browser/index.html?detail=${detail}`);
+    await expect(page.getByRole("button", { name: "QR 코드 표시" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /OX 진행/ })).toHaveCount(0);
+  }
+});

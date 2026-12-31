@@ -42,6 +42,7 @@ export function useClassroom(
   const [recovery, setRecovery] = useState<OxAttempt[]>([]);
   const syncMove = useRef<(version?: string) => void>(() => {});
   const [connected, setConnected] = useState(false);
+  const [replaced, setReplaced] = useState(false);
   const [players, setPlayers] = useState<ClassmatePresenceDto[]>([]);
   const [messages, setMessages] = useState<ClassMessage[]>([]);
   const [muted, setMuted] = useState(new Set<string>());
@@ -50,6 +51,7 @@ export function useClassroom(
   useEffect(() => {
     setMessages([]);
     setOx(null);
+    setReplaced(false);
     setRecovery([]);
     setMuted(new Set());
   }, [myId, enabled]);
@@ -60,7 +62,7 @@ export function useClassroom(
   }, [notice]);
 
   useEffect(() => {
-    if (!enabled || !window.WebSocket) return;
+    if (!enabled || replaced || !window.WebSocket) return;
     const roster = new Map<string, ClassmatePresenceDto>();
     // A room can receive a full class of joins or replies in one paint.
     // Consume the protocol in order, but publish each React snapshot only once.
@@ -90,7 +92,6 @@ export function useClassroom(
     let last = "";
     let seated = false;
     let round: StudentOxState | null = null;
-    let replaced = false;
     let renewal: number | undefined;
     let pendingRenewal: AbortController | undefined;
     // Renew before the earliest 270s server expiry. Preserve the live socket
@@ -153,7 +154,7 @@ export function useClassroom(
       move();
     };
     const connect = () => {
-      if (stopped || replaced || document.hidden || socket.current) return;
+      if (stopped || document.hidden || socket.current) return;
       window.clearTimeout(timer);
       const url = new URL("/api/classroom/socket", location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -167,7 +168,8 @@ export function useClassroom(
         switch (packet.type) {
           case "welcome":
             if (!packet.players.some(p => p.profileId === myId)) {
-              replaced = true;
+              stopped = true;
+              setReplaced(true);
               return ws.close(4001);
             }
             if (packet.connectionId) scheduleRenewal(ws, packet.connectionId);
@@ -236,8 +238,9 @@ export function useClassroom(
         if (stopped || socket.current !== ws) return;
         offline();
         if (e.code === 4001) {
-          replaced = true;
-          setNotice({ text: "다른 탭에서 수업을 열었어요. 이 탭을 사용하려면 새로고침하세요." });
+          // Only an explicit return should take the seat back from the new tab.
+          stopped = true;
+          setReplaced(true);
         } else {
           const delay = e.code === 4002 ? 150 : Math.min(30_000, 1300 * 2 ** retry++);
           timer = window.setTimeout(connect, delay + Math.random() * 600);
@@ -273,7 +276,7 @@ export function useClassroom(
       window.removeEventListener("pagehide", pause);
       window.removeEventListener("pageshow", resume);
     };
-  }, [enabled, myId, look, position]);
+  }, [enabled, myId, look, position, replaced]);
 
   const send = useCallback((data: object, social = true) => {
     const ws = socket.current;
@@ -292,7 +295,8 @@ export function useClassroom(
     [messages, muted],
   );
   return {
-    live, connected, players, muted, ox, syncMove, recovery, acknowledge, toast: notice?.text ?? null,
+    live, connected, replaced, players, muted, ox: replaced ? null : ox, syncMove, recovery, acknowledge,
+    toast: notice?.text ?? null,
     messages: visibleMessages,
     onChat: (text: string) => send({ type: "chat", text }),
     onPoke: (target: string) => !muted.has(target) && send({ type: "poke", target }),

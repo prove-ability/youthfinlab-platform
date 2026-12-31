@@ -263,6 +263,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   useEffect(() => {
+    if (room.replaced) return;
     let pending: AbortController | undefined;
     let lastRoster: string | undefined;
 
@@ -328,7 +329,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         clearTimeout(emoteClearTimerRef.current);
       }
     };
-  }, [state.profileId, inClass, room.live]);
+  }, [state.profileId, inClass, room.live, room.replaced]);
 
   const handlePositionSample = (pos: Point2D, meetingVersion?: string) => {
     latestPosRef.current = pos;
@@ -337,6 +338,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleSendEmote = (emote: TownEmote) => {
+    if (room.replaced) return;
     if (openModal === "menu") setOpenModal(null);
     const now = Date.now();
     setPlayerEmote(emote);
@@ -431,16 +433,16 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   }, [sfxEnabled]);
   const clock = useLiveOx(room, applyReward);
   const classOxActive = clock.playing;
-  const oxLocked = clock.locked;
+  const oxLocked = clock.locked || room.replaced;
   const ownedItemIds = state.ownedItems.map((i) => i.itemId);
 
   useEffect(() => {
-    if (!meeting) return;
+    if (!meeting && !room.replaced) return;
     setChatOpen(false);
     setOpenModal(null);
     setActiveDiscovery(null);
     setRouteRequest(undefined);
-  }, [meeting]);
+  }, [meeting, room.replaced]);
 
   useEffect(() => {
     if (!pendingDay || classOxActive || oxLocked || openModal || chatOpen) return;
@@ -623,7 +625,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {!immersive && <div className="contents" inert={classOxActive || oxLocked}>{hud}</div>}
 
       <div className={immersive ? "fp-events" : "contents"}
-        data-class-quiz={ox ? "active" : undefined}>
+        data-class-quiz={ox || room.replaced ? "active" : undefined}>
         {state.classStatus !== "active" && (
           <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-[var(--hint)] ring-1 ring-amber-200">
             ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래
@@ -631,6 +633,15 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </div>
         )}
 
+        {room.replaced && (
+          <section className="fp-round flex flex-wrap items-center justify-between gap-2 text-sm">
+            <p role="alert" className="font-bold">다른 탭에서 수업에 참여 중이에요.</p>
+            <button type="button" onClick={() => window.location.reload()}
+              className="min-h-11 rounded-lg bg-[var(--primary)] px-4 font-bold text-[var(--on-primary)]">
+              이 탭에서 다시 참여
+            </button>
+          </section>
+        )}
         {ox && <LiveOxPanel key={ox.phase + ox.version} round={ox} clock={clock} pad={oxPad}
           connected={room.connected} immersive={immersive} />}
         {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
@@ -829,7 +840,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </button>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
-        {activeZone === "ox_plaza" && inClass && !ox && (
+        {activeZone === "ox_plaza" && inClass && !ox && !room.replaced && (
           <div className="fp-zone pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
             <p role="status" className="rounded-xl bg-white px-3 py-2 text-center text-xs font-bold text-emerald-900 shadow">
               {room.connected ? "OX 퀴즈 · 강사 출제 대기 중" : "수업 연결 중"}
