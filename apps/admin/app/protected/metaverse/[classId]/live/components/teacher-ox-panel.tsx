@@ -8,6 +8,7 @@ import type { LiveOxAction, TeacherOxState } from "@repo/utils/metaverse";
 import { controlLiveOx } from "@/actions/metaverseActions";
 
 type Command = Exclude<LiveOxAction, "status">;
+class OxConnectionError extends Error {}
 const REVIEW_MS = 4_000;
 const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-300 px-3 py-2 text-sm text-slate-950 hover:bg-emerald-200 disabled:hover:bg-emerald-300 sm:px-5 sm:text-base";
 const secondary = "min-h-12 rounded-xl border border-slate-500 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800 sm:px-4 sm:text-base";
@@ -17,9 +18,8 @@ async function request(classId: string, action: LiveOxAction, version?: string) 
     if (unstable_isUnrecognizedActionError(error)) throw error;
     return null;
   });
-  if (!response?.success) {
-    throw new Error(response?.message || "실시간 OX에 연결할 수 없습니다. 다시 시도해 주세요.");
-  }
+  if (!response) throw new OxConnectionError("실시간 OX에 연결할 수 없습니다. 다시 시도해 주세요.");
+  if (!response.success) throw new Error(response.message);
   return { ...response.state, receivedAt: performance.now() };
 }
 
@@ -41,7 +41,11 @@ function useTeacherOx(classId: string) {
     enabled: !command.isPending,
     staleTime: 0,
     gcTime: 0,
-    retry: false,
+    // One lost status reply at the deadline should not cost the 10s outage
+    // interval. Never replay a command or retry expired builds and room errors.
+    retry: (failures, error) =>
+      failures === 0 && error instanceof OxConnectionError && !client.getQueryState(queryKey)?.error,
+    retryDelay: 400,
     refetchOnWindowFocus: "always",
     refetchIntervalInBackground: false,
     refetchInterval: ({ state: { data, error } }) => {

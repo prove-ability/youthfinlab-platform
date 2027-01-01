@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
 import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, isPlazaSign, station } from "@/lib/yeouido";
 import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
-import { bubbleCenter, CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "@/lib/class-crowd";
+import { bubbleCenter, coversPlayer, crowdedPlaza, CrowdPortraits, isDenseCrowd, mapBubbles, spreadCrowd } from "@/lib/class-crowd";
 import { classmateFrame, findClassmateAt, setPortraitTarget, type ClassmateFrame } from "@/lib/classmate-hit";
 import type * as THREE_NS from "three";
 import {
@@ -1888,6 +1888,7 @@ export function TownCanvas({
     let nextPaint = 0;
     let lastPaint = performance.now();
     let dense = false;
+    let compactPlaza = false;
     const detailed = new Set<string>();
     const named = new Set<string>();
     const ensureRig3D = (
@@ -2392,11 +2393,12 @@ export function TownCanvas({
           // the stands. A little hysteresis keeps walking from churning GPU resources.
           if (roster !== p.classmates || now > nextLayout) {
             roster = p.classmates;
-            crowd = p.myId ? spreadCrowd(roster, playerRef.current, city) : roster;
+            compactPlaza = city && crowdedPlaza(roster);
+            crowd = p.myId ? spreadCrowd(roster, playerRef.current, city, compactPlaza) : roster;
             const distance = (m: ClassmatePresenceDto) =>
               Math.hypot(m.x - playerRef.current.x, m.y - playerRef.current.y)
                 - (detailed.has("mate:" + m.profileId) ? 45 : 0);
-            dense = isDenseCrowd(crowd, playerRef.current, dense);
+            dense = compactPlaza || isDenseCrowd(crowd, playerRef.current, dense);
             const limit = dense ? 0 : viewWidth < 700 ? 7 : 14;
             const sorted = dense ? [] : [...crowd].sort((a, b) => distance(a) - distance(b));
             detailed.clear();
@@ -2464,11 +2466,16 @@ export function TownCanvas({
             }
             if (!highDetail && style.equipped) {
               const portrait = sprites.get(color, style.equipped, use3D);
-              const side = dense ? (city ? 29 : 38) : 56;
-              const top = y - side * 0.74 + (style.bobOffset ?? 0);
+              // Anchor compact portraits at the feet. Pad rows are closer than the waiting rows.
+              const onPad = compactPlaza && style.frame && financialDistrictPad(style.frame);
+              const side = compactPlaza ? (onPad ? 21 : 28) : dense ? (city ? 29 : 38) : 56;
+              const top = (compactPlaza ? y + MAP_FEET_OFFSET - side * 0.88 : y - side * 0.74)
+                + (style.bobOffset ?? 0);
               if (city && style.frame) setPortraitTarget(style.frame, top, side);
               actors.push({ y, draw: () => {
-                const close = dense && Math.hypot(playerRef.current.x - x, playerRef.current.y - y) < 43;
+                const close = compactPlaza
+                  ? style.frame && coversPlayer(style.frame, playerRef.current)
+                  : dense && Math.hypot(playerRef.current.x - x, playerRef.current.y - y) < 43;
                 if (close) ctx.globalAlpha = 0.35;
                 ctx.drawImage(portrait, x - side / 2, top, side, side);
                 if (close) ctx.globalAlpha = 1;

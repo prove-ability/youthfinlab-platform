@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { clearCampusPath, PLAYER_RADIUS, type Point2D, type Rect2D } from "@repo/utils/metaverse";
-import { spreadCrowd } from "../apps/metaverse/lib/class-crowd";
+import { crowdedPlaza, spreadCrowd } from "../apps/metaverse/lib/class-crowd";
 import {
   districtWalls,
   districtZones,
   financialDistrictPad,
+  isPlazaSign,
+  plazaCenter,
   plazaPads,
   station,
 } from "../apps/metaverse/lib/yeouido";
@@ -21,6 +23,39 @@ const peer = (point: Point2D, id: number) => ({
 });
 
 describe("Yeouido crowd placement", () => {
+  it("keeps 99 classmates clear of the plaza sign, the caller and both answers", () => {
+    const roster = Array.from({ length: 99 }, (_, i) => peer(plazaCenter, i));
+    const display = spreadCrowd(roster, plazaCenter, true);
+    expect(crowdedPlaza(roster)).toBe(true);
+    expect(crowdedPlaza(roster.slice(0, 12))).toBe(false);
+    expect(crowdedPlaza(roster.map(() => station))).toBe(false);
+    for (const [i, p] of display.entries()) {
+      expect(financialDistrictPad(p)).toBeNull();
+      expect(isPlazaSign(p)).toBe(false);
+      expect(Math.abs(p.y - plazaCenter.y)).toBeGreaterThanOrEqual(97);
+      expect(display.slice(0, i).some(q =>
+        Math.abs(q.x - p.x) < 22 && Math.abs(q.y - p.y) < 25,
+      )).toBe(false);
+    }
+  });
+
+  it.each(["O", "X"] as const)("keeps a full %s pad readable from either side and the lane", (side) => {
+    const other = side === "O" ? "X" : "O";
+    const target = center(plazaPads[side]);
+    const roster = Array.from({ length: 99 }, (_, i) => peer(target, i));
+    expect(crowdedPlaza(roster)).toBe(true);
+    for (const me of [target, center(plazaPads[other]), plazaCenter, { x: target.x + 28, y: 680 }]) {
+      const display = spreadCrowd(roster, me, true);
+      for (const [i, p] of display.entries()) {
+        expect(financialDistrictPad(p)).toBe(side);
+        expect(Math.abs(p.x - me.x) < 33 && p.y > me.y - 97 && p.y < me.y + 49).toBe(false);
+        expect(display.slice(0, i).some(q =>
+          Math.abs(q.x - p.x) < 22 && Math.abs(q.y - p.y) < 18.5,
+        )).toBe(false);
+      }
+    }
+  });
+
   const stops = [
     { label: "station", point: station },
     { label: "riverside", point: { x: 960, y: 398 } },
