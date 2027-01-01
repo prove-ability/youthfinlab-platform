@@ -95,12 +95,13 @@ export function useLiveOx(
   };
 }
 
-export function LiveOxPanel({ round, clock, pad, connected, immersive }: {
+export function LiveOxPanel({ round, clock, pad, connected, immersive, onViewDay }: {
   round: StudentOxState;
   clock: ReturnType<typeof useLiveOx>;
   pad: LiveOxPad | null;
   connected: boolean;
   immersive: boolean;
+  onViewDay?: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const { preparing, remaining, playing, reviewing, reward, locked } = clock;
@@ -118,12 +119,19 @@ export function LiveOxPanel({ round, clock, pad, connected, immersive }: {
   }
   return (
     <>
-      {immersive && !locked && (
-        <button type="button" aria-expanded={expanded} aria-controls="campus-ox"
-          onClick={() => setCollapsed(value => !value)} className="fp-quiz-toggle">
-          {result ? "OX 해설" : "OX 문제"} {expanded ? "접기" : "펼치기"}
-          {!expanded && playing && ` · ${remaining}초 · ${pad ? pad + " 발판" : "발판 밖"}`}
-        </button>
+      {!locked && (immersive || onViewDay) && (
+        <div className="mx-auto flex flex-wrap justify-center gap-2">
+          {immersive && (
+            <button type="button" aria-expanded={expanded} aria-controls="campus-ox"
+              onClick={() => setCollapsed(value => !value)} className="fp-quiz-toggle">
+              {result ? "OX 해설" : "OX 문제"} {expanded ? "접기" : "펼치기"}
+              {!expanded && playing && ` · ${remaining}초 · ${pad ? pad + " 발판" : "발판 밖"}`}
+            </button>
+          )}
+          {onViewDay && (
+            <button type="button" className="fp-quiz-toggle" onClick={onViewDay}>하루 정산 보기</button>
+          )}
+        </div>
       )}
       <section id="campus-ox" hidden={!expanded} className="fp-round text-sm">
         {result ? (
