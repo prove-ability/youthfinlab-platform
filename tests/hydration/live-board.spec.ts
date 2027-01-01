@@ -71,6 +71,24 @@ test("휴대폰으로 강사 현황판에 직접 접속하거나 새로고침해
   }
 });
 
+test("100명 현황판은 첫 응답에 카드 수를 제한하고 전체 집계와 명단을 유지한다", async ({ page }) => {
+  const errors = collectErrors(page);
+  const response = await page.goto("/live?size=100");
+  const html = await response!.text();
+  expect(html).toContain("600회");
+  expect(html.match(/<article\b/g)).toHaveLength(6);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(page.getByRole("button", { name: "OX 광장에 모으기" })).toBeEnabled();
+    await expect(page.getByRole("article")).toHaveCount(100);
+    await expect(page.getByText("600회", { exact: true })).toBeVisible();
+    await expect(page.getByText("50%", { exact: true })).toBeVisible();
+    await page.getByText("참여자 100", { exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByText("참여자 100", { exact: true })).toBeInViewport();
+    expect(errors).toEqual([]);
+  }
+});
+
 test("강사 현황판의 갱신 시각은 초기화 후 기기 현지 시각으로 표시한다", async ({ page }) => {
   const errors = collectErrors(page);
   await page.clock.setFixedTime(new Date("2026-05-12T01:23:45Z"));

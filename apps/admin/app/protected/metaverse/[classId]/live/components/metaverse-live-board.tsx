@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getMetaverseLiveSummary } from "@/actions/metaverseActions";
 import { formatWon } from "@repo/utils/metaverse";
@@ -24,6 +24,7 @@ type LiveSummary = Exclude<
 >;
 
 const CLASS_SAVINGS_GOAL_PCT = 40;
+const INITIAL_STUDENT_CARDS = 6;
 const METAVERSE_PUBLIC_URL =
   process.env.NEXT_PUBLIC_METAVERSE_APP_URL ||
   "https://metaverse.youthfinlab.com";
@@ -42,13 +43,18 @@ export function MetaverseLiveBoard({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("--:--:--");
+  const [showFullRoster, setShowFullRoster] = useState(false);
   const inFlightRef = useRef(false);
   const [lastCheckedAt, setLastCheckedAt] = useState(() => Date.now());
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Use the same placeholder during SSR and hydration, then read the instructor's clock.
+  // 첫 HTML과 수화에는 최근 활동 카드만 그립니다. 집계는 항상 전체 명단 기준입니다.
+  const visibleStudents = showFullRoster
+    ? summary.students
+    : summary.students.slice(0, INITIAL_STUDENT_CARDS);
   useEffect(() => {
     setLastUpdated(localTime());
+    startTransition(() => setShowFullRoster(true));
   }, []);
 
   const refreshSummary = useCallback(async () => {
@@ -390,7 +396,7 @@ export function MetaverseLiveBoard({
               </p>
             ) : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {summary.students.map((student) => (
+                {visibleStudents.map((student) => (
                   <article
                     key={student.profileId}
                     className="rounded-2xl border border-white/10 bg-slate-800/70 p-4"
