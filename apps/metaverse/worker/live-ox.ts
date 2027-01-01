@@ -152,7 +152,14 @@ export class LiveOx {
       this.round.roster.push(id);
       this.storage.kv.put(KEY, this.round);
     }
-    return this.student(id, now);
+    const state = this.student(id, now);
+    // Only a returning socket needs to restore the locked review position.
+    // Once movement resumes, an old result must not pull players back.
+    if (state.phase === "result" && now < state.endsAt + OX_REVIEW_MS) {
+      const point = this.choices.get(id)?.point;
+      if (point) state.resume = point;
+    }
+    return state;
   }
 
   moved(id: string, version: string | undefined, point: Point2D, now: number) {

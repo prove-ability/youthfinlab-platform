@@ -127,15 +127,18 @@ export function useClassroom(
       const ws = socket.current;
       if (!ws) return;
       const now = Date.now();
-      if (now - lastReply > 50_000) {
+      // A mobile handoff can leave a dead socket OPEN without an offline event.
+      // During a 20s question, probe quiet rooms early enough to rejoin in time.
+      const playing = round?.phase === "playing";
+      if (now - lastReply > (playing ? 6000 : 50_000)) {
         offline();
         ws.close(4000);
         connect();
         return;
       }
       if (!live.current || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 4096) return;
-      if (now >= nextPing) {
-        nextPing = now + 22_000;
+      if (now >= nextPing && (!playing || now - lastReply >= 2000)) {
+        nextPing = now + (playing ? 2000 : 22_000);
         ws.send('{"type":"ping"}');
       }
       if (!seated) return;
@@ -177,10 +180,6 @@ export function useClassroom(
             for (const p of packet.players) if (p.profileId !== myId) roster.set(p.profileId, p);
             last = "";
             seated = false;
-            retry = 0;
-            live.current = true;
-            setConnected(true);
-            nextPing = lastReply + 22_000;
             break;
           case "ox-recovery":
             setRecovery(packet.attempts);
@@ -193,8 +192,14 @@ export function useClassroom(
               ...state, serverNow: lastReply, startsAt: state.startsAt + offset, endsAt: state.endsAt + offset,
             };
             last = "";
-            seated = !round || round.phase === "result";
+            // The welcome roster comes before the authoritative OX snapshot.
+            // Never report the spawn point while the canvas restores a pad.
+            seated = !round || (round.phase === "result" && !round.resume);
+            nextPing = lastReply + (round?.phase === "playing" ? 2000 : 22_000);
+            retry = 0;
+            live.current = true;
             setOx(round);
+            setConnected(true);
             move();
             return;
           }
@@ -242,7 +247,9 @@ export function useClassroom(
           stopped = true;
           setReplaced(true);
         } else {
-          const delay = e.code === 4002 ? 150 : Math.min(30_000, 1300 * 2 ** retry++);
+          const playing = round?.phase === "playing";
+          const delay = e.code === 4002 ? 150
+            : Math.min(playing ? 3000 : 30_000, (playing ? 500 : 1300) * 2 ** retry++);
           timer = window.setTimeout(connect, delay + Math.random() * 600);
         }
       };
@@ -263,6 +270,7 @@ export function useClassroom(
     };
     resume();
     document.addEventListener("visibilitychange", resume);
+    window.addEventListener("offline", pause);
     window.addEventListener("online", resume);
     window.addEventListener("pagehide", pause);
     window.addEventListener("pageshow", resume);
@@ -272,6 +280,7 @@ export function useClassroom(
       if (paint !== undefined) window.cancelAnimationFrame(paint);
       pause();
       document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("offline", pause);
       window.removeEventListener("online", resume);
       window.removeEventListener("pagehide", pause);
       window.removeEventListener("pageshow", resume);

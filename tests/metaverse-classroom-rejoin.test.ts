@@ -1,0 +1,169 @@
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useClassroom } from "../apps/metaverse/lib/classroom";
+import type { StudentOxState } from "../packages/utils/src/metaverse/live-ox";
+
+const sockets: Socket[] = [];
+class Socket {
+  static OPEN = 1;
+  readyState = Socket.OPEN;
+  bufferedAmount = 0;
+  onmessage?: (event: { data: string }) => void;
+  onclose?: (event: { code: number }) => void;
+  close = vi.fn(() => { this.readyState = 3; });
+  send = vi.fn<(data: string) => void>();
+  constructor() { sockets.push(this); }
+  receive(packet: object) {
+    act(() => { this.onmessage?.({ data: JSON.stringify(packet) }); });
+  }
+  welcome() { this.receive({ type: "welcome", players: [{ profileId: "me" }] }); }
+  get moves() {
+    return this.send.mock.calls.map(([data]) => JSON.parse(data)).filter(p => p.type === "move");
+  }
+}
+
+const position = { current: { x: 0, y: 0 } };
+let room: ReturnType<typeof useClassroom>;
+let root: Root;
+function Participant() {
+  room = useClassroom(true, "me", "avatar", position);
+  return null;
+}
+
+function round(): StudentOxState {
+  const serverNow = Date.now() + 500;
+  return {
+    phase: "playing", version: "v1", quizId: "q1", number: 1, prompt: "문제",
+    serverNow, startsAt: serverNow - 2000, endsAt: serverNow + 18_000,
+    resume: { x: 640, y: 220 }, result: null,
+  };
+}
+
+const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+describe("participant OX connection recovery", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    sockets.length = 0;
+    position.current = { x: 960, y: 1100 };
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("WebSocket", Socket);
+    vi.stubGlobal("location", new URL("https://class.test/town"));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false }));
+    vi.stubGlobal("window", Object.assign(new EventTarget(), {
+      WebSocket, document, setInterval, clearInterval, setTimeout, clearTimeout,
+      requestAnimationFrame: (cb: FrameRequestCallback) => setTimeout(cb, 16),
+      cancelAnimationFrame: clearTimeout, HTMLIFrameElement: class {},
+    }));
+    // The probe renders no DOM nodes. A fragment with event listeners lets
+    // React run the real hook, including updates and effect cleanup, in Node.
+    const fragment = Object.assign(new EventTarget(), { nodeType: 11, ownerDocument: document });
+    root = createRoot(fragment as DocumentFragment);
+    act(() => { root.render(createElement(Participant)); });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("waits for the new snapshot, ignores the old socket and keeps the original deadline", () => {
+    const old = sockets[0]!;
+    const state = round();
+    old.welcome();
+    expect(room.connected).toBe(false);
+    old.receive({ type: "live-ox", state });
+    expect(room.connected).toBe(true);
+    const deadline = Date.now() + 18_000;
+    expect(room.ox?.endsAt).toBe(deadline);
+    position.current = state.resume!;
+    room.syncMove.current(state.version);
+
+    act(() => { window.dispatchEvent(new Event("offline")); });
+    expect(old.close).toHaveBeenCalledOnce();
+    expect(room.connected).toBe(false);
+    advance(2000);
+    expect(sockets).toHaveLength(1);
+    act(() => { window.dispatchEvent(new Event("online")); });
+    expect(sockets).toHaveLength(2);
+    const next = sockets[1]!;
+    next.welcome();
+    old.receive({ type: "live-ox", state: { ...state, version: "stale" } });
+    act(() => { old.onclose?.({ code: 4001 }); });
+    expect(room.connected).toBe(false);
+    expect(room.replaced).toBe(false);
+    expect(room.ox?.version).toBe(state.version);
+    next.receive({ type: "live-ox", state: { ...state, serverNow: state.serverNow + 2000 } });
+    expect(room.connected).toBe(true);
+    expect(room.ox).toMatchObject({ version: state.version, prompt: state.prompt, resume: state.resume, endsAt: deadline });
+    expect(next.moves).toEqual([]);
+    room.syncMove.current(state.version);
+    expect(next.moves).toEqual([{ type: "move", ...state.resume, version: state.version }]);
+  });
+
+  it.each(["playing", "result"] as const)("withholds the spawn point until %s placement", phase => {
+    const ws = sockets[0]!;
+    ws.welcome();
+    const state = round();
+    if (phase === "result") {
+      state.phase = phase;
+      state.serverNow = state.endsAt + 500;
+      state.result = {
+        answer: "O", pad: "O", explanation: "해설",
+        receipt: { id: "attempt", readyAt: state.endsAt, livePad: "O", liveAnswer: "O",
+          baseReward: 100, liveExplanation: "해설", signature: "signature" },
+      };
+    }
+    ws.receive({ type: "live-ox", state });
+    room.syncMove.current();
+    room.syncMove.current("previous");
+    advance(500);
+    expect(ws.moves).toEqual([]);
+    expect(room.ox).toMatchObject({ phase, resume: state.resume, result: state.result });
+    position.current = room.ox!.resume!;
+    room.syncMove.current(state.version);
+    expect(ws.moves).toEqual([{
+      type: "move", ...state.resume, ...(phase === "playing" && { version: state.version }),
+    }]);
+  });
+
+  it("waits until the mobile tab is visible and reconnects only once on return", () => {
+    const ws = sockets[0]!;
+    ws.welcome();
+    ws.receive({ type: "live-ox", state: round() });
+    act(() => {
+      Object.assign(document, { hidden: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pagehide"));
+      window.dispatchEvent(new Event("online"));
+    });
+    advance(7000);
+    expect(ws.close).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(1);
+    expect(room.connected).toBe(false);
+    act(() => {
+      Object.assign(document, { hidden: false });
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("pageshow"));
+    });
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("reconnects a silent socket during play even without an offline event", () => {
+    const ws = sockets[0]!;
+    ws.welcome();
+    ws.receive({ type: "live-ox", state: round() });
+    advance(5500);
+    expect(ws.send.mock.calls.some(([data]) => JSON.parse(data).type === "ping")).toBe(true);
+    expect(ws.close).not.toHaveBeenCalled();
+    ws.receive({ type: "pong" });
+    advance(5900);
+    expect(sockets).toHaveLength(1);
+    advance(400);
+    expect(ws.close).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(2);
+    expect(room.connected).toBe(false);
+  });
+});
