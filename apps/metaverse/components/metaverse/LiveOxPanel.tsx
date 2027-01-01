@@ -2,23 +2,25 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatWon, type LiveOxPad, type StudentOxState } from "@repo/utils/metaverse";
-import { submitQuizAnswer, type SubmitQuizResult } from "@/actions/game";
-import { OX_REVIEW_MS } from "@/lib/ox-timer";
+import { submitQuizAnswer, type SubmitQuizResult } from "../../actions/game";
+import { OX_REVIEW_MS } from "../../lib/ox-timer";
 import type { OxAttempt, useClassroom } from "@/lib/classroom";
 
 type Reward = { amount: number } | { error: string };
+
+const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
 
 // The clock controls movement and presentation only. The room decides the
 // answer at the shared deadline, including when a tab is temporarily hidden.
 export function useLiveOx(
   { ox: round, connected, recovery, acknowledge }: ReturnType<typeof useClassroom>,
-  onReward: (result: SubmitQuizResult) => void,
+  onReward: (result: SubmitQuizResult, current: boolean) => void,
 ) {
   const [tick, setTick] = useState(0);
   const [history, setHistory] = useState<Record<string, Reward | undefined>>({});
-  const pending = useRef(new Set<string>());
+  const pending = useRef(new Map<string, OxAttempt>());
   const saved = useRef(new Set<string>());
-  const queue = useRef(Promise.resolve());
+  const saving = useRef(false);
   const playing = round?.phase === "playing";
   const now = Math.max(tick, round?.serverNow ?? 0);
   const preparing = playing && now < round.startsAt;
@@ -51,47 +53,62 @@ export function useLiveOx(
 
   const receipt = round?.result?.receipt;
   const quizId = round?.quizId;
-  // Show results immediately. Serialize personal ledger writes, including any
-  // missed during a reconnect, and stagger the initial burst across the class.
-  const claim = useCallback((attempt: OxAttempt, retry = false) => {
-    const { id } = attempt.classRound;
-    if (pending.current.has(id)) return;
-    if (saved.current.has(id)) {
-      acknowledge(id);
-      return;
-    }
-    pending.current.add(id);
-    const display = (entry?: Reward) => setHistory(prev => ({ ...prev, [id]: entry }));
-    if (retry) display();
-    const wait = retry ? 0 : Math.random() * 2000;
-    queue.current = queue.current.then(async () => {
-      if (wait) await new Promise(resolve => window.setTimeout(resolve, wait));
-      try {
-        const result = await submitQuizAnswer({ ...attempt, usedHint: false });
-        if (result.success) {
-          saved.current.add(id);
-          acknowledge(id);
-          onReward(result);
-          display({ amount: result.rewardEarned });
-        } else display({ error: result.error });
-      } catch {
-        display({ error: "보상을 기록하지 못했어요." });
-      } finally {
-        pending.current.delete(id);
-      }
-    });
-  }, [acknowledge, onReward]);
-  useEffect(() => {
-    for (const attempt of recovery) claim(attempt);
-  }, [recovery, claim]);
-  useEffect(() => {
-    if (receipt && quizId) claim({ quizId, classRound: receipt });
-  }, [claim, receipt, quizId]);
+  const activeReceipt = useRef<string | undefined>(undefined);
+  const [failed, setFailed] = useState<OxAttempt | null>(null);
 
+  // A lost response can mean the write already committed. Retry with the
+  // same signed ID, and hold later results until the streak is up to date.
+  const flush = useCallback(async (manual = false) => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      for (const [id, attempt] of pending.current) {
+        const display = (entry?: Reward) => setHistory(prev => ({ ...prev, [id]: entry }));
+        if (manual) display();
+        else await delay(Math.random() * 2000);
+        manual = false;
+        const submit = () => submitQuizAnswer({ ...attempt, usedHint: false });
+        const result = await submit().catch(async () => {
+          await delay(500 + Math.random() * 500);
+          return submit();
+        }).catch(() => ({ success: false as const, error: "보상을 기록하지 못했어요." }));
+        if (!result.success) {
+          display({ error: result.error });
+          setFailed(attempt);
+          return;
+        }
+        pending.current.delete(id);
+        saved.current.add(id);
+        acknowledge(id);
+        onReward(result, activeReceipt.current === id);
+        display({ amount: result.rewardEarned });
+        setFailed(null);
+      }
+    } finally {
+      saving.current = false;
+    }
+  }, [acknowledge, onReward]);
+
+  useEffect(() => {
+    activeReceipt.current = receipt?.id;
+    if (!connected) return;
+    const enqueue = (attempt: OxAttempt) => {
+      const id = attempt.classRound.id;
+      if (saved.current.has(id)) acknowledge(id);
+      else pending.current.set(id, attempt);
+    };
+    for (const attempt of recovery?.attempts ?? []) enqueue(attempt);
+    if (receipt && quizId) enqueue({ quizId, classRound: receipt });
+    void flush();
+  }, [connected, recovery, receipt, quizId, acknowledge, flush]);
+
+  const previous = failed && failed.classRound.id !== receipt?.id ? failed.classRound
+    : playing && recovery?.version === round.version ? recovery.attempts.at(-1)?.classRound : undefined;
   return {
-    playing, locked, reviewing, preparing, remaining,
+    playing, locked, reviewing, preparing, remaining, previous,
+    previousReward: previous ? history[previous.id] : undefined,
     reward: receipt ? history[receipt.id] : undefined,
-    retry: () => { if (receipt && quizId) claim({ quizId, classRound: receipt }, true); },
+    retry: () => { void flush(true); },
   };
 }
 
@@ -104,7 +121,7 @@ export function LiveOxPanel({ round, clock, pad, connected, immersive, onViewDay
   onViewDay?: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const { preparing, remaining, playing, reviewing, reward, locked } = clock;
+  const { preparing, remaining, playing, reviewing, reward, locked, previous, previousReward } = clock;
   const result = round.result;
   const expanded = !immersive || !collapsed || locked;
   if (round.phase === "lobby") {
@@ -181,6 +198,19 @@ export function LiveOxPanel({ round, clock, pad, connected, immersive, onViewDay
                 : "모두의 답을 확인하고 있어요."}
             </p>
           </>
+        )}
+        {previous && (
+          <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-200 pt-2 text-xs font-semibold text-slate-700">
+            <p role="status" aria-atomic="true" className="break-keep">
+              이전 문제 · {previous.livePad
+                ? `내 답 ${previous.livePad} · ${previous.livePad === previous.liveAnswer ? "정답" : "오답"}`
+                : "미선택"} · {!previousReward ? "보상 확인 중"
+                : "amount" in previousReward ? `보상 ${formatWon(previousReward.amount)}` : "저장 실패"}
+            </p>
+            {previousReward && "error" in previousReward && (
+              <button type="button" className="min-h-11 shrink-0 rounded-lg border px-3" onClick={clock.retry}>다시 시도</button>
+            )}
+          </div>
         )}
       </section>
     </>

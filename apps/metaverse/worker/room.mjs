@@ -134,17 +134,19 @@ export class FinplayRoom {
     const round = this.ox?.joined(player.profileId, now);
     // Use the room's last OX position in the attachment, welcome roster and
     // join broadcast. Peers shouldn't see the spawn point before the first move.
-    if (round?.resume) {
-      player.x = round.resume.x;
-      player.y = round.resume.y;
+    const seat = round && this.ox.joinPosition(round);
+    if (seat) {
+      player.x = Math.round(seat.x);
+      player.y = Math.round(seat.y);
     }
     server.serializeAttachment(state);
     this.clients.set(server, state);
     send(server, { type: "welcome", connectionId, players: Array.from(this.clients.values(), s => s.player) });
     if (round) {
-      send(server, { type: "live-ox", state: round });
+      // Queue older receipts first so streak bonuses follow question order.
       const attempts = this.ox.recovery(player.profileId, now);
-      if (attempts.length) send(server, { type: "ox-recovery", attempts });
+      if (attempts.length) send(server, { type: "ox-recovery", version: round.version, attempts });
+      send(server, { type: "live-ox", state: round });
     }
     this.broadcast({ type: "join", player }, server);
     return new Response(null, { status: 101, webSocket: client });
@@ -173,6 +175,7 @@ export class FinplayRoom {
     }
     if (data.type === "move") {
       if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
+      if (this.ox && !this.ox.acceptsMove(data.version)) return;
       player.x = clamp(data.x, 1920);
       player.y = clamp(data.y, 1280);
       this.ox?.moved(from, data.version, player, now);

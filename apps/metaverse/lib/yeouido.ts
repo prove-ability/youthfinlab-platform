@@ -1,4 +1,5 @@
 import {
+  OX_ARENA,
   pointInRect,
   WORLD_HEIGHT,
   WORLD_WIDTH,
@@ -82,6 +83,8 @@ export const company: Record<Exclude<TownZoneId, "ox_plaza">, YeouidoPlace> = {
 };
 const plaza = rect(508, 434, 578, 181);
 export const plazaCenter = { x: plaza.x + plaza.width / 2, y: plaza.y + plaza.height / 2 };
+const arenaCenter = { x: OX_ARENA.x + OX_ARENA.width / 2, y: OX_ARENA.y + OX_ARENA.height / 2 };
+export const classOxCenter = (city: boolean) => city ? plazaCenter : arenaCenter;
 export const plazaSign = { x: 960, y: 535 };
 
 // Include a little touch padding around the label without extending the quiz zone.

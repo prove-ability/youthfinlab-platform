@@ -20,10 +20,11 @@ export function appendClassMessages(previous: ClassMessage[], incoming: ClassMes
 }
 
 export type OxAttempt = { quizId: string; classRound: ClassOxRound };
+type OxRecovery = { type: "ox-recovery"; version: string; attempts: OxAttempt[] };
 
 type Packet =
   | { type: "live-ox"; state: StudentOxState }
-  | { type: "ox-recovery"; attempts: OxAttempt[] }
+  | OxRecovery
   | { type: "welcome"; connectionId?: string; players: ClassmatePresenceDto[] }
   | { type: "join"; player: ClassmatePresenceDto }
   | { type: "leave"; profileId: string }
@@ -39,7 +40,7 @@ export function useClassroom(
   const socket = useRef<WebSocket | null>(null);
   const live = useRef(false);
   const [ox, setOx] = useState<StudentOxState | null>(null);
-  const [recovery, setRecovery] = useState<OxAttempt[]>([]);
+  const [recovery, setRecovery] = useState<OxRecovery | null>(null);
   const syncMove = useRef<(version?: string) => void>(() => {});
   const [connected, setConnected] = useState(false);
   const [replaced, setReplaced] = useState(false);
@@ -52,7 +53,7 @@ export function useClassroom(
     setMessages([]);
     setOx(null);
     setReplaced(false);
-    setRecovery([]);
+    setRecovery(null);
     setMuted(new Set());
   }, [myId, enabled]);
   useEffect(() => {
@@ -182,7 +183,7 @@ export function useClassroom(
             seated = false;
             break;
           case "ox-recovery":
-            setRecovery(packet.attempts);
+            setRecovery(packet);
             return;
           case "live-ox": {
             const state = packet.state;
@@ -198,6 +199,7 @@ export function useClassroom(
             nextPing = lastReply + (round?.phase === "playing" ? 2000 : 22_000);
             retry = 0;
             live.current = true;
+            setRecovery(previous => previous?.version === state.version ? previous : null);
             setOx(round);
             setConnected(true);
             move();

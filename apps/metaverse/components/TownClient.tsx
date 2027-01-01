@@ -9,7 +9,7 @@ import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
 import { LiveOxPanel, useLiveOx } from "@/components/metaverse/LiveOxPanel";
-import { company, districtZones, plazaCenter, station } from "@/lib/yeouido";
+import { classOxCenter, company, districtZones, station } from "@/lib/yeouido";
 import { YEOUIDO_PLACES, type YeouidoPlace } from "@/lib/yeouido-missions";
 import { YeouidoGuide, type Destination } from "@/components/modals/YeouidoGuide";
 import { YeouidoMissionModal } from "@/components/modals/YeouidoMissionModal";
@@ -25,7 +25,6 @@ import {
   finplayMapTheme,
   formatWon,
   NEWSPAPER_ITEM_ID,
-  OX_ARENA,
   PLAYER_SPAWN,
   SPEED_PAD_MULTIPLIER,
   TOWN_DISCOVERY_SPOTS,
@@ -62,7 +61,6 @@ import { ReportModal } from "@/components/modals/ReportModal";
 import { DayAdvanceModal } from "@/components/modals/DayAdvanceModal";
 import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialModal";
 
-const arenaCenter = { x: OX_ARENA.x + OX_ARENA.width / 2, y: OX_ARENA.y + OX_ARENA.height / 2 };
 const zoneIcons = { bank: Landmark, quiz_center: CircleHelp, shop: ShoppingBag, ox_plaza: Trophy, my_room: House };
 
 export function TownClient({ initialState }: { initialState: TownStateDto }) {
@@ -421,15 +419,15 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   // Teacher-led OX always arrives via this class's authenticated room.
   const ox = room.ox;
-  const oxCenter = city ? plazaCenter : arenaCenter;
+  const oxCenter = classOxCenter(city);
   const meeting = useMemo(() => ox && (ox.phase === "lobby" || ox.phase === "playing" || ox.resume)
     ? { point: ox.resume ?? oxCenter, version: ox.version }
     : undefined, [ox, oxCenter]);
   const [pendingDay, setPendingDay] = useState<DayAdvanceResult | null>(null);
-  const applyReward = useCallback((res: SubmitQuizResult) => {
+  const applyReward = useCallback((res: SubmitQuizResult, current: boolean) => {
     setState(res.state);
     if (res.dayAdvance) setPendingDay(res.dayAdvance);
-    playSoundEffect(res.isCorrect ? "quiz_correct" : "quiz_wrong", sfxEnabled);
+    if (current) playSoundEffect(res.isCorrect ? "quiz_correct" : "quiz_wrong", sfxEnabled);
   }, [sfxEnabled]);
   const clock = useLiveOx(room, applyReward);
   const classOxActive = clock.playing;
