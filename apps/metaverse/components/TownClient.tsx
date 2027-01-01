@@ -8,7 +8,7 @@ import { useCampusScreen } from "@/lib/campus-screen";
 import { clearEntryDraft } from "@/lib/entry-recovery";
 import { CampusPad } from "@/lib/campus-pad";
 import { SPRINT_MS, type SprintState } from "@/lib/campus-boost";
-import { LiveOxPanel, useLiveOx } from "@/components/metaverse/LiveOxPanel";
+import { LiveOxPanel, OxRecoveryNotice, useLiveOx } from "@/components/metaverse/LiveOxPanel";
 import { classOxCenter, company, districtZones, station } from "@/lib/yeouido";
 import { YEOUIDO_PLACES, type YeouidoPlace } from "@/lib/yeouido-missions";
 import { YeouidoGuide, type Destination } from "@/components/modals/YeouidoGuide";
@@ -436,7 +436,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
 
   // A first-time participant can reload after the deadline, before the
   // result has reached the ledger. Keep onboarding off their explanation.
-  const hasClassResult = Boolean(ox?.result?.receipt);
+  const showRecovery = !room.replaced && clock.restored.length > 0;
+  const hasClassResult = Boolean(ox?.result?.receipt) || showRecovery;
   useEffect(() => {
     if (hasClassResult) setOpenModal(current => current === "onboarding" ? null : current);
   }, [hasClassResult]);
@@ -460,8 +461,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   // The 4s movement lock can expire just as a returning participant sees
   // the explanation. Leave it readable until the teacher ends the quiz.
   useEffect(() => {
-    if (!ox) showDay();
-  }, [ox, showDay]);
+    if (!ox && !showRecovery) showDay();
+  }, [ox, showRecovery, showDay]);
 
   const handleStateUpdated = (
     nextState: TownStateDto,
@@ -636,7 +637,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       {!immersive && <div className="contents" inert={classOxActive || oxLocked}>{hud}</div>}
 
       <div className={immersive ? "fp-events" : "contents"}
-        data-class-quiz={ox || room.replaced ? "active" : undefined}>
+        data-class-quiz={ox || room.replaced || showRecovery ? "active" : undefined}>
         {state.classStatus !== "active" && (
           <div className="rounded-xl bg-amber-50 px-4 py-2.5 text-xs text-[var(--hint)] ring-1 ring-amber-200">
             ℹ️ 현재 세션이 종료(또는 준비 중) 상태입니다. 금융 리포트와 거래
@@ -656,6 +657,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         {ox && <LiveOxPanel key={ox.phase + ox.version + room.connected} round={ox} clock={clock} pad={oxPad}
           connected={room.connected} immersive={immersive}
           onViewDay={pendingDay && ox.result ? showDay : undefined} />}
+        {showRecovery && (!ox || ox.phase === "lobby") && <OxRecoveryNotice clock={clock} standalone />}
         {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
         {activeDiscovery && (
           <section
@@ -852,7 +854,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
         </button>
 
         {/* 구역 진입 시 하단 플로팅 액션 버튼 */}
-        {activeZone === "ox_plaza" && inClass && !ox && !room.replaced && (
+        {activeZone === "ox_plaza" && inClass && !ox && !room.replaced && !showRecovery && (
           <div className="fp-zone pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">
             <p role="status" className="rounded-xl bg-white px-3 py-2 text-center text-xs font-bold text-emerald-900 shadow">
               {room.connected ? "OX 퀴즈 · 강사 출제 대기 중" : "수업 연결 중"}

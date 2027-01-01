@@ -19,7 +19,7 @@ export function appendClassMessages(previous: ClassMessage[], incoming: ClassMes
   return previous.concat(incoming).slice(-120);
 }
 
-export type OxAttempt = { quizId: string; classRound: ClassOxRound };
+export type OxAttempt = { quizId: string; number?: number; classRound: ClassOxRound };
 type OxRecovery = { type: "ox-recovery"; version: string; attempts: OxAttempt[] };
 
 type Packet =
@@ -177,6 +177,7 @@ export function useClassroom(
               return ws.close(4001);
             }
             if (packet.connectionId) scheduleRenewal(ws, packet.connectionId);
+            setRecovery(null);
             roster.clear();
             for (const p of packet.players) if (p.profileId !== myId) roster.set(p.profileId, p);
             last = "";
@@ -199,8 +200,9 @@ export function useClassroom(
             nextPing = lastReply + (round?.phase === "playing" ? 2000 : 22_000);
             retry = 0;
             live.current = true;
-            setRecovery(previous => previous?.version === state.version ? previous : null);
-            setOx(round);
+            // Keep the idle version to identify receipts returned after the
+            // teacher ended OX. Keep the batch until the next connection.
+            setOx(round ?? state);
             setConnected(true);
             move();
             return;
@@ -306,7 +308,8 @@ export function useClassroom(
     [messages, muted],
   );
   return {
-    live, connected, replaced, players, muted, ox: replaced ? null : ox, syncMove, recovery, acknowledge,
+    live, connected, replaced, players, muted, ox: replaced || ox?.phase === "idle" ? null : ox,
+    oxVersion: ox?.version, syncMove, recovery, acknowledge,
     toast: notice?.text ?? null,
     messages: visibleMessages,
     onChat: (text: string) => send({ type: "chat", text }),

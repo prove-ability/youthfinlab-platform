@@ -6,14 +6,14 @@ import { submitQuizAnswer, type SubmitQuizResult } from "../../actions/game";
 import { OX_REVIEW_MS } from "../../lib/ox-timer";
 import type { OxAttempt, useClassroom } from "@/lib/classroom";
 
-type Reward = { amount: number } | { error: string };
+type Reward = { amount: number } | { error: string; expired?: boolean };
 
 const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
 
 // The clock controls movement and presentation only. The room decides the
 // answer at the shared deadline, including when a tab is temporarily hidden.
 export function useLiveOx(
-  { ox: round, connected, recovery, acknowledge }: ReturnType<typeof useClassroom>,
+  { ox: round, oxVersion, connected, recovery, acknowledge }: ReturnType<typeof useClassroom>,
   onReward: (result: SubmitQuizResult, current: boolean) => void,
 ) {
   const [tick, setTick] = useState(0);
@@ -54,6 +54,8 @@ export function useLiveOx(
   const receipt = round?.result?.receipt;
   const quizId = round?.quizId;
   const activeReceipt = useRef<string | undefined>(undefined);
+  const queuedBatch = useRef<typeof recovery>(null);
+  const [dismissed, setDismissed] = useState<typeof recovery>(null);
   const [failed, setFailed] = useState<OxAttempt | null>(null);
 
   // A lost response can mean the write already committed. Retry with the
@@ -67,12 +69,18 @@ export function useLiveOx(
         if (manual) display();
         else await delay(Math.random() * 2000);
         manual = false;
-        const submit = () => submitQuizAnswer({ ...attempt, usedHint: false });
+        const submit = () => submitQuizAnswer({ quizId: attempt.quizId, classRound: attempt.classRound, usedHint: false });
         const result = await submit().catch(async () => {
           await delay(500 + Math.random() * 500);
           return submit();
         }).catch(() => ({ success: false as const, error: "보상을 기록하지 못했어요." }));
         if (!result.success) {
+          if ("expired" in result && result.expired) {
+            pending.current.delete(id);
+            display({ error: result.error, expired: true });
+            setFailed(null);
+            continue;
+          }
           display({ error: result.error });
           setFailed(attempt);
           return;
@@ -97,19 +105,72 @@ export function useLiveOx(
       if (saved.current.has(id)) acknowledge(id);
       else pending.current.set(id, attempt);
     };
-    for (const attempt of recovery?.attempts ?? []) enqueue(attempt);
-    if (receipt && quizId) enqueue({ quizId, classRound: receipt });
+    if (recovery && queuedBatch.current !== recovery) {
+      queuedBatch.current = recovery;
+      for (const attempt of recovery.attempts) enqueue(attempt);
+    }
+    if (receipt && quizId) enqueue({ quizId, number: round?.number, classRound: receipt });
     void flush();
-  }, [connected, recovery, receipt, quizId, acknowledge, flush]);
+  }, [connected, recovery, receipt, quizId, round?.number, acknowledge, flush]);
 
-  const previous = failed && failed.classRound.id !== receipt?.id ? failed.classRound
-    : playing && recovery?.version === round.version ? recovery.attempts.at(-1)?.classRound : undefined;
+  const visible = recovery && recovery !== dismissed && recovery.version === oxVersion
+    ? recovery.attempts : [];
+  const blocked = failed && failed.classRound.id !== receipt?.id ? failed : null;
+  const attempts = blocked && !visible.some(a => a.classRound.id === blocked.classRound.id)
+    ? [blocked, ...visible] : visible;
+  const restored = attempts.map(a => ({ ...a, reward: history[a.classRound.id] }));
+
   return {
-    playing, locked, reviewing, preparing, remaining, previous,
-    previousReward: previous ? history[previous.id] : undefined,
+    playing, locked, reviewing, preparing, remaining, restored,
+    dismissRecovery: () => setDismissed(recovery),
     reward: receipt ? history[receipt.id] : undefined,
     retry: () => { void flush(true); },
   };
+}
+
+export function OxRecoveryNotice({ clock, standalone = false }: {
+  clock: ReturnType<typeof useLiveOx>;
+  standalone?: boolean;
+}) {
+  const { restored } = clock;
+  if (!restored.length) return null;
+  const failed = restored.find(a => a.reward && "error" in a.reward && !a.reward.expired);
+  const expired = restored.some(a => a.reward && "error" in a.reward && a.reward.expired);
+  const settled = restored.every(a => a.reward);
+  const status = failed ? "저장 실패" : !settled ? "확인 중" : expired ? "복구 시간 만료 포함" : "확인 완료";
+  const rows = restored.map(({ number, classRound: r, reward }) => (
+    <p key={r.id} className="break-keep">
+      {number ? `${number}번` : "이전 문제"} · {r.livePad
+        ? `내 답 ${r.livePad} · ${r.livePad === r.liveAnswer ? "정답" : "오답"}` : "미선택"}
+      {" · "}{!reward ? "보상 확인 중" : "amount" in reward
+        ? `보상 ${formatWon(reward.amount)}` : reward.expired ? reward.error : "저장 실패"}
+    </p>
+  ));
+  const label = `OX 답안 기록 · ${rows.length}문제`;
+  return (
+    <section aria-label="이전 OX 답안" className={standalone ? "fp-round text-sm" : "mt-2 border-t border-slate-200 pt-2"}>
+      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700">
+        <div className="min-w-0 flex-1">
+          <div role="status" aria-atomic="true">
+            {standalone && <h2 className="mb-1 text-sm font-extrabold text-slate-900">{label}</h2>}
+            {standalone || rows.length === 1 ? rows : <p>{label} · {status}</p>}
+          </div>
+          {!standalone && rows.length > 1 && (
+            <details>
+              <summary className="cursor-pointer py-2 text-emerald-800">문항별 답과 보상 보기</summary>
+              {rows}
+            </details>
+          )}
+        </div>
+        {failed ? (
+          <button type="button" className="min-h-11 shrink-0 rounded-lg border px-3" onClick={clock.retry}>다시 시도</button>
+        ) : standalone && settled && (
+          <button type="button" className="min-h-11 shrink-0 rounded-lg bg-[var(--primary)] px-4 font-bold text-[var(--on-primary)]"
+            onClick={clock.dismissRecovery}>확인</button>
+        )}
+      </div>
+    </section>
+  );
 }
 
 export function LiveOxPanel({ round, clock, pad, connected, immersive, onViewDay }: {
@@ -121,7 +182,7 @@ export function LiveOxPanel({ round, clock, pad, connected, immersive, onViewDay
   onViewDay?: () => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const { preparing, remaining, playing, reviewing, reward, locked, previous, previousReward } = clock;
+  const { preparing, remaining, playing, reviewing, reward, locked } = clock;
   const result = round.result;
   const expanded = !immersive || !collapsed || locked;
   if (round.phase === "lobby") {
@@ -199,19 +260,7 @@ export function LiveOxPanel({ round, clock, pad, connected, immersive, onViewDay
             </p>
           </>
         )}
-        {previous && (
-          <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-200 pt-2 text-xs font-semibold text-slate-700">
-            <p role="status" aria-atomic="true" className="break-keep">
-              이전 문제 · {previous.livePad
-                ? `내 답 ${previous.livePad} · ${previous.livePad === previous.liveAnswer ? "정답" : "오답"}`
-                : "미선택"} · {!previousReward ? "보상 확인 중"
-                : "amount" in previousReward ? `보상 ${formatWon(previousReward.amount)}` : "저장 실패"}
-            </p>
-            {previousReward && "error" in previousReward && (
-              <button type="button" className="min-h-11 shrink-0 rounded-lg border px-3" onClick={clock.retry}>다시 시도</button>
-            )}
-          </div>
-        )}
+        <OxRecoveryNotice clock={clock} />
       </section>
     </>
   );

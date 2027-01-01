@@ -261,6 +261,91 @@ describe("강사 진행 OX", () => {
     expect(newIds.some(id => receipts.has(id))).toBe(false);
   });
 
+  it.each(maps)("recovers only attended rounds after skipping questions or ending OX on $map", async ({ map, O, X, y, outside }) => {
+    const { peers, join, disconnect, move, send, start, control, restart } = classroom(100, map);
+    const offline = peers.slice(0, 40);
+    const online = peers.slice(40);
+    const ack = (p: Peer, id: string) => send(p, { type: "ox-ack", id });
+    const finish = () => {
+      vi.advanceTimersByTime(OX_DURATION_MS + OX_REVIEW_MS);
+      online.forEach(p => ack(p, p.latest.result!.receipt!.id));
+    };
+    const first = await start();
+    vi.advanceTimersByTime(first.startsAt - Date.now());
+    peers.forEach(p => move(p, X, y));
+    finish(); // Lose the first 40 confirmations, but retain the original receipt IDs.
+    const firstReceipts = offline.map(p => p.latest.result!.receipt!);
+    const second = state(await control("start", first.version));
+    vi.advanceTimersByTime(second.startsAt - Date.now());
+    online.forEach(p => move(p, X, y));
+    offline.forEach((p, id) => move(p, id % 4 < 2 ? O : id % 4 === 2 ? X : outside, y));
+    offline.forEach(disconnect);
+    restart();
+    finish();
+    expect(state(await control("status"))).toMatchObject({
+      connected: 60, participants: 100, answered: 90, result: { O: 20, X: 70, missed: 10, correct: 20 },
+    });
+
+    // The two-question bank rotates. Matching a quiz ID again must not count
+    // the disconnected members or replace either of their earlier receipts.
+    let previous = second;
+    for (const number of [3, 4]) {
+      const next = state(await control("start", previous.version));
+      expect(next).toMatchObject({ number, participants: 60, connected: 60, answered: 0 });
+      vi.advanceTimersByTime(next.startsAt - Date.now());
+      online.forEach(p => move(p, O, y));
+      finish();
+      expect(state(await control("status"))).toMatchObject({
+        participants: 60, answered: 60, result: { O: 60, X: 0, missed: 0, correct: number === 3 ? 0 : 60 },
+      });
+      previous = next;
+    }
+
+    const recovered = new Set<string>();
+    const returnGroup = (offset: number, phase: "playing" | "idle", version: string) => {
+      restart();
+      const group = Array.from({ length: 20 }, (_, i) => join(offset + i));
+      group.forEach((p, i) => {
+        const id = offset + i;
+        expect(p.latest).toMatchObject({ phase, version, result: null });
+        expect(p.latest.resume).toBeUndefined();
+        expect(p.recovery).toMatchObject([
+          { quizId: first.quizId, number: 1, classRound: firstReceipts[id] },
+          { quizId: second.quizId, number: 2, classRound: {
+            readyAt: second.endsAt, livePad: id % 4 < 2 ? "O" : id % 4 === 2 ? "X" : null,
+            liveAnswer: "O", baseReward: 1200, signature: expect.any(String),
+          } },
+        ]);
+        p.recovery.forEach(a => recovered.add(a.classRound.id));
+        ack(p, firstReceipts[id]!.id);
+      });
+      restart(); // Reload after just the first of the two confirmations.
+      return group.map((p, i) => {
+        const retry = join(offset + i);
+        expect(retry.recovery).toEqual([p.recovery[1]]);
+        for (const attempt of p.recovery) ack(retry, attempt.classRound.id);
+        return retry;
+      });
+    };
+    const fifth = state(await control("start", previous.version));
+    vi.advanceTimersByTime(fifth.startsAt - Date.now());
+    const back = returnGroup(0, "playing", fifth.version);
+    expect(state(await control("status"))).toMatchObject({ participants: 80, connected: 80, answered: 0 });
+    online.forEach(p => move(p, O, y));
+    back.forEach(p => move(p, X, y));
+    finish();
+    expect(state(await control("status"))).toMatchObject({
+      participants: 80, answered: 80, result: { O: 60, X: 20, missed: 0, correct: 20 },
+    });
+    back.forEach(p => ack(p, p.latest.result!.receipt!.id));
+    const ended = state(await control("end", fifth.version));
+    returnGroup(20, "idle", ended.version);
+    expect(recovered.size).toBe(80);
+    restart();
+    for (let id = 0; id < 100; id++) expect(join(id).recovery).toEqual([]);
+    expect(state(await control("status"))).toMatchObject({ phase: "idle", connected: 100, answered: 0, result: null });
+  });
+
   it("delivers missed rewards before the current result after reconnect", async () => {
     const { peers, join, disconnect, move, start, control, restart } = classroom(2);
     const first = await start();
@@ -280,7 +365,7 @@ describe("강사 진행 OX", () => {
     restart();
     const back = join(1);
     expect(back.oxPackets).toEqual(order);
-    expect(back.recovery).toEqual([{ quizId: first.quizId, classRound: receipt }]);
+    expect(back.recovery).toEqual([{ quizId: first.quizId, number: 1, classRound: receipt }]);
     expect(back.latest).toMatchObject({
       phase: "result", quizId: second.quizId, result: { pad: "O", receipt: { livePad: "O", readyAt: second.endsAt } },
     });
@@ -404,7 +489,7 @@ describe("강사 진행 OX", () => {
       phase: "playing", version: next.version, quizId: questions[1]!.id, prompt: questions[1]!.prompt, result: null,
     });
     expect(back.latest.resume).toBeUndefined();
-    expect(back.recovery).toEqual([{ quizId: round.quizId, classRound: receipt }]);
+    expect(back.recovery).toEqual([{ quizId: round.quizId, number: 1, classRound: receipt }]);
     move(back, X, y, round.version);
     expect(state(await control("status"))).toMatchObject({ connected: 2, participants: 2, answered: 0 });
   });
@@ -506,7 +591,7 @@ describe("강사 진행 OX", () => {
     restart();
     expect(join(1).recovery).toEqual([]);
     const student = join(0);
-    expect(student.recovery).toEqual([{ quizId: round.quizId, classRound: receipt }]);
+    expect(student.recovery).toEqual([{ quizId: round.quizId, number: 1, classRound: receipt }]);
     send(student, { type: "ox-ack", id: receipt.id });
     restart();
     expect(join(0).recovery).toEqual([]);

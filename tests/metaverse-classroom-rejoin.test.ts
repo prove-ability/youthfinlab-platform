@@ -26,6 +26,9 @@ class Socket {
   get moves() {
     return this.send.mock.calls.map(([data]) => JSON.parse(data)).filter(p => p.type === "move");
   }
+  get acks() {
+    return this.send.mock.calls.map(([data]) => JSON.parse(data)).filter(p => p.type === "ox-ack").map(p => p.id);
+  }
 }
 
 const position = { current: { x: 0, y: 0 } };
@@ -57,6 +60,24 @@ function recovery() {
       baseReward: 100, liveExplanation: "해설", signature: "signature" },
   };
   return { type: "ox-recovery", version: "v2", attempts: [attempt] };
+}
+
+function recoverTwo(phase: "playing" | "idle") {
+  const ws = sockets[0]!;
+  const first = { ...recovery().attempts[0]!, number: 1 };
+  first.classRound.readyAt = Date.now() - 100_000;
+  const second: OxAttempt = {
+    quizId: "q2", number: 2,
+    classRound: { ...first.classRound, id: "a2", readyAt: Date.now() - 70_000, livePad: "O" },
+  };
+  const state: StudentOxState = phase === "playing"
+    ? { ...round(), version: "v5", number: 5, quizId: "q5", resume: undefined }
+    : { phase, version: "end", number: 0, quizId: "", prompt: "", startsAt: 0, endsAt: 0, serverNow: Date.now(), result: null };
+  const attempts = [first, second];
+  ws.welcome();
+  ws.receive({ type: "ox-recovery", version: state.version, attempts });
+  ws.receive({ type: "live-ox", state });
+  return { ws, attempts, state };
 }
 
 describe("participant OX connection recovery", () => {
@@ -159,22 +180,88 @@ describe("participant OX connection recovery", () => {
     ws.receive({ type: "live-ox", state });
     expect(room.ox).toMatchObject({ prompt: "새 문제", result: null });
     expect(room.ox?.resume).toBeUndefined();
-    expect(clock.previous).toMatchObject({ id: "a1", livePad: "X" });
+    expect(clock.restored).toMatchObject([{ classRound: { id: "a1", livePad: "X" } }]);
     expect(clock.playing).toBe(true);
     expect(clock.locked).toBe(false);
     await settle(2100);
-    expect(clock.previousReward).toEqual({ amount: 110 });
+    expect(clock.restored[0]?.reward).toEqual({ amount: 110 });
     expect(clock.reward).toBeUndefined();
     expect(onReward).toHaveBeenCalledWith(expect.objectContaining({ rewardEarned: 110 }), false);
     ws.receive(packet);
     await settle(2100);
     expect(submit).toHaveBeenCalledOnce();
     expect(onReward).toHaveBeenCalledOnce();
-    expect(ws.send.mock.calls.map(([data]) => JSON.parse(data)).filter(p => p.type === "ox-ack"))
-      .toEqual([{ type: "ox-ack", id: "a1" }, { type: "ox-ack", id: "a1" }]);
+    expect(ws.acks).toEqual(["a1", "a1"]);
     ws.receive({ type: "live-ox", state: { ...round(), version: "v3", quizId: "q3", number: 3 } });
-    expect(clock.previous).toBeUndefined();
-    expect(clock.previousReward).toBeUndefined();
+    expect(clock.restored).toEqual([]);
+  });
+
+  it.each(["idle", "playing"] as const)("recovers only the two answered questions when returning to %s", async phase => {
+    submit.mockResolvedValueOnce({ success: true, rewardEarned: 100 })
+      .mockResolvedValueOnce({ success: true, rewardEarned: 0 });
+    const { ws, attempts, state } = recoverTwo(phase);
+    expect(room.ox?.number ?? 0).toBe(state.number);
+    expect(clock.locked).toBe(false);
+    expect(clock.playing).toBe(phase === "playing");
+    await settle(4100);
+    expect(submit.mock.calls.map(([input]) => input)).toEqual(
+      attempts.map(({ quizId, classRound }) => ({ quizId, classRound, usedHint: false })),
+    );
+    expect(ws.acks).toEqual(["a1", "a2"]);
+    expect(onReward.mock.calls.map(([, current]) => current)).toEqual([false, false]);
+    expect(clock.restored).toMatchObject([
+      { number: 1, classRound: { id: "a1", livePad: "X" }, reward: { amount: 100 } },
+      { number: 2, classRound: { id: "a2", livePad: "O" }, reward: { amount: 0 } },
+    ]);
+    expect(clock.reward).toBeUndefined();
+    act(() => clock.dismissRecovery());
+    expect(clock.restored).toEqual([]);
+    act(() => { window.dispatchEvent(new Event("offline")); });
+    act(() => { window.dispatchEvent(new Event("online")); });
+    const next = sockets[1]!;
+    next.welcome();
+    next.receive({ type: "live-ox", state });
+    await settle(4100);
+    expect(clock.restored).toEqual([]);
+    expect(next.acks).toEqual([]);
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(onReward).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries only the failed receipt after the teacher ends OX", async () => {
+    submit.mockResolvedValueOnce({ success: true, rewardEarned: 100 })
+      .mockResolvedValueOnce({ success: false, error: "저장 실패" })
+      .mockResolvedValueOnce({ success: true, rewardEarned: 0 });
+    const { ws } = recoverTwo("idle");
+    await settle(4100);
+    expect(room.ox).toBeNull();
+    expect(ws.acks).toEqual(["a1"]);
+    expect(clock.restored).toMatchObject([
+      { number: 1, reward: { amount: 100 } }, { number: 2, reward: { error: "저장 실패" } },
+    ]);
+    await act(async () => { clock.retry(); });
+    expect(submit.mock.calls.map(([input]) => input.classRound.id)).toEqual(["a1", "a2", "a2"]);
+    expect(ws.acks).toEqual(["a1", "a2"]);
+    expect(onReward).toHaveBeenCalledTimes(2);
+    expect(clock.restored[1]?.reward).toEqual({ amount: 0 });
+    act(() => clock.dismissRecovery());
+    expect(clock.restored).toEqual([]);
+  });
+
+  it("does not block a later receipt behind an expired one", async () => {
+    submit.mockResolvedValueOnce({ success: false, expired: true, error: "기간 만료" })
+      .mockResolvedValueOnce({ success: true, rewardEarned: 0 });
+    const { ws } = recoverTwo("idle");
+    await settle(4100);
+    expect(submit.mock.calls.map(([input]) => input.classRound.id)).toEqual(["a1", "a2"]);
+    expect(ws.acks).toEqual(["a2"]);
+    expect(onReward).toHaveBeenCalledOnce();
+    expect(clock.restored).toMatchObject([
+      { number: 1, reward: { expired: true, error: "기간 만료" } },
+      { number: 2, reward: { amount: 0 } },
+    ]);
+    await act(async () => { clock.retry(); });
+    expect(submit).toHaveBeenCalledTimes(2);
   });
 
   it("retries a lost response with the same receipt before grading a newer result", async () => {
@@ -203,10 +290,10 @@ describe("participant OX connection recovery", () => {
     ws.receive(recovery());
     ws.receive({ type: "live-ox", state: { ...round(), version: "v2", quizId: "q2", number: 2 } });
     await settle(2100);
-    expect(clock.previousReward).toEqual({ error: "저장 실패" });
-    expect(ws.send.mock.calls.some(([data]) => JSON.parse(data).type === "ox-ack")).toBe(false);
+    expect(clock.restored[0]?.reward).toEqual({ error: "저장 실패" });
+    expect(ws.acks).toEqual([]);
     await act(async () => { clock.retry(); });
-    expect(clock.previousReward).toEqual({ amount: 110 });
+    expect(clock.restored[0]?.reward).toEqual({ amount: 110 });
     expect(onReward).toHaveBeenCalledOnce();
     expect(submit).toHaveBeenCalledTimes(2);
   });
