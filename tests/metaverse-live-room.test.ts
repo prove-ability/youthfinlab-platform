@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
-  LiveOxQuestion, LiveOxRequest, StudentOxState, TeacherOxResponse,
+  ClassmatePresenceDto, LiveOxQuestion, LiveOxRequest, StudentOxState, TeacherOxResponse,
 } from "@repo/utils/metaverse";
 import { OX_DURATION_MS, OX_REVIEW_MS } from "../apps/metaverse/lib/ox-timer";
 import { LiveOx } from "../apps/metaverse/worker/live-ox";
@@ -37,12 +37,16 @@ function storage() {
 }
 
 class Peer {
+  welcome: ClassmatePresenceDto[] = [];
+  lastJoin?: ClassmatePresenceDto;
   rounds: StudentOxState[] = [];
   recovery: { quizId: string; classRound: { id: string } }[] = [];
   attachment: unknown;
   close = vi.fn();
   send(raw: string) {
     const packet = JSON.parse(raw);
+    if (packet.type === "welcome") this.welcome = packet.players;
+    if (packet.type === "join") this.lastJoin = packet.player;
     if (packet.type === "live-ox") this.rounds.push(packet.state);
     if (packet.type === "ox-recovery") this.recovery.push(...packet.attempts);
   }
@@ -140,6 +144,70 @@ describe("강사 진행 OX", () => {
     });
     expect(peers.every((p, i) => p.latest.result?.pad === (i < 30 ? "O" : i < 95 ? "X" : null))).toBe(true);
     expect(new Set(peers.map(p => p.latest.result?.receipt?.id)).size).toBe(100);
+  });
+
+  it.each(maps)("counts 100 profiles once across waves of simultaneous reconnects on $map", async ({ map, O, X, y, outside }) => {
+    const { peers, join, disconnect, move, control, start } = classroom(100, map);
+    const { version, quizId, prompt, startsAt, endsAt } = await start();
+    const current = peers.slice(); // join() appends new sockets to peers.
+    const positions = current.map((_, id) => id % 10 < 3 ? O : id % 10 < 9 ? X : outside);
+    vi.advanceTimersByTime(startsAt - Date.now());
+    current.forEach((peer, id) => move(peer, positions[id]!, y));
+
+    const reconnect = (first: number, last: number) => {
+      for (let id = first; id < last; id++) {
+        const old = current[id]!;
+        const back = join(id);
+        current[id] = back;
+        expect(back.latest).toMatchObject({
+          version, quizId, prompt, endsAt, resume: { x: positions[id], y },
+          phase: Date.now() < endsAt ? "playing" : "result",
+        });
+        move(old, outside, y); // Delayed traffic from the discarded socket.
+      }
+    };
+    reconnect(0, 20); // Reload with the original sockets still open.
+    current.slice(20, 80).forEach(disconnect);
+    expect(state(await control("status"))).toMatchObject({ connected: 40, participants: 100, answered: 90 });
+    vi.advanceTimersByTime(OX_DURATION_MS - 1);
+    reconnect(20, 60);
+    for (const id of [0, 10, 20, 30, 40]) {
+      positions[id] = X;
+      move(current[id]!, X, y);
+    }
+    vi.advanceTimersByTime(1);
+    const totals = { participants: 100, answered: 90, result: { O: 25, X: 65, missed: 10, correct: 65 } };
+    expect(state(await control("status"))).toMatchObject({ ...totals, connected: 80 });
+    reconnect(60, 80);
+    current.slice(60, 80).forEach(peer => move(peer, X, y));
+    expect(state(await control("status"))).toMatchObject({ ...totals, connected: 100 });
+    current.forEach((peer, id) => {
+      const pad = positions[id] === O ? "O" : positions[id] === X ? "X" : null;
+      expect(peer.rounds.filter(r => r.phase === "result")).toHaveLength(1);
+      expect(peer.latest.result).toMatchObject({ pad, receipt: { livePad: pad, readyAt: endsAt } });
+    });
+    expect(new Set(current.map(peer => peer.latest.result!.receipt!.id)).size).toBe(100);
+  });
+
+  it.each(maps)("shows returning players on their OX pads before the first move on $map", async ({ map, O, X, y }) => {
+    const { peers, join, disconnect, move, start } = classroom(3, map);
+    const observer = peers[0]!;
+    const round = await start();
+    vi.advanceTimersByTime(round.startsAt - Date.now());
+    move(peers[1]!, O, y);
+    move(peers[2]!, X, y);
+    const expected = { profileId: "1", x: O, y };
+    for (const elapsed of [0, OX_DURATION_MS]) {
+      peers.slice(-2).forEach(disconnect);
+      vi.advanceTimersByTime(elapsed);
+      const first = join(1);
+      expect(first.latest.resume).toEqual({ x: O, y });
+      expect.soft(observer.lastJoin).toMatchObject(expected);
+      expect.soft(first.deserializeAttachment()).toMatchObject({ player: expected });
+      const next = join(2);
+      expect.soft(next.welcome).toContainEqual(expect.objectContaining(expected));
+      expect.soft(observer.lastJoin).toMatchObject({ profileId: "2", x: X, y });
+    }
   });
 
   it.each(maps)("resumes the same question and latest pad after reload and connection loss on $map", async ({ map, O, X, y }) => {

@@ -129,10 +129,16 @@ export class FinplayRoom {
     }
     const [client, server] = Object.values(new globalThis.WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(state);
     // joined() can finish an overdue round and broadcast its result. Subscribe
     // the new socket afterwards so it only receives its own resume snapshot.
     const round = this.ox?.joined(player.profileId, now);
+    // Use the room's last OX position in the attachment, welcome roster and
+    // join broadcast. Peers shouldn't see the spawn point before the first move.
+    if (round?.resume) {
+      player.x = round.resume.x;
+      player.y = round.resume.y;
+    }
+    server.serializeAttachment(state);
     this.clients.set(server, state);
     send(server, { type: "welcome", connectionId, players: Array.from(this.clients.values(), s => s.player) });
     if (round) {
