@@ -1,8 +1,13 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useClassroom } from "../apps/metaverse/lib/classroom";
+import { useClassroom, type OxAttempt } from "../apps/metaverse/lib/classroom";
+import { useLiveOx } from "../apps/metaverse/components/metaverse/LiveOxPanel";
 import type { StudentOxState } from "../packages/utils/src/metaverse/live-ox";
+
+const submit = vi.hoisted(() => vi.fn());
+vi.mock("../apps/metaverse/actions/game", () => ({ submitQuizAnswer: submit }));
+const onReward = vi.fn();
 
 const sockets: Socket[] = [];
 class Socket {
@@ -25,9 +30,11 @@ class Socket {
 
 const position = { current: { x: 0, y: 0 } };
 let room: ReturnType<typeof useClassroom>;
+let clock: ReturnType<typeof useLiveOx>;
 let root: Root;
 function Participant() {
   room = useClassroom(true, "me", "avatar", position);
+  clock = useLiveOx(room, onReward);
   return null;
 }
 
@@ -41,10 +48,22 @@ function round(): StudentOxState {
 }
 
 const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+const settle = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+function recovery() {
+  const attempt: OxAttempt = {
+    quizId: "q1",
+    classRound: { id: "a1", readyAt: Date.now() - 30_000, livePad: "X", liveAnswer: "X",
+      baseReward: 100, liveExplanation: "해설", signature: "signature" },
+  };
+  return { type: "ox-recovery", version: "v2", attempts: [attempt] };
+}
 
 describe("participant OX connection recovery", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_000_000 });
+    submit.mockReset().mockResolvedValue({ success: true, rewardEarned: 110 });
+    onReward.mockClear();
     sockets.length = 0;
     position.current = { x: 960, y: 1100 };
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -103,7 +122,7 @@ describe("participant OX connection recovery", () => {
     expect(next.moves).toEqual([{ type: "move", ...state.resume, version: state.version }]);
   });
 
-  it.each(["playing", "result"] as const)("withholds the spawn point until %s placement", phase => {
+  it.each(["playing", "result"] as const)("withholds the spawn point until %s placement", async phase => {
     const ws = sockets[0]!;
     ws.welcome();
     const state = round();
@@ -119,7 +138,7 @@ describe("participant OX connection recovery", () => {
     ws.receive({ type: "live-ox", state });
     room.syncMove.current();
     room.syncMove.current("previous");
-    advance(500);
+    await settle(500);
     expect(ws.moves).toEqual([]);
     expect(room.ox).toMatchObject({ phase, resume: state.resume, result: state.result });
     position.current = room.ox!.resume!;
@@ -127,6 +146,69 @@ describe("participant OX connection recovery", () => {
     expect(ws.moves).toEqual([{
       type: "move", ...state.resume, ...(phase === "playing" && { version: state.version }),
     }]);
+  });
+
+  it("restores an earlier answer silently without carrying it into the next question", async () => {
+    const ws = sockets[0]!;
+    ws.welcome();
+    const packet = recovery();
+    ws.receive(packet);
+    await settle(2100);
+    expect(submit).not.toHaveBeenCalled();
+    const state = { ...round(), version: "v2", quizId: "q2", number: 2, prompt: "새 문제", resume: undefined };
+    ws.receive({ type: "live-ox", state });
+    expect(room.ox).toMatchObject({ prompt: "새 문제", result: null });
+    expect(room.ox?.resume).toBeUndefined();
+    expect(clock.previous).toMatchObject({ id: "a1", livePad: "X" });
+    expect(clock.playing).toBe(true);
+    expect(clock.locked).toBe(false);
+    await settle(2100);
+    expect(clock.previousReward).toEqual({ amount: 110 });
+    expect(clock.reward).toBeUndefined();
+    expect(onReward).toHaveBeenCalledWith(expect.objectContaining({ rewardEarned: 110 }), false);
+    ws.receive(packet);
+    await settle(2100);
+    expect(submit).toHaveBeenCalledOnce();
+    expect(onReward).toHaveBeenCalledOnce();
+    expect(ws.send.mock.calls.map(([data]) => JSON.parse(data)).filter(p => p.type === "ox-ack"))
+      .toEqual([{ type: "ox-ack", id: "a1" }, { type: "ox-ack", id: "a1" }]);
+    ws.receive({ type: "live-ox", state: { ...round(), version: "v3", quizId: "q3", number: 3 } });
+    expect(clock.previous).toBeUndefined();
+    expect(clock.previousReward).toBeUndefined();
+  });
+
+  it("retries a lost response with the same receipt before grading a newer result", async () => {
+    submit.mockRejectedValueOnce(new TypeError("response lost"));
+    const ws = sockets[0]!;
+    ws.welcome();
+    const packet = recovery();
+    ws.receive(packet);
+    const state = round();
+    const receipt = { ...packet.attempts[0]!.classRound, id: "a2", readyAt: state.endsAt };
+    ws.receive({ type: "live-ox", state: {
+      ...state, phase: "result", version: "v2", quizId: "q2", number: 2, serverNow: state.endsAt + 500,
+      result: { pad: "X", answer: "X", explanation: "해설", receipt },
+    } });
+    await settle(5100);
+    expect(submit.mock.calls.map(([input]) => [input.quizId, input.classRound.id]))
+      .toEqual([["q1", "a1"], ["q1", "a1"], ["q2", "a2"]]);
+    expect(onReward.mock.calls.map(([, current]) => current)).toEqual([false, true]);
+    expect(clock.reward).toEqual({ amount: 110 });
+  });
+
+  it("keeps an unsuccessful previous claim available for a manual retry", async () => {
+    submit.mockResolvedValueOnce({ success: false, error: "저장 실패" });
+    const ws = sockets[0]!;
+    ws.welcome();
+    ws.receive(recovery());
+    ws.receive({ type: "live-ox", state: { ...round(), version: "v2", quizId: "q2", number: 2 } });
+    await settle(2100);
+    expect(clock.previousReward).toEqual({ error: "저장 실패" });
+    expect(ws.send.mock.calls.some(([data]) => JSON.parse(data).type === "ox-ack")).toBe(false);
+    await act(async () => { clock.retry(); });
+    expect(clock.previousReward).toEqual({ amount: 110 });
+    expect(onReward).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledTimes(2);
   });
 
   it("waits until the mobile tab is visible and reconnects only once on return", () => {

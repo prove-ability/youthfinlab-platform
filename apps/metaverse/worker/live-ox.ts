@@ -3,7 +3,7 @@ import type {
   TeacherOxState, TeacherOxResponse,
 } from "@repo/utils/metaverse";
 import { detectOxPad } from "@repo/utils/metaverse";
-import { financialDistrictPad } from "../lib/yeouido";
+import { classOxCenter, financialDistrictPad } from "../lib/yeouido";
 import { OX_DURATION_MS, OX_REVIEW_MS } from "../lib/ox-timer";
 import { signOxSelection } from "../lib/ox-receipt";
 import type { ClassOxRound } from "../lib/class-ox";
@@ -92,8 +92,10 @@ export class LiveOx {
 
   acknowledge(id: string, receipt: string) {
     const current = this.choices.get(id);
-    if (current?.id === receipt) {
+    if (current?.id === receipt && this.round.phase === "result") {
+      if (current.received) return;
       current.received = true;
+      this.storage.kv.put(voteKey(id), current);
       return;
     }
     if (!this.pending.has(id)) return;
@@ -160,6 +162,15 @@ export class LiveOx {
       if (point) state.resume = point;
     }
     return state;
+  }
+
+  joinPosition(state: StudentOxState) {
+    if (state.resume) return state.resume;
+    if (state.phase === "playing" || state.phase === "lobby") return classOxCenter(this.round.city);
+  }
+
+  acceptsMove(version: string | undefined) {
+    return this.round.phase !== "playing" || version === this.round.version;
   }
 
   moved(id: string, version: string | undefined, point: Point2D, now: number) {

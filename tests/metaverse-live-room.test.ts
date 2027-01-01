@@ -12,8 +12,8 @@ const questions: LiveOxQuestion[] = [
   { id: randomUUID(), prompt: "두 번째 문제", answer: "O", explanation: "두 번째 해설", rewardAmount: 1200 },
 ];
 const maps = [
-  { map: "campus", y: 220, O: 640, X: 1250, outside: 960 },
-  { map: "yeouido", y: 675, O: 790, X: 1120, outside: 965 },
+  { map: "campus", y: 220, O: 640, X: 1250, outside: 960, centerY: 216 },
+  { map: "yeouido", y: 675, O: 790, X: 1120, outside: 965, centerY: 677 },
 ] as const;
 
 function state(response: TeacherOxResponse) {
@@ -39,6 +39,8 @@ function storage() {
 class Peer {
   welcome: ClassmatePresenceDto[] = [];
   lastJoin?: ClassmatePresenceDto;
+  points: [string, number, number][] = [];
+  oxPackets: [string, string][] = [];
   rounds: StudentOxState[] = [];
   recovery: { quizId: string; classRound: { id: string } }[] = [];
   attachment: unknown;
@@ -47,8 +49,15 @@ class Peer {
     const packet = JSON.parse(raw);
     if (packet.type === "welcome") this.welcome = packet.players;
     if (packet.type === "join") this.lastJoin = packet.player;
-    if (packet.type === "live-ox") this.rounds.push(packet.state);
-    if (packet.type === "ox-recovery") this.recovery.push(...packet.attempts);
+    if (packet.type === "points") this.points = packet.points;
+    if (packet.type === "live-ox") {
+      this.oxPackets.push([packet.type, packet.state.version]);
+      this.rounds.push(packet.state);
+    }
+    if (packet.type === "ox-recovery") {
+      this.oxPackets.push([packet.type, packet.version]);
+      this.recovery.push(...packet.attempts);
+    }
   }
   serializeAttachment(value: unknown) { this.attachment = structuredClone(value); }
   deserializeAttachment() { return structuredClone(this.attachment); }
@@ -187,6 +196,134 @@ describe("강사 진행 OX", () => {
       expect(peer.latest.result).toMatchObject({ pad, receipt: { livePad: pad, readyAt: endsAt } });
     });
     expect(new Set(current.map(peer => peer.latest.result!.receipt!.id)).size).toBe(100);
+  });
+
+  it.each(maps)("recovers prior receipts separately from 100 new votes on $map", async ({ map, O, X, y, outside }) => {
+    const { peers, join, disconnect, move, send, control, start, restart } = classroom(100, map);
+    const first = await start();
+    const participants = peers.slice();
+    const offline = participants.slice(0, 40);
+    const online = participants.slice(40);
+    vi.advanceTimersByTime(first.startsAt - Date.now());
+    online.forEach(p => move(p, O, y));
+    offline.forEach((p, id) => move(p, id < 20 ? X : id < 35 ? O : outside, y));
+    offline.forEach(disconnect);
+    vi.advanceTimersByTime(OX_DURATION_MS + OX_REVIEW_MS);
+    expect(state(await control("status"))).toMatchObject({
+      connected: 60, participants: 100, answered: 95, result: { X: 20, O: 75, missed: 5, correct: 20 },
+    });
+    const ack = (p: Peer, id: string) => send(p, { type: "ox-ack", id });
+    const receipts = new Set<string>();
+    online.forEach(p => {
+      const receipt = p.latest.result!.receipt!.id;
+      receipts.add(receipt);
+      ack(p, receipt);
+    });
+    restart(); // Current-result ACKs must survive until the next question starts.
+    const second = state(await control("start", first.version));
+    expect(second).toMatchObject({ number: 2, connected: 60, participants: 60, answered: 0 });
+    restart();
+    vi.advanceTimersByTime(second.startsAt - Date.now() + 3000);
+    offline.forEach((_, id) => {
+      const p = join(id);
+      expect(p.latest).toMatchObject({
+        phase: "playing", version: second.version, quizId: questions[1]!.id, prompt: questions[1]!.prompt,
+        endsAt: second.endsAt, result: null,
+      });
+      expect(p.latest.resume).toBeUndefined();
+      expect(p.recovery).toMatchObject([{ quizId: first.quizId, classRound: {
+        livePad: id < 20 ? "X" : id < 35 ? "O" : null, liveAnswer: "X",
+        baseReward: 1500, readyAt: first.endsAt, signature: expect.any(String),
+      } }]);
+      const receipt = p.recovery[0]!.classRound.id;
+      receipts.add(receipt);
+      const retry = join(id); // Reload before the ledger confirms the first claim.
+      expect(retry.recovery).toEqual(p.recovery);
+      ack(retry, receipt);
+      ack(retry, receipt); // Duplicate confirmation after a retry.
+      move(retry, X, y, first.version);
+    });
+    expect(receipts.size).toBe(100);
+    expect(state(await control("status"))).toMatchObject({ connected: 100, participants: 100, answered: 0 });
+    restart();
+    const current = participants.map((_, id) => {
+      const p = join(id);
+      expect(p.recovery).toEqual([]);
+      move(p, id < 30 ? O : X, y);
+      return p;
+    });
+    vi.advanceTimersByTime(second.endsAt - Date.now());
+    expect(state(await control("status"))).toMatchObject({
+      participants: 100, answered: 100, result: { O: 30, X: 70, missed: 0, correct: 30 },
+    });
+    const newIds = current.map(p => p.latest.result!.receipt!.id);
+    expect(new Set(newIds).size).toBe(100);
+    expect(newIds.some(id => receipts.has(id))).toBe(false);
+  });
+
+  it("delivers missed rewards before the current result after reconnect", async () => {
+    const { peers, join, disconnect, move, start, control, restart } = classroom(2);
+    const first = await start();
+    vi.advanceTimersByTime(first.startsAt - Date.now());
+    const player = peers[1]!;
+    move(player, 1250, 220);
+    vi.advanceTimersByTime(OX_DURATION_MS + OX_REVIEW_MS);
+    const receipt = player.latest.result!.receipt!;
+    const second = state(await control("start", first.version));
+    vi.advanceTimersByTime(second.startsAt - Date.now());
+    const order = [["ox-recovery", second.version], ["live-ox", second.version]];
+    const playing = join(1);
+    expect.soft(playing.oxPackets).toEqual(order);
+    move(playing, 640, 220);
+    disconnect(playing);
+    vi.advanceTimersByTime(OX_DURATION_MS);
+    restart();
+    const back = join(1);
+    expect(back.oxPackets).toEqual(order);
+    expect(back.recovery).toEqual([{ quizId: first.quizId, classRound: receipt }]);
+    expect(back.latest).toMatchObject({
+      phase: "result", quizId: second.quizId, result: { pad: "O", receipt: { livePad: "O", readyAt: second.endsAt } },
+    });
+  });
+
+  it.each(maps)("ignores stale moves for peer positions only during play on $map", async ({ map, O, X, y }) => {
+    const { peers, move, start, control } = classroom(2, map);
+    const first = await start();
+    vi.advanceTimersByTime(first.endsAt + OX_REVIEW_MS - Date.now());
+    const second = state(await control("start", first.version));
+    vi.advanceTimersByTime(second.startsAt - Date.now());
+    const player = peers[1]!;
+    move(player, X, y, second.version);
+    move(player, O, y, first.version);
+    vi.advanceTimersByTime(120);
+    expect.soft(peers[0]!.points).toEqual([["1", X, y]]);
+    expect.soft(player.deserializeAttachment()).toMatchObject({ player: { x: X, y } });
+    vi.advanceTimersByTime(second.endsAt + OX_REVIEW_MS - Date.now());
+    expect(player.latest.result?.pad).toBe("X");
+    move(player, O, y, first.version);
+    vi.advanceTimersByTime(120);
+    expect(peers[0]!.points).toEqual([["1", O, y]]);
+    expect(player.latest.result?.pad).toBe("X");
+  });
+
+  it.each(maps)("places a returning player at the new OX center on $map", async ({ map, O, y, outside, centerY }) => {
+    const { peers, join, disconnect, move, control, start, restart } = classroom(2, map);
+    const first = await start();
+    vi.advanceTimersByTime(first.startsAt - Date.now());
+    move(peers[1]!, O, y);
+    disconnect(peers[1]!);
+    vi.advanceTimersByTime(OX_DURATION_MS + OX_REVIEW_MS);
+    const second = state(await control("start", first.version));
+    vi.advanceTimersByTime(second.startsAt - Date.now());
+    const back = join(1);
+    const expected = { profileId: "1", x: outside, y: centerY };
+    expect(back.latest.resume).toBeUndefined();
+    expect.soft(peers[0]!.lastJoin).toMatchObject(expected);
+    expect.soft(back.deserializeAttachment()).toMatchObject({ player: expected });
+    expect.soft(back.welcome).toContainEqual(expect.objectContaining(expected));
+    restart();
+    expect.soft(join(0).welcome).toContainEqual(expect.objectContaining(expected));
+    expect(state(await control("status"))).toMatchObject({ participants: 2, answered: 0 });
   });
 
   it.each(maps)("shows returning players on their OX pads before the first move on $map", async ({ map, O, X, y }) => {
