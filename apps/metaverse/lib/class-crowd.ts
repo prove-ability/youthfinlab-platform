@@ -1,5 +1,5 @@
 import type { ClassMessage } from "./classroom";
-import { districtWalls, financialDistrictPad, padSpan, plazaPads } from "./yeouido";
+import { districtWalls, financialDistrictPad, padSpan, plazaCenter, plazaPads, plazaSign } from "./yeouido";
 import {
   clearCampusPath, detectOxPad, getCampusFloor, OX_ARENA, OX_PAD_O, OX_PAD_X, PLAYER_RADIUS, WORLD_HEIGHT, WORLD_WIDTH,
   type ClassmatePresenceDto, type EquippedCosmetics, type Point2D,
@@ -142,24 +142,71 @@ const neighbors = [[0, -18], [-22, 0], [22, 0], [0, 18]] as const;
 
 // Only occupancy changes between layouts. Keep the column-first order so
 // equidistant slots still resolve to the same side of the player.
-function padSlots(answer: "O" | "X", city: boolean) {
-  const pad = city ? plazaPads[answer] : answer === "O" ? OX_PAD_O : OX_PAD_X;
-  const cell = city ? districtCell : campusCell;
+function campusPadSlots(pad: typeof OX_PAD_O) {
   const slots = [];
   for (let col = 0; col < 11; col++) {
     for (let row = 0; row < 10; row++) {
       const y = pad.y + (row + .5) * pad.height / 10;
-      const span = city ? padSpan(answer, y) : null;
-      const x = span ? span.left + (col + .5) * (span.right - span.left) / 11 : pad.x + 20 + col * 40;
+      const x = pad.x + 20 + col * 40;
       const point = { x, y };
-      slots.push({ point, key: cell(point) });
+      slots.push({ point, key: campusCell(point) });
     }
   }
   return slots;
 }
 
-const plazaSlots = { O: padSlots("O", true), X: padSlots("X", true) };
-const campusSlots = { O: padSlots("O", false), X: padSlots("X", false) };
+const campusSlots = { O: campusPadSlots(OX_PAD_O), X: campusPadSlots(OX_PAD_X) };
+
+// Align each row with the perspective of the painted tile. Even after leaving
+// space for the local avatar, marker and name there are 100+ usable seats.
+function districtPadSlots(side: "O" | "X") {
+  const slots = [];
+  const pad = plazaPads[side];
+  for (let y = pad.y + 16; y < pad.y + pad.height; y += 18.5) {
+    const span = padSpan(side, y);
+    if (!span) continue;
+    for (let x = Math.ceil((span.left + 7) / 22) * 22; x <= span.right - 7; x += 22) {
+      const point = { x, y };
+      slots.push({ point, key: districtCell(point) });
+    }
+  }
+  return slots;
+}
+const plazaSlots = { O: districtPadSlots("O"), X: districtPadSlots("X") };
+const plazaSeats = new Map([...plazaSlots.O, ...plazaSlots.X].map(s => [s.key, s.point]));
+
+// Fill both sides from the centre out so even a narrow phone sees both groups.
+// Keep the sign and the south speed pad clear. The last row narrows at the trees.
+function districtWaitingSlots() {
+  const positions = [];
+  for (let dx = 22; dx <= 330; dx += 22) {
+    for (const y of [580, 799, 555, 827, 530, 855, 883]) {
+      if ((y <= 580 && dx < 66) || (y >= 799 && y <= 855 && dx < 44)) continue;
+      for (const x of [plazaSign.x - dx, plazaSign.x + dx]) {
+        const point = { x, y };
+        if (clearCampusPath(point, point, PLAYER_RADIUS, districtWalls)) {
+          positions.push({ point, key: districtCell(point) });
+        }
+      }
+    }
+  }
+  return positions;
+}
+const plazaWaiting = districtWaitingSlots();
+const inPlazaLane = (p: Point2D) =>
+  Math.abs(p.x - plazaCenter.x) < 30 && Math.abs(p.y - plazaCenter.y) < 96;
+export const coversPlayer = (p: Point2D, me: Point2D) =>
+  Math.abs(p.x - me.x) < 33 && p.y > me.y - 97 && p.y < me.y + 49;
+
+// A whole class on the opposite tile is dense even far from the viewer.
+export function crowdedPlaza(players: readonly Point2D[]) {
+  if (players.length < 13) return false;
+  let count = 0;
+  for (const p of players) {
+    if ((inPlazaLane(p) || financialDistrictPad(p)) && ++count >= 13) return true;
+  }
+  return false;
+}
 
 const laneLeft = OX_PAD_O.x + OX_PAD_O.width;
 const laneRight = OX_PAD_X.x;
@@ -209,7 +256,12 @@ function* nearbyPavement(origin: Point2D) {
 
 // Display only. Never snap the local player, alter quiz positions, or move a
 // remote avatar across an answer boundary to make room for another player.
-export function spreadCrowd(players: readonly ClassmatePresenceDto[], me: Point2D, city = false) {
+export function spreadCrowd(
+  players: readonly ClassmatePresenceDto[],
+  me: Point2D,
+  city = false,
+  compact = city && crowdedPlaza(players),
+) {
   const padAt = city ? financialDistrictPad : detectOxPad;
   const slots = city ? plazaSlots : campusSlots;
   const occupied = new Set<string>();
@@ -223,17 +275,32 @@ export function spreadCrowd(players: readonly ClassmatePresenceDto[], me: Point2
   occupied.add(cell(me));
   return players.map(player => {
     const key = cell(player);
-    if (!occupied.has(key)) {
-      occupied.add(key);
-      return player;
-    }
     const answer = padAt(player);
+    if (compact && !answer && inPlazaLane(player)) {
+      while (waiting < plazaWaiting.length) {
+        const slot = plazaWaiting[waiting++]!;
+        if (reserved?.has(slot.key) || occupied.has(slot.key) || coversPlayer(slot.point, me)) continue;
+        occupied.add(slot.key);
+        return { ...player, ...slot.point };
+      }
+    }
+    if (!occupied.has(key)) {
+      if (!compact || !answer) {
+        occupied.add(key);
+        return player;
+      }
+      const seat = plazaSeats.get(key);
+      if (seat && !coversPlayer(seat, me)) {
+        occupied.add(key);
+        return player.x === seat.x && player.y === seat.y ? player : { ...player, ...seat };
+      }
+    }
     let best = Infinity;
     let point: Point2D | undefined;
     if (answer) {
       for (const { point: p, key: slot } of slots[answer]) {
         const d = (p.x - player.x) ** 2 + (p.y - player.y) ** 2;
-        if (d < best && !occupied.has(slot) && !reserved?.has(slot)) {
+        if (d < best && !occupied.has(slot) && !reserved?.has(slot) && !(compact && coversPlayer(p, me))) {
           best = d;
           point = p;
         }

@@ -32,13 +32,63 @@ async function expireAction(page: Page, action: "status" | "prepare") {
 }
 
 test("배포 전 현황판에서 상태 조회가 만료되면 새로고침으로 수업에 복귀한다", async ({ page }) => {
-  await expireAction(page, "status");
+  const requests = await expireAction(page, "status");
   await page.goto("/live");
   await expect(page.getByRole("alert").filter({ hasText: "현황판이 업데이트" })).toBeVisible();
   await expect(page.getByRole("button", { name: "상태 다시 확인" })).toHaveCount(0);
   await page.getByRole("button", { name: "현황판 새로고침" }).click();
   await expect(page.getByRole("button", { name: "OX 광장에 모으기" })).toBeEnabled();
   await expect(page.getByText("접속 중 0명")).toBeVisible();
+  expect(requests()).toBe(2);
+});
+
+test("마감 때 한 번 끊긴 상태 조회는 문항을 유지하며 정답률을 다시 가져온다", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/live", async route => {
+    const req = route.request();
+    if (!req.headers()["next-action"] || !req.postData()?.includes('"status"')) return route.continue();
+    requests++;
+    if (requests === 2) return route.fulfill({ status: 503, contentType: "text/plain", body: "Unavailable" });
+    await route.continue({
+      headers: { ...req.headers(), "x-test-ox-phase": requests === 1 ? "playing" : "result" },
+    });
+  });
+  await page.goto("/live");
+  const panel = page.getByRole("region", { name: "함께 푸는 OX" });
+  await expect(panel).toContainText("현재 선택 93 / 100명");
+  await expect(panel).toContainText("32.3%", { timeout: 4_000 });
+  await expect(panel).toContainText("이 문항의 정답은 X입니다.");
+  await expect(panel).toContainText("미선택 7명");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  expect(requests).toBe(3);
+});
+
+test("상태 조회가 계속 끊기면 한 번만 재시도하고 강사에게 알린다", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/live", async route => {
+    const req = route.request();
+    if (!req.headers()["next-action"] || !req.postData()?.includes('"status"')) return route.continue();
+    requests++;
+    await route.fulfill({ status: 503, contentType: "text/plain", body: "Unavailable" });
+  });
+  await page.goto("/live");
+  await expect(page.getByRole("button", { name: "상태 다시 확인" })).toBeEnabled();
+  expect(requests).toBe(2);
+});
+
+test("소집 응답이 끊기면 수동으로 상태만 확인하고 소집을 재전송하지 않는다", async ({ page }) => {
+  let commands = 0;
+  await page.route("**/live", async route => {
+    const req = route.request();
+    if (!req.headers()["next-action"] || !req.postData()?.includes('"prepare"')) return route.continue();
+    commands++;
+    await route.fulfill({ status: 503, contentType: "text/plain", body: "Unavailable" });
+  });
+  await page.goto("/live");
+  await page.getByRole("button", { name: "OX 광장에 모으기" }).click();
+  await page.getByRole("button", { name: "상태 다시 확인" }).click();
+  await expect(page.getByRole("button", { name: "상태 다시 확인" })).toHaveCount(0);
+  expect(commands).toBe(1);
 });
 
 test("배포 중 만료된 소집 명령은 새로고침해도 자동으로 재전송하지 않는다", async ({ page }) => {
