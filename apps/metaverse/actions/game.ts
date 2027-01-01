@@ -50,6 +50,7 @@ import { z } from "zod";
 import { withAuth, withMemberRead } from "@/lib/with-auth";
 import { avatarInputSchema } from "../lib/avatar-input";
 import { validClassOxRound, type ClassOxRound } from "../lib/class-ox";
+import { OX_RECOVERY_MS } from "../lib/ox-timer";
 
 export type TownQuiz = PublicQuizDto;
 
@@ -487,7 +488,13 @@ export const submitQuizAnswer = withAuth(
       | { answer: string; classRound?: never; position?: never }
       | { classRound: ClassOxRound; position?: never; answer?: never }
     ),
-  ): Promise<SubmitQuizResult | { success: false; error: string }> => {
+  ): Promise<SubmitQuizResult | { success: false; error: string; expired?: boolean }> => {
+    // Use server time. An expired offline receipt cannot be retried and
+    // should not block newer answers in the participant's save queue.
+    if (input.classRound && typeof input.classRound.readyAt === "number" &&
+        Date.now() - input.classRound.readyAt > OX_RECOVERY_MS) {
+      return { success: false, expired: true, error: "답안 복구 시간이 지났어요." };
+    }
     const answer = typeof input.answer === "string" ? input.answer.trim() : "";
     if (!input.classRound && !answer) {
       return { success: false, error: "답안을 입력하거나 선택해 주세요." };

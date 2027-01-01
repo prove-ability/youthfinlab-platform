@@ -2,6 +2,7 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { signOxSelection } from "./ox-receipt";
+import { OX_RECOVERY_MS } from "./ox-timer";
 
 const roundSchema = z.object({
   id: z.string().uuid(),
@@ -20,7 +21,7 @@ export function validClassOxRound(round: unknown, profileId: string, quizId: str
   if (!parsed.success) return false;
   const { readyAt, signature } = parsed.data;
   const age = Date.now() - readyAt;
-  if (age < 0 || age > 60 * 60_000) return false;
+  if (age < 0 || age > OX_RECOVERY_MS) return false;
   const expected = Buffer.from(signOxSelection(process.env.SESSION_SECRET ?? "", profileId, quizId, parsed.data));
   const actual = Buffer.from(signature);
   return actual.length === expected.length && timingSafeEqual(actual, expected);

@@ -4,7 +4,7 @@ import type {
 } from "@repo/utils/metaverse";
 import { detectOxPad } from "@repo/utils/metaverse";
 import { classOxCenter, financialDistrictPad } from "../lib/yeouido";
-import { OX_DURATION_MS, OX_REVIEW_MS } from "../lib/ox-timer";
+import { OX_DURATION_MS, OX_RECOVERY_MS, OX_REVIEW_MS } from "../lib/ox-timer";
 import { signOxSelection } from "../lib/ox-receipt";
 import type { ClassOxRound } from "../lib/class-ox";
 
@@ -20,7 +20,7 @@ interface Storage {
   deleteAlarm(): Promise<void>;
 }
 interface Choice { id: string; point?: Point2D; pad: LiveOxPad | null; received?: boolean }
-interface Attempt { quizId: string; classRound: ClassOxRound }
+interface Attempt { quizId: string; number?: number; classRound: ClassOxRound }
 interface Round {
   version: string;
   phase: LiveOxState["phase"];
@@ -87,7 +87,7 @@ export class LiveOx {
   recovery(id: string, now: number) {
     if (!this.pending.has(id)) return [];
     const list = this.storage.kv.get<Attempt[]>(recoveryKey(id)) ?? [];
-    return list.filter(a => a.classRound.readyAt + IDLE_TIMEOUT > now);
+    return list.filter(a => a.classRound.readyAt + OX_RECOVERY_MS > now);
   }
 
   acknowledge(id: string, receipt: string) {
@@ -117,7 +117,7 @@ export class LiveOx {
       if (this.round.phase === "result" && !choice.received && this.round.expires > now) {
         const classRound = this.student(id, now).result!.receipt!;
         const attempts = this.recovery(id, now);
-        attempts.push({ quizId: this.round.question!.id, classRound });
+        attempts.push({ quizId: this.round.question!.id, number: this.round.number, classRound });
         this.storage.kv.put(recoveryKey(id), attempts.slice(-10));
         this.pending.add(id);
       }

@@ -618,6 +618,9 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     const early = await metaverseGame.submitQuizAnswer(input);
     expect(early.success).toBe(false);
     expect(early).not.toHaveProperty("correctAnswerDisplay");
+    expect(await metaverseGame.submitQuizAnswer({
+      ...input, classRound: { ...input.classRound, readyAt: Date.now() - 3_600_001 },
+    })).toMatchObject({ success: false, expired: true });
     expect((await metaverseGame.submitQuizAnswer({ quizId: quiz.id, answer: "O" })).success).toBe(false);
     expect((await metaverseGame.submitQuizAnswer({
       ...input, classRound: { ...input.classRound, readyAt: Date.now() - 1 },
