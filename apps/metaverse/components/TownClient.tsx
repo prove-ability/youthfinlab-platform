@@ -422,7 +422,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   // Teacher-led OX always arrives via this class's authenticated room.
   const ox = room.ox;
   const oxCenter = city ? plazaCenter : arenaCenter;
-  const meeting = useMemo(() => ox && (ox.phase === "lobby" || ox.phase === "playing")
+  const meeting = useMemo(() => ox && (ox.phase === "lobby" || ox.phase === "playing" || ox.resume)
     ? { point: ox.resume ?? oxCenter, version: ox.version }
     : undefined, [ox, oxCenter]);
   const [pendingDay, setPendingDay] = useState<DayAdvanceResult | null>(null);
@@ -435,6 +435,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const classOxActive = clock.playing;
   const oxLocked = clock.locked || room.replaced;
   const ownedItemIds = state.ownedItems.map((i) => i.itemId);
+
+  // A first-time participant can reload after the deadline, before the
+  // result has reached the ledger. Keep onboarding off their explanation.
+  const hasClassResult = Boolean(ox?.result?.receipt);
+  useEffect(() => {
+    if (hasClassResult) setOpenModal(current => current === "onboarding" ? null : current);
+  }, [hasClassResult]);
 
   useEffect(() => {
     if (!meeting && !room.replaced) return;
@@ -642,7 +649,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
             </button>
           </section>
         )}
-        {ox && <LiveOxPanel key={ox.phase + ox.version} round={ox} clock={clock} pad={oxPad}
+        {ox && <LiveOxPanel key={ox.phase + ox.version + room.connected} round={ox} clock={clock} pad={oxPad}
           connected={room.connected} immersive={immersive} />}
         {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
         {activeDiscovery && (

@@ -11,6 +11,10 @@ const questions: LiveOxQuestion[] = [
   { id: randomUUID(), prompt: "첫 번째 문제", answer: "X", explanation: "첫 번째 해설", rewardAmount: 1500 },
   { id: randomUUID(), prompt: "두 번째 문제", answer: "O", explanation: "두 번째 해설", rewardAmount: 1200 },
 ];
+const maps = [
+  { map: "campus", y: 220, O: 640, X: 1250, outside: 960 },
+  { map: "yeouido", y: 675, O: 790, X: 1120, outside: 965 },
+] as const;
 
 function state(response: TeacherOxResponse) {
   if (!response.success) throw new Error(response.message);
@@ -71,6 +75,10 @@ function classroom(count: number, mapTheme: LiveOxRequest["mapTheme"] = "campus"
     return peers.at(-1)!;
   };
   for (let i = 0; i < count; i++) join(i);
+  const disconnect = (peer: Peer) => {
+    peer.close(); // Exclude the socket from getWebSockets() on a cold restart.
+    room.webSocketClose(peer);
+  };
   const send = (peer: Peer, payload: object) => room.webSocketMessage(peer, JSON.stringify(payload));
   const move = (peer: Peer, x: number, y: number, version = peer.latest.version) =>
     send(peer, { type: "move", version, x, y });
@@ -86,7 +94,7 @@ function classroom(count: number, mapTheme: LiveOxRequest["mapTheme"] = "campus"
     const lobby = state(await control("prepare", "idle"));
     return state(await control("start", lobby.version));
   };
-  return { join, peers, move, send, control, start, restart, alarm: () => room.alarm(), storage: ctx.storage };
+  return { join, disconnect, peers, move, send, control, start, restart, alarm: () => room.alarm(), storage: ctx.storage };
 }
 
 beforeEach(() => {
@@ -107,10 +115,7 @@ afterEach(() => {
 });
 
 describe("강사 진행 OX", () => {
-  it.each([
-    { map: "campus", y: 220, O: 640, X: 1250, outside: 960 },
-    { map: "yeouido", y: 675, O: 790, X: 1120, outside: 965 },
-  ] as const)("shares one deadline and counts 100 last positions on $map", async ({ map, y, O, X, outside }) => {
+  it.each(maps)("shares one deadline and counts 100 last positions on $map", async ({ map, y, O, X, outside }) => {
     const { peers, control, move, start, storage } = classroom(100, map);
     const round = await start();
     expect(round.endsAt - round.startsAt).toBe(OX_DURATION_MS);
@@ -135,6 +140,82 @@ describe("강사 진행 OX", () => {
     });
     expect(peers.every((p, i) => p.latest.result?.pad === (i < 30 ? "O" : i < 95 ? "X" : null))).toBe(true);
     expect(new Set(peers.map(p => p.latest.result?.receipt?.id)).size).toBe(100);
+  });
+
+  it.each(maps)("resumes the same question and latest pad after reload and connection loss on $map", async ({ map, O, X, y }) => {
+    const { peers, join, disconnect, move, control, start, restart } = classroom(1, map);
+    const { version, quizId, prompt, startsAt, endsAt } = await start();
+    const playing = { phase: "playing", version, quizId, prompt, startsAt, endsAt, result: null };
+    vi.advanceTimersByTime(startsAt - Date.now());
+    const first = peers[0]!;
+    move(first, O, y);
+    const reload = join(0);
+    expect(reload.latest).toMatchObject({ ...playing, resume: { x: O, y } });
+    move(reload, X, y);
+    disconnect(reload);
+    expect(state(await control("status"))).toMatchObject({ connected: 0, participants: 1, answered: 1 });
+    restart();
+    vi.advanceTimersByTime(endsAt - Date.now() - 1);
+    const back = join(0);
+    expect(back.latest).toMatchObject({ ...playing, resume: { x: X, y } });
+    move(first, O, y);
+    move(reload, O, y);
+    vi.advanceTimersByTime(1);
+    expect(back.latest.result).toMatchObject({ pad: "X", receipt: { livePad: "X", readyAt: endsAt } });
+    expect(state(await control("status"))).toMatchObject({
+      connected: 1, participants: 1, answered: 1, result: { X: 1, O: 0, missed: 0, correct: 1 },
+    });
+  });
+
+  it.each(maps)("grades offline participants once and keeps prior answers off the next question on $map", async ({ map, O, X, y }) => {
+    const { peers, join, disconnect, move, control, start, restart } = classroom(2, map);
+    const round = await start();
+    vi.advanceTimersByTime(round.startsAt - Date.now());
+    move(peers[0]!, X, y);
+    move(peers[1]!, O, y);
+    disconnect(peers[0]!);
+    restart();
+    vi.advanceTimersByTime(OX_DURATION_MS);
+    expect(state(await control("status"))).toMatchObject({
+      connected: 1, participants: 2, answered: 2, result: { X: 1, O: 1, missed: 0, correct: 1 },
+    });
+    expect(peers[1]!.latest.resume).toBeUndefined(); // No teleport on a normal result broadcast.
+    const review = join(0);
+    expect(review.latest).toMatchObject({
+      phase: "result", quizId: round.quizId, prompt: round.prompt, resume: { x: X, y },
+      result: { pad: "X", answer: "X", receipt: { livePad: "X", readyAt: round.endsAt } },
+    });
+    const receipt = review.latest.result!.receipt!;
+    vi.advanceTimersByTime(OX_REVIEW_MS);
+    const repeated = join(0);
+    expect(repeated.latest.result?.receipt).toEqual(receipt);
+    expect(repeated.latest.resume).toBeUndefined();
+    disconnect(repeated);
+    const next = state(await control("start", round.version));
+    restart();
+    vi.advanceTimersByTime(next.startsAt - Date.now());
+    const back = join(0);
+    expect(back.latest).toMatchObject({
+      phase: "playing", version: next.version, quizId: questions[1]!.id, prompt: questions[1]!.prompt, result: null,
+    });
+    expect(back.latest.resume).toBeUndefined();
+    expect(back.recovery).toEqual([{ quizId: round.quizId, classRound: receipt }]);
+    move(back, X, y, round.version);
+    expect(state(await control("status"))).toMatchObject({ connected: 2, participants: 2, answered: 0 });
+  });
+
+  it("sends one result when the returning socket wakes a room after the deadline", async () => {
+    const { peers, join, disconnect, move, start, restart, alarm } = classroom(1);
+    const round = await start();
+    vi.advanceTimersByTime(round.startsAt - Date.now());
+    move(peers[0]!, 640, 220);
+    disconnect(peers[0]!);
+    vi.setSystemTime(round.endsAt + 1);
+    restart();
+    const back = join(0);
+    alarm();
+    expect(back.rounds).toHaveLength(1);
+    expect(back.latest).toMatchObject({ phase: "result", version: round.version, result: { pad: "O" } });
   });
 
   it("rejects socket commands, fabricated answers, early votes, stale moves and a move at the cutoff", async () => {

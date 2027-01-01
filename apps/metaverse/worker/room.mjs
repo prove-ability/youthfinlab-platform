@@ -130,10 +130,13 @@ export class FinplayRoom {
     const [client, server] = Object.values(new globalThis.WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(state);
+    // joined() can finish an overdue round and broadcast its result. Subscribe
+    // the new socket afterwards so it only receives its own resume snapshot.
+    const round = this.ox?.joined(player.profileId, now);
     this.clients.set(server, state);
     send(server, { type: "welcome", connectionId, players: Array.from(this.clients.values(), s => s.player) });
-    if (this.ox) {
-      send(server, { type: "live-ox", state: this.ox.joined(player.profileId, now) });
+    if (round) {
+      send(server, { type: "live-ox", state: round });
       const attempts = this.ox.recovery(player.profileId, now);
       if (attempts.length) send(server, { type: "ox-recovery", attempts });
     }
