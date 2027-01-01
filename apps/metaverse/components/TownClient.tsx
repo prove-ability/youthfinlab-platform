@@ -451,13 +451,19 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
     setRouteRequest(undefined);
   }, [meeting, room.replaced]);
 
-  useEffect(() => {
-    if (!pendingDay || classOxActive || oxLocked || openModal || chatOpen) return;
+  const showDay = useCallback(() => {
+    if (!pendingDay || oxLocked || openModal || chatOpen) return;
     setPendingDay(null);
     setLatestDayAdvance(pendingDay);
     setOpenModal("day_advance");
     playSoundEffect("day_advance", sfxEnabled);
-  }, [pendingDay, classOxActive, oxLocked, openModal, chatOpen, sfxEnabled]);
+  }, [pendingDay, oxLocked, openModal, chatOpen, sfxEnabled]);
+
+  // The 4s movement lock can expire just as a returning participant sees
+  // the explanation. Leave it readable until the teacher ends the quiz.
+  useEffect(() => {
+    if (!ox) showDay();
+  }, [ox, showDay]);
 
   const handleStateUpdated = (
     nextState: TownStateDto,
@@ -650,7 +656,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           </section>
         )}
         {ox && <LiveOxPanel key={ox.phase + ox.version + room.connected} round={ox} clock={clock} pad={oxPad}
-          connected={room.connected} immersive={immersive} />}
+          connected={room.connected} immersive={immersive}
+          onViewDay={pendingDay && ox.result ? showDay : undefined} />}
         {/* 숨겨진 금융 보물 포인트 발견 토스트 */}
         {activeDiscovery && (
           <section
