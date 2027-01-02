@@ -58,12 +58,21 @@ import { BankModal } from "@/components/modals/BankModal";
 import { ShopModal } from "@/components/modals/ShopModal";
 import { MyRoomModal } from "@/components/modals/MyRoomModal";
 import { ReportModal } from "@/components/modals/ReportModal";
+import { RecoverReport } from "./FinalReport";
 import { DayAdvanceModal } from "@/components/modals/DayAdvanceModal";
 import { OnboardingTutorialModal } from "@/components/modals/OnboardingTutorialModal";
 
 const zoneIcons = { bank: Landmark, quiz_center: CircleHelp, shop: ShoppingBag, ox_plaza: Trophy, my_room: House };
 
-export function TownClient({ initialState }: { initialState: TownStateDto }) {
+export function TownClient({ initialState, leaveReport }: { initialState: TownStateDto; leaveReport: () => Promise<void> }) {
+  const [ended, setEnded] = useState(false);
+  const finish = useCallback(() => setEnded(true), []);
+  // Release the socket, fullscreen and scroll lock before reading the report.
+  if (ended) return <RecoverReport profileId={initialState.profileId} leaveReport={leaveReport} />;
+  return <ActiveTown initialState={initialState} onEnd={finish} />;
+}
+
+function ActiveTown({ initialState, onEnd }: { initialState: TownStateDto; onEnd: () => void }) {
   const router = useRouter();
   const { immersive, enter, exit } = useCampusScreen(true);
   useEffect(clearEntryDraft, []);
@@ -227,9 +236,8 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const inClass = state.classStatus === "active";
   const room = useClassroom(inClass, state.profileId, JSON.stringify([state.equipped, state.avatarColor]), latestPosRef);
   useEffect(() => {
-    // Fetch the final ledger from the server, bypassing the active Next route.
-    if (room.ended) window.location.replace("/town");
-  }, [room.ended]);
+    if (room.ended) onEnd();
+  }, [room.ended, onEnd]);
   const classmates = room.connected ? room.players : fallbackPlayers;
   const [chatOpen, setChatOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);

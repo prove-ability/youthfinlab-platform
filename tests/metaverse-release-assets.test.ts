@@ -43,6 +43,18 @@ describe("Finplay in-place classroom renewal", () => {
     expect(roomFetch).not.toHaveBeenCalled();
   });
 
+  it.each([500, 503, 504])("makes identity %i retryable without forwarding a member to the room", async (status) => {
+    appFetch.mockResolvedValueOnce(new Response("upstream unavailable", { status }));
+    const response = await renew(headers);
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe("");
+    appFetch.mockResolvedValueOnce(new Response(null, { status }));
+    const socket = await handle("/api/classroom/socket", { headers: { ...headers, Upgrade: "websocket" } });
+    expect(socket.status).toBe(503);
+    expect(rooms.idFromName).not.toHaveBeenCalled();
+    expect(roomFetch).not.toHaveBeenCalled();
+  });
+
   it("uses the authenticated class and actor, forwarding only the connection identifier", async () => {
     const actor = { profileId: "p1", nickname: "다온" };
     appFetch.mockResolvedValueOnce(Response.json({ classId: "room1", ...actor }));

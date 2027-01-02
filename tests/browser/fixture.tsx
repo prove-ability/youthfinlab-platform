@@ -8,6 +8,7 @@ import { QRDisplayModal } from "../../apps/admin/app/protected/classes/component
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClassList } from "../../apps/admin/app/protected/classes/components/class-list";
 import { ClassDetailActions } from "../../apps/admin/app/protected/classes/[id]/components/class-detail-actions";
+import { RecoverReport } from "../../apps/metaverse/components/FinalReport";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 });
@@ -44,7 +45,9 @@ function Fixture() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  location.search === "?stock-login" ? (
+  location.search === "?final-report" ? (
+    <RecoverReport profileId="me" leaveReport={async () => { throw Error("Unexpected logout"); }} />
+  ) : location.search === "?stock-login" ? (
     <StockLogin />
   ) : location.search === "?finance-login" ? (
     <FinanceLogin />
