@@ -1,5 +1,7 @@
 "use server";
 
+import { redirect } from "next/navigation";
+import { getSignedSession } from "@/lib/session";
 import {
   db,
   dbWithTransaction,
@@ -512,189 +514,190 @@ export interface SubmitQuizResult {
 /**
  * 서버 권위형 퀴즈 채점 + 보상 지급 + 3문항 완료 시 가상 하루(Day +1) 자동 정산.
  */
-export const submitQuizAnswer = withAuth(
-  async (
-    user,
-    input: { quizId: string; usedHint?: boolean } & (
-      | { answer: string; classRound?: never; position?: never }
-      | { classRound: ClassOxRound; position?: never; answer?: never }
-    ),
-  ): Promise<SubmitQuizResult | { success: false; error: string; expired?: boolean }> => {
-    // Use server time. An expired offline receipt cannot be retried and
-    // should not block newer answers in the participant's save queue.
+export const submitQuizAnswer = async (
+  input: { quizId: string; usedHint?: boolean } & (
+    | { answer: string; classRound?: never; position?: never }
+    | { classRound: ClassOxRound; position?: never; answer?: never }
+  ),
+): Promise<SubmitQuizResult | { success: false; error: string; expired?: boolean }> => {
+  // The cookie only identifies the caller. Check the current roster inside
+  // the write transaction instead of making a separate HTTP lookup first.
+  const user = await getSignedSession();
+  if (!user) redirect("/");
+
+  const outcome = await dbWithTransaction.transaction(async (tx) => {
+    const locked = await lockActiveProfileForWrite(tx, user);
+    if (!locked.ok) return null;
+
+    // An expired offline receipt must not block later answers in the queue.
     if (input.classRound && typeof input.classRound.readyAt === "number" &&
         Date.now() - input.classRound.readyAt > OX_RECOVERY_MS) {
-      return { success: false, expired: true, error: "답안 복구 시간이 지났어요." };
+      return { ok: false as const, expired: true, error: "답안 복구 시간이 지났어요." };
     }
     const answer = typeof input.answer === "string" ? input.answer.trim() : "";
     if (!input.classRound && !answer) {
-      return { success: false, error: "답안을 입력하거나 선택해 주세요." };
+      return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
+    }
+    const { profile, classOwnerId } = locked;
+
+    // 잠금 대기 중 완료된 제출까지 보이도록 잠금 다음 문장에서 조회한다.
+    // 서명 검증 전에는 외부 입력을 UUID 조건으로 전달하지 않는다.
+    const receipt = input.classRound && validClassOxRound(input.classRound, profile.id, input.quizId)
+      ? input.classRound : null;
+    const settlesDay = profile.quizzesSinceDay + 1 >= QUIZZES_PER_VIRTUAL_DAY;
+    const [quiz] = await tx
+      .select({
+        ...getTableColumns(metaverseQuizzes),
+        alreadySolved: alreadySolvedBy(profile.id),
+        // The inventory snapshot must follow the profile lock. Aggregate in
+        // this statement to avoid an extra round trip or duplicating quiz rows.
+        items: settlesDay
+          ? sql<(OwnedItemDto & { id: string })[] | null>`(
+              select json_agg(json_build_object(
+                'id', ${metaverseItems.id}, 'itemId', ${metaverseItems.itemId},
+                'quantity', ${metaverseItems.quantity}
+              )) from ${metaverseItems}
+              where ${metaverseItems.profileId} = ${profile.id} and ${metaverseItems.quantity} > 0
+            )`
+          : sql<null>`null`,
+        previous: {
+          submittedAnswer: metaverseQuizAttempts.submittedAnswer,
+          isCorrect: metaverseQuizAttempts.isCorrect,
+          rewardEarned: metaverseQuizAttempts.rewardEarned,
+        },
+      })
+      .from(metaverseQuizzes)
+      .leftJoin(metaverseQuizAttempts, receipt ? and(
+        eq(metaverseQuizAttempts.id, receipt.id),
+        eq(metaverseQuizAttempts.profileId, profile.id),
+        eq(metaverseQuizAttempts.quizId, metaverseQuizzes.id),
+      ) : sql`false`)
+      .where(eq(metaverseQuizzes.id, input.quizId));
+    if (
+      !quiz ||
+      !isQuizAccessibleToStudent(
+        quiz,
+        profile,
+        classOwnerId,
+      )
+    ) {
+      return {
+        ok: false as const,
+        error: "현재 트랙/수업에서 제출할 수 없는 퀴즈입니다.",
+      };
     }
 
-    const outcome = await dbWithTransaction.transaction(async (tx) => {
-      const locked = await lockActiveProfileForWrite(tx, user);
-      if (!locked.ok) {
-        return { ok: false as const, error: locked.error };
-      }
-      const { profile, classOwnerId } = locked;
-
-      // 잠금 대기 중 완료된 제출까지 보이도록 잠금 다음 문장에서 조회한다.
-      // 서명 검증 전에는 외부 입력을 UUID 조건으로 전달하지 않는다.
-      const receipt = input.classRound && validClassOxRound(input.classRound, profile.id, input.quizId)
-        ? input.classRound : null;
-      const [quiz] = await tx
-        .select({
-          ...getTableColumns(metaverseQuizzes),
-          alreadySolved: alreadySolvedBy(profile.id),
-          previous: {
-            submittedAnswer: metaverseQuizAttempts.submittedAnswer,
-            isCorrect: metaverseQuizAttempts.isCorrect,
-            rewardEarned: metaverseQuizAttempts.rewardEarned,
-          },
-        })
-        .from(metaverseQuizzes)
-        .leftJoin(metaverseQuizAttempts, receipt ? and(
-          eq(metaverseQuizAttempts.id, receipt.id),
-          eq(metaverseQuizAttempts.profileId, profile.id),
-          eq(metaverseQuizAttempts.quizId, metaverseQuizzes.id),
-        ) : sql`false`)
-        .where(eq(metaverseQuizzes.id, input.quizId));
+    const classroomOx = quiz.quizType === "ox";
+    let classPad: "O" | "X" | null | undefined;
+    if (classroomOx) {
       if (
-        !quiz ||
-        !isQuizAccessibleToStudent(
-          quiz,
-          profile,
-          classOwnerId,
-        )
+        input.answer !== undefined || input.position !== undefined || !receipt
       ) {
+        return { ok: false as const, error: "수업 OX는 시간이 끝나면 발판 위치로 채점합니다." };
+      }
+      // The profile row is already locked. Replaying after a lost response
+      // must never increment the day, attempt count or cash a second time.
+      const { previous } = quiz;
+      if (previous) {
+        const submitted = previous.submittedAnswer;
+        classPad = submitted === "O" || submitted === "X" ? submitted : null;
         return {
-          ok: false as const,
-          error: "현재 트랙/수업에서 제출할 수 없는 퀴즈입니다.",
+          ok: true as const, classPad,
+          isCorrect: previous.isCorrect, rewardEarned: previous.rewardEarned,
+          correctAnswerDisplay: receipt.liveAnswer, explanation: receipt.liveExplanation,
+          streakBonus: 0, isReviewReward: false, dayAdvance: null,
+          updatedProfile: profile, classMeta: locked.classMeta,
         };
       }
-
-      const classroomOx = quiz.quizType === "ox";
-      let classPad: "O" | "X" | null | undefined;
-      if (classroomOx) {
-        if (
-          input.answer !== undefined || input.position !== undefined || !receipt
-        ) {
-          return { ok: false as const, error: "수업 OX는 시간이 끝나면 발판 위치로 채점합니다." };
-        }
-        // The profile row is already locked. Replaying after a lost response
-        // must never increment the day, attempt count or cash a second time.
-        const { previous } = quiz;
-        if (previous) {
-          const submitted = previous.submittedAnswer;
-          classPad = submitted === "O" || submitted === "X" ? submitted : null;
-          return {
-            ok: true as const, classPad,
-            isCorrect: previous.isCorrect, rewardEarned: previous.rewardEarned,
-            correctAnswerDisplay: receipt.liveAnswer, explanation: receipt.liveExplanation,
-            streakBonus: 0, isReviewReward: false, dayAdvance: null,
-            updatedProfile: profile, classMeta: locked.classMeta,
-          };
-        }
-        classPad = receipt.livePad;
-      } else if (input.classRound || !answer) {
-        return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
-      }
-
-      const trimmedAnswer = classroomOx ? classPad ?? "" : answer;
-      const isCorrect = gradeQuizAnswer(
-        quiz.quizType,
-        trimmedAnswer,
-        input.classRound ? [input.classRound.liveAnswer] : quiz.acceptedAnswersJson,
-      );
-
-      const items =
-        profile.quizzesSinceDay + 1 >= QUIZZES_PER_VIRTUAL_DAY
-          ? await tx
-              .select({
-                id: metaverseItems.id,
-                itemId: metaverseItems.itemId,
-                quantity: metaverseItems.quantity,
-              })
-              .from(metaverseItems)
-              .where(eq(metaverseItems.profileId, profile.id))
-          : [];
-      const { changes, ledger, insurance, rewardInfo, dayAdvance } = settleQuiz({
-        profile,
-        items,
-        quizType: quiz.quizType,
-        isCorrect,
-        baseReward: input.classRound?.baseReward ?? quiz.rewardAmount,
-        alreadySolvedCorrectly: quiz.alreadySolved,
-      });
-
-      // 한 트랜잭션의 WebSocket은 명령을 순차 실행한다. 서로 다른 테이블에
-      // 쓰는 정산을 한 SQL 문장으로 묶어 원장·보험 처리까지 한 번에 반영한다.
-      const attempt = tx.$with("answer").as(
-        tx.insert(metaverseQuizAttempts).values({
-          ...(receipt ? { id: receipt.id } : {}),
-          profileId: profile.id,
-          quizId: quiz.id,
-          submittedAnswer: trimmedAnswer.slice(0, 120) || "미선택",
-          isCorrect,
-          rewardEarned: rewardInfo.rewardEarned,
-          usedHint: Boolean(input.usedHint),
-        }).returning({ id: metaverseQuizAttempts.id }),
-      );
-      const writes: Parameters<typeof tx.with> = [attempt];
-      if (ledger.length > 0) {
-        writes.push(tx.$with("entries").as(
-          tx.insert(metaverseLedgerEntries).values(ledger).returning({ id: metaverseLedgerEntries.id }),
-        ));
-      }
-      if (insurance) {
-        const item = eq(metaverseItems.id, insurance.id);
-        const fields = { id: metaverseItems.id };
-        const consume = insurance.quantity > 0
-          ? tx.update(metaverseItems).set({ quantity: insurance.quantity }).where(item).returning(fields)
-          : tx.delete(metaverseItems).where(item).returning(fields);
-        writes.push(tx.$with("insurance").as(consume));
-      }
-      await tx.with(...writes).update(metaverseProfiles)
-        .set(changes)
-        .where(eq(metaverseProfiles.id, profile.id));
-
-      return {
-        ok: true as const,
-        classPad,
-        isCorrect,
-        correctAnswerDisplay: input.classRound?.liveAnswer ?? quiz.acceptedAnswersJson[0] ?? "",
-        explanation: input.classRound?.liveExplanation ?? quiz.explanation,
-        rewardEarned: rewardInfo.rewardEarned,
-        streakBonus: rewardInfo.streakBonus,
-        isReviewReward: rewardInfo.isReviewReward,
-        dayAdvance,
-        updatedProfile: { ...profile, ...changes },
-        classMeta: locked.classMeta,
-      };
-    });
-
-    if (!outcome.ok) {
-      return { success: false, error: outcome.error };
+      classPad = receipt.livePad;
+    } else if (input.classRound || !answer) {
+      return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
     }
 
-    const state = await loadTownStateFromKnownProfile(
-      outcome.updatedProfile,
-      outcome.classMeta,
+    const trimmedAnswer = classroomOx ? classPad ?? "" : answer;
+    const isCorrect = gradeQuizAnswer(
+      quiz.quizType,
+      trimmedAnswer,
+      input.classRound ? [input.classRound.liveAnswer] : quiz.acceptedAnswersJson,
     );
+
+    const { changes, ledger, insurance, rewardInfo, dayAdvance } = settleQuiz({
+      profile,
+      items: quiz.items ?? [],
+      quizType: quiz.quizType,
+      isCorrect,
+      baseReward: input.classRound?.baseReward ?? quiz.rewardAmount,
+      alreadySolvedCorrectly: quiz.alreadySolved,
+    });
+
+    // 한 트랜잭션의 WebSocket은 명령을 순차 실행한다. 서로 다른 테이블에
+    // 쓰는 정산을 한 SQL 문장으로 묶어 원장·보험 처리까지 한 번에 반영한다.
+    const attempt = tx.$with("answer").as(
+      tx.insert(metaverseQuizAttempts).values({
+        ...(receipt ? { id: receipt.id } : {}),
+        profileId: profile.id,
+        quizId: quiz.id,
+        submittedAnswer: trimmedAnswer.slice(0, 120) || "미선택",
+        isCorrect,
+        rewardEarned: rewardInfo.rewardEarned,
+        usedHint: Boolean(input.usedHint),
+      }).returning({ id: metaverseQuizAttempts.id }),
+    );
+    const writes: Parameters<typeof tx.with> = [attempt];
+    if (ledger.length > 0) {
+      writes.push(tx.$with("entries").as(
+        tx.insert(metaverseLedgerEntries).values(ledger).returning({ id: metaverseLedgerEntries.id }),
+      ));
+    }
+    if (insurance) {
+      const item = eq(metaverseItems.id, insurance.id);
+      const fields = { id: metaverseItems.id };
+      const consume = insurance.quantity > 0
+        ? tx.update(metaverseItems).set({ quantity: insurance.quantity }).where(item).returning(fields)
+        : tx.delete(metaverseItems).where(item).returning(fields);
+      writes.push(tx.$with("insurance").as(consume));
+    }
+    await tx.with(...writes).update(metaverseProfiles)
+      .set(changes)
+      .where(eq(metaverseProfiles.id, profile.id));
+
     return {
-      success: true,
-      classPad: outcome.classPad,
-      isCorrect: outcome.isCorrect,
-      correctAnswerDisplay: outcome.correctAnswerDisplay,
-      explanation: outcome.explanation,
-      rewardEarned: outcome.rewardEarned,
-      streakBonus: outcome.streakBonus,
-      isReviewReward: outcome.isReviewReward,
-      dayAdvance: outcome.dayAdvance,
-      state,
+      ok: true as const,
+      classPad,
+      isCorrect,
+      correctAnswerDisplay: input.classRound?.liveAnswer ?? quiz.acceptedAnswersJson[0] ?? "",
+      explanation: input.classRound?.liveExplanation ?? quiz.explanation,
+      rewardEarned: rewardInfo.rewardEarned,
+      streakBonus: rewardInfo.streakBonus,
+      isReviewReward: rewardInfo.isReviewReward,
+      dayAdvance,
+      updatedProfile: { ...profile, ...changes },
+      classMeta: locked.classMeta,
     };
-  },
-);
+  });
+
+  if (!outcome) redirect("/");
+  if (!outcome.ok) {
+    return { success: false, error: outcome.error, ...(outcome.expired ? { expired: true } : {}) };
+  }
+
+  const state = await loadTownStateFromKnownProfile(
+    outcome.updatedProfile,
+    outcome.classMeta,
+  );
+  return {
+    success: true,
+    classPad: outcome.classPad,
+    isCorrect: outcome.isCorrect,
+    correctAnswerDisplay: outcome.correctAnswerDisplay,
+    explanation: outcome.explanation,
+    rewardEarned: outcome.rewardEarned,
+    streakBonus: outcome.streakBonus,
+    isReviewReward: outcome.isReviewReward,
+    dayAdvance: outcome.dayAdvance,
+    state,
+  };
+};
 
 export const bankTransfer = withAuth(
   async (
