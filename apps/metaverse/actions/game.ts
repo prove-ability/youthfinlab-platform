@@ -538,13 +538,26 @@ export const submitQuizAnswer = withAuth(
       }
       const { profile, classOwnerId } = locked;
 
-      // 프로필 잠금을 잡은 후 조회해야 동시 제출에서도 복습 보상이 적용된다.
+      // 잠금 대기 중 완료된 제출까지 보이도록 잠금 다음 문장에서 조회한다.
+      // 서명 검증 전에는 외부 입력을 UUID 조건으로 전달하지 않는다.
+      const receipt = input.classRound && validClassOxRound(input.classRound, profile.id, input.quizId)
+        ? input.classRound : null;
       const [quiz] = await tx
         .select({
           ...getTableColumns(metaverseQuizzes),
           alreadySolved: alreadySolvedBy(profile.id),
+          previous: {
+            submittedAnswer: metaverseQuizAttempts.submittedAnswer,
+            isCorrect: metaverseQuizAttempts.isCorrect,
+            rewardEarned: metaverseQuizAttempts.rewardEarned,
+          },
         })
         .from(metaverseQuizzes)
+        .leftJoin(metaverseQuizAttempts, receipt ? and(
+          eq(metaverseQuizAttempts.id, receipt.id),
+          eq(metaverseQuizAttempts.profileId, profile.id),
+          eq(metaverseQuizAttempts.quizId, metaverseQuizzes.id),
+        ) : sql`false`)
         .where(eq(metaverseQuizzes.id, input.quizId));
       if (
         !quiz ||
@@ -564,30 +577,25 @@ export const submitQuizAnswer = withAuth(
       let classPad: "O" | "X" | null | undefined;
       if (classroomOx) {
         if (
-          input.answer !== undefined || input.position !== undefined || !input.classRound ||
-          !validClassOxRound(input.classRound, profile.id, quiz.id)
+          input.answer !== undefined || input.position !== undefined || !receipt
         ) {
           return { ok: false as const, error: "수업 OX는 시간이 끝나면 발판 위치로 채점합니다." };
         }
         // The profile row is already locked. Replaying after a lost response
         // must never increment the day, attempt count or cash a second time.
-        const previous = await tx.query.metaverseQuizAttempts.findFirst({
-          where: and(eq(metaverseQuizAttempts.id, input.classRound.id),
-            eq(metaverseQuizAttempts.profileId, profile.id), eq(metaverseQuizAttempts.quizId, quiz.id)),
-          columns: { submittedAnswer: true, isCorrect: true, rewardEarned: true },
-        });
+        const { previous } = quiz;
         if (previous) {
           const submitted = previous.submittedAnswer;
           classPad = submitted === "O" || submitted === "X" ? submitted : null;
           return {
             ok: true as const, classPad,
             isCorrect: previous.isCorrect, rewardEarned: previous.rewardEarned,
-            correctAnswerDisplay: input.classRound.liveAnswer, explanation: input.classRound.liveExplanation,
+            correctAnswerDisplay: receipt.liveAnswer, explanation: receipt.liveExplanation,
             streakBonus: 0, isReviewReward: false, dayAdvance: null,
             updatedProfile: profile, classMeta: locked.classMeta,
           };
         }
-        classPad = input.classRound.livePad;
+        classPad = receipt.livePad;
       } else if (input.classRound || !answer) {
         return { ok: false as const, error: "답안을 입력하거나 선택해 주세요." };
       }
@@ -619,37 +627,36 @@ export const submitQuizAnswer = withAuth(
         alreadySolvedCorrectly: quiz.alreadySolved,
       });
 
-      // 독립적인 쓰기 쿼리들을 배치 INSERT + 병렬 실행해 DB 왕복 최소화
-      const writeOps: Promise<unknown>[] = [
+      // 한 트랜잭션의 WebSocket은 명령을 순차 실행한다. 서로 다른 테이블에
+      // 쓰는 정산을 한 SQL 문장으로 묶어 원장·보험 처리까지 한 번에 반영한다.
+      const attempt = tx.$with("answer").as(
         tx.insert(metaverseQuizAttempts).values({
-          ...(input.classRound ? { id: input.classRound.id } : {}),
+          ...(receipt ? { id: receipt.id } : {}),
           profileId: profile.id,
           quizId: quiz.id,
           submittedAnswer: trimmedAnswer.slice(0, 120) || "미선택",
           isCorrect,
           rewardEarned: rewardInfo.rewardEarned,
           usedHint: Boolean(input.usedHint),
-        }),
-        tx
-          .update(metaverseProfiles)
-          .set(changes)
-          .where(eq(metaverseProfiles.id, profile.id)),
-      ];
-
+        }).returning({ id: metaverseQuizAttempts.id }),
+      );
+      const writes: Parameters<typeof tx.with> = [attempt];
       if (ledger.length > 0) {
-        writeOps.push(tx.insert(metaverseLedgerEntries).values(ledger));
+        writes.push(tx.$with("entries").as(
+          tx.insert(metaverseLedgerEntries).values(ledger).returning({ id: metaverseLedgerEntries.id }),
+        ));
       }
       if (insurance) {
-        writeOps.push(
-          insurance.quantity > 0
-            ? tx
-                .update(metaverseItems)
-                .set({ quantity: insurance.quantity })
-                .where(eq(metaverseItems.id, insurance.id))
-            : tx.delete(metaverseItems).where(eq(metaverseItems.id, insurance.id)),
-        );
+        const item = eq(metaverseItems.id, insurance.id);
+        const fields = { id: metaverseItems.id };
+        const consume = insurance.quantity > 0
+          ? tx.update(metaverseItems).set({ quantity: insurance.quantity }).where(item).returning(fields)
+          : tx.delete(metaverseItems).where(item).returning(fields);
+        writes.push(tx.$with("insurance").as(consume));
       }
-      await Promise.all(writeOps);
+      await tx.with(...writes).update(metaverseProfiles)
+        .set(changes)
+        .where(eq(metaverseProfiles.id, profile.id));
 
       return {
         ok: true as const,

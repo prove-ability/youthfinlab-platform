@@ -40,7 +40,7 @@ import { and, count, desc, eq, inArray, isNull, like, notLike, or, sql } from "d
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { withAuth } from "@/lib/safe-action";
-import { requestTeacherOx } from "../lib/teacher-ox-room";
+import { requestTeacherOx, RetryableOxStatusError } from "../lib/teacher-ox-room";
 
 function ownedMetaverseClass(userId: string) {
   return and(
@@ -375,13 +375,17 @@ const runLiveOx = withAuth(async (
 
 export async function controlLiveOx(
   classId: string, action: LiveOxAction, version?: string,
-): Promise<TeacherOxResponse> {
+): Promise<TeacherOxResponse & { retryable?: true }> {
   try {
     const response = await runLiveOx(classId, action, version);
     if ("state" in response) return response;
     return { success: false, message: response.message ?? "다시 로그인해 주세요." };
-  } catch {
-    return { success: false, message: "실시간 OX에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요." };
+  } catch (error) {
+    const message = "실시간 OX에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.";
+    if (action === "status" && error instanceof RetryableOxStatusError) {
+      return { success: false, message, retryable: true };
+    }
+    return { success: false, message };
   }
 }
 

@@ -14,13 +14,22 @@ const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-
 const secondary = "min-h-12 rounded-xl border border-slate-500 px-3 py-2 text-sm text-slate-100 hover:bg-slate-800 sm:px-4 sm:text-base";
 
 async function request(classId: string, action: LiveOxAction, version?: string) {
+  const sentAt = performance.now();
   const response = await controlLiveOx(classId, action, version).catch((error: unknown) => {
     if (unstable_isUnrecognizedActionError(error)) throw error;
     return null;
   });
   if (!response) throw new OxConnectionError("실시간 OX에 연결할 수 없습니다. 다시 시도해 주세요.");
-  if (!response.success) throw new Error(response.message);
-  return { ...response.state, receivedAt: performance.now() };
+  if (!response.success) {
+    if (action === "status" && response.retryable) throw new OxConnectionError(response.message);
+    throw new Error(response.message);
+  }
+  const receivedAt = performance.now();
+  // Estimate only the return trip, bounded because the action can queue
+  // behind a roster refresh. Never advance the visible clock or review lock.
+  const pollAt = receivedAt + (response.state.endsAt - response.state.serverNow) -
+    Math.min(250, (receivedAt - sentAt) / 2);
+  return { ...response.state, receivedAt, pollAt };
 }
 
 // Keep a slow read from replacing the reply to a teacher's command. A retry
@@ -42,7 +51,7 @@ function useTeacherOx(classId: string) {
     staleTime: 0,
     gcTime: 0,
     // One lost status reply at the deadline should not cost the 10s outage
-    // interval. Never replay a command or retry expired builds and room errors.
+    // interval. Never replay a command or retry expired builds or room conflicts.
     retry: (failures, error) =>
       failures === 0 && error instanceof OxConnectionError && !client.getQueryState(queryKey)?.error,
     retryDelay: 400,
@@ -52,7 +61,7 @@ function useTeacherOx(classId: string) {
       if (unstable_isUnrecognizedActionError(error)) return false;
       if (error) return 10_000;
       if (data?.phase !== "playing") return 6_000;
-      return Math.max(250, Math.min(1_500, data.endsAt - data.serverNow));
+      return Math.max(250, Math.min(1_500, data.pollAt - performance.now()));
     },
   });
   return { command, status };

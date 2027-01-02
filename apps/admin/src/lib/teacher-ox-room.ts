@@ -27,6 +27,8 @@ export async function requestRoomClosure(classId: string, phase: "close-ox" | "c
   return response;
 }
 
+export class RetryableOxStatusError extends Error {}
+
 // Only called after controlLiveOx has checked the current owner and class.
 // No public endpoint or instructor credential is exposed to the browser.
 export async function requestTeacherOx(classId: string, request: LiveOxRequest): Promise<TeacherOxResponse> {
@@ -37,6 +39,12 @@ export async function requestTeacherOx(classId: string, request: LiveOxRequest):
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
   }));
-  if (!response.ok) throw new Error("Finplay room is unavailable");
+  if (!response.ok) {
+    if (request.action === "status" && [502, 503, 504].includes(response.status) &&
+        !response.headers.has("retry-after") && !response.headers.has("cf-mitigated")) {
+      throw new RetryableOxStatusError("Finplay status temporarily unavailable");
+    }
+    throw new Error("Finplay room is unavailable");
+  }
   return await response.json() as TeacherOxResponse;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ClassMessage } from "@/lib/classroom";
 import { districtAt, districtActive, districtBoosts, districtWalls, financialDistrictPad, isPlazaSign, station } from "@/lib/yeouido";
 import { districtPlan, drawDistrict } from "@/lib/yeouido-scene";
@@ -1544,7 +1544,9 @@ export function TownCanvas({
     onPositionSample,
   });
 
-  useEffect(() => {
+  // Keep the keyboard handler in sync with the first painted frame of an
+  // unlocked question. A keydown before a passive effect can otherwise be lost.
+  useLayoutEffect(() => {
     propsRef.current = {
       adult,
       nickname,
