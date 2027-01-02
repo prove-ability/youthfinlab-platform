@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-test("only production Finplay runs near its Neon primary", (t) => {
+test("only production Finplay explicitly clears regional placement and all room bindings stay isolated", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "yfl-placement-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const apps = ["admin", "stock-sim", "finance-sim", "metaverse"];
@@ -33,9 +33,14 @@ test("only production Finplay runs near its Neon primary", (t) => {
     assert.equal(result.status, 0, result.stderr?.toString());
     for (const app of apps) {
       const config = JSON.parse(readFileSync(join(cwd, "apps", app, "wrangler.json"), "utf8"));
-      const expected = production && app === "metaverse" ? { region: "aws:ap-southeast-1" } : undefined;
-      assert.deepEqual(config.placement, expected);
       const classroom = app === "metaverse";
+      assert.deepEqual(config.placement, production && classroom ? { mode: "off" } : undefined, config.name);
+      if (classroom) {
+        assert.deepEqual(config.services, [{
+          binding: "WORKER_SELF_REFERENCE", service: production ? "yfl-metaverse-production" : "yfl-metaverse-trial",
+        }]);
+        assert.deepEqual(config.assets, { directory: ".open-next/assets", binding: "ASSETS" });
+      }
       assert.equal(config.main, classroom ? "class-worker.mjs" : ".open-next/worker.js");
       assert.deepEqual(config.durable_objects, classroom
         ? { bindings: [{ name: "FINPLAY_ROOMS", class_name: "FinplayRoom" }] }

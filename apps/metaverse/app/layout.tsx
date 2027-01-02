@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { COMPANY } from "@repo/brand";
 import { entryBootstrap } from "@/lib/entry-bootstrap";
+import { navigationRegistration } from "@/lib/navigation-registration";
 import "./globals.css";
 
 const APP_NAME = "핀플레이";
@@ -70,6 +71,9 @@ export default function RootLayout({
     <html lang="ko">
       <head>
         <script dangerouslySetInnerHTML={{ __html: entryBootstrap }} />
+        {process.env.NODE_ENV === "production" && (
+          <script dangerouslySetInnerHTML={{ __html: navigationRegistration }} />
+        )}
         <link
           rel="preconnect"
           href="https://cdn.jsdelivr.net"
