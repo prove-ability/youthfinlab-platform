@@ -14,19 +14,17 @@ import {
 import {
   buildFinancialReportFromAggregates,
   calculateInterestRate,
-  calculateQuizReward,
   generateInitialHint,
   getItemById,
   GOLDEN_PIGGYBANK_ITEM_ID,
   programCategories,
   type FinplayProgram,
   gradeQuizAnswer,
-  INSURANCE_ITEM_ID,
   isFreeAvatarOptionForSlot,
   MAX_SAVINGS_GOAL,
   NEWSPAPER_ITEM_ID,
   QUIZZES_PER_VIRTUAL_DAY,
-  resolveDayAdvance,
+  settleQuiz,
   sanitizeFreeAvatarEquipped,
   SEED_METAVERSE_QUIZZES,
   validateBankTransfer,
@@ -80,6 +78,7 @@ export interface TownStateDto {
   ledgerEntries: LedgerEntryDto[];
   pendingFlashSale: FlashSaleOffer | null;
   report: FinancialReport;
+  oxAnswers?: Array<{ id: string; prompt: string; answer: string; isCorrect: boolean; reward: number }>;
 }
 
 type DbTransaction = Parameters<
@@ -114,6 +113,11 @@ async function lockActiveProfileForWrite(
     }
   | { ok: false; error: string }
 > {
+  // Match the instructor's lock order. Existing writes finish before cutoff,
+  // and a writer queued behind closure must recheck status before proceeding.
+  const [active] = await tx.select({ id: classes.id }).from(classes)
+    .where(and(eq(classes.id, user.classId), eq(classes.status, "active"))).for("share");
+  if (!active) return { ok: false, error: "현재 참여 중인 수업을 찾을 수 없습니다." };
   const [row] = await tx
     .select({
       profile: metaverseProfiles,
@@ -299,6 +303,29 @@ export const getTownState = withMemberRead(
   async (row) => loadTownStateFromKnownProfile(
     { ...row.profile, nickname: row.nickname }, row.classMeta,
   ),
+);
+
+// Only the page may read a finished class. All gameplay, sockets and presence
+// continue to require active membership, including the normal refresh action.
+export const getTownPageState = withMemberRead(
+  (user) => townMemberQuery(user, true),
+  async (row): Promise<TownStateDto> => {
+    const state = await loadTownStateFromKnownProfile(
+      { ...row.profile, nickname: row.nickname }, row.classMeta,
+    );
+    if (row.classMeta.status !== "ended") return state;
+    const oxAnswers = await db.select({
+      id: metaverseQuizAttempts.id,
+      prompt: metaverseQuizzes.prompt,
+      answer: metaverseQuizAttempts.submittedAnswer,
+      isCorrect: metaverseQuizAttempts.isCorrect,
+      reward: metaverseQuizAttempts.rewardEarned,
+    }).from(metaverseQuizAttempts)
+      .innerJoin(metaverseQuizzes, eq(metaverseQuizzes.id, metaverseQuizAttempts.quizId))
+      .where(and(eq(metaverseQuizAttempts.profileId, row.profile.id), eq(metaverseQuizzes.quizType, "ox")))
+      .orderBy(desc(metaverseQuizAttempts.createdAt), desc(metaverseQuizAttempts.id));
+    return { ...state, oxAnswers };
+  },
 );
 
 // 외부 문제 ID를 명시적으로 참조하는 서브쿼리. 프로필별 정답 목록 전체를 전송하지 않는다.
@@ -568,126 +595,25 @@ export const submitQuizAnswer = withAuth(
         input.classRound ? [input.classRound.liveAnswer] : quiz.acceptedAnswersJson,
       );
 
-      const rewardInfo = calculateQuizReward({
-        baseReward: input.classRound?.baseReward ?? quiz.rewardAmount,
+      const items =
+        profile.quizzesSinceDay + 1 >= QUIZZES_PER_VIRTUAL_DAY
+          ? await tx
+              .select({
+                id: metaverseItems.id,
+                itemId: metaverseItems.itemId,
+                quantity: metaverseItems.quantity,
+              })
+              .from(metaverseItems)
+              .where(eq(metaverseItems.profileId, profile.id))
+          : [];
+      const { changes, ledger, insurance, rewardInfo, dayAdvance } = settleQuiz({
+        profile,
+        items,
+        quizType: quiz.quizType,
         isCorrect,
-        previousStreak: profile.streak,
+        baseReward: input.classRound?.baseReward ?? quiz.rewardAmount,
         alreadySolvedCorrectly: quiz.alreadySolved,
       });
-
-      let nextCash = profile.cash + rewardInfo.rewardEarned;
-      let nextSavings = profile.savings;
-      let nextVirtualDay = profile.virtualDay;
-      let nextQuizzesSinceDay = profile.quizzesSinceDay + 1;
-      let nextPendingFlashSale = profile.pendingFlashSaleJson;
-
-      const ledgerBatch: Array<typeof metaverseLedgerEntries.$inferInsert> = [];
-
-      if (rewardInfo.rewardEarned > 0) {
-        const label =
-          quiz.quizType === "ox" ? "OX 광장 퀴즈 정답" : "단답 퀴즈 센터 정답";
-        ledgerBatch.push({
-          profileId: profile.id,
-          entryType: "quiz_reward",
-          amount: rewardInfo.rewardEarned,
-          balanceAfter: nextCash,
-          description: rewardInfo.isReviewReward
-            ? `${label} (복습 보상)`
-            : rewardInfo.streakBonus > 0
-              ? `${label} (${rewardInfo.nextStreak}연속 보너스 포함)`
-              : label,
-          virtualDay: nextVirtualDay,
-        });
-      }
-
-      let dayAdvance: DayAdvanceResult | null = null;
-      let insuranceMutation: Promise<unknown> | null = null;
-
-      if (nextQuizzesSinceDay >= QUIZZES_PER_VIRTUAL_DAY) {
-        nextQuizzesSinceDay = 0;
-
-        const ownedRows = await tx
-          .select({
-            id: metaverseItems.id,
-            itemId: metaverseItems.itemId,
-            quantity: metaverseItems.quantity,
-          })
-          .from(metaverseItems)
-          .where(eq(metaverseItems.profileId, profile.id));
-
-        const hasPiggy = ownedRows.some(
-          (i) => i.itemId === GOLDEN_PIGGYBANK_ITEM_ID && i.quantity > 0,
-        );
-        const insuranceRow = ownedRows.find(
-          (i) => i.itemId === INSURANCE_ITEM_ID && i.quantity > 0,
-        );
-
-        dayAdvance = resolveDayAdvance({
-          gradeTrack: profile.gradeTrack,
-          currentVirtualDay: profile.virtualDay,
-          cash: nextCash,
-          savings: nextSavings,
-          principalDeposited: profile.principalDeposited,
-          hasGoldenPiggyBank: hasPiggy,
-          insuranceCount: insuranceRow?.quantity ?? 0,
-          ownedItemIds: ownedRows
-            .filter((i) => i.quantity > 0)
-            .map((i) => i.itemId),
-        });
-
-        nextVirtualDay = dayAdvance.newVirtualDay;
-
-        if (dayAdvance.interestEarned > 0) {
-          nextSavings += dayAdvance.interestEarned;
-          ledgerBatch.push({
-            profileId: profile.id,
-            entryType: "interest",
-            amount: dayAdvance.interestEarned,
-            balanceAfter: nextSavings,
-            description: `Day ${nextVirtualDay} 유스핀 은행 이자 (${Math.round(dayAdvance.interestRateApplied * 100)}%)`,
-            virtualDay: nextVirtualDay,
-          });
-        }
-
-        if (dayAdvance.unexpectedEvent) {
-          if (dayAdvance.unexpectedEvent.protectedByInsurance && insuranceRow) {
-            const left = insuranceRow.quantity - 1;
-            insuranceMutation =
-              left > 0
-                ? tx
-                    .update(metaverseItems)
-                    .set({ quantity: left })
-                    .where(eq(metaverseItems.id, insuranceRow.id))
-                : tx
-                    .delete(metaverseItems)
-                    .where(eq(metaverseItems.id, insuranceRow.id));
-
-            ledgerBatch.push({
-              profileId: profile.id,
-              entryType: "insurance_saved",
-              amount: 0,
-              balanceAfter: nextCash,
-              description: `생활 보험권 방어: ${dayAdvance.unexpectedEvent.title} (${dayAdvance.unexpectedEvent.cost.toLocaleString("ko-KR")}원 절약)`,
-              virtualDay: nextVirtualDay,
-            });
-          } else {
-            const actualCost = Math.min(nextCash, dayAdvance.unexpectedEvent.cost);
-            nextCash -= actualCost;
-            ledgerBatch.push({
-              profileId: profile.id,
-              entryType: "unexpected_expense",
-              amount: -actualCost,
-              balanceAfter: nextCash,
-              description: `돌발 지출: ${dayAdvance.unexpectedEvent.title}`,
-              virtualDay: nextVirtualDay,
-            });
-          }
-        }
-
-        if (dayAdvance.flashSale) {
-          nextPendingFlashSale = dayAdvance.flashSale;
-        }
-      }
 
       // 독립적인 쓰기 쿼리들을 배치 INSERT + 병렬 실행해 DB 왕복 최소화
       const writeOps: Promise<unknown>[] = [
@@ -702,22 +628,22 @@ export const submitQuizAnswer = withAuth(
         }),
         tx
           .update(metaverseProfiles)
-          .set({
-            cash: nextCash,
-            savings: nextSavings,
-            virtualDay: nextVirtualDay,
-            quizzesSinceDay: nextQuizzesSinceDay,
-            streak: rewardInfo.nextStreak,
-            pendingFlashSaleJson: nextPendingFlashSale,
-          })
+          .set(changes)
           .where(eq(metaverseProfiles.id, profile.id)),
       ];
 
-      if (ledgerBatch.length > 0) {
-        writeOps.push(tx.insert(metaverseLedgerEntries).values(ledgerBatch));
+      if (ledger.length > 0) {
+        writeOps.push(tx.insert(metaverseLedgerEntries).values(ledger));
       }
-      if (insuranceMutation) {
-        writeOps.push(insuranceMutation);
+      if (insurance) {
+        writeOps.push(
+          insurance.quantity > 0
+            ? tx
+                .update(metaverseItems)
+                .set({ quantity: insurance.quantity })
+                .where(eq(metaverseItems.id, insurance.id))
+            : tx.delete(metaverseItems).where(eq(metaverseItems.id, insurance.id)),
+        );
       }
       await Promise.all(writeOps);
 
@@ -731,15 +657,7 @@ export const submitQuizAnswer = withAuth(
         streakBonus: rewardInfo.streakBonus,
         isReviewReward: rewardInfo.isReviewReward,
         dayAdvance,
-        updatedProfile: {
-          ...profile,
-          cash: nextCash,
-          savings: nextSavings,
-          virtualDay: nextVirtualDay,
-          quizzesSinceDay: nextQuizzesSinceDay,
-          streak: rewardInfo.nextStreak,
-          pendingFlashSaleJson: nextPendingFlashSale,
-        },
+        updatedProfile: { ...profile, ...changes },
         classMeta: locked.classMeta,
       };
     });

@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ReportContents } from "../apps/metaverse/components/modals/ReportModal";
 import {
   buildReportCardFilename,
   buildReportCardPayload,
@@ -73,6 +76,28 @@ function makeSampleState(overrides?: Partial<TownStateDto>): TownStateDto {
 }
 
 describe("Metaverse student report card export helpers", () => {
+  it("renders settled OX rows once, separately from the aggregate score and ledger", () => {
+    const sample = makeSampleState();
+    const state: TownStateDto = {
+      ...sample,
+      report: { ...sample.report, correctQuizCount: 3, quizAccuracy: 60 },
+      classStatus: "ended",
+      oxAnswers: [
+        { id: "q3", prompt: "마지막 문제", answer: "미선택", isCorrect: false, reward: 0 },
+        { id: "q2", prompt: "두 번째 문제", answer: "X", isCorrect: false, reward: 0 },
+        { id: "q1", prompt: "첫 문제", answer: "O", isCorrect: true, reward: 1500 },
+      ],
+    };
+    const html = renderToStaticMarkup(createElement(ReportContents, { state }));
+    expect(html).toContain("60%");
+    expect(html).toContain("3 / 5문항");
+    expect(html).toContain("OX 답안 기록 · 3문제");
+    expect(html).toMatch(/마지막 문제.*미선택.*두 번째 문제.*내 답 X · 오답.*첫 문제.*내 답 O · 정답/);
+    expect(html.match(/보상 1,500원/g)).toHaveLength(1);
+    expect(html.match(/\+1,500원/g)).toHaveLength(1);
+    expect(html).not.toContain("<dialog");
+  });
+
   it("sanitizes unsafe filename characters and preserves Korean nickname", () => {
     expect(buildReportCardFilename("초등 민수/1반:*?", 3)).toBe(
       "핀플레이_금융리포트_초등_민수_1반_Day3.png",

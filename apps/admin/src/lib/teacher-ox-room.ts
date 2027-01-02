@@ -7,6 +7,14 @@ type RoomNamespace = {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 };
 
+export async function requestRoomClosure(classId: string, phase: "close-ox" | "class-ended") {
+  const { FINPLAY_ROOMS: rooms } = getCloudflareContext().env as { FINPLAY_ROOMS: RoomNamespace };
+  const room = rooms.get(rooms.idFromName(classId));
+  const response = await room.fetch(new Request("https://room/" + phase, { method: "POST" }));
+  if (!response.ok) throw new Error("Finplay room closure unavailable");
+  return response;
+}
+
 // Only called after controlLiveOx has checked the current owner and class.
 // No public endpoint or instructor credential is exposed to the browser.
 export async function requestTeacherOx(classId: string, request: LiveOxRequest): Promise<TeacherOxResponse> {

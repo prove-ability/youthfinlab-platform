@@ -7,6 +7,8 @@ import { OX_DURATION_MS, OX_REVIEW_MS } from "../apps/metaverse/lib/ox-timer";
 import { LiveOx } from "../apps/metaverse/worker/live-ox";
 import { FinplayRoom } from "../apps/metaverse/worker/room.mjs";
 
+type ClosingAttempts = ReturnType<LiveOx["closeOx"]>;
+
 const questions: LiveOxQuestion[] = [
   { id: randomUUID(), prompt: "첫 번째 문제", answer: "X", explanation: "첫 번째 해설", rewardAmount: 1500 },
   { id: randomUUID(), prompt: "두 번째 문제", answer: "O", explanation: "두 번째 해설", rewardAmount: 1200 },
@@ -37,6 +39,7 @@ function storage() {
 }
 
 class Peer {
+  ended = 0;
   welcome: ClassmatePresenceDto[] = [];
   lastJoin?: ClassmatePresenceDto;
   points: [string, number, number][] = [];
@@ -47,6 +50,7 @@ class Peer {
   close = vi.fn();
   send(raw: string) {
     const packet = JSON.parse(raw);
+    if (packet.type === "class-ended") this.ended++;
     if (packet.type === "welcome") this.welcome = packet.players;
     if (packet.type === "join") this.lastJoin = packet.player;
     if (packet.type === "points") this.points = packet.points;
@@ -107,7 +111,17 @@ function classroom(count: number, mapTheme: LiveOxRequest["mapTheme"] = "campus"
     const lobby = state(await control("prepare", "idle"));
     return state(await control("start", lobby.version));
   };
-  return { join, disconnect, peers, move, send, control, start, restart, alarm: () => room.alarm(), storage: ctx.storage };
+  const request = (path: string, init: RequestInit = { method: "POST" }) =>
+    room.fetch(new Request("https://room/" + path, init));
+  const closeOx = async () => {
+    const response = await request("close-ox");
+    expect(response.status).toBe(200);
+    return (await response.json() as { attempts: ClosingAttempts }).attempts;
+  };
+  return {
+    join, disconnect, peers, move, send, control, start, restart, request, closeOx,
+    alarm: () => room.alarm(), storage: ctx.storage,
+  };
 }
 
 beforeEach(() => {
@@ -128,6 +142,126 @@ afterEach(() => {
 });
 
 describe("강사 진행 OX", () => {
+  it.each(maps)("settles offline votes and freezes the current question at class close on $map", async ({ map, O, X, y, outside }) => {
+    const { peers, move, send, disconnect, start, control, closeOx, restart, alarm, storage, request } = classroom(100, map);
+    const first = await start();
+    vi.advanceTimersByTime(first.startsAt - Date.now());
+    peers.forEach((p, i) => move(p, i < 30 ? X : i < 35 ? outside : O, y));
+    peers.slice(0, 40).forEach(disconnect);
+    vi.advanceTimersByTime(OX_DURATION_MS + OX_REVIEW_MS);
+    peers.slice(40, 95).forEach(p => send(p, { type: "ox-ack", id: p.latest.result!.receipt!.id }));
+    const lastReceipt = peers[99]!.latest.result!.receipt!.id;
+    const second = state(await control("start", first.version));
+    vi.advanceTimersByTime(second.startsAt - Date.now() + 750);
+    peers.slice(40).forEach((p, i) => move(p, i < 50 ? O : X, y));
+    peers.slice(40, 65).forEach(disconnect);
+    restart();
+    const cutoff = Date.now();
+    const attempts = await closeOx();
+    expect(attempts).toHaveLength(45 + 60);
+    expect(new Set(attempts.map(a => a.id)).size).toBe(105);
+    const prior = attempts.slice(0, 45);
+    expect(prior.map(a => Number(a.profileId))).toEqual([
+      ...Array.from({ length: 40 }, (_, i) => i), 95, 96, 97, 98, 99,
+    ]);
+    expect(prior.at(-1)?.id).toBe(lastReceipt);
+    prior.forEach((a, i) => expect(a).toEqual({
+      id: expect.any(String), profileId: a.profileId, readyAt: first.endsAt, quizId: first.quizId,
+      baseReward: 1500, liveAnswer: "X", livePad: i < 30 ? "X" : i < 35 ? null : "O",
+    }));
+    attempts.slice(45).forEach((a, i) => expect(a).toEqual({
+      id: expect.any(String), profileId: String(i + 40), readyAt: cutoff, quizId: second.quizId,
+      baseReward: 1200, liveAnswer: "O", livePad: i < 50 ? "O" : "X",
+    }));
+
+    // Neither an in-flight ACK, a movement nor a Worker restart can change
+    // what a retry observes before the database commits.
+    send(peers[99]!, { type: "ox-ack", id: lastReceipt });
+    move(peers[99]!, O, y);
+    vi.advanceTimersByTime(OX_DURATION_MS + OX_REVIEW_MS);
+    alarm();
+    restart();
+    expect((await control("start", second.version)).success).toBe(false);
+    expect((await control("end", second.version)).success).toBe(false);
+    expect(await closeOx()).toEqual(attempts);
+    expect(peers[99]!.ended).toBe(0);
+    expect(peers[99]!.close).not.toHaveBeenCalled();
+    const headers = { "X-Actor": encodeURIComponent(JSON.stringify({ profileId: "99" })) };
+    expect((await request("socket", { headers })).status).toBe(409);
+    expect((await request("class-ended")).status).toBe(204);
+    expect((await request("class-ended")).status).toBe(204);
+    peers.slice(65).forEach(p => {
+      expect(p.ended).toBe(1);
+      expect(p.close).toHaveBeenCalledWith(4003, "class ended");
+    });
+    expect(storage.deleteAlarm).toHaveBeenCalled();
+    for (const key of ["live-ox", "ox-pending", "ox-vote:50", "ox-recovery:0"]) {
+      expect(storage.kv.get(key)).toBeUndefined();
+    }
+    restart();
+    expect((await request("socket", { headers })).status).toBe(410);
+    expect((await request("renew", { method: "POST", headers })).status).toBe(410);
+    expect((await control("prepare", "idle")).success).toBe(false);
+    expect(await closeOx()).toEqual([]);
+  });
+
+  it("keeps acknowledged current answers for database deduplication and releases a failed close", async () => {
+    const { peers, move, send, start, control, closeOx, alarm, storage } = classroom(2);
+    const first = await start();
+    vi.advanceTimersByTime(first.startsAt - Date.now());
+    move(peers[0]!, 1250, 220);
+    vi.advanceTimersByTime(OX_DURATION_MS);
+    const id = peers[0]!.latest.result!.receipt!.id;
+    send(peers[0]!, { type: "ox-ack", id });
+    expect(await closeOx()).toMatchObject([
+      { id, profileId: "0", readyAt: first.endsAt, livePad: "X" },
+      { profileId: "1", readyAt: first.endsAt, livePad: null },
+    ]);
+    vi.setSystemTime(storage.setAlarm.mock.calls.at(-1)![0]);
+    alarm();
+    const second = state(await control("start", first.version));
+    expect(Date.now()).toBeLessThan(second.startsAt);
+    // The second question is still counting down. Only the pending first
+    // answer should remain for a class close during the countdown.
+    expect(await closeOx()).toMatchObject([{ profileId: "1", quizId: first.quizId }]);
+    vi.advanceTimersByTime(5000);
+    expect(await closeOx()).toMatchObject([{ profileId: "1", quizId: first.quizId }]);
+  });
+
+  it("keeps more than ten unclaimed grades after OX ends without extending the client receipt window", async () => {
+    const { start, control, restart, closeOx, join } = classroom(1);
+    let round = await start();
+    const deadlines = [round.endsAt];
+    for (let i = 0; i < 12; i++) {
+      vi.advanceTimersByTime(round.endsAt + 320_000 - Date.now());
+      // Simulate a connected participant with a failing ledger request.
+      join(0);
+      round = state(await control("start", round.version));
+      deadlines.push(round.endsAt);
+    }
+    vi.advanceTimersByTime(round.endsAt + OX_REVIEW_MS - Date.now());
+    state(await control("end", round.version));
+    restart();
+    const clientAttempts = join(0).recovery;
+    expect(clientAttempts.length).toBeLessThan(deadlines.length);
+    const attempts = await closeOx();
+    expect(attempts.map(a => a.readyAt)).toEqual(deadlines);
+    expect(new Set(attempts.map(a => a.id)).size).toBe(deadlines.length);
+  });
+
+  it("rejects class-close commands from sockets, student requests and mistyped private URLs", async () => {
+    const { request, peers, send, start, control } = classroom(1);
+    const first = await start();
+    for (const path of ["class-ended", "close-ox"]) {
+      send(peers[0]!, { type: path });
+      expect((await request(path, { method: "POST", headers: { "X-Actor": "{}" } })).status).toBe(403);
+      expect((await request(path, { method: "GET" })).status).toBe(403);
+      expect((await request(path + "?force=true")).status).toBe(404);
+    }
+    expect(state(await control("status"))).toMatchObject({ phase: "playing", version: first.version });
+    expect(peers[0]!.ended).toBe(0);
+  });
+
   it.each(maps)("shares one deadline and counts 100 last positions on $map", async ({ map, y, O, X, outside }) => {
     const { peers, control, move, start, storage } = classroom(100, map);
     const round = await start();

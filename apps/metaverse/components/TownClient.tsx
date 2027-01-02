@@ -226,6 +226,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const latestPosRef = useRef<Point2D>({ ...spawn });
   const inClass = state.classStatus === "active";
   const room = useClassroom(inClass, state.profileId, JSON.stringify([state.equipped, state.avatarColor]), latestPosRef);
+  useEffect(() => {
+    // Fetch the final ledger from the server, bypassing the active Next route.
+    if (room.ended) window.location.replace("/town");
+  }, [room.ended]);
   const classmates = room.connected ? room.players : fallbackPlayers;
   const [chatOpen, setChatOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -241,12 +245,13 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   const lastEmoteMsRef = useRef(0);
   const emoteClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const pushPresence = async (emote?: TownEmote) => {
+  const { checkAccess, live, ended, replaced } = room;
+  const pushPresence = useCallback(async (emote?: TownEmote) => {
     const now = Date.now();
     lastPostMsRef.current = now;
     posDirtyRef.current = false;
     try {
-      await fetch("/api/presence", {
+      const res = await fetch("/api/presence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -255,18 +260,19 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           ...(emote ? { emote } : {}),
         }),
       });
+      if (inClass) checkAccess(res);
     } catch {
       // 오프라인/일시적 네트워크 지연은 조용히 무시
     }
-  };
+  }, [inClass, checkAccess]);
 
   useEffect(() => {
-    if (room.replaced) return;
+    if (replaced || ended) return;
     let pending: AbortController | undefined;
     let lastRoster: string | undefined;
 
     const fetchClassmates = async () => {
-      if (document.hidden || pending || room.live.current) return;
+      if (document.hidden || pending || live.current) return;
       const controller = new AbortController();
       pending = controller;
       const timeout = window.setTimeout(() => controller.abort(), 15_000);
@@ -275,7 +281,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
           cache: "no-store",
           signal: controller.signal,
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (inClass && !controller.signal.aborted) checkAccess(res);
+          return;
+        }
         const data = (await res.json()) as {
           classmates?: ClassmatePresenceDto[];
         };
@@ -317,17 +326,19 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onVisibility);
 
     return () => {
       pending?.abort();
       clearInterval(pollTimer);
       clearInterval(heartbeatTimer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onVisibility);
       if (emoteClearTimerRef.current) {
         clearTimeout(emoteClearTimerRef.current);
       }
     };
-  }, [state.profileId, inClass, room.live, room.replaced]);
+  }, [state.profileId, inClass, live, replaced, ended, checkAccess, pushPresence]);
 
   const handlePositionSample = (pos: Point2D, meetingVersion?: string) => {
     latestPosRef.current = pos;
@@ -336,7 +347,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   };
 
   const handleSendEmote = (emote: TownEmote) => {
-    if (room.replaced) return;
+    if (room.replaced || room.ended) return;
     if (openModal === "menu") setOpenModal(null);
     const now = Date.now();
     setPlayerEmote(emote);
@@ -431,7 +442,7 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
   }, [sfxEnabled]);
   const clock = useLiveOx(room, applyReward);
   const classOxActive = clock.playing;
-  const oxLocked = clock.locked || room.replaced;
+  const oxLocked = clock.locked || room.replaced || room.ended;
   const ownedItemIds = state.ownedItems.map((i) => i.itemId);
 
   // A first-time participant can reload after the deadline, before the
@@ -623,6 +634,10 @@ export function TownClient({ initialState }: { initialState: TownStateDto }) {
       </p>
     </section>
   );
+
+  if (room.ended) {
+    return <p role="status" className="p-6 text-center">수업 정보를 확인하고 있어요.</p>;
+  }
 
   return (
     <div

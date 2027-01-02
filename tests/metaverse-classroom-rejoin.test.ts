@@ -109,6 +109,57 @@ describe("participant OX connection recovery", () => {
     vi.useRealTimers();
   });
 
+  it("stops the game and cancels queued receipts when the server settles the class", async () => {
+    const { ws, state } = recoverTwo("playing");
+    expect(clock.restored).toHaveLength(2);
+    ws.receive({ type: "class-ended" });
+    ws.receive({ type: "live-ox", state });
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await settle(7000);
+    expect(ws.close).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(1);
+    expect(room.ended).toBe(true);
+    expect(room.connected).toBe(false);
+    expect(room.ox).toBeNull();
+    expect(clock.restored).toEqual([]);
+    expect(room.onChat("안녕")).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+    expect(onReward).not.toHaveBeenCalled();
+  });
+
+  it("uses the presence result after a rejected reconnect without treating network failures as class end", () => {
+    const ws = sockets[0]!;
+    ws.welcome();
+    ws.receive({ type: "live-ox", state: round() });
+    act(() => { window.dispatchEvent(new Event("offline")); });
+    act(() => { window.dispatchEvent(new Event("online")); });
+    act(() => { sockets[1]!.onclose?.({ code: 1006 }); });
+    act(() => { room.checkAccess(new Response(null, { status: 503 })); });
+    act(() => { room.checkAccess(new Response(null, { status: 403, headers: { "Content-Type": "text/html" } })); });
+    expect(room.ended).toBe(false);
+    expect(room.ox?.version).toBe("v1");
+    act(() => { room.checkAccess(new Response(null, { status: 401 })); });
+    advance(7000);
+    expect(room.ended).toBe(true);
+    expect(room.ox).toBeNull();
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("stops an open connection when the room denies renewal", async () => {
+    const ws = sockets[0]!;
+    const renew = vi.fn().mockResolvedValue(new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", renew);
+    ws.receive({ type: "welcome", connectionId: "conn", players: [{ profileId: "me" }] });
+    for (let i = 0; i < 7; i++) {
+      ws.receive({ type: "pong" });
+      await settle(40_000);
+    }
+    expect(renew).toHaveBeenCalledOnce();
+    expect(room.ended).toBe(true);
+    expect(ws.close).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(1);
+  });
+
   it("waits for the new snapshot, ignores the old socket and keeps the original deadline", () => {
     const old = sockets[0]!;
     const state = round();
