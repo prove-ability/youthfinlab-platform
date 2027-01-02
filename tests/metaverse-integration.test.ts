@@ -148,6 +148,26 @@ async function atOxDeadline(input: ReturnType<Awaited<ReturnType<typeof instruct
   }
 }
 
+async function readTownPage(status: "active" | "ended") {
+  const reads = vi.spyOn(db, "batch");
+  const query = vi.spyOn(engine, "query");
+  try {
+    const page = await metaverseGame.getTownPageState();
+    const size = status === "ended" ? 5 : 4;
+    expect(page.classStatus).toBe(status);
+    expect(reads).toHaveBeenCalledOnce();
+    expect(reads.mock.calls[0]![0]).toHaveLength(size);
+    // PGlite performs each batched statement separately. The membership check
+    // must be the only additional read, even for the final OX history.
+    expect(query).toHaveBeenCalledTimes(size + 1);
+    if (status === "active") expect(page).not.toHaveProperty("oxAnswers");
+    return page;
+  } finally {
+    query.mockRestore();
+    reads.mockRestore();
+  }
+}
+
 function form(values: Record<string, string | number>) {
   const data = new FormData();
   for (const [key, value] of Object.entries(values)) {
@@ -734,7 +754,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
           if (!closeDuringPlay) now.mockReturnValue(endsAt + OX_REVIEW_MS);
         }
 
-        expect((await metaverseGame.getTownState()).report.totalQuizAttempts).toBe(1);
+        expect((await readTownPage("active")).report.totalQuizAttempts).toBe(1);
         const close = room.closeOx.bind(room);
         const freeze = vi.spyOn(room, "closeOx");
         const cleanup = vi.spyOn(room, "endClass");
@@ -776,8 +796,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
         }
         expect(cleanup).toHaveBeenCalledTimes(mapTheme === "campus" ? 2 : 1);
         expect(room.classEnded).toBe(mapTheme !== "campus");
-        const committed = await metaverseGame.getTownPageState();
-        expect(committed.classStatus).toBe("ended");
+        const committed = await readTownPage("ended");
         const stored = await adminMetaverse.getMetaverseClassSummary(course.id);
         if ("success" in stored) throw Error("Expected a committed report");
         freeze.mockClear();
@@ -1521,6 +1540,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(summary.detailedCsvContent).toContain("성인 · 돈 불리기 · 돈 지키기");
     await classes.updateClassStatus(id, "ended");
     expect(await metaverseAuth.previewFinplayClass(code)).toBeNull();
+    expect((await readTownPage("ended")).oxAnswers).toEqual([]);
     await deleteSession();
   });
 

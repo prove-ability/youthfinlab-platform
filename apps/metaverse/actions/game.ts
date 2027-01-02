@@ -181,6 +181,19 @@ async function ensureSeedQuizzes(program: FinplayProgram | null) {
     .onConflictDoNothing({ target: metaverseQuizzes.slug });
 }
 
+function oxAnswersQuery(profileId: string) {
+  return db.select({
+    id: metaverseQuizAttempts.id,
+    prompt: metaverseQuizzes.prompt,
+    answer: metaverseQuizAttempts.submittedAnswer,
+    isCorrect: metaverseQuizAttempts.isCorrect,
+    reward: metaverseQuizAttempts.rewardEarned,
+  }).from(metaverseQuizAttempts)
+    .innerJoin(metaverseQuizzes, eq(metaverseQuizzes.id, metaverseQuizAttempts.quizId))
+    .where(and(eq(metaverseQuizAttempts.profileId, profileId), eq(metaverseQuizzes.quizType, "ox")))
+    .orderBy(desc(metaverseQuizAttempts.createdAt), desc(metaverseQuizAttempts.id));
+}
+
 /**
  * 이미 확보된 프로필과 수업 메타로 TownStateDto 조립.
  * 쓰기 트랜잭션 직후 중복되는 profiles+guests+classes JOIN 왕복을 제거합니다.
@@ -189,9 +202,9 @@ async function loadTownStateFromKnownProfile(
   profile: PlayerProfile,
   classMeta: KnownClassMeta,
 ): Promise<TownStateDto> {
-  // 독립적인 네 조회를 Neon HTTP 요청 한 건에 담는다. 원장 상세는 최근 50건만 전송한다.
-  const [itemRows, recentLedger, ledgerAggRows, attemptStatRows] =
-    await db.batch([
+  // 종료된 수업에서만 OX 답안도 같은 Neon HTTP 요청에 담는다.
+  const reads =
+    [
       db
         .select({
           itemId: metaverseItems.itemId,
@@ -229,7 +242,11 @@ async function loadTownStateFromKnownProfile(
         })
         .from(metaverseQuizAttempts)
         .where(eq(metaverseQuizAttempts.profileId, profile.id)),
-    ]);
+    ] as const;
+  const [itemRows, recentLedger, ledgerAggRows, attemptStatRows, oxAnswers] =
+    classMeta.status === "ended"
+      ? await db.batch([...reads, oxAnswersQuery(profile.id)])
+      : await db.batch(reads);
 
   const ownedItems: OwnedItemDto[] = itemRows
     .filter((i) => i.quantity > 0)
@@ -295,6 +312,7 @@ async function loadTownStateFromKnownProfile(
     })),
     pendingFlashSale,
     report,
+    ...(oxAnswers !== undefined ? { oxAnswers } : {}),
   };
 }
 
@@ -309,23 +327,9 @@ export const getTownState = withMemberRead(
 // continue to require active membership, including the normal refresh action.
 export const getTownPageState = withMemberRead(
   (user) => townMemberQuery(user, true),
-  async (row): Promise<TownStateDto> => {
-    const state = await loadTownStateFromKnownProfile(
-      { ...row.profile, nickname: row.nickname }, row.classMeta,
-    );
-    if (row.classMeta.status !== "ended") return state;
-    const oxAnswers = await db.select({
-      id: metaverseQuizAttempts.id,
-      prompt: metaverseQuizzes.prompt,
-      answer: metaverseQuizAttempts.submittedAnswer,
-      isCorrect: metaverseQuizAttempts.isCorrect,
-      reward: metaverseQuizAttempts.rewardEarned,
-    }).from(metaverseQuizAttempts)
-      .innerJoin(metaverseQuizzes, eq(metaverseQuizzes.id, metaverseQuizAttempts.quizId))
-      .where(and(eq(metaverseQuizAttempts.profileId, row.profile.id), eq(metaverseQuizzes.quizType, "ox")))
-      .orderBy(desc(metaverseQuizAttempts.createdAt), desc(metaverseQuizAttempts.id));
-    return { ...state, oxAnswers };
-  },
+  async (row) => loadTownStateFromKnownProfile(
+    { ...row.profile, nickname: row.nickname }, row.classMeta,
+  ),
 );
 
 // 외부 문제 ID를 명시적으로 참조하는 서브쿼리. 프로필별 정답 목록 전체를 전송하지 않는다.
