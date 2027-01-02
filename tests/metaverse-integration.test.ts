@@ -699,6 +699,74 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     await deleteSession();
   });
 
+  it("settles a new OX receipt in four transaction statements and replays it without writes", async () => {
+    const course = await createActiveMetaverseClass("OX 정산 검증", defaultProgram("teen"));
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "정산검증", gradeTrack: "middle", classCode: course.code,
+    })).success).toBe(true);
+    const initial = await metaverseGame.getTownState();
+    const round = await instructorRound(course.id, initial.profileId);
+    const question = await db.query.metaverseQuizzes.findFirst({
+      where: eq(schema.metaverseQuizzes.id, round.id),
+    });
+    const input = round.finish(question!.acceptedAnswersJson[0] === "O" ? OX_PAD_O : OX_PAD_X);
+    const reward = input.classRound.baseReward;
+    expect(reward).toBeGreaterThan(0);
+
+    // Fail the ledger write in PostgreSQL and retry exactly the same signed receipt.
+    await engine.exec("ALTER TABLE metaverse_ledger_entries ADD CONSTRAINT fail_ox CHECK (false) NOT VALID");
+    try {
+      await expect(atOxDeadline(input)).rejects.toMatchObject({ cause: { code: "23514" } });
+    } finally {
+      await engine.exec("ALTER TABLE metaverse_ledger_entries DROP CONSTRAINT fail_ox");
+    }
+    expect(await metaverseGame.getTownState()).toMatchObject({
+      cash: initial.cash, quizzesSinceDay: 0, ledgerEntries: initial.ledgerEntries,
+      report: { totalQuizAttempts: 0 },
+    });
+
+    // PGlite handles BEGIN and COMMIT outside tx.query. Four statements inside
+    // the callback correspond to six commands on the production connection.
+    const calls: { sql: string; params?: unknown[] }[][] = [];
+    const transaction = engine.transaction.bind(engine);
+    const observed = vi.spyOn(engine, "transaction").mockImplementation((run) => transaction(async (tx) => {
+      const queries = vi.spyOn(tx, "query");
+      try {
+        return await run(tx);
+      } finally {
+        calls.push(queries.mock.calls.map(([sql, params]) => ({ sql, params })));
+        queries.mockRestore();
+      }
+    }));
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        expect(await atOxDeadline(input)).toMatchObject({
+          success: true, isCorrect: true, rewardEarned: reward,
+          state: {
+            cash: initial.cash + reward, quizzesSinceDay: 1, report: { totalQuizAttempts: 1 },
+            ledgerEntries: [{ entryType: "quiz_reward", amount: reward }, ...initial.ledgerEntries],
+          },
+        });
+      }
+    } finally {
+      observed.mockRestore();
+      await deleteSession();
+    }
+    expect(calls.map(tx => tx.length)).toEqual([4, 3]);
+    for (const tx of calls) {
+      expect(tx[0]!.sql).toMatch(/from "classes".*for share/is);
+      expect(tx[1]!.sql).toMatch(/from "metaverse_profiles".*for update/is);
+      expect(tx[2]!.sql).toContain('from "metaverse_quizzes"');
+      expect(tx[2]!.sql).toContain('"metaverse_quiz_attempts"');
+      expect(tx[2]!.params).toContain(input.classRound.id);
+    }
+    const write = calls[0]![3]!.sql;
+    expect(write).toMatch(/^with /i);
+    expect(write).toContain('insert into "metaverse_quiz_attempts"');
+    expect(write).toContain('insert into "metaverse_ledger_entries"');
+    expect(write).toContain('update "metaverse_profiles"');
+  });
+
   it.each(["campus", "yeouido"] as const)(
     "settles disconnected OX players once at class end and keeps only their own report readable on %s",
     async (mapTheme) => {

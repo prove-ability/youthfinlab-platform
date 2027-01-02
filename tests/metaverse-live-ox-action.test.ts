@@ -104,6 +104,31 @@ describe("강사 진행 OX 서버 액션", () => {
     });
   });
 
+  it("marks only transient status reads for a short retry, never commands or auth failures", async () => {
+    const id = await course();
+    const fetch = vi.fn<() => Promise<Response>>();
+    vi.mocked(getCloudflareContext).mockReturnValue({
+      env: { FINPLAY_ROOMS: { idFromName: (key: string) => key, get: () => ({ fetch }) } },
+    });
+    for (const status of [502, 503, 504]) {
+      fetch.mockResolvedValueOnce(new Response(null, { status }));
+      expect(await controlLiveOx(id, "status")).toMatchObject({ success: false, retryable: true });
+    }
+    for (const response of [
+      ...[401, 403, 409, 429, 500].map((status) => new Response(null, { status })),
+      new Response(null, { status: 503, headers: { "Retry-After": "20" } }),
+      new Response(null, { status: 503, headers: { "cf-mitigated": "challenge" } }),
+    ]) {
+      fetch.mockResolvedValueOnce(response);
+      expect(await controlLiveOx(id, "status")).toEqual({ success: false, message: expect.any(String) });
+    }
+    for (const action of ["prepare", "start", "end"] as const) {
+      fetch.mockClear().mockResolvedValueOnce(new Response(null, { status: 503 }));
+      expect(await controlLiveOx(id, action, version)).toEqual({ success: false, message: expect.any(String) });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("sends matching custom and seeded OX questions only to the internal binding", async () => {
     const id = await course(), otherClass = await course();
     const base = {

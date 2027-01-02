@@ -31,6 +31,9 @@ export async function getMetaverseLiveSummary(id: string) {
 
 export async function controlLiveOx(_id: string, _action: string, _version?: string) {
   const phase = (await headers()).get("x-test-ox-phase");
+  if (phase === "unavailable" && _action === "status") {
+    return { success: false, message: "실시간 OX 일시 중단", retryable: true };
+  }
   if (phase === "playing" || phase === "result") {
     return {
       success: true,
