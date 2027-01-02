@@ -7,6 +7,18 @@ type RoomNamespace = {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 };
 
+// Keep the original authenticated transaction and its post-commit notification
+// alive across a lost HTTP connection. Never dispatch a second settlement.
+export function keepClosureAlive(completion: Promise<unknown>) {
+  try {
+    const { ctx } = getCloudflareContext() as { ctx?: { waitUntil(p: Promise<unknown>): void } };
+    ctx?.waitUntil(completion.then(() => undefined, () => undefined));
+  } catch {
+    // Plain Next.js has no Worker execution context. The caller always awaits
+    // completion, including its rejection, and still requires the room binding.
+  }
+}
+
 export async function requestRoomClosure(classId: string, phase: "close-ox" | "class-ended") {
   const { FINPLAY_ROOMS: rooms } = getCloudflareContext().env as { FINPLAY_ROOMS: RoomNamespace };
   const room = rooms.get(rooms.idFromName(classId));

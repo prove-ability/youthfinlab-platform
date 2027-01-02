@@ -29,7 +29,7 @@ export default defineConfig({
         [
           "@/actions/stockActions",
           "@/actions/gameDataActions",
-          "./class-list-item",
+          "./create-user-modal",
         ].map((key) => [key, resolve("tests/browser/class-fixtures.ts")]),
       ),
     },

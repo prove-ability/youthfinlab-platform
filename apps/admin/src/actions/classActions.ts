@@ -1,6 +1,7 @@
 "use server";
 import { prepareMarketScenario } from "../lib/prepare-market-scenario";
 import { finishFinplay, notifyFinplayEnded } from "../lib/finish-finplay";
+import { keepClosureAlive } from "../lib/teacher-ox-room";
 
 import {
   db,
@@ -481,10 +482,16 @@ export const updateClassCurrentDay = withAuth(
 export const updateClassStatus = withAuth(
   async (user, classId: string, newStatus: "active" | "ended") => {
     try {
-      const result = await dbWithTransaction.transaction(async (tx) => {
+      const completion = dbWithTransaction.transaction(async (tx) => {
         const [currentClass] = await tx.select().from(classes)
           .where(and(eq(classes.id, classId), eq(classes.createdBy, user.id))).for("update");
         if (!currentClass) return { success: false, error: "수업 접근 권한이 없습니다." };
+        const finishRoom = newStatus === "ended" && currentClass.programType === "metaverse";
+        // A refreshed or second tab can retry after commit but before the
+        // first response arrives. Re-send the notification only.
+        if (finishRoom && currentClass.status === "ended") {
+          return { success: true, finishRoom, alreadyEnded: true };
+        }
         if (!(currentClass.status === "setting" && newStatus === "active") &&
             !(currentClass.status === "active" && newStatus === "ended")) {
           return { success: false, error: "현재 수업 상태에서는 변경할 수 없습니다." };
@@ -510,15 +517,24 @@ export const updateClassStatus = withAuth(
             return { success: false, error: "금융위기 수업은 Day " + event.scenario.days.length + " 회고 후 종료할 수 있습니다." };
           }
         }
-        const finishRoom = newStatus === "ended" && currentClass.programType === "metaverse";
         if (finishRoom) await finishFinplay(tx, classId);
         await tx.update(classes).set({ status: newStatus }).where(eq(classes.id, classId));
-        return { success: true, finishRoom };
+        return { success: true, finishRoom, alreadyEnded: false };
+      }).then(async (committed) => {
+        if (committed.finishRoom) await notifyFinplayEnded(classId);
+        return committed;
       });
+      if (newStatus === "ended") keepClosureAlive(completion);
+      const result = await completion;
       if (!result.success) return { success: false as const, error: result.error };
-      // Do not transition browsers to their final reports before the commit.
-      if (result.finishRoom) await notifyFinplayEnded(classId);
-      revalidatePath("/admin/classes");
+      revalidatePath("/protected/classes");
+      if (result.finishRoom) revalidatePath(`/protected/metaverse/${classId}`);
+      if (result.alreadyEnded) {
+        return {
+          success: true as const, alreadyEnded: true as const,
+          message: "이미 종료된 수업입니다. 결과 리포트를 확인해 주세요.",
+        };
+      }
 
       const statusText = newStatus === "active" ? "진행 중" : "종료";
       return {
