@@ -148,6 +148,30 @@ async function atOxDeadline(input: ReturnType<Awaited<ReturnType<typeof instruct
   }
 }
 
+// PGlite handles BEGIN and COMMIT outside tx.query. Four statements inside
+// the callback correspond to six commands on the production connection.
+function observeOxTransactions() {
+  const calls: { sql: string; params?: unknown[] }[][] = [];
+  const outside = vi.spyOn(engine, "query");
+  const transaction = engine.transaction.bind(engine);
+  const observed = vi.spyOn(engine, "transaction").mockImplementation((run) => transaction(async (tx) => {
+    const queries = vi.spyOn(tx, "query");
+    try {
+      return await run(tx);
+    } finally {
+      calls.push(queries.mock.calls.map(([sql, params]) => ({ sql, params })));
+      queries.mockRestore();
+    }
+  }));
+  return {
+    calls, outside,
+    restore() {
+      observed.mockRestore();
+      outside.mockRestore();
+    },
+  };
+}
+
 async function readTownPage(status: "active" | "ended") {
   const reads = vi.spyOn(db, "batch");
   const query = vi.spyOn(engine, "query");
@@ -725,19 +749,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       report: { totalQuizAttempts: 0 },
     });
 
-    // PGlite handles BEGIN and COMMIT outside tx.query. Four statements inside
-    // the callback correspond to six commands on the production connection.
-    const calls: { sql: string; params?: unknown[] }[][] = [];
-    const transaction = engine.transaction.bind(engine);
-    const observed = vi.spyOn(engine, "transaction").mockImplementation((run) => transaction(async (tx) => {
-      const queries = vi.spyOn(tx, "query");
-      try {
-        return await run(tx);
-      } finally {
-        calls.push(queries.mock.calls.map(([sql, params]) => ({ sql, params })));
-        queries.mockRestore();
-      }
-    }));
+    const { calls, outside, restore } = observeOxTransactions();
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         expect(await atOxDeadline(input)).toMatchObject({
@@ -748,8 +760,10 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
           },
         });
       }
+      // Only the four post-commit reads per request. Membership is checked under the locks.
+      expect(outside).toHaveBeenCalledTimes(8);
     } finally {
-      observed.mockRestore();
+      restore();
       await deleteSession();
     }
     expect(calls.map(tx => tx.length)).toEqual([4, 3]);
@@ -765,6 +779,68 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     expect(write).toContain('insert into "metaverse_quiz_attempts"');
     expect(write).toContain('insert into "metaverse_ledger_entries"');
     expect(write).toContain('update "metaverse_profiles"');
+  });
+
+  it.each([0, 1, 2])("settles the third OX answer once in four statements with %i insurance items", async (count) => {
+    const course = await createActiveMetaverseClass("하루 정산 검증", defaultProgram("teen"));
+    expect((await metaverseAuth.quickJoinMetaverse({
+      nickname: "하루정산", gradeTrack: "middle", classCode: course.code,
+    })).success).toBe(true);
+    const deposit = await metaverseGame.bankTransfer({ action: "deposit", amount: 50_000 });
+    if (!deposit.success) throw new Error(deposit.error);
+    const insured = count > 0;
+    if (insured) expect((await metaverseGame.buyShopItem(GOLDEN_PIGGYBANK_ITEM_ID)).success).toBe(true);
+    for (let i = 0; i < count; i++) {
+      expect((await metaverseGame.buyShopItem(INSURANCE_ITEM_ID)).success).toBe(true);
+    }
+    // Two real missed pads bring the next correct answer to the day boundary without a streak.
+    for (let i = 0; i < 2; i++) {
+      const round = await instructorRound(course.id, deposit.state.profileId);
+      expect(await atOxDeadline(round.finish(PLAYER_SPAWN))).toMatchObject({ success: true, rewardEarned: 0 });
+    }
+    const before = await metaverseGame.getTownState();
+    expect(before.quizzesSinceDay).toBe(2);
+    const third = await instructorRound(course.id, before.profileId);
+    const question = await db.query.metaverseQuizzes.findFirst({
+      where: eq(schema.metaverseQuizzes.id, third.id),
+    });
+    const input = third.finish(question!.acceptedAnswersJson[0] === "O" ? OX_PAD_O : OX_PAD_X);
+    const reward = input.classRound.baseReward;
+    const interest = insured ? 4_500 : 3_000; // 6% base plus 3% with the piggy bank.
+    const { calls, restore } = observeOxTransactions();
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5); // Expense, no flash sale.
+    try {
+      const result = await atOxDeadline(input);
+      if (!result.success || !result.dayAdvance?.unexpectedEvent) throw new Error("Expected a daily expense");
+      const cost = insured ? 0 : result.dayAdvance.unexpectedEvent.cost;
+      expect(result).toMatchObject({
+        isCorrect: true, rewardEarned: reward,
+        dayAdvance: { interestEarned: interest, unexpectedEvent: { protectedByInsurance: insured } },
+        state: {
+          cash: before.cash + reward - cost, savings: 50_000 + interest, virtualDay: 2, quizzesSinceDay: 0,
+          report: {
+            totalQuizAttempts: 3, correctQuizCount: 1, totalEarned: reward + interest,
+            totalInterestEarned: interest, totalUnexpectedSpent: cost, insuranceSavedCount: insured ? 1 : 0,
+          },
+        },
+      });
+      expect(result.state.ownedItems.filter(item => item.itemId === INSURANCE_ITEM_ID)).toEqual(
+        count === 2 ? [{ itemId: INSURANCE_ITEM_ID, quantity: 1 }] : [],
+      );
+      expect(result.state.ledgerEntries).toHaveLength(before.ledgerEntries.length + 3);
+      expect(await atOxDeadline(input)).toMatchObject({
+        success: true, rewardEarned: reward, dayAdvance: null, state: result.state,
+      });
+    } finally {
+      random.mockRestore();
+      restore();
+      await deleteSession();
+    }
+    expect(calls.map(tx => tx.length)).toEqual([4, 3]);
+    expect(calls[0]![2]!.sql).toContain('"metaverse_quizzes"');
+    expect(calls[0]![2]!.sql).toContain('"metaverse_items"');
+    if (count === 1) expect(calls[0]![3]!.sql).toContain('delete from "metaverse_items"');
+    if (count === 2) expect(calls[0]![3]!.sql).toContain('update "metaverse_items"');
   });
 
   it.each(["campus", "yeouido"] as const)(
@@ -1068,18 +1144,23 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     })).success).toBe(true);
     const user = await getSession();
     if (!user) throw new Error("Expected an active student");
+    const { profileId } = await metaverseGame.getTownState();
+    const pending = (await instructorRound(course.id, profileId)).finish(OX_PAD_O);
     const rosterRow = eq(schema.guests.id, user.id);
     const profileRow = eq(schema.metaverseProfiles.guestId, user.id);
     await db.update(schema.guests).set({ classId: other.id }).where(rosterRow);
     expect(await getSession()).toBeNull();
     expect((await identity.GET()).status).toBe(403);
     await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(atOxDeadline(pending)).rejects.toThrow("NEXT_REDIRECT");
     await db.update(schema.guests).set({ classId: course.id }).where(rosterRow);
     expect(await getSession()).toEqual(user);
     await db.update(schema.metaverseProfiles).set({ classId: other.id }).where(profileRow);
     expect(await getSession()).toBeNull();
     expect((await presence.GET()).status).toBe(401);
     await expect(metaverseGame.getNextQuiz("short")).rejects.toThrow("NEXT_REDIRECT");
+    await expect(atOxDeadline(pending)).rejects.toThrow("NEXT_REDIRECT");
+    expect(await db.$count(schema.metaverseQuizAttempts, eq(schema.metaverseQuizAttempts.profileId, profileId))).toBe(0);
     await deleteSession();
   });
 
@@ -1091,6 +1172,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     })).success).toBe(true);
     const session = await getSession();
     const town = await metaverseGame.getTownState();
+    const pending = (await instructorRound(course.id, town.profileId)).finish(OX_PAD_X);
     expect((await identity.GET()).status).toBe(200);
     const existing = await db.query.metaverseProfiles.findFirst({
       where: eq(schema.metaverseProfiles.id, town.profileId),
@@ -1110,12 +1192,14 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     }))).status).toBe(401);
     await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
     await expect(metaverseGame.getNextQuiz("ox")).rejects.toThrow("NEXT_REDIRECT");
+    await expect(atOxDeadline(pending)).rejects.toThrow("NEXT_REDIRECT");
     await expect(metaverseGame.bankTransfer({ action: "deposit", amount: 1000 })).rejects.toThrow("NEXT_REDIRECT");
     expect(await db.query.metaverseProfiles.findFirst({
       where: eq(schema.metaverseProfiles.id, town.profileId),
     })).toEqual(existing);
     expect(await db.$count(schema.guests, eq(schema.guests.classId, course.id))).toBe(1);
     await deleteSession();
+    await expect(atOxDeadline(pending)).rejects.toThrow("NEXT_REDIRECT");
     const historicalUser = await db.query.guests.findFirst({ where: eq(schema.guests.classId, course.id) });
     await db.update(schema.classes).set({ loginMethod: "account" }).where(eq(schema.classes.id, course.id));
     expect(await metaverseAuth.loginWithAccount({
