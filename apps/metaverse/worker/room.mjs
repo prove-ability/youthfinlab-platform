@@ -86,17 +86,43 @@ export class FinplayRoom {
   }
 
   fetch(request) {
-    // This exact path is only used by the authenticated admin binding. The
+    // These paths are only used by the authenticated admin binding. The
     // public Worker constructs its own /socket and /renew URLs, never proxies.
-    if (request.method === "POST" && request.url === "https://room/teacher-ox") {
-      return request.json().then(command => {
-        const now = Date.now();
-        this.prune(now);
-        return Response.json(this.ox.control(command, now));
-      });
+    if (request.method === "POST" && !request.headers.has("X-Actor")) {
+      if (request.url === "https://room/close-ox") {
+        return Response.json({ attempts: this.ox.closeOx(Date.now()) });
+      }
+      if (request.url === "https://room/class-ended") {
+        this.ox.endClass();
+        clearTimeout(this.flush);
+        this.pending.clear();
+        this.recent.clear();
+        for (const socket of this.clients.keys()) {
+          send(socket, { type: "class-ended" });
+          try { socket.close(4003, "class ended"); } catch { /* already disconnected */ }
+        }
+        this.clients.clear();
+        return new Response(null, { status: 204 });
+      }
+      if (request.url === "https://room/teacher-ox") {
+        return request.json().then(command => {
+          const now = Date.now();
+          this.prune(now);
+          return Response.json(this.ox.control(command, now));
+        });
+      }
+      return new Response(null, { status: 404 });
     }
-    const actor = JSON.parse(decodeURIComponent(request.headers.get("X-Actor")));
+    if (!request.headers.has("X-Actor") ||
+      (request.url && !(request.method === "GET" && request.url === "https://room/socket") &&
+        !(request.method === "POST" && request.url === "https://room/renew"))) {
+      return new Response(null, { status: 403 });
+    }
     const now = Date.now();
+    if (this.ox?.classEnded) return new Response(null, { status: 410 });
+    if (this.ox?.closing(now)) return new Response(null, { status: 409 });
+    const actor = JSON.parse(decodeURIComponent(request.headers.get("X-Actor")));
+    if (!actor?.profileId) return new Response(null, { status: 403 });
     this.prune(now);
     if (request.method === "POST") {
       // The Worker has just rechecked the signed session and class membership.
@@ -153,6 +179,7 @@ export class FinplayRoom {
   }
 
   webSocketMessage(socket, raw) {
+    if (this.ox?.classEnded) return;
     const now = Date.now();
     this.prune(now);
     const member = this.clients.get(socket);

@@ -1,6 +1,6 @@
 import "server-only";
 import { classes, db, guests, metaverseProfiles } from "@repo/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { MetaverseSessionUser } from "./auth";
 
@@ -20,10 +20,9 @@ export function instructorClass() {
 
 // Caller joins the guest and profile to the class. A signed cookie is only a
 // reference to this membership, never proof that access is still active.
-export function activeClassMember(user: MetaverseSessionUser) {
+function rosterMember(user: MetaverseSessionUser) {
   return and(
     instructorClass(),
-    eq(classes.status, "active"),
     eq(classes.id, user.classId),
     eq(guests.id, user.id),
     eq(guests.classId, user.classId),
@@ -32,14 +31,22 @@ export function activeClassMember(user: MetaverseSessionUser) {
   );
 }
 
-export function membershipQuery(user: MetaverseSessionUser) {
+export function activeClassMember(user: MetaverseSessionUser) {
+  return and(rosterMember(user), eq(classes.status, "active"));
+}
+
+function pageMember(user: MetaverseSessionUser) {
+  return and(rosterMember(user), inArray(classes.status, ["active", "ended"]));
+}
+
+export function membershipQuery(user: MetaverseSessionUser, includeReport = false) {
   return db.select({ id: metaverseProfiles.id }).from(metaverseProfiles)
     .innerJoin(guests, eq(guests.id, metaverseProfiles.guestId))
     .innerJoin(classes, eq(classes.id, metaverseProfiles.classId))
-    .where(activeClassMember(user)).limit(1);
+    .where(includeReport ? pageMember(user) : activeClassMember(user)).limit(1);
 }
 
-export function townMemberQuery(user: MetaverseSessionUser) {
+export function townMemberQuery(user: MetaverseSessionUser, includeReport = false) {
   return db.select({
     profile: metaverseProfiles,
     nickname: guests.nickname,
@@ -47,7 +54,7 @@ export function townMemberQuery(user: MetaverseSessionUser) {
   }).from(metaverseProfiles)
     .innerJoin(guests, eq(guests.id, metaverseProfiles.guestId))
     .innerJoin(classes, eq(classes.id, metaverseProfiles.classId))
-    .where(activeClassMember(user)).limit(1);
+    .where(includeReport ? pageMember(user) : activeClassMember(user)).limit(1);
 }
 
 export function quizMemberQuery(user: MetaverseSessionUser) {

@@ -6,6 +6,7 @@ import { and, eq, like } from "drizzle-orm";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
 import { LiveOx } from "../apps/metaverse/worker/live-ox";
+import { OX_REVIEW_MS } from "../apps/metaverse/lib/ox-timer";
 import { admin } from "./identity";
 import { deleteSession, getSession, getSignedSession } from "../apps/metaverse/lib/session";
 import * as identity from "../apps/metaverse/app/api/classroom/identity/route";
@@ -80,7 +81,15 @@ vi.mock("../apps/admin/cloudflare-context", () => ({
     idFromName: (id: string) => id,
     get: (id: string) => ({
       fetch: async (request: Request) => {
-        const room = oxRooms.get(id)!;
+        const room = oxRooms.get(id) ?? localRoom(id, []);
+        if (request.url === "https://room/close-ox") {
+          return Response.json({ attempts: room.closeOx(Date.now()) });
+        }
+        if (request.url === "https://room/class-ended") {
+          room.endClass();
+          return new Response(null, { status: 204 });
+        }
+        if (request.url !== "https://room/teacher-ox") return new Response(null, { status: 404 });
         return Response.json(room.control(await request.json(), Date.now()));
       },
     }),
@@ -663,6 +672,122 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
     });
     await deleteSession();
   });
+
+  it.each(["campus", "yeouido"] as const)(
+    "settles disconnected OX players once at class end and keeps only their own report readable on %s",
+    async (mapTheme) => {
+      const course = await createActiveMetaverseClass("종료 후 리포트", { ...defaultProgram("teen"), mapTheme });
+      async function join(nickname: string) {
+        await deleteSession();
+        expect((await metaverseAuth.quickJoinMetaverse({
+          nickname, classCode: course.code, gradeTrack: "middle",
+        })).success).toBe(true);
+        return metaverseGame.getTownState();
+      }
+      const peer = await join("먼저퇴장");
+      const player = await join("정산확인");
+      const peers = [player.profileId, peer.profileId];
+      const room = localRoom(course.id, peers);
+      const pads = mapTheme === "yeouido"
+        ? { O: { x: 791, y: 668 }, X: { x: 1127, y: 672 } }
+        : { O: OX_PAD_O, X: OX_PAD_X };
+      const lobby = await adminMetaverse.controlLiveOx(course.id, "prepare", "idle");
+      if (!lobby.success) throw Error(lobby.message);
+      let version = lobby.state.version;
+      const expected: NonNullable<metaverseGame.TownStateDto["oxAnswers"]> = [];
+      const now = vi.spyOn(Date, "now");
+      try {
+        for (let round = 1; round <= 3; round++) {
+          const start = await adminMetaverse.controlLiveOx(course.id, "start", version);
+          if (!start.success) throw Error(start.message);
+          const { quizId, endsAt, prompt } = start.state;
+          version = start.state.version;
+          const question = await db.query.metaverseQuizzes.findFirst({
+            where: eq(schema.metaverseQuizzes.id, quizId),
+          });
+          const correct = question!.acceptedAnswersJson[0] === "O" ? "O" : "X";
+          const answer = round === 3 ? (correct === "O" ? "X" : "O") : correct;
+          room.moved(player.profileId, version, pads[answer], endsAt - 1);
+          if (round === 1) room.moved(peer.profileId, version, pads[correct], endsAt - 1);
+          // The peer misses the second pad and disconnects before its deadline.
+          // The remaining player disconnects on the third pad before grading.
+          if (round >= 2) peers.pop();
+          const closeDuringPlay = round === 3 && mapTheme === "campus";
+          now.mockReturnValue(closeDuringPlay ? endsAt - 1 : endsAt);
+          room.advance(Date.now());
+          const receipt = room.student(player.profileId, Date.now()).result?.receipt;
+          if (closeDuringPlay) expect(receipt).toBeUndefined();
+          else expect(receipt).toBeDefined();
+          const base = question!.rewardAmount;
+          const streakBonus = round === 2 ? Math.round((base * 0.1) / 100) * 100 : 0;
+          const reward = round === 3 ? 0 : base + streakBonus;
+          expected.push({ id: receipt?.id ?? expect.any(String), prompt, answer, isCorrect: round !== 3, reward });
+          if (round === 1) {
+            // The first save reached PostgreSQL, but the room never got the ACK.
+            expect(await metaverseGame.submitQuizAnswer({ quizId, classRound: receipt! }))
+              .toMatchObject({ success: true, rewardEarned: reward });
+          }
+          if (!closeDuringPlay) now.mockReturnValue(endsAt + OX_REVIEW_MS);
+        }
+
+        expect((await metaverseGame.getTownState()).report.totalQuizAttempts).toBe(1);
+        const cleanup = vi.spyOn(room, "endClass");
+        if (mapTheme === "yeouido") {
+          const close = room.closeOx.bind(room);
+          vi.spyOn(room, "closeOx").mockImplementationOnce((time) => {
+            close(time);
+            throw new Error("Lost room response");
+          });
+          const expectedError = vi.spyOn(console, "error").mockImplementationOnce(() => {});
+          try {
+            expect(await classes.updateClassStatus(course.id, "ended")).toMatchObject({
+              success: false, error: expect.stringContaining("OX"),
+            });
+          } finally {
+            expectedError.mockRestore();
+          }
+          expect(cleanup).not.toHaveBeenCalled();
+          expect(await metaverseGame.getTownPageState()).toMatchObject({
+            classStatus: "active", report: { totalQuizAttempts: 1 },
+          });
+        }
+        expect((await classes.updateClassStatus(course.id, "ended")).success).toBe(true);
+        expect(cleanup).toHaveBeenCalledOnce();
+        expect((await classes.updateClassStatus(course.id, "ended")).success).toBe(false);
+        await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
+        await expect(metaverseGame.bankTransfer({ action: "deposit", amount: 1000 })).rejects.toThrow("NEXT_REDIRECT");
+        expect((await identity.GET()).status).toBe(403);
+
+        const page = await metaverseGame.getTownPageState();
+        const totalEarned = expected.reduce((sum, row) => sum + row.reward, 0);
+        expect(page).toMatchObject({
+          classStatus: "ended", virtualDay: player.virtualDay + 1, quizzesSinceDay: 0, streak: 0,
+          report: { totalQuizAttempts: 3, correctQuizCount: 2, quizAccuracy: 67, totalEarned },
+        });
+        expect(page.cash).toBe(player.cash + totalEarned - page.report.totalUnexpectedSpent);
+        expect(page.oxAnswers).toEqual([...expected].reverse());
+        expect(page.ledgerEntries.filter(row => row.entryType === "quiz_reward")).toHaveLength(2);
+        expect(await metaverseGame.getTownPageState()).toEqual(page);
+
+        const summary = await adminMetaverse.getMetaverseClassSummary(course.id);
+        if ("success" in summary) throw Error("Expected a class report");
+        expect(summary).toMatchObject({ participantCount: 2, avgQuizAccuracy: 59, classData: { status: "ended" } });
+        expect(summary.students.find(s => s.profileId === player.profileId)?.report).toEqual(page.report);
+        expect(summary.students.find(s => s.profileId === peer.profileId)?.report).toMatchObject({
+          totalQuizAttempts: 2, correctQuizCount: 1, quizAccuracy: 50, totalEarned: expected[0]!.reward,
+        });
+        const peerRows = await db.query.metaverseQuizAttempts.findMany({
+          where: eq(schema.metaverseQuizAttempts.profileId, peer.profileId),
+        });
+        expect(peerRows).toContainEqual(expect.objectContaining({
+          submittedAnswer: "미선택", isCorrect: false, rewardEarned: 0,
+        }));
+      } finally {
+        now.mockRestore();
+        await deleteSession();
+      }
+    },
+  );
 
   it("rejects missing, blank and reserved codes without creating a public class", async () => {
     await deleteSession();

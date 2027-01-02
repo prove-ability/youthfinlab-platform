@@ -1,5 +1,6 @@
 "use server";
 import { prepareMarketScenario } from "../lib/prepare-market-scenario";
+import { finishFinplay, notifyFinplayEnded } from "../lib/finish-finplay";
 
 import {
   db,
@@ -509,10 +510,14 @@ export const updateClassStatus = withAuth(
             return { success: false, error: "금융위기 수업은 Day " + event.scenario.days.length + " 회고 후 종료할 수 있습니다." };
           }
         }
+        const finishRoom = newStatus === "ended" && currentClass.programType === "metaverse";
+        if (finishRoom) await finishFinplay(tx, classId);
         await tx.update(classes).set({ status: newStatus }).where(eq(classes.id, classId));
-        return { success: true };
+        return { success: true, finishRoom };
       });
       if (!result.success) return { success: false as const, error: result.error };
+      // Do not transition browsers to their final reports before the commit.
+      if (result.finishRoom) await notifyFinplayEnded(classId);
       revalidatePath("/admin/classes");
 
       const statusText = newStatus === "active" ? "진행 중" : "종료";

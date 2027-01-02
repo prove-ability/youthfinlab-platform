@@ -23,6 +23,7 @@ export type OxAttempt = { quizId: string; number?: number; classRound: ClassOxRo
 type OxRecovery = { type: "ox-recovery"; version: string; attempts: OxAttempt[] };
 
 type Packet =
+  | { type: "class-ended" }
   | { type: "live-ox"; state: StudentOxState }
   | OxRecovery
   | { type: "welcome"; connectionId?: string; players: ClassmatePresenceDto[] }
@@ -44,6 +45,15 @@ export function useClassroom(
   const syncMove = useRef<(version?: string) => void>(() => {});
   const [connected, setConnected] = useState(false);
   const [replaced, setReplaced] = useState(false);
+  const [ended, setEnded] = useState(false);
+  // Reconnecting sockets cannot read a rejected handshake's HTTP status.
+  // Use the existing authenticated requests to detect a closed room too.
+  const checkAccess = useCallback((response: Response) => {
+    if (response.status !== 401 && response.status !== 403) return;
+    // An HTML challenge from the edge is not an application response.
+    // Reloading on each challenged presence POST would loop indefinitely.
+    if (!response.headers.get("content-type")?.includes("text/html")) setEnded(true);
+  }, []);
   const [players, setPlayers] = useState<ClassmatePresenceDto[]>([]);
   const [messages, setMessages] = useState<ClassMessage[]>([]);
   const [muted, setMuted] = useState(new Set<string>());
@@ -53,6 +63,7 @@ export function useClassroom(
     setMessages([]);
     setOx(null);
     setReplaced(false);
+    setEnded(false);
     setRecovery(null);
     setMuted(new Set());
   }, [myId, enabled]);
@@ -63,7 +74,7 @@ export function useClassroom(
   }, [notice]);
 
   useEffect(() => {
-    if (!enabled || replaced || !window.WebSocket) return;
+    if (!enabled || replaced || ended || !window.WebSocket) return;
     const roster = new Map<string, ClassmatePresenceDto>();
     // A room can receive a full class of joins or replies in one paint.
     // Consume the protocol in order, but publish each React snapshot only once.
@@ -113,6 +124,7 @@ export function useClassroom(
         pendingRenewal = undefined;
         if (response?.status === 204) scheduleRenewal(ws, connectionId);
         else if (!retrying && (!response || response.status >= 500)) scheduleRenewal(ws, connectionId, true);
+        else if (response) checkAccess(response);
         // Otherwise let the normal server expiry and reconnect flow take over.
       }, retrying ? 2500 : 240_000 + Math.random() * 15_000);
     };
@@ -170,6 +182,10 @@ export function useClassroom(
         const packet: Packet = JSON.parse(event.data);
         lastReply = Date.now();
         switch (packet.type) {
+          case "class-ended":
+            stopped = true;
+            setEnded(true);
+            return;
           case "welcome":
             if (!packet.players.some(p => p.profileId === myId)) {
               stopped = true;
@@ -289,7 +305,7 @@ export function useClassroom(
       window.removeEventListener("pagehide", pause);
       window.removeEventListener("pageshow", resume);
     };
-  }, [enabled, myId, look, position, replaced]);
+  }, [enabled, myId, look, position, replaced, ended, checkAccess]);
 
   const send = useCallback((data: object, social = true) => {
     const ws = socket.current;
@@ -308,8 +324,9 @@ export function useClassroom(
     [messages, muted],
   );
   return {
-    live, connected, replaced, players, muted, ox: replaced || ox?.phase === "idle" ? null : ox,
-    oxVersion: ox?.version, syncMove, recovery, acknowledge,
+    live, connected: connected && !ended, replaced, ended, checkAccess, players, muted,
+    ox: ended || replaced || ox?.phase === "idle" ? null : ox,
+    oxVersion: ox?.version, syncMove, recovery: ended ? null : recovery, acknowledge,
     toast: notice?.text ?? null,
     messages: visibleMessages,
     onChat: (text: string) => send({ type: "chat", text }),

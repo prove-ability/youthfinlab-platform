@@ -73,7 +73,7 @@ export async function createSession(user: MetaverseSessionUser) {
   });
 }
 
-// Use only for queries that enforce activeClassMember in the same round trip.
+// Always verify roster and permitted status in the consuming query.
 export async function getSignedSession(): Promise<MetaverseSessionUser | null> {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);

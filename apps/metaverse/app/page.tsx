@@ -1,4 +1,5 @@
-import { getSession } from "@/lib/session";
+import { getSignedSession } from "@/lib/session";
+import { membershipQuery } from "@/lib/class-access";
 import { redirect } from "next/navigation";
 import { EntryClient } from "@/components/EntryClient";
 import { previewFinplayClass } from "@/actions/auth";
@@ -8,13 +9,11 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ class?: string; code?: string; grade?: string }>;
 }) {
-  const session = await getSession();
-  if (session) {
-    redirect("/town");
-  }
-
   const params = await searchParams;
   const value = params.class || params.code;
+  // A new class link must still work for a student who has a previous report.
+  const session = await getSignedSession();
+  if (session && (await membershipQuery(session, !value)).length) redirect("/town");
   const code = typeof value === "string" ? value.trim().toUpperCase() : "";
   const initialClassCode = code.length <= 20 && code !== "OPEN" ? code : "";
   const initialGrade =

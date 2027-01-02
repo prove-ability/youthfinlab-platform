@@ -13,7 +13,7 @@ const delay = (ms: number) => new Promise<void>(resolve => window.setTimeout(res
 // The clock controls movement and presentation only. The room decides the
 // answer at the shared deadline, including when a tab is temporarily hidden.
 export function useLiveOx(
-  { ox: round, oxVersion, connected, recovery, acknowledge }: ReturnType<typeof useClassroom>,
+  { ox: round, oxVersion, connected, recovery, acknowledge, ended }: ReturnType<typeof useClassroom>,
   onReward: (result: SubmitQuizResult, current: boolean) => void,
 ) {
   const [tick, setTick] = useState(0);
@@ -58,6 +58,12 @@ export function useLiveOx(
   const [dismissed, setDismissed] = useState<typeof recovery>(null);
   const [failed, setFailed] = useState<OxAttempt | null>(null);
 
+  // The server has settled these receipts. A delayed submit or retry must
+  // not send another game action while navigating to the final report.
+  useEffect(() => {
+    if (ended) pending.current.clear();
+  }, [ended]);
+
   // A lost response can mean the write already committed. Retry with the
   // same signed ID, and hold later results until the streak is up to date.
   const flush = useCallback(async (manual = false) => {
@@ -69,11 +75,14 @@ export function useLiveOx(
         if (manual) display();
         else await delay(Math.random() * 2000);
         manual = false;
-        const submit = () => submitQuizAnswer({ quizId: attempt.quizId, classRound: attempt.classRound, usedHint: false });
+        const submit = async () => pending.current.has(id)
+          ? submitQuizAnswer({ quizId: attempt.quizId, classRound: attempt.classRound, usedHint: false })
+          : null;
         const result = await submit().catch(async () => {
           await delay(500 + Math.random() * 500);
           return submit();
         }).catch(() => ({ success: false as const, error: "보상을 기록하지 못했어요." }));
+        if (!result || !pending.current.has(id)) return;
         if (!result.success) {
           if ("expired" in result && result.expired) {
             pending.current.delete(id);

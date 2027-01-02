@@ -54,6 +54,10 @@ export function MetaverseClassDashboard({
     [summary.students],
   );
   const [search, setSearch] = useState("");
+  const totals = summary.students.reduce((sum, { report }) => ({
+    correct: sum.correct + report.correctQuizCount,
+    attempts: sum.attempts + report.totalQuizAttempts,
+  }), { correct: 0, attempts: 0 });
   const [detail, setDetail] = useState<StudentDetailData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -171,6 +175,9 @@ export function MetaverseClassDashboard({
           <p className="text-xs text-muted-foreground">평균 퀴즈 정답률</p>
           <p className="mt-1 text-2xl font-bold text-blue-600">
             {summary.avgQuizAccuracy}%
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            전체 정답 {totals.correct} / {totals.attempts}건 · 미선택 포함
           </p>
         </div>
       </div>
