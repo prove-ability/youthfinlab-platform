@@ -24,6 +24,8 @@ export default {
     const identity = await app.fetch(new Request(new URL("/api/classroom/identity", url), {
       headers: { Cookie: request.headers.get("Cookie") },
     }), env, ctx);
+    // The client retries transient failures but treats a 403 as lost membership.
+    if (identity.status >= 500) return new Response(null, { status: 503 });
     if (identity.status !== 200 || !identity.headers.get("Content-Type")?.includes("application/json"))
       return new Response(null, { status: 403 });
     const { classId, ...actor } = await identity.json();

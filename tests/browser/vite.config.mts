@@ -24,6 +24,8 @@ export default defineConfig({
         "apps/admin/src/components/common/modal.tsx",
       ),
       "@/actions/classActions": resolve("tests/browser/class-fixtures.ts"),
+      "../actions/game": resolve("tests/browser/final-report-fixtures.ts"),
+      "./modals/ReportModal": resolve("tests/browser/final-report-fixtures.ts"),
       "@/lib/finplay": resolve("apps/admin/src/lib/finplay.ts"),
       ...Object.fromEntries(
         [
