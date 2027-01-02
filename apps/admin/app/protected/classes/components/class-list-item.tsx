@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import "../../list-refinement.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@repo/ui";
 import { deleteClass, updateClassStatus } from "@/actions/classActions";
 import { CreateUserModal } from "./create-user-modal";
@@ -31,6 +31,18 @@ export function ClassListItem({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+  const [closure, setClosure] = useState<"idle" | "closing" | "uncertain" | "closed">("idle");
+  const finplay = classItem.programType === "metaverse";
+  const ended = classItem.status === "ended" || closure === "closed";
+  const canRetry = closure === "uncertain" && !ended;
+
+  useEffect(() => {
+    if (!canRetry) return;
+    // Only refresh the roster on reconnect. Another write requires confirmation.
+    const refresh = () => onClassUpdated();
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
+  }, [canRetry, onClassUpdated]);
 
   const earlyEvent = classItem.isMarketEvent && classItem.status === "active" && classItem.currentDay < classItem.totalDays;
   const handleStatusChange = async () => {
@@ -45,8 +57,9 @@ export function ClassListItem({
         : "클래스를 '진행 중' 상태로 변경하시겠습니까?";
       newStatus = "active";
     } else if (currentStatus === "active") {
-      confirmMessage =
-        "클래스를 '종료' 상태로 변경하시겠습니까?\n종료된 클래스는 학생들이 접속할 수 없습니다.";
+      confirmMessage = finplay
+        ? `‘${classItem.name}’ 수업을 종료할까요?\n지금까지 선택한 OX 답안과 보상을 정산합니다. 종료 후에는 리포트만 볼 수 있습니다.`
+        : "클래스를 '종료' 상태로 변경하시겠습니까?\n종료된 클래스는 학생들이 접속할 수 없습니다.";
       newStatus = "ended";
     } else {
       alert("이미 종료된 클래스는 상태를 변경할 수 없습니다.");
@@ -57,9 +70,17 @@ export function ClassListItem({
       return;
     }
 
+    const closing = finplay && newStatus === "ended";
     setIsUpdatingStatus(true);
+    if (closing) setClosure("closing");
     try {
       const result = await updateClassStatus(classItem.id, newStatus);
+      if (closing) {
+        setClosure(result.success ? "closed" : "uncertain");
+        onClassUpdated();
+        if (!result.success) alert(result.error || result.message || "수업 상태를 확인해 주세요.");
+        return;
+      }
       if (result.success) {
         alert(result.message);
         onClassUpdated();
@@ -67,6 +88,11 @@ export function ClassListItem({
         alert(result.error || "상태 변경에 실패했습니다.");
       }
     } catch (error) {
+      if (closing) {
+        setClosure("uncertain");
+        onClassUpdated();
+        return;
+      }
       console.error("Error updating class status:", error);
       alert("상태 변경 중 오류가 발생했습니다.");
     } finally {
@@ -106,7 +132,9 @@ export function ClassListItem({
     active: { label: "진행 중", className: "bg-green-100 text-green-700" },
     setting: { label: "설정 중", className: "bg-yellow-100 text-yellow-700" },
   };
-  const status = statusConfig[classItem.status as keyof typeof statusConfig] ?? statusConfig.setting;
+  const status = ended
+    ? statusConfig.ended
+    : statusConfig[classItem.status as keyof typeof statusConfig] ?? statusConfig.setting;
 
   return (
     <div className="yfl-class-row yfl-class-refined">
@@ -192,19 +220,29 @@ export function ClassListItem({
           >
             상세 보기
           </Button>
-          <Button
-            variant="ghost"
-            onClick={() => setIsStudentModalOpen(true)}
-            className="text-xs text-emerald-600 hover:bg-emerald-50 h-7 px-2.5"
-          >
-            {classItem.programType === "metaverse" ? "참여자 추가" : "학생 추가"}
-          </Button>
+          {finplay && ended ? (
+            <Link
+              href={`/protected/metaverse/${classItem.id}`}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold underline underline-offset-4"
+            >
+              결과 리포트
+            </Link>
+          ) : (
+            <Button
+              variant="ghost"
+              onClick={() => setIsStudentModalOpen(true)}
+              className="text-xs text-emerald-600 hover:bg-emerald-50 h-7 px-2.5"
+            >
+              {finplay ? "참여자 추가" : "학생 추가"}
+            </Button>
+          )}
         </div>
         <details className="yfl-secondary-actions">
           <summary aria-label={`${classItem.name} 수업 관리`}>수업 관리</summary>
           <div className="yfl-secondary-action-items">
           {earlyEvent && <p className="text-xs">Day {classItem.totalDays} 회고 후 종료할 수 있습니다.</p>}
-          {classItem.status !== "ended" && (
+          {!ended && (
             <Button
               onClick={handleStatusChange}
               type="button"
@@ -220,7 +258,7 @@ export function ClassListItem({
                 ? "변경중..."
                 : classItem.status === "setting"
                   ? "진행 시작"
-                  : "수업 종료"}
+                  : canRetry ? "수업 종료 재시도" : "수업 종료"}
             </Button>
           )}
           <Button
@@ -242,6 +280,15 @@ export function ClassListItem({
           </Button>
           </div>
         </details>
+        {finplay && (
+          <p role="status" className={closure === "idle" ? "sr-only" : "basis-full break-keep text-sm leading-relaxed"}>
+            {closure !== "idle" && (ended
+              ? "수업이 종료됐습니다. 결과 리포트에서 정산 내역을 확인하세요."
+              : canRetry
+                ? "종료 여부를 확인하지 못했습니다. 연결 후에도 진행 중이면 수업 관리에서 종료를 다시 시도하세요. 보상은 한 번만 지급됩니다."
+                : "OX 답안과 보상을 정산하고 있습니다.")}
+          </p>
+        )}
       </div>
 
       <CreateUserModal

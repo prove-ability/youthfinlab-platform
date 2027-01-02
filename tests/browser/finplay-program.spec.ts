@@ -1,6 +1,80 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1280]) {
+  test(`정산 응답 대기 중 새로고침하면 종료된 수업을 다시 처리하지 않는다 (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 });
+    let writes = 0;
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/fixture/closure", async route => {
+      if (route.request().method() === "GET") {
+        return route.fulfill({ body: writes ? "ended" : "active" });
+      }
+      writes++;
+      await pending;
+      return route.abort();
+    });
+    page.once("dialog", dialog => dialog.accept());
+    await page.goto("/tests/browser/index.html?closing");
+    await page.getByText("수업 관리", { exact: true }).click();
+    await page.getByRole("button", { name: "수업 종료" }).click();
+    try {
+      await expect.poll(() => writes).toBe(1);
+      await expect(page.getByRole("button", { name: "변경중..." })).toBeDisabled();
+      await page.reload();
+      await expect(page.getByRole("link", { name: "결과 리포트" })).toBeVisible();
+      expect(writes).toBe(1);
+    } finally {
+      release();
+    }
+  });
+
+  for (const committed of [false, true]) {
+    test(`핀플레이 종료 ${committed ? "응답" : "요청"} 유실 후 복구 (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 780 });
+      let ended = false;
+      let writes = 0;
+      let reads = 0;
+      await page.route("**/fixture/closure", async route => {
+        const request = route.request();
+        if (request.method() === "GET") {
+          reads++;
+          return route.fulfill({ body: ended ? "ended" : "active" });
+        }
+        expect(request.postDataJSON()).toEqual({ id: "course", status: "ended" });
+        if (++writes === 1) {
+          ended = committed;
+          return route.abort("connectionreset");
+        }
+        ended = true;
+        return route.fulfill({ json: { success: true } });
+      });
+      page.on("dialog", async dialog => {
+        expect(dialog.type()).toBe("confirm");
+        await dialog.accept();
+      });
+      await page.goto("/tests/browser/index.html?closing");
+      await page.getByText("수업 관리", { exact: true }).click();
+      await page.getByRole("button", { name: "수업 종료", exact: true }).click();
+      await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+      if (!committed) {
+        const retry = page.getByRole("button", { name: "수업 종료 재시도" });
+        await expect(retry).toBeVisible();
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+        await expect.poll(() => reads).toBeGreaterThanOrEqual(3);
+        expect(writes).toBe(1);
+        await retry.click();
+      }
+      const report = page.getByRole("link", { name: "결과 리포트" });
+      await expect(report).toHaveAttribute("href", "/protected/metaverse/course");
+      await expect(page.getByRole("status").filter({ hasText: "수업이 종료됐습니다" })).toBeVisible();
+      await page.reload();
+      await expect(report).toBeVisible();
+      await expect(page.getByRole("button", { name: /수업 종료/ })).toHaveCount(0);
+      expect(writes).toBe(committed ? 1 : 2);
+    });
+  }
+
   test(`진행 중인 핀플레이 수업에서 QR과 OX 현황판을 연다 (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 780 });
     await page.goto("/tests/browser/index.html?detail=active");
@@ -83,7 +157,8 @@ for (const width of [390, 1280]) {
       durationMinutes: 90,
       mapTheme: "yeouido",
     });
-    await page.getByRole("button", { name: "수업 수정" }).click();
+    await page.getByText("수업 관리", { exact: true }).click();
+    await page.getByRole("button", { name: "수정", exact: true }).click();
     await expect(yeouido).toBeChecked();
     await expect(cash).toHaveValue("250");
     await campus.check();

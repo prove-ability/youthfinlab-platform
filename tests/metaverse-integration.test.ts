@@ -2,7 +2,7 @@ import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import * as schema from "../packages/db/src/schema";
 import { db, engine } from "./database";
 import { LiveOx } from "../apps/metaverse/worker/live-ox";
@@ -76,8 +76,9 @@ afterAll(async () => {
 
 // Exercise the real private binding contract while replacing only Cloudflare storage.
 const oxRooms = new Map<string, LiveOx>();
+const waitUntil = vi.fn<(task: Promise<void>) => void>();
 vi.mock("../apps/admin/cloudflare-context", () => ({
-  getCloudflareContext: () => ({ env: { FINPLAY_ROOMS: {
+  getCloudflareContext: () => ({ ctx: { waitUntil }, env: { FINPLAY_ROOMS: {
     idFromName: (id: string) => id,
     get: (id: string) => ({
       fetch: async (request: Request) => {
@@ -95,6 +96,11 @@ vi.mock("../apps/admin/cloudflare-context", () => ({
     }),
   } } }),
 }));
+
+const padsByMap = {
+  campus: { O: OX_PAD_O, X: OX_PAD_X },
+  yeouido: { O: { x: 791, y: 668 }, X: { x: 1127, y: 672 } },
+};
 
 function localRoom(classId: string, players: string[]) {
   const entries = new Map<string, unknown>();
@@ -688,9 +694,7 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       const player = await join("정산확인");
       const peers = [player.profileId, peer.profileId];
       const room = localRoom(course.id, peers);
-      const pads = mapTheme === "yeouido"
-        ? { O: { x: 791, y: 668 }, X: { x: 1127, y: 672 } }
-        : { O: OX_PAD_O, X: OX_PAD_X };
+      const pads = padsByMap[mapTheme];
       const lobby = await adminMetaverse.controlLiveOx(course.id, "prepare", "idle");
       if (!lobby.success) throw Error(lobby.message);
       let version = lobby.state.version;
@@ -731,18 +735,22 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
         }
 
         expect((await metaverseGame.getTownState()).report.totalQuizAttempts).toBe(1);
+        const close = room.closeOx.bind(room);
+        const freeze = vi.spyOn(room, "closeOx");
         const cleanup = vi.spyOn(room, "endClass");
         if (mapTheme === "yeouido") {
-          const close = room.closeOx.bind(room);
-          vi.spyOn(room, "closeOx").mockImplementationOnce((time) => {
+          freeze.mockImplementationOnce((time) => {
             close(time);
             throw new Error("Lost room response");
           });
           const expectedError = vi.spyOn(console, "error").mockImplementationOnce(() => {});
+          waitUntil.mockClear();
           try {
             expect(await classes.updateClassStatus(course.id, "ended")).toMatchObject({
               success: false, error: expect.stringContaining("OX"),
             });
+            expect(waitUntil).toHaveBeenCalledOnce();
+            await expect(waitUntil.mock.calls[0]![0]).resolves.toBeUndefined();
           } finally {
             expectedError.mockRestore();
           }
@@ -751,14 +759,48 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
             classStatus: "active", report: { totalQuizAttempts: 1 },
           });
         }
-        expect((await classes.updateClassStatus(course.id, "ended")).success).toBe(true);
-        expect(cleanup).toHaveBeenCalledOnce();
-        expect((await classes.updateClassStatus(course.id, "ended")).success).toBe(false);
+        if (mapTheme === "campus") {
+          // The DB commit succeeds, but both attempts to notify the room fail.
+          const offline = () => { throw new Error("Room unreachable"); };
+          cleanup.mockImplementationOnce(offline).mockImplementationOnce(offline);
+        }
+        const expectedError = mapTheme === "campus"
+          ? vi.spyOn(console, "error").mockImplementationOnce(() => {})
+          : undefined;
+        try {
+          const closed = await classes.updateClassStatus(course.id, "ended");
+          expect(closed.success).toBe(true);
+          expect(closed).not.toMatchObject({ alreadyEnded: true });
+        } finally {
+          expectedError?.mockRestore();
+        }
+        expect(cleanup).toHaveBeenCalledTimes(mapTheme === "campus" ? 2 : 1);
+        expect(room.classEnded).toBe(mapTheme !== "campus");
+        const committed = await metaverseGame.getTownPageState();
+        expect(committed.classStatus).toBe("ended");
+        const stored = await adminMetaverse.getMetaverseClassSummary(course.id);
+        if ("success" in stored) throw Error("Expected a committed report");
+        freeze.mockClear();
+        cleanup.mockClear();
+
+        // The instructor never received the success response. A second tab
+        // may still show an active class when a refreshed one also retries.
+        const retries = await Promise.all([
+          classes.updateClassStatus(course.id, "ended"),
+          classes.updateClassStatus(course.id, "ended"),
+        ]);
+        for (const result of retries) {
+          expect(result).toMatchObject({ success: true, alreadyEnded: true, message: expect.stringMatching(/종료/) });
+        }
+        expect(freeze).not.toHaveBeenCalled();
+        expect(cleanup).toHaveBeenCalledTimes(2);
+        expect(room.classEnded).toBe(true);
         await expect(metaverseGame.getTownState()).rejects.toThrow("NEXT_REDIRECT");
         await expect(metaverseGame.bankTransfer({ action: "deposit", amount: 1000 })).rejects.toThrow("NEXT_REDIRECT");
         expect((await identity.GET()).status).toBe(403);
 
         const page = await metaverseGame.getTownPageState();
+        expect(page).toEqual(committed);
         const totalEarned = expected.reduce((sum, row) => sum + row.reward, 0);
         expect(page).toMatchObject({
           classStatus: "ended", virtualDay: player.virtualDay + 1, quizzesSinceDay: 0, streak: 0,
@@ -771,6 +813,8 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
 
         const summary = await adminMetaverse.getMetaverseClassSummary(course.id);
         if ("success" in summary) throw Error("Expected a class report");
+        expect(summary.students).toEqual(stored.students);
+        expect(summary.classData).toEqual(stored.classData);
         expect(summary).toMatchObject({ participantCount: 2, avgQuizAccuracy: 59, classData: { status: "ended" } });
         expect(summary.students.find(s => s.profileId === player.profileId)?.report).toEqual(page.report);
         expect(summary.students.find(s => s.profileId === peer.profileId)?.report).toMatchObject({
@@ -788,6 +832,110 @@ describe("YouthFinLab Platform Admin + Metaverse Full Integration (PGlite)", () 
       }
     },
   );
+
+  it.each(["campus", "yeouido"] as const)(
+    "settles 100 answers once when two instructor tabs close the same live class on %s",
+    async (mapTheme) => {
+      const program = { ...defaultProgram("adult"), mapTheme };
+      const { id: classId } = await createActiveMetaverseClass("동시 종료", program);
+      const roster = Array.from({ length: 100 }, (_, i) => ({
+        id: randomUUID(), classId, name: "참여자" + i, loginId: randomUUID(),
+        password: "", grade: "", mobilePhone: "", affiliation: "",
+      }));
+      await db.insert(schema.guests).values(roster);
+      const profiles = roster.map(guest => ({
+        id: randomUUID(), classId, guestId: guest.id, cash: program.startingCash, gradeTrack: "high" as const,
+      }));
+      await db.insert(schema.metaverseProfiles).values(profiles);
+      const ids = profiles.map(p => p.id);
+      const room = localRoom(classId, ids);
+      const lobby = await adminMetaverse.controlLiveOx(classId, "prepare", "idle");
+      if (!lobby.success) throw Error(lobby.message);
+      const start = await adminMetaverse.controlLiveOx(classId, "start", lobby.state.version);
+      if (!start.success) throw Error(start.message);
+      const { quizId, version, endsAt } = start.state;
+      const quiz = await db.query.metaverseQuizzes.findFirst({ where: eq(schema.metaverseQuizzes.id, quizId) });
+      if (!quiz) throw Error("Missing OX question");
+      const pads = padsByMap[mapTheme];
+      const correct = quiz.acceptedAnswersJson[0] === "O" ? "O" : "X";
+      const wrong = correct === "O" ? "X" : "O";
+      const answers = ids.map<"O" | "X" | "미선택">((_, i) => i < 65 ? correct : i < 90 ? wrong : "미선택");
+      answers.forEach((answer, i) => {
+        if (answer !== "미선택") room.moved(ids[i]!, version, pads[answer], endsAt - 2);
+      });
+      const freeze = vi.spyOn(room, "closeOx");
+      const now = vi.spyOn(Date, "now").mockReturnValue(endsAt - 1);
+      waitUntil.mockClear();
+      try {
+        const results = await Promise.all([
+          classes.updateClassStatus(classId, "ended"), classes.updateClassStatus(classId, "ended"),
+        ]);
+        expect(results.every(r => r.success)).toBe(true);
+        expect(results.filter(r => "alreadyEnded" in r && r.alreadyEnded)).toHaveLength(1);
+        expect(freeze).toHaveBeenCalledOnce();
+        // Keep both requests alive before the room starts collecting votes.
+        // A lost instructor response must not cancel the original settlement.
+        expect(waitUntil).toHaveBeenCalledTimes(2);
+        expect(waitUntil.mock.invocationCallOrder[0]).toBeLessThan(freeze.mock.invocationCallOrder[0]!);
+        await expect(Promise.all(waitUntil.mock.calls.map(([task]) => task))).resolves.toEqual([undefined, undefined]);
+      } finally {
+        now.mockRestore();
+      }
+      const attempts = await db.query.metaverseQuizAttempts.findMany({
+        where: inArray(schema.metaverseQuizAttempts.profileId, ids),
+      });
+      const ledger = await db.query.metaverseLedgerEntries.findMany({
+        where: inArray(schema.metaverseLedgerEntries.profileId, ids),
+      });
+      const summary = await adminMetaverse.getMetaverseClassSummary(classId);
+      if ("success" in summary) throw Error("Expected a class report");
+      expect(summary).toMatchObject({ participantCount: 100, avgQuizAccuracy: 65 });
+      expect(attempts).toHaveLength(100);
+      expect(ledger).toHaveLength(65);
+      ids.forEach((id, i) => {
+        const reward = i < 65 ? quiz.rewardAmount : 0;
+        expect(attempts.find(r => r.profileId === id)).toMatchObject({
+          quizId, submittedAnswer: answers[i], isCorrect: i < 65, rewardEarned: reward,
+        });
+        expect(ledger.filter(r => r.profileId === id).map(r => r.amount)).toEqual(reward ? [reward] : []);
+        expect(summary.students.find(r => r.profileId === id)?.report).toMatchObject({
+          totalQuizAttempts: 1, correctQuizCount: i < 65 ? 1 : 0,
+          totalEarned: reward, totalAssets: program.startingCash + reward,
+        });
+      });
+    },
+  );
+
+  it("only lets the owning instructor retry a completed Finplay closure", async () => {
+    const course = await createActiveMetaverseClass("종료 권한 검증");
+    const room = localRoom(course.id, []);
+    expect((await classes.updateClassStatus(course.id, "ended")).success).toBe(true);
+    const freeze = vi.spyOn(room, "closeOx");
+    const cleanup = vi.spyOn(room, "endClass");
+    const owner = admin.id;
+    admin.id = randomUUID();
+    try {
+      expect(await classes.updateClassStatus(course.id, "ended")).toMatchObject({ success: false });
+    } finally {
+      admin.id = owner;
+    }
+    expect((await classes.updateClassStatus(course.id, "active")).success).toBe(false);
+    expect(freeze).not.toHaveBeenCalled();
+    expect(cleanup).not.toHaveBeenCalled();
+  });
+
+  it.each(["stock_game", "finance_sim"])("keeps duplicate closure invalid for %s", async (programType) => {
+    const client = await clients.createClientAction(form({ name: "금융교육센터" }));
+    const manager = await managers.createManager(client.data.id, form({ name: "김강사", mobile_phone: "", email: "" }));
+    const created = await classes.createClass(form({
+      name: "종료 상태 검증", clientId: client.data.id, managerId: manager.data.id, programType, totalDays: 1,
+    }));
+    const id = created.data!.id;
+    expect((await classes.updateClassStatus(id, "active")).success).toBe(true);
+    expect((await classes.updateClassStatus(id, "ended")).success).toBe(true);
+    expect((await classes.updateClassStatus(id, "ended")).success).toBe(false);
+    expect(oxRooms.has(id)).toBe(false);
+  });
 
   it("rejects missing, blank and reserved codes without creating a public class", async () => {
     await deleteSession();
