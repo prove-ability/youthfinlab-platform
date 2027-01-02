@@ -13,7 +13,8 @@ function logoStyle(name: (typeof LECTURE_LOCATION)[number]) {
     return `${blend} object-cover object-[center_47%] dark:filter-[grayscale(1)_invert(1)_brightness(2.8)_contrast(1.15)]`;
   }
   if (name === "KSD나눔재단") {
-    return `${blend} object-scale-down dark:filter-[grayscale(1)_invert(1)_brightness(1.8)]`;
+    // The lower wordmark carries more visual weight than the upper symbol.
+    return `${blend} -translate-y-1.5 object-scale-down dark:filter-[grayscale(1)_invert(1)_brightness(1.8)]`;
   }
   return "object-scale-down dark:brightness-0 dark:invert";
 }
